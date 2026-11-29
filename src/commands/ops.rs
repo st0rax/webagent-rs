@@ -96,6 +96,23 @@ pub fn cmd_canary() -> i32 {
     }
 }
 
+/// Kombinierter Selftest aus bestehenden Commands — kein zweiter Beleg-Gate.
+pub fn cmd_selftest(live: bool, json: bool) -> i32 {
+    let mut failures = 0;
+    failures += cmd_doctor(None, json);
+    failures += cmd_canary();
+    if live {
+        failures += cmd_verify(None, Vec::new(), true);
+    }
+    if failures == 0 {
+        println!("SELFTEST_OK");
+        0
+    } else {
+        eprintln!("[selftest] {failures} Fehler");
+        1
+    }
+}
+
 /// Zaehl-Spiel: Brains zaehlen abwechselnd bis `count`, Traces als JSON.
 pub fn cmd_count(brains: Option<Vec<String>>, count: u32, headless: bool) -> i32 {
     let ids: Vec<String> = match brains {
@@ -1142,8 +1159,25 @@ Connection: close
     }
 }
 
-pub fn cmd_diagnose(brain: &str, headless: bool) -> i32 {
+pub fn cmd_diagnose(
+    brain: &str,
+    headless: bool,
+    timeout_secs: f64,
+    send_probe: bool,
+    probe_prompt: &str,
+) -> i32 {
     use webagent::browser::WebBrainBackend;
+
+    if timeout_secs > 0.0 {
+        std::env::set_var("WEBAGENT_PREFLIGHT_TIMEOUT_SECS", timeout_secs.to_string());
+    }
+    let preflight_secs = webagent_core::timeouts::preflight_timeout_secs();
+    // 0 = kein Retry, 1 = einmal wiederholen (Default gegen WebView-Flakiness).
+    let retries = std::env::var("WEBAGENT_PREFLIGHT_RETRIES")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(1)
+        .min(5);
 
     let mut backend = match WebBrainBackend::from_config(brain) {
         Ok(b) => b,
@@ -1152,30 +1186,66 @@ pub fn cmd_diagnose(brain: &str, headless: bool) -> i32 {
             return 2;
         }
     };
-    println!("[diagnose] {brain}: starte Browser (headless={headless})…");
-    match backend.live_diagnose(headless) {
-        Ok(d) => {
-            let ok = |b: bool| if b { "ok" } else { "FEHLT" };
-            println!("[diagnose] {}", d.brain_id);
-            println!("    session_state:  {:?}", d.session_state);
-            println!("    logged_in:      {}", d.logged_in);
-            println!("    login_button:   {}", d.login_button_visible);
-            println!("    composer:       {}", ok(d.composer_found));
-            println!("    assistant_msgs: {}", d.assistant_count);
-            println!("    cloudflare:     {}", d.cloudflare);
-            println!("    url:            {}", d.url);
-            // Healthy = eingeloggt, Composer da, keine Cloudflare-Blockade.
-            if d.logged_in && d.composer_found && !d.cloudflare {
-                0
-            } else {
-                1
+    println!(
+        "[diagnose] {brain}: starte Browser (headless={headless}, preflight={preflight_secs}s, retries={retries})…"
+    );
+    for attempt in 0..=retries {
+        match backend.live_diagnose(headless) {
+            Ok(d) => {
+                let ok = |b: bool| if b { "ok" } else { "FEHLT" };
+                println!("[diagnose] {}", d.brain_id);
+                println!("    session_state:  {:?}", d.session_state);
+                println!("    logged_in:      {}", d.logged_in);
+                println!("    login_button:   {}", d.login_button_visible);
+                println!("    composer:       {}", ok(d.composer_found));
+                println!("    assistant_msgs: {}", d.assistant_count);
+                println!("    cloudflare:     {}", d.cloudflare);
+                println!("    url:            {}", d.url);
+                // Healthy = eingeloggt, Composer da, keine Cloudflare-Blockade.
+                let healthy = d.logged_in && d.composer_found && !d.cloudflare;
+
+                if send_probe {
+                    let timeout = if timeout_secs > 0.0 {
+                        Some(timeout_secs)
+                    } else {
+                        None
+                    };
+                    match webagent_api::relay::relay_single_turn(
+                        brain,
+                        probe_prompt,
+                        headless,
+                        timeout,
+                        None,
+                    ) {
+                        Ok(answer) if answer.contains("DIAGNOSE_OK") => {
+                            println!("    send_probe:     ok (echter send+wait-Turn)");
+                        }
+                        Ok(_) => {
+                            println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                            return 1;
+                        }
+                        Err(e) => {
+                            println!("    send_probe:     FEHLT ({e})");
+                            return 1;
+                        }
+                    }
+                } else {
+                    println!("    send_probe:     uebersprungen (nur Sichtbarkeit geprueft)");
+                }
+
+                return if healthy { 0 } else { 1 };
+            }
+            Err(e) => {
+                if attempt < retries {
+                    eprintln!("[diagnose] {brain}: Retry {}/{}: {e}", attempt + 1, retries);
+                    continue;
+                }
+                eprintln!("[diagnose] {brain}: Fehler: {e}");
+                return 1;
             }
         }
-        Err(e) => {
-            eprintln!("[diagnose] {brain}: Fehler: {e}");
-            1
-        }
     }
+    1
 }
 
 pub fn cmd_doctor(brain_ids: Option<Vec<String>>, json: bool) -> i32 {
@@ -1497,7 +1567,7 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
     };
     use webagent::capability_proof::{record_proof, ProofOutcome};
 
-    const PREFLIGHT_SECS: f64 = 15.0;
+    let preflight_secs = webagent_core::timeouts::preflight_timeout_secs();
     let mut out = std::io::stdout();
 
     let (targets, warnings) = match resolve_verify_targets(&caps) {
@@ -1550,7 +1620,7 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
                 continue;
             }
         };
-        let results = verify_capabilities(&mut backend, headless, &targets, &probe, PREFLIGHT_SECS);
+        let results = verify_capabilities(&mut backend, headless, &targets, &probe, preflight_secs);
         for rec in verify_records(id, &results) {
             record_proof(rec);
         }
