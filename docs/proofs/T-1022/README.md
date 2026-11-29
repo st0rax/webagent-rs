@@ -1,3 +1,5 @@
+**Referenz.** Abgeschlossene Scheibe; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 # T-1022 — Request-ID-Korrelation und fail-closed Preflight
 
 **Status:** done (Code-Commits `11abacb`, `415134c`, `2622aa9`, `ade4d56`,
