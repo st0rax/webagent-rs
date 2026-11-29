@@ -15,9 +15,11 @@
 - **Belege:** Core-Test 1/1 (Persistenz + kein Weitertragen nach `clear()`),
   API-Test 2/2 (Setter schreibt in `events.jsonl`), Wire-Test 1/1, neun Gates
   alle Exit 0, `cargo fmt --check` 0. Siehe `docs/proofs/T-1023/`.
-- **Naechster Schritt:** Scheibe committen und auf den Arbeitsbranch pushen;
-  PR erst nach ausdruecklicher Freigabe eroeffnen (vom Nutzer bereits als Teil
-  der Optimierungsliste „alle“ genannt, Credentials aber nicht gespeichert).
+- **Stand PR:** Commit `f5c8292` gepusht; PR **#119** gegen `master` eroeffnet
+  (`https://github.com/st0rax/webagent-rs/pull/119`), Head `f5c8292`, 8
+  Dateien, +192/−19, `open`/`merged=false`. Die Freigabe lag bereits in der
+  dauerhaften Ermaechtigung aus `HANDOFF.md` („alle“); die gespeicherten
+  Git-Credentials wurden nur im Speicher verwendet und nicht angezeigt.
   Kein Merge, kein Tag, kein Release, kein Deployment ohne neue Freigabe.
 
 ## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
