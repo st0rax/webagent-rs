@@ -1,3 +1,5 @@
+**Referenz.** Belegscheibe für T-1023; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 # T-1023 — X-Request-Id in `events.jsonl`
 
 ## Ausgangslage
