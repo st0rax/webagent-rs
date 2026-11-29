@@ -610,15 +610,11 @@ fn completion_id(prefix: &str) -> String {
     }
 }
 
-thread_local! {
-    /// Request-ID des Verbindungs-Threads. Jede Bridge-Verbindung laeuft auf
-    /// einem eigenen Thread; JSON-Antwort, SSE-Header und Log sehen dadurch
-    /// dieselbe ID statt je eine neue zu erfinden.
-    static CURRENT_REQUEST_ID: std::cell::RefCell<String> =
-        const { std::cell::RefCell::new(String::new()) };
-}
-
 /// ID aus `X-Request-Id` uebernehmen (validiert) oder eine neue erzeugen.
+///
+/// T-1023: die einzige Ablage liegt in `webagent_core::brain_score`, weil dort
+/// `events.jsonl` geschrieben wird. Damit sind Antwortheader, SSE, Bench-Event
+/// und das persistierte Score-Event sind mit derselben ID korreliert.
 pub(crate) fn set_current_request_id(value: Option<&str>) -> String {
     let request_id = value
         .filter(|id| {
@@ -630,20 +626,11 @@ pub(crate) fn set_current_request_id(value: Option<&str>) -> String {
         })
         .map(str::to_owned)
         .unwrap_or_else(|| completion_id("req"));
-    CURRENT_REQUEST_ID.with(|slot| {
-        *slot.borrow_mut() = request_id.clone();
-    });
+    webagent_core::brain_score::set_current_request_id(&request_id);
     request_id
 }
 
 /// ID des aktuellen Threads fuer Antwortheader und Log-Korrelation.
 pub(crate) fn current_request_id() -> String {
-    CURRENT_REQUEST_ID.with(|slot| {
-        let value = slot.borrow();
-        if value.is_empty() {
-            completion_id("req")
-        } else {
-            value.clone()
-        }
-    })
+    webagent_core::brain_score::current_request_id_opt().unwrap_or_else(|| completion_id("req"))
 }

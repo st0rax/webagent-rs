@@ -236,6 +236,30 @@ lazy_static! {
     static ref WRITE_LOCK: Mutex<()> = Mutex::new(());
 }
 
+thread_local! {
+    /// Korrelations-ID der laufenden Bridge-Verbindung. Die API setzt sie vor
+    /// dem Turn; genau dieses Modul schreibt `events.jsonl` und liest sie hier.
+    /// Pro Verbindung ein eigener Thread — damit keine gegenseitige Verdraengung.
+    static CURRENT_REQUEST_ID: std::cell::RefCell<Option<String>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Request-ID des laufenden Threads setzen (von der API bereits validiert).
+pub fn set_current_request_id(id: &str) {
+    CURRENT_REQUEST_ID.with(|slot| *slot.borrow_mut() = Some(id.to_string()));
+}
+
+/// Request-ID des laufenden Threads, falls die Anfrage aus der Bridge kam.
+pub fn current_request_id_opt() -> Option<String> {
+    CURRENT_REQUEST_ID.with(|slot| slot.borrow().clone())
+}
+
+/// Request-ID entfernen, damit sie nicht in einen spaeteren Lauf desselben
+/// Threads wandert (z. B. in Tests oder bei wiederverwendeten Worker-Threads).
+pub fn clear_current_request_id() {
+    CURRENT_REQUEST_ID.with(|slot| *slot.borrow_mut() = None);
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct Event {
     brain_id: String,
@@ -256,6 +280,10 @@ struct Event {
     /// T-950: erkannte Quellenhinweise im Antworttext (nur Bridge-Turns).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     source_hints: Option<Vec<String>>,
+    /// T-1023: `X-Request-Id` derselben Verbindung, jetzt auch auf der Platte.
+    /// `None` bei Benchmark-/CLI-Laeufen ohne Request-Kontext.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    request_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -354,6 +382,7 @@ fn record_event_at(
         sends,
         web_search,
         source_hints,
+        request_id: current_request_id_opt(),
     };
     let Ok(line) = serde_json::to_string(&event) else {
         return;
@@ -622,6 +651,27 @@ mod tests {
         let second: serde_json::Value = serde_json::from_str(lines[1]).unwrap();
         assert!(second.get("web_search").is_none());
         assert!(second.get("source_hints").is_none());
+    }
+
+    #[test]
+    fn request_id_wird_persistiert_und_nicht_weitergetragen() {
+        let path = unique_path();
+        set_current_request_id("req_persist_core_1");
+        record_event_at("chatgpt", true, None, 10, 5, Some(1), &path);
+
+        let raw = fs::read_to_string(&path).unwrap();
+        let first: serde_json::Value = serde_json::from_str(raw.lines().next().unwrap()).unwrap();
+        assert_eq!(first["request_id"], "req_persist_core_1");
+
+        clear_current_request_id();
+        record_event_at("kimi", true, None, 10, 5, None, &path);
+        let raw = fs::read_to_string(&path).unwrap();
+        let second: serde_json::Value = serde_json::from_str(raw.lines().nth(1).unwrap()).unwrap();
+        assert!(
+            second.get("request_id").is_none(),
+            "eine geloeschte ID darf nicht in das naechste Event wandern"
+        );
+        clear_current_request_id();
     }
 
     #[test]
