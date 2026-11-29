@@ -504,7 +504,7 @@ return null;}})()"#,
     ) -> Result<Vec<u8>, String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         let shot = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
@@ -539,7 +539,7 @@ return null;}})()"#,
     ) -> Result<Value, String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         let report = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
@@ -579,7 +579,7 @@ return null;}})()"#,
     > {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         let result = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
@@ -601,7 +601,7 @@ return null;}})()"#,
     ) -> Result<crate::brain_probe::Verdict, String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         let verdict = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
@@ -634,7 +634,7 @@ return null;}})()"#,
     > {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         let result = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
@@ -676,7 +676,7 @@ return null;}})()"#,
 
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
 
         let baseline = match self.send(probe) {
             Ok(b) => b,
@@ -737,7 +737,7 @@ return null;}})()"#,
 
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
 
         let baseline_text = self.baseline_text.borrow().clone();
         if let Err(e) = self.send(probe) {
@@ -823,7 +823,7 @@ return null;}})()"#,
 
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
 
         let baseline = match self.send(probe) {
             Ok(b) => b,
@@ -926,7 +926,7 @@ return null;}})()"#,
     ) -> Result<(LiveDiagnosis, Option<Vec<u8>>), String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let session_state = self.ensure_ready(15.0).unwrap_or(SessionState::Error);
+        let session_state = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs()).unwrap_or(SessionState::Error);
         let result = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard

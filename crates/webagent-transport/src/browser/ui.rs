@@ -565,7 +565,7 @@ impl WebBrainBackend {
     pub fn open_for_ui(&mut self, headless: bool) -> Result<(), String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let _ = self.ensure_ready(15.0);
+        let _ = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs());
         self.wait_for_labeled_controls();
         Ok(())
     }
