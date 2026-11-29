@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-11-27",
+  "as_of": "2026-11-29",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -3262,6 +3262,45 @@
       "proof_path": "docs/proofs/T-1021/README.md",
       "verification": "Claim cd0888c gepusht. Ausgangslage vor dem Binary-Eingriff: nur waehrend des Turns sichtbar (HWND 1442666, 06:42:01..06:42:18 Rect=320,66,1616,1005), danach Fenster geschlossen durch BrowserPool::stop_brain. Nach ausdruecklicher Freigabe: Opt-in WEBAGENT_KEEP_WINDOWS_VISIBLE in config::brains, park_offscreen no-op, stop_brain ohne Teardown; Supervisor setzt das Flag und startet ohne --headless. Finale Gates: fmt 0, clippy 0, lib 459+193+632+284=1568 passed / 0 failed / 1 ignored (+3 neue Tests), arch 5, tui 0, no-default 0, diff-check 0, release 0, webagent 0.11.9. Deploy: EXE SHA256 9C33E843EFD4F49CC188150334234960C59DF7099E472FD76661AA6D34EF0CE7, DLL 465A7DDFB3A0DA4C3965DAF2AD6AC7548513F42329B58AEBC337311C10EA0A6F, Backup backup-release-before-T1021-20261127 (alte EXE CE6F874F...). Produktive Bridge PID=18544, CommandLine ohne --headless, health=ok, supervisor.log 07:03:03 Bridge gestartet/OK. Live-Turn 07:04:30 success=true (Event brain_score/events.jsonl, prompt_chars=1041, sends=1). Finaler Beleg ohne weiteren Turn 07:07:23..07:07:53: HWND 3803212 'webagent · chatgpt (1)', Visible=True, 7/7 Messpunkte Rect=320,66,1616,1005; zusaetzlich 07:05:17..07:06:37 waehrend eines weiteren Turns durchgehend sichtbar. Ein Folgeturn lief in einen HTTP-Client-Timeout, ohne dass das Fenster verschwand; kein success-Event dafuer behauptet. Kein Login, keine Zugangsdatenausgabe, kein Prompt-Rohtext im Log, kein Tag/Release in dieser Scheibe. Siehe docs/proofs/T-1021/README.md.",
       "done_at": "2026-11-27"
+    },
+    {
+      "id": "T-1022",
+      "title": "Request-ID ueber JSON, SSE und bench_events korrelieren; Preflight fail-closed",
+      "type": "fix",
+      "phase": "16",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "fix/followup-review-findings",
+      "claimed_at": "2026-11-29",
+      "depends_on": [],
+      "objective": "Eine eingehende X-Request-Id erscheint in Antwortheader, SSE-Header und bench_events-Eintrag derselben Verbindung. Ungueltige IDs (>128 Zeichen oder Zeichen ausserhalb [A-Za-z0-9._-]) werden verworfen und ersetzt. Der Sichtbarkeits-Preflight ist zentral konfiguriert und bricht bei Fehlern wirklich ab; die Bridge gilt nur bei SessionState::Ready als healthy; selftest --json liefert genau ein JSON-Dokument.",
+      "dod": "Basis-Patch auf 629009b anwendbar, sechs lokale Commits, neun Gates gruen; echter Loopback-Socket-Test korreliert ID in JSON, SSE und Bench-Event; Preflight-Fehler stoppt den Browser vor dem Early Return; Produktiv-Binary unveraendert. Claim und PR wurden nach ausdruecklicher Nutzerfreigabe eingereicht; kein Merge in master, kein Tag, kein Release, kein Deploy.",
+      "non_goals": [
+        "Kein Merge in master, kein Tag, kein GitHub-Release, kein Deployment.",
+        "Keine Aenderung an Produktiv-Binary oder Produktiv-Bridge.",
+        "Kein Auslesen von Tokens, Passwoertern oder Profilen; kein Bedienen von Live-Logins durch den Agenten.",
+        "Keine DeepSeek-Automatik und kein Menu-Eintrag dafuer."
+      ],
+      "scope": [
+        "crates/webagent-api/src/api_bridge.rs",
+        "crates/webagent-api/src/api_bridge/tests.rs",
+        "crates/webagent-api/src/api_bridge/wire.rs",
+        "crates/webagent-api/tests/request_id_wire.rs",
+        "crates/webagent-core/src/timeouts.rs",
+        "crates/webagent-transport/src/browser/backend.rs",
+        "crates/webagent-transport/src/browser/surface.rs",
+        "crates/webagent-transport/src/browser/ui.rs",
+        "src/cli.rs",
+        "src/commands/ops.rs",
+        "src/main.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/proofs/T-1022/README.md",
+        "docs/proofs/T-1022/gates.txt"
+      ],
+      "proof_path": "docs/proofs/T-1022/README.md",
+      "verification": "Claim am 29.11.2026 nachgezogen und freigegeben. Zwei exportierte Diffs: upstream-v01110.diff SHA E316B2E43A06BAC169FA0FC1BF5C54610B749EA2815D454F0F74ED5F96BAD3E7, upstream-followup.diff SHA 22DBF3CE8440E17E449337C8DB856EEEB0E2264E794F713999BF36778A6C044F; beide check-patch-diff.ps1 PATCH_DIFF_OK und git apply --check --reverse = 0. Neun Gates im Follow-up-Klon alle Exit 0 (cargo check --workspace --all-targets, cargo test --workspace --lib, cargo test --bin webagent flags_parsen, cargo test request_id_bleibt, cargo test --test request_id_wire, cargo check --features tui, cargo check --no-default-features, cargo clippy, git diff --check). Wire-Test 1/1 mit echtem Loopback-Socket; GNU-Release-Build Exit 0; selftest --json genau eine parsebare Zeile, Exit 0, failures=0; Menschenmodus SELFTEST_OK. 28 lokale .ps1 ohne Syntaxfehler, doctor.ps1 20/20 (nach Fix der laufenden Watchdog-Aufgabe), agent-permissions-smoke.ps1 AGENT_SMOKE_OK mit echten Shell-Tool-Outputs, token-rotate-safe.ps1 Rotation OK mit echtem Tool-Loop. Produktiv-Binary SHA 7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC unveraendert. Siehe docs/proofs/T-1022/README.md und gates.txt.",
+      "done_at": "2026-11-29"
     }
   ]
 }

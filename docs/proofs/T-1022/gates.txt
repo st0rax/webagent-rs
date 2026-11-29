@@ -1,0 +1,38 @@
+Patch-Gates (Follow-up-Klon), Datum 2026-11-29
+Quelle: patches/followup-gates-report.md (lokaler Arbeitsbereich spielewiese)
+
+cargo check --workspace --all-targets                  Exit=0
+cargo test --workspace --lib                           Exit=0
+cargo test --bin webagent flags_parsen                 Exit=0
+cargo test request_id_bleibt                           Exit=0
+cargo test --test request_id_wire                      Exit=0
+cargo check --features tui                             Exit=0
+cargo check --no-default-features                      Exit=0
+cargo clippy (vorbestehender Lint ausgenommen)         Exit=0
+git diff --check                                       Exit=0
+
+Gesamt: ALLE_GRUEN (GATES_OK)
+
+Zusaetzliche Einzelnachweise:
+cargo +stable-x86_64-pc-windows-gnu build --release     Exit=0
+cargo +stable-x86_64-pc-windows-gnu test -p webagent-api --test request_id_wire
+    -> 1 passed; 0 failed; Exit=0
+webagent.exe selftest --json -> 1 Zeile, ConvertFrom-Json OK,
+    ok=True, failures=0, canary.failed=0, Exit=0
+webagent.exe selftest        -> SELFTEST_OK, Exit=0
+
+Patch-Reproduzierbarkeit:
+upstream-v01110.diff    SHA256 E316B2E43A06BAC169FA0FC1BF5C54610B749EA2815D454F0F74ED5F96BAD3E7
+upstream-followup.diff  SHA256 22DBF3CE8440E17E449337C8DB856EEEB0E2264E794F713999BF36778A6C044F
+Beide: PATCH_DIFF_OK und git apply --check --reverse = 0
+
+Lokale Betriebspruefungen (nicht Teil des Rust-Gates):
+doctor.ps1                     PASS: Setup konsistent, 20/20, Exit=0
+agent-permissions-smoke.ps1    AGENT_SMOKE_OK
+config-guard.ps1               CONFIG_GUARD_OK
+watchdog-guard.ps1             WATCHDOG_GUARD_OK
+backup-config.ps1 -Verify      BACKUP_VERIFY_OK
+token-rotate-safe.ps1          Rotation OK
+Syntax: 28 .ps1-Dateien, 0 Fehler
+
+Keine Secrets, Tokens, Cookies oder Prompt-Rohtexte in diesem Beleg.

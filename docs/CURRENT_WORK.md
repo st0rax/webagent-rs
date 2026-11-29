@@ -1,5 +1,29 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
+
+- **Stand:** done. Der Eigentuemer hat am 29.11.2026 ausdruecklich
+  „Push/PR/Claim einreichen“ freigegeben. Damit sind die zuvor locales
+  Worktree-Arbeiten (`fix/local-improvements`, `fix/followup-review-findings`)
+  auf GitHub pushed und ein PR gegen `master` eroeffnet. Der Board-Eintrag
+  `T-1022` wurde nachgezogen (Claim mit owner, branch, claimed_at; Arbeit war
+  lokal bereits fertig und geprueft — bewusst nicht als Claim *vor* der
+  Aenderung dokumentiert).
+- **Umfang:** sechs Code-Commits plus Merge von `github/master` und ein
+  Doku-Commit. Kein Merge in `master`, kein Tag, kein GitHub-Release, kein
+  Deployment und keine Aenderung an der Produktiv-Binary
+  (SHA `7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC`).
+- **Grenzen:** Die GitHub-Anmeldung erfolgte interaktiv durch den Eigentuemer
+  im Credential-Manager-Fenster; der Agent hat keine Zugangsdaten gelesen,
+  kopiert oder gespeichert. Keine Live-Logins, keine Token-/Profil-Lektuere.
+  Keine DeepSeek-Automatik.
+- **Belege:** `docs/proofs/T-1022/README.md` und `gates.txt`; neun Gates gruen,
+  Wire-Test 1/1, `selftest --json` ein Dokument, Doctor 20/20. Zwei exportierte
+  Diffs bleiben unveraendert (SHA `E316B2E4…` und `22DBF3CE…`); der Claim-
+  Doku-Commit liegt bewusst *nach* den exportierten Diffs.
+- **Naechste Aktion:** Auf die Reviewer-Entscheidung im PR warten; danach — nur mit
+  erneuter Freigabe — Merge durch den Integrator. Kein automatisierter Merge.
+
 ## 2026-11-27 - Drift-Bereinigung in lebenden Dokumenten
 
 - **Stand:** done. `GOALS.md`, `docs/OVERVIEW.md` und
