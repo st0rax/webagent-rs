@@ -3270,7 +3270,7 @@
       "phase": "16",
       "status": "done",
       "owner": "local/opencode",
-      "branch": "fix/followup-review-findings",
+      "branch": "fix/T-1022-request-id-preflight",
       "claimed_at": "2026-11-29",
       "depends_on": [],
       "objective": "Eine eingehende X-Request-Id erscheint in Antwortheader, SSE-Header und bench_events-Eintrag derselben Verbindung. Ungueltige IDs (>128 Zeichen oder Zeichen ausserhalb [A-Za-z0-9._-]) werden verworfen und ersetzt. Der Sichtbarkeits-Preflight ist zentral konfiguriert und bricht bei Fehlern wirklich ab; die Bridge gilt nur bei SessionState::Ready als healthy; selftest --json liefert genau ein JSON-Dokument.",
@@ -3295,6 +3295,7 @@
         "src/main.rs",
         "docs/CURRENT_WORK.md",
         "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
         "docs/proofs/T-1022/README.md",
         "docs/proofs/T-1022/gates.txt"
       ],

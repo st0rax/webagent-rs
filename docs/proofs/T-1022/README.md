@@ -5,7 +5,10 @@
 **Status:** done (Code-Commits `11abacb`, `415134c`, `2622aa9`, `ade4d56`,
 `a9e9cc6`, `556acb4`; Merge von `master` `aa2137a`; Claim/Doku-Scheibe folgt)
 **Datum:** 2026-11-29
-**Branch:** `fix/followup-review-findings`
+**Branch:** `fix/T-1022-request-id-preflight` (konventionsgerecht nach
+`taskboard_invarianten_halten`: der Claim-Branch muss die Task-ID nennen; der
+ursprüngliche PR-Branch `fix/followup-review-findings` wird deshalb nicht
+weiterverwendet)
 **Basis:** `629009b0c79b5364735540d05a7a6bea2fbcce8d` (Release `v0.11.10`)
 
 ## Auftrag

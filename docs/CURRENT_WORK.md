@@ -4,13 +4,17 @@
 
 - **Stand:** done. Der Eigentuemer hat am 29.11.2026 ausdruecklich
   „Push/PR/Claim einreichen“ freigegeben. Damit sind die zuvor locales
-  Worktree-Arbeiten (`fix/local-improvements`, `fix/followup-review-findings`)
+  Worktree-Arbeiten (`fix/local-improvements`, zunaechst
+  `fix/followup-review-findings`, jetzt `fix/T-1022-request-id-preflight`)
   auf GitHub pushed und ein PR gegen `master` eroeffnet. Der Board-Eintrag
   `T-1022` wurde nachgezogen (Claim mit owner, branch, claimed_at; Arbeit war
   lokal bereits fertig und geprueft — bewusst nicht als Claim *vor* der
-  Aenderung dokumentiert).
-- **Umfang:** sechs Code-Commits plus Merge von `github/master` und ein
-  Doku-Commit. Kein Merge in `master`, kein Tag, kein GitHub-Release, kein
+  Aenderung dokumentiert). Der erste PR musste zugunsten eines Branches mit
+  Task-ID im Namen neu eroeffnet werden: `taskboard_invarianten_halten`
+  verlangt genau das fuer neue Claims.
+- **Umfang:** sechs Code-Commits plus Merge von `github/master` und drei
+  Doku-Commits (Claim, Referenzbanner, Branch-/Board-Korrektur). Kein Merge in
+  `master`, kein Tag, kein GitHub-Release, kein
   Deployment und keine Aenderung an der Produktiv-Binary
   (SHA `7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC`).
 - **Grenzen:** Die GitHub-Anmeldung erfolgte interaktiv durch den Eigentuemer
