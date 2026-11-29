@@ -926,7 +926,15 @@ return null;}})()"#,
     ) -> Result<(LiveDiagnosis, Option<Vec<u8>>), String> {
         self.start(headless)?;
         self.dismiss_consent();
-        let session_state = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs()).unwrap_or(SessionState::Error);
+        let session_state = self.ensure_ready(webagent_core::timeouts::preflight_timeout_secs())?;
+        if session_state == SessionState::Error {
+            // Early Return darf keinen Browser zuruecklassen.
+            let _ = self.stop();
+            return Err(format!(
+                "[preflight] {}://{}: WebView-Verbindung tot",
+                self.brain_id, self.url
+            ));
+        }
         let result = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard
