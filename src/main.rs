@@ -203,7 +203,13 @@ fn dispatch(command: Commands) -> i32 {
         Commands::Show { brain, port } => cmd_show(&brain, port),
         Commands::Hide { brain, port } => cmd_hide(&brain, port),
 
-        Commands::Diagnose { brain, headless } => cmd_diagnose(&brain, headless),
+        Commands::Diagnose {
+            brain,
+            headless,
+            timeout_secs,
+            send_probe,
+            probe_prompt,
+        } => cmd_diagnose(&brain, headless, timeout_secs, send_probe, &probe_prompt),
 
         Commands::Repl { brain, headless } => webagent::repl::run_repl(&brain, headless),
 
@@ -246,6 +252,8 @@ fn dispatch(command: Commands) -> i32 {
         } => webagent::brains_health::run_brains_health(allow_empty_profile),
 
         Commands::Canary => cmd_canary(),
+
+        Commands::Selftest { live, json } => cmd_selftest(live, json),
 
         Commands::Section {
             brain,
@@ -827,9 +835,20 @@ fn cmd_plan(command: cli::PlanCommands) -> i32 {
     }
 }
 
+/// `process::exit` lässt Statics/Globals nicht fallen: den Browserpool vorher
+/// explizit schließen, damit WebView2-Threads und Master-Write-back enden.
+fn shutdown_browser_pool() {
+    let mut pool = webagent_transport::browser_pool::BrowserPool::global()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    pool.shutdown();
+}
+
 #[cfg(all(windows, feature = "webview"))]
 fn main() {
-    process::exit(run());
+    let exit_code = run();
+    shutdown_browser_pool();
+    process::exit(exit_code);
 }
 
 #[cfg(not(all(windows, feature = "webview")))]
@@ -848,5 +867,6 @@ fn main() {
             70
         }
     };
+    shutdown_browser_pool();
     process::exit(exit_code);
 }

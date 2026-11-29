@@ -358,9 +358,10 @@ impl BrainBackend for WebBrainBackend {
                     );
                 }
                 format!(
-                    "Navigation timeout after {:.2}s to {} (limit 15s): {}",
+                    "Navigation timeout after {:.2}s to {} (limit {}s): {}",
                     elapsed.as_secs_f64(),
                     self.url,
+                    webagent_core::timeouts::browser_nav_timeout().as_secs_f64(),
                     e
                 )
             })?;

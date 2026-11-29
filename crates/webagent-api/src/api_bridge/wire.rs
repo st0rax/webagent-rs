@@ -15,7 +15,7 @@
 //!   `Cache-Control: no-cache`.
 //! - Responses-SSE: `sequence_number` ab 0, monoton, ohne Luecke.
 
-use super::{completion_id, HttpResponse};
+use super::{current_request_id, HttpResponse};
 use serde_json::{json, Value};
 use std::{io::Write, net::TcpStream};
 
@@ -41,7 +41,7 @@ pub fn render_http_response(response: &HttpResponse) -> Vec<u8> {
         503 => "Service Unavailable",
         _ => "Internal Server Error",
     };
-    let request_id = completion_id("req");
+    let request_id = current_request_id();
     // `Retry-After` ist optional: ohne Wartezeitangabe bleibt der Headerblock
     // exakt so wie zuvor (die leere Zeile erzeugt dann nur das abschliessende
     // CRLF). Mit Angabe sitzt der Header vor der leerzeiligen Trennung.
@@ -69,7 +69,7 @@ pub fn write_sse_headers(stream: &mut TcpStream) -> Result<(), String> {
         .write_all(
             format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nCache-Control: no-cache\r\nConnection: close\r\nX-Request-Id: {}\r\n\r\n",
-                completion_id("req")
+                current_request_id()
             )
             .as_bytes(),
         )

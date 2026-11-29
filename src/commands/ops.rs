@@ -96,6 +96,98 @@ pub fn cmd_canary() -> i32 {
     }
 }
 
+/// Kombinierter Selftest aus bestehenden commands – kein zweiter Beleg-Gate.
+///
+/// Im JSON-Modus gibt es genau EIN Dokument auf stdout: die stillen Kerne
+/// liefern die Werte, `cmd_doctor`/`cmd_canary`/`cmd_verify` bleiben als
+/// druckende Wrapper fuer den Menschenmodus erhalten.
+pub fn cmd_selftest(live: bool, json: bool) -> i32 {
+    if json {
+        let brains_config = webagent::config::brains();
+        let runs_dir = webagent::config::runs_dir().to_string_lossy().to_string();
+        let report =
+            webagent::doctor::run_doctor(None, Some(&brains_config), &runs_dir, None, None);
+        let doctor_exit = if report.ok() { 0 } else { 2 };
+        let doctor_value = serde_json::json!({
+            "ok": report.ok(),
+            "timestamp": report.timestamp,
+            "healthy": report.healthy_brain_ids(),
+            "unhealthy": report.unhealthy_brain_ids(),
+            "brains": report.brains.iter().map(|(id, check)| {
+                (id, serde_json::json!({
+                    "healthy": check.healthy(),
+                    "selectors_ok": check.selectors_ok,
+                    "selectors_path": check.selectors_path,
+                    "selectors_mtime": check.selectors_mtime,
+                    "profile_exists": check.profile_exists,
+                    "profile_dir": check.profile_dir,
+                    "profile_lock_files": check.profile_lock_files,
+                    "last_done_run": check.last_done_run,
+                    "last_done_run_age_hours": check.last_done_run_age_hours,
+                    "login_state": check.login_state,
+                    "recovery_hint": check.recovery_hint,
+                }))
+            }).collect::<HashMap<_, _>>(),
+        });
+
+        let canary_results = webagent::canary::run_canary();
+        let canary_failed = canary_results.iter().filter(|r| !r.ok).count();
+        let canary_exit = if canary_results.is_empty() {
+            2
+        } else if canary_failed > 0 {
+            1
+        } else {
+            0
+        };
+        let canary_value = serde_json::json!({
+            "brains": canary_results.iter().map(|r| serde_json::json!({
+                "brain_id": r.brain_id,
+                "ok": r.ok,
+                "latency_ms": r.latency_ms,
+                "reason": r.reason,
+            })).collect::<Vec<_>>(),
+            "failed": canary_failed,
+        });
+
+        let mut verify_value = serde_json::json!({
+            "skipped": true, "measured": 0, "unreachable": 0
+        });
+        let mut verify_exit = 0;
+        if live {
+            let (exit, measured, unreachable) = cmd_verify_inner(None, Vec::new(), true, true);
+            verify_exit = exit;
+            verify_value = serde_json::json!({
+                "skipped": false, "measured": measured, "unreachable": unreachable
+            });
+        }
+
+        let failures = doctor_exit + canary_exit + verify_exit;
+        let obj = serde_json::json!({
+            "ok": failures == 0,
+            "doctor": doctor_value,
+            "canary": canary_value,
+            "verify": verify_value,
+            "failures": failures,
+        });
+        println!("{}", serde_json::to_string(&obj).unwrap());
+        return if failures == 0 { 0 } else { 1 };
+    }
+
+    let mut failures = 0;
+    failures += cmd_doctor(None, false);
+    failures += cmd_canary();
+    if live {
+        failures += cmd_verify(None, Vec::new(), true);
+    }
+    if failures == 0 {
+        println!("SELFTEST_OK");
+        0
+    } else {
+        eprintln!("[selftest] {failures} Fehler");
+        1
+    }
+}
+
 /// Zaehl-Spiel: Brains zaehlen abwechselnd bis `count`, Traces als JSON.
 pub fn cmd_count(brains: Option<Vec<String>>, count: u32, headless: bool) -> i32 {
     let ids: Vec<String> = match brains {
@@ -1142,8 +1234,25 @@ Connection: close
     }
 }
 
-pub fn cmd_diagnose(brain: &str, headless: bool) -> i32 {
+pub fn cmd_diagnose(
+    brain: &str,
+    headless: bool,
+    timeout_secs: f64,
+    send_probe: bool,
+    probe_prompt: &str,
+) -> i32 {
     use webagent::browser::WebBrainBackend;
+
+    if timeout_secs > 0.0 {
+        std::env::set_var("WEBAGENT_PREFLIGHT_TIMEOUT_SECS", timeout_secs.to_string());
+    }
+    let preflight_secs = webagent_core::timeouts::preflight_timeout_secs();
+    // 0 = kein Retry, 1 = einmal wiederholen (Default gegen WebView-Flakiness).
+    let retries = std::env::var("WEBAGENT_PREFLIGHT_RETRIES")
+        .ok()
+        .and_then(|value| value.parse::<u32>().ok())
+        .unwrap_or(1)
+        .min(5);
 
     let mut backend = match WebBrainBackend::from_config(brain) {
         Ok(b) => b,
@@ -1152,30 +1261,71 @@ pub fn cmd_diagnose(brain: &str, headless: bool) -> i32 {
             return 2;
         }
     };
-    println!("[diagnose] {brain}: starte Browser (headless={headless})…");
-    match backend.live_diagnose(headless) {
-        Ok(d) => {
-            let ok = |b: bool| if b { "ok" } else { "FEHLT" };
-            println!("[diagnose] {}", d.brain_id);
-            println!("    session_state:  {:?}", d.session_state);
-            println!("    logged_in:      {}", d.logged_in);
-            println!("    login_button:   {}", d.login_button_visible);
-            println!("    composer:       {}", ok(d.composer_found));
-            println!("    assistant_msgs: {}", d.assistant_count);
-            println!("    cloudflare:     {}", d.cloudflare);
-            println!("    url:            {}", d.url);
-            // Healthy = eingeloggt, Composer da, keine Cloudflare-Blockade.
-            if d.logged_in && d.composer_found && !d.cloudflare {
-                0
-            } else {
-                1
+    println!(
+        "[diagnose] {brain}: starte Browser (headless={headless}, preflight={preflight_secs}s, retries={retries})…"
+    );
+    for attempt in 0..=retries {
+        match backend.live_diagnose(headless) {
+            Ok(d) => {
+                let ok = |b: bool| if b { "ok" } else { "FEHLT" };
+                println!("[diagnose] {}", d.brain_id);
+                println!("    session_state:  {:?}", d.session_state);
+                println!("    logged_in:      {}", d.logged_in);
+                println!("    login_button:   {}", d.login_button_visible);
+                println!("    composer:       {}", ok(d.composer_found));
+                println!("    assistant_msgs: {}", d.assistant_count);
+                println!("    cloudflare:     {}", d.cloudflare);
+                println!("    url:            {}", d.url);
+                // Healthy = Preflight bereit, eingeloggt, Composer da, keine Cloudflare-Blockade.
+                // Ein weicher Login-Zweifel (LoginRequired/Unbestimmt) bleibt bewusst
+                // erlaubt - die harte Prompt-Sperre liegt in brain.rs::is_hard_block().
+                let healthy = d.session_state == webagent_core::brain::SessionState::Ready
+                    && d.logged_in
+                    && d.composer_found
+                    && !d.cloudflare;
+
+                if send_probe {
+                    let timeout = if timeout_secs > 0.0 {
+                        Some(timeout_secs)
+                    } else {
+                        None
+                    };
+                    match webagent_api::relay::relay_single_turn(
+                        brain,
+                        probe_prompt,
+                        headless,
+                        timeout,
+                        None,
+                    ) {
+                        Ok(answer) if answer.contains("DIAGNOSE_OK") => {
+                            println!("    send_probe:     ok (echter send+wait-Turn)");
+                        }
+                        Ok(_) => {
+                            println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                            return 1;
+                        }
+                        Err(e) => {
+                            println!("    send_probe:     FEHLT ({e})");
+                            return 1;
+                        }
+                    }
+                } else {
+                    println!("    send_probe:     uebersprungen (nur Sichtbarkeit geprueft)");
+                }
+
+                return if healthy { 0 } else { 1 };
+            }
+            Err(e) => {
+                if attempt < retries {
+                    eprintln!("[diagnose] {brain}: Retry {}/{}: {e}", attempt + 1, retries);
+                    continue;
+                }
+                eprintln!("[diagnose] {brain}: Fehler: {e}");
+                return 1;
             }
         }
-        Err(e) => {
-            eprintln!("[diagnose] {brain}: Fehler: {e}");
-            1
-        }
     }
+    1
 }
 
 pub fn cmd_doctor(brain_ids: Option<Vec<String>>, json: bool) -> i32 {
@@ -1491,39 +1641,56 @@ pub fn cmd_maintenance_check(json: bool, pytest: bool, pytest_timeout: f64) -> i
 /// Exit-Code 0, wenn der Lauf durchlief (auch wenn einzelne Faehigkeiten
 /// Unreachable sind); != 0 nur bei Konfigurations-/Store-Fehlern.
 pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: bool) -> i32 {
+    let (exit, _, _) = cmd_verify_inner(brain_ids, caps, headless, false);
+    exit
+}
+
+fn cmd_verify_inner(
+    brain_ids: Option<Vec<String>>,
+    caps: Vec<String>,
+    headless: bool,
+    quiet: bool,
+) -> (i32, usize, usize) {
     use std::io::Write;
     use webagent::browser::verify::{
         probe_message, resolve_verify_targets, verify_capabilities, verify_records,
     };
     use webagent::capability_proof::{record_proof, ProofOutcome};
 
-    const PREFLIGHT_SECS: f64 = 15.0;
+    macro_rules! vprintln {
+        ($($arg:tt)*) => { if !quiet { println!($($arg)*); } };
+    }
+    macro_rules! veprintln {
+        ($($arg:tt)*) => { if !quiet { eprintln!($($arg)*); } };
+    }
+
+    let preflight_secs = webagent_core::timeouts::preflight_timeout_secs();
     let mut out = std::io::stdout();
 
     let (targets, warnings) = match resolve_verify_targets(&caps) {
         Ok(x) => x,
         Err(msg) => {
-            eprintln!("[verify] {msg}");
-            return 1;
+            veprintln!("[verify] {msg}");
+            return (1, 0, 0);
         }
     };
     for w in &warnings {
-        eprintln!("[verify] Warnung: {w}");
+        veprintln!("[verify] Warnung: {w}");
     }
     if targets.is_empty() {
-        eprintln!("[verify] keine fahrbaren Faehigkeiten ausgewaehlt");
-        return 1;
+        veprintln!("[verify] keine fahrbaren Faehigkeiten ausgewaehlt");
+        return (1, 0, 0);
     }
     let ids: Vec<String> = match brain_ids {
         Some(ids) if !ids.is_empty() => ids,
         _ => webagent::config::available_brain_ids(),
     };
     if ids.is_empty() {
-        eprintln!("[verify] keine Brains registriert");
-        return 1;
+        veprintln!("[verify] keine Brains registriert");
+        return (1, 0, 0);
     }
     let keys: Vec<&str> = targets.iter().map(|c| c.key).collect();
-    println!(
+    vprintln!(
         "[verify] {} Brain(s), {} Faehigkeit(en): {}",
         ids.len(),
         keys.len(),
@@ -1532,7 +1699,7 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
     if caps.iter().any(|c| c == "stop_generation")
         && !(caps.iter().any(|c| c == "chat") && caps.iter().any(|c| c == "new_chat"))
     {
-        println!("[verify] stop_generation laeuft in der Generation-Sequenz: chat und new_chat werden mitbelegt");
+        vprintln!("[verify] stop_generation laeuft in der Generation-Sequenz: chat und new_chat werden mitbelegt");
     }
     out.flush().ok();
     let probe = probe_message(&webagent::now_rfc3339());
@@ -1540,17 +1707,17 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
     let mut measured = 0usize;
     let mut unreachable = 0usize;
     for id in &ids {
-        println!("[verify] {id}: Start");
+        vprintln!("[verify] {id}: Start");
         out.flush().ok();
         let mut backend = match webagent::browser::WebBrainBackend::from_config(id) {
             Ok(b) => b,
             Err(e) => {
-                eprintln!("[verify] {id}: Backend-Konfiguration fehlt: {e}");
+                veprintln!("[verify] {id}: Backend-Konfiguration fehlt: {e}");
                 exit = 1;
                 continue;
             }
         };
-        let results = verify_capabilities(&mut backend, headless, &targets, &probe, PREFLIGHT_SECS);
+        let results = verify_capabilities(&mut backend, headless, &targets, &probe, preflight_secs);
         for rec in verify_records(id, &results) {
             record_proof(rec);
         }
@@ -1564,9 +1731,11 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
                 ProofOutcome::Failed => "Failed",
                 ProofOutcome::Unreachable => "Unreachable",
             };
-            println!(
-                "[verify] {id}: {} = {status} ({}ms) — {}",
-                r.measurement.capability_key, r.latency_ms, r.measurement.note
+            vprintln!(
+                "[verify] {id}: {} = {status} ({}ms) – {}",
+                r.measurement.capability_key,
+                r.latency_ms,
+                r.measurement.note
             );
             out.flush().ok();
         }
@@ -1580,19 +1749,19 @@ pub fn cmd_verify(brain_ids: Option<Vec<String>>, caps: Vec<String>, headless: b
     // "geprueft", also genau die Selbsttaeuschung, gegen die das Feature gebaut
     // ist. Deshalb laut und mit Exitcode != 0.
     if measured == 0 && unreachable > 0 {
-        eprintln!();
-        eprintln!(
+        veprintln!();
+        veprintln!(
             "[verify] KEIN EINZIGER BELEG: alle {unreachable} Pruefungen endeten \
-             'Unreachable' — dieser Lauf hat nichts gemessen."
+             'Unreachable' – dieser Lauf hat nichts gemessen."
         );
-        eprintln!(
+        veprintln!(
             "[verify] Bestehende Belege sind unveraendert (Unreachable entzieht nie). \
              Ursache pruefen: Login, Cloudflare, Browserstart, offener Circuit-Breaker."
         );
         exit = 1;
     }
 
-    exit
+    (exit, measured, unreachable)
 }
 
 #[cfg(test)]

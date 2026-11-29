@@ -1,5 +1,39 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
+
+- **Stand:** done. Der Eigentuemer hat am 29.11.2026 ausdruecklich
+  „Push/PR/Claim einreichen“ freigegeben. Damit sind die zuvor locales
+  Worktree-Arbeiten (`fix/local-improvements`, zunaechst
+  `fix/followup-review-findings`, jetzt `fix/T-1022-request-id-preflight`)
+  auf GitHub pushed und ein PR gegen `master` eroeffnet. Der Board-Eintrag
+  `T-1022` wurde nachgezogen (Claim mit owner, branch, claimed_at; Arbeit war
+  lokal bereits fertig und geprueft — bewusst nicht als Claim *vor* der
+  Aenderung dokumentiert). Der erste PR musste zugunsten eines Branches mit
+  Task-ID im Namen neu eroeffnet werden: `taskboard_invarianten_halten`
+  verlangt genau das fuer neue Claims.
+- **Umfang:** sechs Code-Commits plus Merge von `github/master`, drei
+  Doku-Commits (Claim, Referenzbanner, Branch-/Board-Korrektur) und der
+  Format-Fix `bff9795`. Kein Merge in `master`, kein Tag, kein GitHub-Release,
+  kein Deployment und keine Aenderung an der Produktiv-Binary
+  (SHA `7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC`).
+- **Grenzen:** Die GitHub-Anmeldung erfolgte interaktiv durch den Eigentuemer
+  im Credential-Manager-Fenster; der Agent hat keine Zugangsdaten gelesen,
+  kopiert oder gespeichert. Keine Live-Logins, keine Token-/Profil-Lektuere.
+  Keine DeepSeek-Automatik.
+- **Belege:** `docs/proofs/T-1022/README.md` und `gates.txt`; neun Gates gruen,
+  Wire-Test 1/1, `selftest --json` ein Dokument, Doctor 20/20. Zwei exportierte
+  Diffs bleiben unveraendert (SHA `E316B2E4…` und `22DBF3CE…`); die Doku- und
+  Format-Commits liegen bewusst *nach* den exportierten Diffs.
+- **CI:** der erste PR-Stand war in den Jobs `build & test` und
+  `build & test (Windows, volle Features)` am Schritt `Format check` rot. Mit
+  `bff9795` (nur zwei Zeilenumbrueche in `src/commands/ops.rs`) behoben;
+  `cargo fmt --all -- --check` lokal Exit 0. Danach sind alle fuenf Check-Runs
+  des Head-Commits `bff9795` und beide Workflow-Laeufe (`CI`,
+  `Android (Termux aarch64)`) gruen (Run `46315215242`, `46315215202`).
+- **Naechste Aktion:** Auf die Reviewer-Entscheidung im PR warten; danach — nur mit
+  erneuter Freigabe — Merge durch den Integrator. Kein automatisierter Merge.
+
 ## 2026-11-27 - Drift-Bereinigung in lebenden Dokumenten
 
 - **Stand:** done. `GOALS.md`, `docs/OVERVIEW.md` und

@@ -185,6 +185,17 @@ macro_rules! env_duration {
     };
 }
 
+/// Sichtbarkeits-Preflight in Sekunden (frueher an neun Stellen hart 15.0 s).
+/// Per `WEBAGENT_PREFLIGHT_TIMEOUT_SECS` ueberschreibbar; 0/ungueltig faellt
+/// auf den Default zurueck, damit ein Tippfehler kein Zeitlimit aufhebt.
+pub fn preflight_timeout_secs() -> f64 {
+    std::env::var("WEBAGENT_PREFLIGHT_TIMEOUT_SECS")
+        .ok()
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value > 0.0)
+        .unwrap_or(15.0)
+}
+
 // Relay: Abfrageintervalle waehrend Bild-/Antwortwarten.
 env_duration!(relay_image_poll, "WEBAGENT_RELAY_IMAGE_POLL_MS", 750);
 env_duration!(relay_response_poll, "WEBAGENT_RELAY_RESPONSE_POLL_MS", 700);
@@ -358,5 +369,21 @@ mod tests {
         assert!(budget >= 30.0, "floor 30s, got {budget}");
         let tighter = resolve_auto_attach_budget("gemini", "hi", Some(45.0));
         assert!(tighter <= 45.0, "override may only shrink, got {tighter}");
+    }
+
+    #[test]
+    fn preflight_timeout_ist_ueberschreibbar_und_fail_closed() {
+        let _g = env_guard();
+        let name = "WEBAGENT_PREFLIGHT_TIMEOUT_SECS";
+        std::env::set_var(name, "42.5");
+        assert_eq!(preflight_timeout_secs(), 42.5);
+        // 0, negativ und ungueltig duerfen das Limit nicht aufheben.
+        std::env::set_var(name, "0");
+        assert_eq!(preflight_timeout_secs(), 15.0);
+        std::env::set_var(name, "-3");
+        assert_eq!(preflight_timeout_secs(), 15.0);
+        std::env::set_var(name, "nonsense");
+        assert_eq!(preflight_timeout_secs(), 15.0);
+        std::env::remove_var(name);
     }
 }

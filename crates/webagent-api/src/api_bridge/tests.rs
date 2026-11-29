@@ -1284,6 +1284,23 @@ fn response_renderer_sets_protocol_and_length() {
 }
 
 #[test]
+fn request_id_bleibt_ueber_antwort_und_sse_korrelierbar() {
+    let id = set_current_request_id(Some("req_trace_42"));
+    assert_eq!(id, "req_trace_42");
+    let rendered = render_http_response(&HttpResponse::json(200, json!({"ok": true})));
+    let text = String::from_utf8(rendered).unwrap();
+    assert!(text.contains("X-Request-Id: req_trace_42\r\n"));
+    assert_eq!(current_request_id(), "req_trace_42");
+
+    // header-artige/invalid IDs werden verworfen, statt in den Header zu gelangen.
+    let generated = set_current_request_id(Some("bad id\r\nX: 1"));
+    assert!(generated.starts_with("req_"));
+    assert!(!generated.contains('\r'));
+
+    let _ = set_current_request_id(None);
+}
+
+#[test]
 fn rejects_unsupported_semantic_fields_ohne_sie_zu_ignorieren() {
     assert!(reject_unsupported_openai_fields(&json!({"model":"webagent/chatgpt"})).is_ok());
     assert!(reject_unsupported_openai_fields(&json!({"n":1})).is_ok());
