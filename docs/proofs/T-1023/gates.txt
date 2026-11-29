@@ -1,4 +1,4 @@
-Gates T-1023 — 2026-11-30 00:21:42
+Gates T-1023 — 2026-11-30 00:48:11
 Repo: C:\Users\lonov\AppData\Local\Temp\opencode\webagent-followup
 Modus: Voll (gates.ps1, GNU-Toolchain, Report patches/request-id-gates-report.md)
 
@@ -7,6 +7,7 @@ cargo test --workspace --lib                        Exit=0
 cargo test --bin webagent flags_parsen              Exit=0
 cargo test request_id_bleibt                        Exit=0
 cargo test --test request_id_wire                   Exit=0
+cargo test --bin webagent betriebs_markdown         Exit=0
 cargo check --features tui                          Exit=0
 cargo check --no-default-features                   Exit=0
 cargo clippy (vorbestehender Lint ausgenommen)      Exit=0
@@ -17,4 +18,5 @@ Gesamt: ALLE_GRUEN
 Zusaetzliche Zieltests:
 cargo test -p webagent-core request_id_wird_persistiert  1 passed, 0 failed
 cargo test -p webagent-api request_id                    2 passed, 0 failed
+cargo test -p webagent-core taskboard_invarianten_halten 1 passed, 0 failed
 cargo fmt --all -- --check                               Exit=0

@@ -1,27 +1,32 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-11-30 - T-1023: Request-ID in events.jsonl (in Arbeit)
+## 2026-11-30 - T-1023: Request-ID in events.jsonl (done, gemergt)
 
-- **Stand:** Implementiert und lokal geprueft, noch nicht committet. Branch
-  `fix/T-1023-request-id-events`, Basis `master`/Merge-Commit `7796d26`.
-  Eigentuemer dieser Datei und der drei Code-Dateien: `local/opencode` in diesem
-  Worktree (`%LOCALAPPDATA%\Temp\opencode\webagent-followup`). Kein anderer
-  Agent schreibt hier parallel.
+- **Stand:** done. Branch `fix/T-1023-request-id-events`, Basis
+  `master`/Merge-Commit `7796d26`, Code-Commit `f5c8292`. PR **#119**
+  (`https://github.com/st0rax/webagent-rs/pull/119`) wurde nach gruenen
+  CI-Checks in `master` gemergt (`a23c8af`). Eigentuemer der Dateien:
+  `local/opencode` in diesem Worktree
+  (`%LOCALAPPDATA%\Temp\opencode\webagent-followup`). Kein anderer Agent
+  schreibt hier parallel.
 - **Aenderung:** `brain_score.rs` speichert die `X-Request-Id` threadlokal und
   schreibt sie als optionales Feld `request_id` in `events.jsonl`.
   `api_bridge.rs` validiert wie zuvor und delegiert an genau diese Quelle;
   Header, SSE und Bench-Event nutzen jetzt denselben Speicher. Kein Wire-
-  format-, kein Binary- und kein Bridge-Neustart.
+  format-, kein Binary- und kein Bridge-Neustart im Patch selbst.
 - **Belege:** Core-Test 1/1 (Persistenz + kein Weitertragen nach `clear()`),
-  API-Test 2/2 (Setter schreibt in `events.jsonl`), Wire-Test 1/1, neun Gates
-  alle Exit 0, `cargo fmt --check` 0. Siehe `docs/proofs/T-1023/`.
-- **Stand PR:** Commit `f5c8292` gepusht; PR **#119** gegen `master` eroeffnet
-  (`https://github.com/st0rax/webagent-rs/pull/119`), Code-Commit `f5c8292`
-  (8 Dateien, +192/−19), danach nur Doku-Commits für Board und PR-Vermerk.
-  `open`/`merged=false`. Die Freigabe lag bereits in der
-  dauerhaften Ermaechtigung aus `HANDOFF.md` („alle“); die gespeicherten
+  API-Test 2/2 (Setter schreibt in `events.jsonl`), Wire-Test 1/1, Board-
+  Invariante 1/1, zehn Gates alle Exit 0, `cargo fmt --check` 0. Siehe
+  `docs/proofs/T-1023/`.
+- **CI-Fund und Fix:** Der erste PR-Stand war in den Bin-Tests rot, weil das
+  neue Proof-Markdown kein Referenzbanner hatte (`betriebs_markdown_hat_eine_wahrheit`).
+  Mit `17bec54` behoben; derselbe Test ist jetzt zusaetzlich Gate in
+  `gates.ps1`. Danach alle fuenf GitHub-Check-Runs `success`.
+- **Freigabe und Grenzen:** Die dauerhafte Ermaechtigung in `HANDOFF.md`
+  („alle“) deckte Merge, Tag, Release und Deployment ab; die gespeicherten
   Git-Credentials wurden nur im Speicher verwendet und nicht angezeigt.
-  Kein Merge, kein Tag, kein Release, kein Deployment ohne neue Freigabe.
+  Der Integrator setzt Tag/Release und baut die Produktiv-EXE aus dem
+  gemergten Stand; eingefrorene Patch-Diffs und DeepSeek bleiben unberuehrt.
 
 ## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
 

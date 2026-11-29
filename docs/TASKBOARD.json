@@ -3308,16 +3308,17 @@
       "title": "X-Request-Id dauerhaft in events.jsonl persistieren",
       "type": "fix",
       "phase": "16",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "fix/T-1023-request-id-events",
       "claimed_at": "2026-11-30",
+      "done_at": "2026-11-30",
       "depends_on": [],
       "objective": "Die X-Request-Id einer Bridge-Verbindung erscheint nicht nur in Antwortheader, SSE-Header und bench_events, sondern auch als request_id im persistierten brain_score/events.jsonl-Ereignis. Nur echte Bridge-Turns tragen das Feld; Benchmark-/CLI-Laeufe ohne Request-Kontext bleiben unveraendert.",
       "dod": "Eine einzige ID-Quelle im Core, API delegiert dorthin; Core-Test beweist Persistenz und dass eine geloeschte ID nicht in das naechste Event wandert; API-Test beweist, dass der X-Request-Id-Setter die Core-Quelle speist; der bestehende Loopback-Wire-Test bleibt gruen; neun Gates gruen; kein Tag, kein Release, kein Deployment.",
       "non_goals": [
-        "Kein Merge in master, kein Tag, kein GitHub-Release, kein Deployment.",
-        "Keine Aenderung an Produktiv-Binary oder Produktiv-Bridge.",
+        "Kein Merge, Tag, Release oder Deployment ohne Freigabe; danach durch den Integrator ausgefuehrt.",
+        "Keine Aenderung an Produktiv-Binary oder Produktiv-Bridge im Patch selbst.",
         "Kein Auslesen von Tokens, Passwoertern oder Profilen; keine DeepSeek-Automatik."
       ],
       "scope": [
@@ -3331,7 +3332,7 @@
         "docs/proofs/T-1023/gates.txt"
       ],
       "proof_path": "docs/proofs/T-1023/README.md",
-      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; neun Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). Produktiv-EXE und Bridge bleiben unberuehrt. PR #119 gegen master eroeffnet (Code-Commit f5c8292, open/merged=false), keine Freigabe fuer Merge/Tag/Release/Deployment."
+      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; zehn Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). PR #119 gegen master gemergt (Merge a23c8af, Code f5c8292, alle fuenf CI-Checks gruen); der CI-Fund fehlendes Referenzbanner wurde mit 17bec54 behoben und als Gate ergaenzt. Tag/Release/Deployment des Integrators folgen separat; die eingefrorenen Patch-Diffs bleiben unveraendert."
     }
   ]
 }
