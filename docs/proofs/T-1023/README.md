@@ -2,6 +2,11 @@
 
 # T-1023 — X-Request-Id in `events.jsonl`
 
+**Status:** done (Code-Commit `f5c8292`, Doku `a220ba7`, `d1e2de6`, `17bec54`;
+PR #119 in `master` gemergt als `a23c8af`).
+**Datum:** 2026-11-30
+**Branch:** `fix/T-1023-request-id-events`
+
 ## Ausgangslage
 
 T-1022 korreliert die `X-Request-Id` in JSON-Antwort, SSE-Header und
