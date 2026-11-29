@@ -313,6 +313,18 @@ pub fn route_request(
     request: &HttpRequest,
     config: &BridgeConfig,
 ) -> Result<(), String> {
+    // Eine ID pro Request, nicht pro Antwort: Antwortheader, SSE-Header und
+    // Bench-Event korrelieren ueber denselben Wert.
+    let request_id = set_current_request_id(request.header("x-request-id"));
+    webagent_core::bench_events::emit(
+        webagent_core::bench_events::Level::Info,
+        None,
+        &format!(
+            "[bridge] request_id={request_id} method={} path={}",
+            request.method, request.path
+        ),
+    );
+
     // T-946: ein zweiter Handle auf demselben Socket beobachtet waehrend des
     // Browserturns, ob der Aufrufer noch da ist. Kein Clone moeglich -> der
     // Turn laeuft wie bisher (lieber ausfuehren als falsch abbrechen).
@@ -596,4 +608,42 @@ fn completion_id(prefix: &str) -> String {
         "chatcmpl" => format!("chatcmpl-{nanos:x}"),
         _ => format!("{prefix}_{nanos:x}"),
     }
+}
+
+thread_local! {
+    /// Request-ID des Verbindungs-Threads. Jede Bridge-Verbindung laeuft auf
+    /// einem eigenen Thread; JSON-Antwort, SSE-Header und Log sehen dadurch
+    /// dieselbe ID statt je eine neue zu erfinden.
+    static CURRENT_REQUEST_ID: std::cell::RefCell<String> =
+        const { std::cell::RefCell::new(String::new()) };
+}
+
+/// ID aus `X-Request-Id` uebernehmen (validiert) oder eine neue erzeugen.
+pub(crate) fn set_current_request_id(value: Option<&str>) -> String {
+    let request_id = value
+        .filter(|id| {
+            !id.is_empty()
+                && id.len() <= 128
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        })
+        .map(str::to_owned)
+        .unwrap_or_else(|| completion_id("req"));
+    CURRENT_REQUEST_ID.with(|slot| {
+        *slot.borrow_mut() = request_id.clone();
+    });
+    request_id
+}
+
+/// ID des aktuellen Threads fuer Antwortheader und Log-Korrelation.
+pub(crate) fn current_request_id() -> String {
+    CURRENT_REQUEST_ID.with(|slot| {
+        let value = slot.borrow();
+        if value.is_empty() {
+            completion_id("req")
+        } else {
+            value.clone()
+        }
+    })
 }
