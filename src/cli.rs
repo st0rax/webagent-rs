@@ -198,6 +198,19 @@ pub enum Commands {
         #[arg(long)]
         brain: String,
 
+        /// Preflight-Timeout in Sekunden (0 = automatisch aus timeouts.rs)
+        #[arg(long, default_value_t = 0.0)]
+        timeout_secs: f64,
+
+        /// Opt-in: nach der Sichtbarkeitspruefung einen echten send+wait-Turn
+        /// mit dem Probe-Prompt ausfuehren (hat Nebenwirkungen/tokens)
+        #[arg(long)]
+        send_probe: bool,
+
+        /// Prompt fuer `--send-probe`
+        #[arg(long, default_value = "Antworte genau mit: DIAGNOSE_OK")]
+        probe_prompt: String,
+
         /// Headless statt sichtbar (Standard: sichtbar)
         #[arg(long)]
         headless: bool,
@@ -334,6 +347,17 @@ pub enum Commands {
     /// Offline-Canary: prueft je Brain nur, ob Spec und Selektor-Datei da sind
     /// (kein Browser, kein Login, kein Netz — dafuer `diagnose`)
     Canary,
+
+    /// Kombinierter Selftest: Doctor + Canary + optional ein echter Relay-Turn
+    Selftest {
+        /// Echten send+wait-Turn einschliessen (tokens/Nebenwirkungen)
+        #[arg(long)]
+        live: bool,
+
+        /// Maschinenlesbare Ausgabe
+        #[arg(long)]
+        json: bool,
+    },
 
     /// Einen Bereich der Oberflaeche oeffnen (z.B. projects_button) und den
     /// Wechsel ueber die URL belegen
@@ -1074,4 +1098,53 @@ pub struct AutoresearchArgs {
     /// Timeout des Eval-Befehls in Sekunden
     #[arg(long, default_value = "300")]
     pub eval_timeout: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn diagnose_flags_parsen() {
+        let cli = Cli::try_parse_from([
+            "webagent",
+            "diagnose",
+            "--brain",
+            "mistral",
+            "--headless",
+            "--timeout-secs",
+            "30",
+            "--send-probe",
+        ])
+        .expect("diagnose sollte parsen");
+        match cli.command.expect("Subcommand") {
+            Commands::Diagnose {
+                brain,
+                headless,
+                timeout_secs,
+                send_probe,
+                probe_prompt,
+            } => {
+                assert_eq!(brain, "mistral");
+                assert!(headless);
+                assert_eq!(timeout_secs, 30.0);
+                assert!(send_probe);
+                assert_eq!(probe_prompt, "Antworte genau mit: DIAGNOSE_OK");
+            }
+            _other => panic!("falsches Subcommand"),
+        }
+    }
+
+    #[test]
+    fn selftest_flags_parsen() {
+        let cli =
+            Cli::try_parse_from(["webagent", "selftest", "--live", "--json"]).expect("selftest");
+        match cli.command.expect("Subcommand") {
+            Commands::Selftest { live, json } => {
+                assert!(live);
+                assert!(json);
+            }
+            _other => panic!("falsches Subcommand"),
+        }
+    }
 }
