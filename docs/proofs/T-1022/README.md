@@ -3,7 +3,8 @@
 # T-1022 — Request-ID-Korrelation und fail-closed Preflight
 
 **Status:** done (Code-Commits `11abacb`, `415134c`, `2622aa9`, `ade4d56`,
-`a9e9cc6`, `556acb4`; Merge von `master` `aa2137a`; Claim/Doku-Scheibe folgt)
+`a9e9cc6`, `556acb4`; Merge von `master` `aa2137a`; Doku-Commits `b9a2060`,
+`32db235`, `5020a84` und Format-Fix `bff9795`)
 **Datum:** 2026-11-29
 **Branch:** `fix/T-1022-request-id-preflight` (konventionsgerecht nach
 `taskboard_invarianten_halten`: der Claim-Branch muss die Task-ID nennen; der
@@ -41,6 +42,8 @@ JSON-Dokument liefern.
 | `selftest --json` | eine Zeile, parsebar, `ok=true`, `failures=0`, Exit 0 |
 | `selftest` (Menschenmodus) | `SELFTEST_OK` genau einmal, Exit 0 |
 | Neun Gates (siehe `gates.txt`) | alle Exit 0 |
+| `cargo fmt --all -- --check` | Exit 0 (eigener CI-Paritaetscheck) |
+| GitHub CI, Head `bff9795` | 5/5 Check-Runs `success` |
 | `check-patch-diff.ps1` (beide Diffs) | `PATCH_DIFF_OK`, Reverse-Check 0 |
 | `doctor.ps1` | 20/20, `PASS: Setup konsistent` |
 | `agent-permissions-smoke.ps1` | `AGENT_SMOKE_OK`, echte `shell`-Tool-Outputs |
@@ -56,9 +59,10 @@ gelesen; sein Inhalt erscheint in keinem Beleg, Log oder Backup.
 - Kein Merge in `master`, kein Tag, kein Release, kein Deployment.
 - Produktiv-Binary unverändert: SHA-256
   `7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC`.
-- Die exportierten Diffs wurden vor dem Claim-Doku-Commit erzeugt; ihre SHAs
-  (`E316B2E4…`, `22DBF3CE…`) bleiben unverändert und sind weiterhin
-  reproduzierbar. Der Claim-Commit enthält ausschließlich Doku-Dateien.
+- Die exportierten Diffs wurden vor den Doku- und Format-Commits erzeugt; ihre
+  SHAs (`E316B2E4…`, `22DBF3CE…`) bleiben unverändert und sind weiterhin
+  reproduzierbar. Wer nur die Diffs anwendet, muss den Format-Fix aus `bff9795`
+  zusätzlich übernehmen, sonst bleibt der CI-Schritt `Format check` rot.
 - Die automatische Zählung in lebenden Dokumenten („127/127 done“) ist nicht
   hier, sondern beim Merge durch den Integrator nachzuziehen.
 - `bench_events::emit` schreibt in 0.11.10 nur in den prozessinternen

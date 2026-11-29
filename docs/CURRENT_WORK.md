@@ -12,10 +12,10 @@
   Aenderung dokumentiert). Der erste PR musste zugunsten eines Branches mit
   Task-ID im Namen neu eroeffnet werden: `taskboard_invarianten_halten`
   verlangt genau das fuer neue Claims.
-- **Umfang:** sechs Code-Commits plus Merge von `github/master` und drei
-  Doku-Commits (Claim, Referenzbanner, Branch-/Board-Korrektur). Kein Merge in
-  `master`, kein Tag, kein GitHub-Release, kein
-  Deployment und keine Aenderung an der Produktiv-Binary
+- **Umfang:** sechs Code-Commits plus Merge von `github/master`, drei
+  Doku-Commits (Claim, Referenzbanner, Branch-/Board-Korrektur) und der
+  Format-Fix `bff9795`. Kein Merge in `master`, kein Tag, kein GitHub-Release,
+  kein Deployment und keine Aenderung an der Produktiv-Binary
   (SHA `7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC`).
 - **Grenzen:** Die GitHub-Anmeldung erfolgte interaktiv durch den Eigentuemer
   im Credential-Manager-Fenster; der Agent hat keine Zugangsdaten gelesen,
@@ -23,8 +23,14 @@
   Keine DeepSeek-Automatik.
 - **Belege:** `docs/proofs/T-1022/README.md` und `gates.txt`; neun Gates gruen,
   Wire-Test 1/1, `selftest --json` ein Dokument, Doctor 20/20. Zwei exportierte
-  Diffs bleiben unveraendert (SHA `E316B2E4…` und `22DBF3CE…`); der Claim-
-  Doku-Commit liegt bewusst *nach* den exportierten Diffs.
+  Diffs bleiben unveraendert (SHA `E316B2E4…` und `22DBF3CE…`); die Doku- und
+  Format-Commits liegen bewusst *nach* den exportierten Diffs.
+- **CI:** der erste PR-Stand war in den Jobs `build & test` und
+  `build & test (Windows, volle Features)` am Schritt `Format check` rot. Mit
+  `bff9795` (nur zwei Zeilenumbrueche in `src/commands/ops.rs`) behoben;
+  `cargo fmt --all -- --check` lokal Exit 0. Danach sind alle fuenf Check-Runs
+  des Head-Commits `bff9795` und beide Workflow-Laeufe (`CI`,
+  `Android (Termux aarch64)`) gruen (Run `46315215242`, `46315215202`).
 - **Naechste Aktion:** Auf die Reviewer-Entscheidung im PR warten; danach — nur mit
   erneuter Freigabe — Merge durch den Integrator. Kein automatisierter Merge.
 

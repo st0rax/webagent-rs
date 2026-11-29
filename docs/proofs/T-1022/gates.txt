@@ -13,6 +13,11 @@ git diff --check                                       Exit=0
 
 Gesamt: ALLE_GRUEN (GATES_OK)
 
+CI-Paritaet (nicht Teil der neun Gates):
+cargo fmt --all -- --check                              Exit=0
+GitHub CI Head bff9795: 5/5 Check-Runs success
+  Laeufe 46315215242 (CI) und 46315215202 (Android) success
+
 Zusaetzliche Einzelnachweise:
 cargo +stable-x86_64-pc-windows-gnu build --release     Exit=0
 cargo +stable-x86_64-pc-windows-gnu test -p webagent-api --test request_id_wire
@@ -25,6 +30,7 @@ Patch-Reproduzierbarkeit:
 upstream-v01110.diff    SHA256 E316B2E43A06BAC169FA0FC1BF5C54610B749EA2815D454F0F74ED5F96BAD3E7
 upstream-followup.diff  SHA256 22DBF3CE8440E17E449337C8DB856EEEB0E2264E794F713999BF36778A6C044F
 Beide: PATCH_DIFF_OK und git apply --check --reverse = 0
+Reverse-Check gegen den jeweiligen Export-Commit in einem temporaeren Worktree
 
 Lokale Betriebspruefungen (nicht Teil des Rust-Gates):
 doctor.ps1                     PASS: Setup konsistent, 20/20, Exit=0
