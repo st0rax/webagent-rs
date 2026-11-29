@@ -105,7 +105,8 @@ pub fn cmd_selftest(live: bool, json: bool) -> i32 {
     if json {
         let brains_config = webagent::config::brains();
         let runs_dir = webagent::config::runs_dir().to_string_lossy().to_string();
-        let report = webagent::doctor::run_doctor(None, Some(&brains_config), &runs_dir, None, None);
+        let report =
+            webagent::doctor::run_doctor(None, Some(&brains_config), &runs_dir, None, None);
         let doctor_exit = if report.ok() { 0 } else { 2 };
         let doctor_value = serde_json::json!({
             "ok": report.ok(),
@@ -1732,7 +1733,9 @@ fn cmd_verify_inner(
             };
             vprintln!(
                 "[verify] {id}: {} = {status} ({}ms) – {}",
-                r.measurement.capability_key, r.latency_ms, r.measurement.note
+                r.measurement.capability_key,
+                r.latency_ms,
+                r.measurement.note
             );
             out.flush().ok();
         }
