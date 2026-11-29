@@ -2,8 +2,10 @@
 
 > **Referenz.** Bewertung des damals veröffentlichten und lokal ausgelieferten
 > Stands `v0.11.7`, keine neue Freigabe. Die Tabelle unten wurde nicht auf den
-> aktuellen Stand (`v0.11.9`, `master` `6e4ca4f`) neu bewertet; operative
-> Wahrheit: `docs/CURRENT_WORK.md`.
+> aktuellen Stand (`v0.11.10`, Tag-Commit `629009b`) neu bewertet;
+> operative Wahrheit: `docs/CURRENT_WORK.md`. Das lokale Deployment läuft
+> inzwischen mit `v0.11.10`; Beleg:
+> `docs/proofs/release-v0.11.10-2026-11-27/README.md`.
 
 **Urteil:** Release- und Installationsreife **ja**. Der definierte Zielbetrieb
 auf diesem Windows-Rechner (Browser-Chat als Gehirn, lokale Provider-Rolle für
@@ -52,9 +54,12 @@ Fern-/Produktivbetrieb mit Monitoring, Last und langfristiger Beobachtung bleibt
 (dieser Windows-Rechner), Version und Hashes geprüft, UI-/Provider-Smoke grün,
 echter WebView2-Turn mit vorhandener Sitzung belegt, Rückweg vorhanden.
 
-**No-Go** für einen Fern-/Produktivbetrieb: Monitoring, Lasttests und eine
-bewusste schriftliche Risikoakzeptanz für die Punkte 1–5 fehlen. Die technische
-Auslieferungsreife ist davon unabhängig gegeben.
+**No-Go** für einen Fern-/Produktivbetrieb weiterhin, weil Monitoring und
+Lasttests fehlen und kein konkretes Fernziel mit Zugangsweg definiert ist.
+Eine allgemeine schriftliche Freigabe für weitere Operationen hat der
+Eigentuemer am 27.11.2026 erteilt (`docs/CURRENT_WORK.md`); sie ersetzt
+weder die technischen Nachweise noch die Dokumentation des konkreten Einsatzes.
+Die technische Auslieferungsreife ist davon unabhängig gegeben.
 
 ## Rückbau des lokalen Deployments
 
