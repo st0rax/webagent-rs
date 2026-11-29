@@ -3331,7 +3331,7 @@
         "docs/proofs/T-1023/gates.txt"
       ],
       "proof_path": "docs/proofs/T-1023/README.md",
-      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; neun Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). Produktiv-EXE und Bridge bleiben unberuehrt. PR #119 gegen master eroeffnet (Head f5c8292, open/merged=false), keine Freigabe fuer Merge/Tag/Release/Deployment."
+      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; neun Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). Produktiv-EXE und Bridge bleiben unberuehrt. PR #119 gegen master eroeffnet (Code-Commit f5c8292, open/merged=false), keine Freigabe fuer Merge/Tag/Release/Deployment."
     }
   ]
 }
