@@ -3302,6 +3302,36 @@
       "proof_path": "docs/proofs/T-1022/README.md",
       "verification": "Claim am 29.11.2026 nachgezogen und freigegeben. Zwei exportierte Diffs: upstream-v01110.diff SHA E316B2E43A06BAC169FA0FC1BF5C54610B749EA2815D454F0F74ED5F96BAD3E7, upstream-followup.diff SHA 22DBF3CE8440E17E449337C8DB856EEEB0E2264E794F713999BF36778A6C044F; beide check-patch-diff.ps1 PATCH_DIFF_OK und git apply --check --reverse = 0. Neun Gates im Follow-up-Klon alle Exit 0 (cargo check --workspace --all-targets, cargo test --workspace --lib, cargo test --bin webagent flags_parsen, cargo test request_id_bleibt, cargo test --test request_id_wire, cargo check --features tui, cargo check --no-default-features, cargo clippy, git diff --check). Wire-Test 1/1 mit echtem Loopback-Socket; GNU-Release-Build Exit 0; selftest --json genau eine parsebare Zeile, Exit 0, failures=0; Menschenmodus SELFTEST_OK. 28 lokale .ps1 ohne Syntaxfehler, doctor.ps1 20/20 (nach Fix der laufenden Watchdog-Aufgabe), agent-permissions-smoke.ps1 AGENT_SMOKE_OK mit echten Shell-Tool-Outputs, token-rotate-safe.ps1 Rotation OK mit echtem Tool-Loop. Produktiv-Binary SHA 7EF813D57A42A99A5AE4E59008F3CE476A89334562013C01726B37D7209AD4CC unveraendert. Siehe docs/proofs/T-1022/README.md und gates.txt.",
       "done_at": "2026-11-29"
+    },
+    {
+      "id": "T-1023",
+      "title": "X-Request-Id dauerhaft in events.jsonl persistieren",
+      "type": "fix",
+      "phase": "16",
+      "status": "claimed",
+      "owner": "local/opencode",
+      "branch": "fix/T-1023-request-id-events",
+      "claimed_at": "2026-11-30",
+      "depends_on": [],
+      "objective": "Die X-Request-Id einer Bridge-Verbindung erscheint nicht nur in Antwortheader, SSE-Header und bench_events, sondern auch als request_id im persistierten brain_score/events.jsonl-Ereignis. Nur echte Bridge-Turns tragen das Feld; Benchmark-/CLI-Laeufe ohne Request-Kontext bleiben unveraendert.",
+      "dod": "Eine einzige ID-Quelle im Core, API delegiert dorthin; Core-Test beweist Persistenz und dass eine geloeschte ID nicht in das naechste Event wandert; API-Test beweist, dass der X-Request-Id-Setter die Core-Quelle speist; der bestehende Loopback-Wire-Test bleibt gruen; neun Gates gruen; kein Tag, kein Release, kein Deployment.",
+      "non_goals": [
+        "Kein Merge in master, kein Tag, kein GitHub-Release, kein Deployment.",
+        "Keine Aenderung an Produktiv-Binary oder Produktiv-Bridge.",
+        "Kein Auslesen von Tokens, Passwoertern oder Profilen; keine DeepSeek-Automatik."
+      ],
+      "scope": [
+        "crates/webagent-core/src/brain_score.rs",
+        "crates/webagent-api/src/api_bridge.rs",
+        "crates/webagent-api/src/api_bridge/tests.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1023/README.md",
+        "docs/proofs/T-1023/gates.txt"
+      ],
+      "proof_path": "docs/proofs/T-1023/README.md",
+      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; neun Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). Produktiv-EXE und Bridge bleiben unberuehrt."
     }
   ]
 }

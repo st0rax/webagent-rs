@@ -1301,6 +1301,32 @@ fn request_id_bleibt_ueber_antwort_und_sse_korrelierbar() {
 }
 
 #[test]
+fn request_id_aus_api_landet_in_events_jsonl() {
+    // T-1023: der Wire-Test beweist Header/SSE/Bus; dieser Test schliesst die
+    // Luecke zur Platte. `data_dir()` zeigt unter cargo test auf den Temp-Baum,
+    // also wird kein Produktiv-Leaderboard beschrieben.
+    let id = set_current_request_id(Some("req_api_persist_7"));
+    assert_eq!(id, "req_api_persist_7");
+    assert_eq!(
+        webagent_core::brain_score::current_request_id_opt().as_deref(),
+        Some("req_api_persist_7"),
+        "API und Core muessen dieselbe ID-Squelle nutzen"
+    );
+
+    webagent_core::brain_score::record_event("chatgpt", true, None, 1, 1);
+    let path = webagent_core::config::data_dir()
+        .join("brain_score")
+        .join("events.jsonl");
+    let raw = std::fs::read_to_string(&path).expect("events.jsonl");
+    let found = raw
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .any(|event| event["request_id"].as_str() == Some("req_api_persist_7"));
+    assert!(found, "X-Request-Id fehlt in events.jsonl: {path:?}");
+    webagent_core::brain_score::clear_current_request_id();
+}
+
+#[test]
 fn rejects_unsupported_semantic_fields_ohne_sie_zu_ignorieren() {
     assert!(reject_unsupported_openai_fields(&json!({"model":"webagent/chatgpt"})).is_ok());
     assert!(reject_unsupported_openai_fields(&json!({"n":1})).is_ok());

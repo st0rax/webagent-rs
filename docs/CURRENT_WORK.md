@@ -1,5 +1,25 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-11-30 - T-1023: Request-ID in events.jsonl (in Arbeit)
+
+- **Stand:** Implementiert und lokal geprueft, noch nicht committet. Branch
+  `fix/T-1023-request-id-events`, Basis `master`/Merge-Commit `7796d26`.
+  Eigentuemer dieser Datei und der drei Code-Dateien: `local/opencode` in diesem
+  Worktree (`%LOCALAPPDATA%\Temp\opencode\webagent-followup`). Kein anderer
+  Agent schreibt hier parallel.
+- **Aenderung:** `brain_score.rs` speichert die `X-Request-Id` threadlokal und
+  schreibt sie als optionales Feld `request_id` in `events.jsonl`.
+  `api_bridge.rs` validiert wie zuvor und delegiert an genau diese Quelle;
+  Header, SSE und Bench-Event nutzen jetzt denselben Speicher. Kein Wire-
+  format-, kein Binary- und kein Bridge-Neustart.
+- **Belege:** Core-Test 1/1 (Persistenz + kein Weitertragen nach `clear()`),
+  API-Test 2/2 (Setter schreibt in `events.jsonl`), Wire-Test 1/1, neun Gates
+  alle Exit 0, `cargo fmt --check` 0. Siehe `docs/proofs/T-1023/`.
+- **Naechster Schritt:** Scheibe committen und auf den Arbeitsbranch pushen;
+  PR erst nach ausdruecklicher Freigabe eroeffnen (vom Nutzer bereits als Teil
+  der Optimierungsliste „alle“ genannt, Credentials aber nicht gespeichert).
+  Kein Merge, kein Tag, kein Release, kein Deployment ohne neue Freigabe.
+
 ## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
 
 - **Stand:** done. Der Eigentuemer hat am 29.11.2026 ausdruecklich
