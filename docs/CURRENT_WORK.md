@@ -22,11 +22,18 @@
   neue Proof-Markdown kein Referenzbanner hatte (`betriebs_markdown_hat_eine_wahrheit`).
   Mit `17bec54` behoben; derselbe Test ist jetzt zusaetzlich Gate in
   `gates.ps1`. Danach alle fuenf GitHub-Check-Runs `success`.
-- **Freigabe und Grenzen:** Die dauerhafte Ermaechtigung in `HANDOFF.md`
+- **Freigabe und Abschluss:** Die dauerhafte Ermaechtigung in `HANDOFF.md`
   („alle“) deckte Merge, Tag, Release und Deployment ab; die gespeicherten
   Git-Credentials wurden nur im Speicher verwendet und nicht angezeigt.
-  Der Integrator setzt Tag/Release und baut die Produktiv-EXE aus dem
-  gemergten Stand; eingefrorene Patch-Diffs und DeepSeek bleiben unberuehrt.
+  PR #120 (Abschlussdoku) ist als `edfb36e` in `master` gemergt. Tag
+  `v0.11.12` und GitHub-Release
+  `https://github.com/st0rax/webagent-rs/releases/tag/v0.11.12` zeigen auf den
+  gebauten Commit `2c0e843` (keine Assets). Produktiv-EXE
+  `031F9CF0DF74EF2ED8B5973764E1CB5E90F07A8EEE6AA516C36E5BC76C64F393`,
+  Backup der alten EXE unter `backups/deploy-20261130-005650/`. Bridge neu
+  gestartet (PID 4812, nur Loopback mit Tokenpflicht); Doctor und echter
+  OpenCode-Tool-Loop danach gruen. Eingefrorene Patch-Diffs und DeepSeek
+  bleiben unberuehrt.
 
 ## 2026-11-29 - T-1022: Push, PR und Board-Claim nach Freigabe
 
