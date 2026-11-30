@@ -2,10 +2,13 @@
 
 # T-1023 — X-Request-Id in `events.jsonl`
 
-**Status:** done (Code-Commit `f5c8292`, Doku `a220ba7`, `d1e2de6`, `17bec54`;
-PR #119 in `master` gemergt als `a23c8af`).
+**Status:** done (Code-Commit `f5c8292`, Doku `a220ba7`, `d1e2de6`, `17bec54`,
+`2c0e843`; PR #119 in `master` gemergt als `a23c8af`, PR #120 als `edfb36e`).
 **Datum:** 2026-11-30
 **Branch:** `fix/T-1023-request-id-events`
+**Release:** `v0.11.12` auf `2c0e843`; Produktiv-EXE
+`031F9CF0DF74EF2ED8B5973764E1CB5E90F07A8EEE6AA516C36E5BC76C64F393`,
+Backup `deploy-20261130-005650`, Bridge-PID 4812.
 
 ## Ausgangslage
 
