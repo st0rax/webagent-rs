@@ -1,5 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - Origin-Sync, Release-Assets, Ops-Doku
+
+- **Stand:** `origin/master` = `8b50f63`; Tag `v0.11.12` / Build `2c0e843`.
+  Produktiv-EXE und Betriebsskripte nur unter `Desktop\spielewiese`.
+- **Doku:** `docs/ops/spielewiese-betrieb.md` (Sync, Release-Assets, OpenCode-DB).
+- **Naechster Code-Task:** Board `T-202` / `T-807` (Live-Proof / Live-Release).
+
 ## 2026-11-30 - T-1023: Request-ID in events.jsonl (done, gemergt)
 
 - **Stand:** done. Branch `fix/T-1023-request-id-events`, Basis
