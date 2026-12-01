@@ -373,8 +373,10 @@ mod tests {
 
     #[test]
     fn submit_leert_input_und_haengt_user_an() {
-        let mut app = ChatApp::default();
-        app.input = "Hallo\nWelt".to_string();
+        let mut app = ChatApp {
+            input: "Hallo\nWelt".to_string(),
+            ..ChatApp::default()
+        };
         let sent = submit_input(&mut app).expect("nicht leer");
         assert_eq!(sent, "Hallo\nWelt");
         assert!(app.input.is_empty());
