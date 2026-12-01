@@ -38,6 +38,7 @@ pub mod welcome;
 
 // Autoresearch: Canary-Tests für Brain-Erreichbarkeit
 pub mod canary;
+pub mod chat_tui;
 
 // ── bench: Messung & Selbst-Verbesserung ──
 pub mod autoresearch;

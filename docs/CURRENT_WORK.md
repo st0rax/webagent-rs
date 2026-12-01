@@ -1,5 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (claimed)
+
+- **Branch:** `feature/T-1024-terminal-chat-ui`, Owner `local/grok`.
+- **Inhalt:** `webagent chat`, Design `docs/design/terminal-chat-ui.md`, Tests
+  fuer Input/Historie; Live-Turn via `repl::isolated_query` im Hintergrundthread.
+- **Grenze:** kein Streaming, kein Merge/Release in diesem Slice.
+
 ## 2026-12-01 - Origin-Sync, Release-Assets, Ops-Doku
 
 - **Stand:** `origin/master` = `8b50f63`; Tag `v0.11.12` / Build `2c0e843`.

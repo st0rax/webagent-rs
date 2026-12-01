@@ -3333,6 +3333,37 @@
       ],
       "proof_path": "docs/proofs/T-1023/README.md",
       "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; zehn Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). PR #119 gegen master gemergt (Merge a23c8af, Code f5c8292, alle fuenf CI-Checks gruen); der CI-Fund fehlendes Referenzbanner wurde mit 17bec54 behoben und als Gate ergaenzt. PR #120 (Abschlussdoku) als edfb36e gemergt. Tag/Release v0.11.12 auf 2c0e843 veröffentlicht; Produktiv-EXE 031F9CF0DF74EF2ED8B5973764E1CB5E90F07A8EEE6AA516C36E5BC76C64F393 mit Backup deploy-20261130-005650 ausgetauscht, Bridge PID 4812, Doctor + Tool-Loop gruen. Eingefrorene Patch-Diffs bleiben unveraendert."
+    },
+    {
+      "id": "T-1024",
+      "title": "Terminal-Chat-UI Slice 1 (Issue #116)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/grok",
+      "branch": "feature/T-1024-terminal-chat-ui",
+      "claimed_at": "2026-12-01",
+      "depends_on": ["T-1023"],
+      "objective": "Neuer Befehl `webagent chat` mit ratatui-Viewport, mehrzeiligem Input und Turn-Pfad ueber `repl::isolated_query`; Pool-`tui` und `repl` unveraendert.",
+      "dod": "Design in docs/design/terminal-chat-ui.md; `cargo test` fuer Editor/Historie gruen; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
+      "non_goals": [
+        "Kein Streaming-Delta, keine Tool-Leiste in Slice 1.",
+        "Kein Default-Start ohne Subcommand.",
+        "Kein Tag/Release ohne Freigabe."
+      ],
+      "scope": [
+        "src/chat_tui.rs",
+        "src/cli.rs",
+        "src/main.rs",
+        "src/lib.rs",
+        "docs/design/terminal-chat-ui.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1024/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1024/README.md",
+      "verification": "Slice 1: Unit-Tests in chat_tui; manuell `webagent chat --dry-run` unter `--features tui`."
     }
   ]
 }

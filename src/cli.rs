@@ -216,6 +216,21 @@ pub enum Commands {
         headless: bool,
     },
 
+    /// Vollbild-Terminal-Chat (getrennt von Pool-`tui` und zeilenweisem `repl`)
+    Chat {
+        /// Brain-Backend (z.B. chatgpt, claude); `auto` = Default-Brain
+        #[arg(long, default_value = "auto")]
+        brain: String,
+
+        /// Headless-Browser
+        #[arg(long)]
+        headless: bool,
+
+        /// Kein Browser: Echo-Antwort (Tests/Demo)
+        #[arg(long)]
+        dry_run: bool,
+    },
+
     /// Interaktive REPL: mehrere Aufgaben nacheinander gegen dasselbe Brain
     Repl {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt das Default-Brain
@@ -1130,6 +1145,31 @@ mod tests {
                 assert_eq!(timeout_secs, 30.0);
                 assert!(send_probe);
                 assert_eq!(probe_prompt, "Antworte genau mit: DIAGNOSE_OK");
+            }
+            _other => panic!("falsches Subcommand"),
+        }
+    }
+
+    #[test]
+    fn chat_flags_parsen() {
+        let cli = Cli::try_parse_from([
+            "webagent",
+            "chat",
+            "--brain",
+            "claude",
+            "--headless",
+            "--dry-run",
+        ])
+        .expect("chat");
+        match cli.command.expect("Subcommand") {
+            Commands::Chat {
+                brain,
+                headless,
+                dry_run,
+            } => {
+                assert_eq!(brain, "claude");
+                assert!(headless);
+                assert!(dry_run);
             }
             _other => panic!("falsches Subcommand"),
         }
