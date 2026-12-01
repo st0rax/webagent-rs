@@ -2,14 +2,20 @@
 //! für Benchmark, Swarm und Self-Research.
 //!
 //! Aus `repl::mod` extrahiert (Schritt 7) — reine Moves, keine Logikänderung.
+//! Slice 2 (T-1025): optionale Streaming-Partials + Cancel-Flag am Query.
 
-use std::sync::{mpsc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
 
-use crate::brain::{BrainBackend, SessionState};
+use crate::brain::{BrainBackend, RelayBackend, SessionState};
 use crate::browser::WebBrainBackend;
+use crate::observer::{chat_answer_text, classify_stream_delta, StreamDelta};
 use crate::timeouts::resolve_timeout;
 
 use super::ReplSession;
+
+/// Erkennbarer Abbruch eines Streaming-Turns (ESC / Cancel-Flag).
+pub const TURN_CANCELLED: &str = "abgebrochen";
 
 /// Ein voller Frage-Zyklus gegen ein frisches, isoliertes Brain-Backend:
 /// start → ensure_ready → new_chat → send → wait_response → stop. Für Swarm und
@@ -138,6 +144,10 @@ enum PersistentCommand {
         prompt: String,
         mode: ChatMode,
         reply: mpsc::Sender<Result<String, String>>,
+        /// Volle bereinigte Antwort-Snapshots während der Generierung (optional).
+        partials: Option<mpsc::Sender<String>>,
+        /// Soft-Cancel: Turn endet mit [`TURN_CANCELLED`], Browser bleibt stehen.
+        cancel: Option<Arc<AtomicBool>>,
     },
     Shutdown,
 }
@@ -160,8 +170,10 @@ impl PersistentQueryPool {
                             prompt,
                             mode,
                             reply,
+                            partials,
+                            cancel,
                         } => {
-                            let _ = reply.send(session.query(&prompt, mode));
+                            let _ = reply.send(session.query(&prompt, mode, partials, cancel));
                         }
                         PersistentCommand::Shutdown => break,
                     }
@@ -188,17 +200,59 @@ impl PersistentQueryPool {
     /// Sendet eine unabhängige Frage in einen frischen Chat, behält aber den
     /// Browser-Prozess und das Profil des Brains bei.
     pub fn query_fresh(&self, brain_id: &str, prompt: &str) -> Result<String, String> {
-        self.send_query(brain_id, prompt, ChatMode::Fresh)
+        self.send_query(brain_id, prompt, ChatMode::Fresh, None, None)
     }
 
     /// Setzt die aktuelle Unterhaltung desselben Brains fort. Das ist für
     /// Refinement- und Repair-Schritte gedacht, die auf vorherigem Kontext
     /// aufbauen; insbesondere wird dabei kein `new_chat` ausgelöst.
     pub fn query_continue(&self, brain_id: &str, prompt: &str) -> Result<String, String> {
-        self.send_query(brain_id, prompt, ChatMode::Continue)
+        self.send_query(brain_id, prompt, ChatMode::Continue, None, None)
     }
 
-    fn send_query(&self, brain_id: &str, prompt: &str, mode: ChatMode) -> Result<String, String> {
+    /// Wie [`query_fresh`], meldet aber bereinigte Antwort-Snapshots über
+    /// `partials` und bricht bei `cancel` soft ab (kein Browser-Stop).
+    pub fn query_fresh_streaming(
+        &self,
+        brain_id: &str,
+        prompt: &str,
+        partials: mpsc::Sender<String>,
+        cancel: Arc<AtomicBool>,
+    ) -> Result<String, String> {
+        self.send_query(
+            brain_id,
+            prompt,
+            ChatMode::Fresh,
+            Some(partials),
+            Some(cancel),
+        )
+    }
+
+    /// Wie [`query_continue`] mit Streaming-Partials und Soft-Cancel.
+    pub fn query_continue_streaming(
+        &self,
+        brain_id: &str,
+        prompt: &str,
+        partials: mpsc::Sender<String>,
+        cancel: Arc<AtomicBool>,
+    ) -> Result<String, String> {
+        self.send_query(
+            brain_id,
+            prompt,
+            ChatMode::Continue,
+            Some(partials),
+            Some(cancel),
+        )
+    }
+
+    fn send_query(
+        &self,
+        brain_id: &str,
+        prompt: &str,
+        mode: ChatMode,
+        partials: Option<mpsc::Sender<String>>,
+        cancel: Option<Arc<AtomicBool>>,
+    ) -> Result<String, String> {
         let sender = self
             .workers
             .get(brain_id)
@@ -209,6 +263,8 @@ impl PersistentQueryPool {
                 prompt: prompt.to_string(),
                 mode,
                 reply: reply_tx,
+                partials,
+                cancel,
             })
             .map_err(|_| format!("persistente Sitzung {brain_id} beendet"))?;
         reply_rx
@@ -256,10 +312,19 @@ impl PersistentBrain {
             .ok_or_else(|| "Backend fehlt".to_string())
     }
 
-    fn query(&mut self, prompt: &str, mode: ChatMode) -> Result<String, String> {
+    fn query(
+        &mut self,
+        prompt: &str,
+        mode: ChatMode,
+        partials: Option<mpsc::Sender<String>>,
+        cancel: Option<Arc<AtomicBool>>,
+    ) -> Result<String, String> {
         // T-970: jeder Pool-Thread laeuft seinen eigenen Turn; ohne Scope koennte
         // ein abgebrochener Lauf Beobachtungen im naechsten hinterlassen.
         let _scope = crate::brain_score::PendingScope::new();
+        if cancel_requested(cancel.as_deref()) {
+            return Err(TURN_CANCELLED.to_string());
+        }
         if let Some(remaining) = crate::circuit_breaker::check(&self.brain_id) {
             return Err(format!(
                 "circuit_open: uebersprungen, noch {remaining}s Cooldown"
@@ -280,6 +345,9 @@ impl PersistentBrain {
             let headless = self.headless;
             self.backend()?.start(headless)?;
             self.started = true;
+        }
+        if cancel_requested(cancel.as_deref()) {
+            return Err(TURN_CANCELLED.to_string());
         }
         let ready_to = resolve_timeout("ensure_ready", &self.brain_id, "", None);
         let state = self
@@ -310,6 +378,9 @@ impl PersistentBrain {
         if should_trigger_new_chat(mode) {
             self.backend()?.new_chat()?;
         }
+        if cancel_requested(cancel.as_deref()) {
+            return Err(TURN_CANCELLED.to_string());
+        }
         let baseline = self.backend()?.send(prompt)?;
         let wait_to = resolve_timeout("wait_response", &self.brain_id, prompt, None);
         crate::bench_events::emit(
@@ -317,17 +388,12 @@ impl PersistentBrain {
             Some(&self.brain_id),
             "Antwort wird abgewartet…",
         );
-        let out = match self.backend()?.wait_response(baseline, wait_to) {
-            Ok(resp) if resp.backend_status == "blocked" || resp.backend_status == "rate_limit" => {
-                Err(format!("blockiert: {}", resp.text.trim()))
-            }
-            Ok(resp) if !resp.text.trim().is_empty() => Ok(resp.text.trim().to_string()),
-            Ok(resp) => Err(format!("keine Antwort (status={})", resp.backend_status)),
-            Err(error) => Err(error),
-        };
+        let out = self.wait_answer(baseline, wait_to, partials, cancel.as_deref());
         let latency_ms = started_at.elapsed().as_millis() as u64;
         match &out {
             Ok(_) => crate::circuit_breaker::record_success(&self.brain_id),
+            // Soft-Cancel ist kein Circuit-Failure.
+            Err(error) if error == TURN_CANCELLED => {}
             Err(error) => crate::circuit_breaker::record_failure(&self.brain_id, error),
         }
         crate::brain_score::record_event(
@@ -338,6 +404,68 @@ impl PersistentBrain {
             prompt_chars,
         );
         out
+    }
+
+    fn wait_answer(
+        &mut self,
+        baseline: i32,
+        wait_to: f64,
+        partials: Option<mpsc::Sender<String>>,
+        cancel: Option<&AtomicBool>,
+    ) -> Result<String, String> {
+        let use_streaming = partials.is_some() || cancel.is_some();
+        let mut last_clean = String::new();
+        let mut on_update = |snapshot: &str| {
+            if cancel_requested(cancel) {
+                return;
+            }
+            let cleaned = chat_answer_text(snapshot);
+            if cleaned.is_empty() {
+                return;
+            }
+            match classify_stream_delta(&last_clean, &cleaned) {
+                StreamDelta::Identical => {}
+                StreamDelta::AppendDelta { .. } | StreamDelta::Replace { .. } => {
+                    last_clean = cleaned.clone();
+                    if let Some(tx) = partials.as_ref() {
+                        let _ = tx.send(cleaned);
+                    }
+                }
+            }
+        };
+        let resp = if use_streaming {
+            let backend = self.backend()?;
+            // RelayBackend: Cancel wird in beiden Poll-Phasen geprüft.
+            backend.relay_wait_response_streaming(baseline, wait_to, &mut on_update, &|| {
+                cancel_requested(cancel)
+            })
+        } else {
+            self.backend()?.wait_response(baseline, wait_to)
+        };
+        if cancel_requested(cancel) {
+            return Err(TURN_CANCELLED.to_string());
+        }
+        match resp {
+            Ok(resp) if resp.backend_status == "client_disconnected" => {
+                Err(TURN_CANCELLED.to_string())
+            }
+            Ok(resp) if resp.backend_status == "blocked" || resp.backend_status == "rate_limit" => {
+                Err(format!("blockiert: {}", resp.text.trim()))
+            }
+            Ok(resp) if !resp.text.trim().is_empty() => {
+                let text = resp.text.trim().to_string();
+                let cleaned = chat_answer_text(&text);
+                let final_text = if cleaned.is_empty() { text } else { cleaned };
+                if let Some(tx) = partials.as_ref() {
+                    if final_text != last_clean {
+                        let _ = tx.send(final_text.clone());
+                    }
+                }
+                Ok(final_text)
+            }
+            Ok(resp) => Err(format!("keine Antwort (status={})", resp.backend_status)),
+            Err(error) => Err(error),
+        }
     }
 
     fn shutdown(&mut self) -> Result<(), String> {
@@ -353,6 +481,10 @@ impl PersistentBrain {
 
 fn should_trigger_new_chat(mode: ChatMode) -> bool {
     matches!(mode, ChatMode::Fresh)
+}
+
+fn cancel_requested(cancel: Option<&AtomicBool>) -> bool {
+    cancel.is_some_and(|flag| flag.load(Ordering::SeqCst))
 }
 
 #[cfg(test)]
@@ -392,5 +524,15 @@ mod tests {
             !should_trigger_new_chat(ChatMode::Continue),
             "Continue mode must not trigger a new chat reset"
         );
+    }
+
+    #[test]
+    fn cancel_flag_is_soft_abort_marker() {
+        let flag = AtomicBool::new(false);
+        assert!(!cancel_requested(Some(&flag)));
+        flag.store(true, Ordering::SeqCst);
+        assert!(cancel_requested(Some(&flag)));
+        assert!(!cancel_requested(None));
+        assert_eq!(TURN_CANCELLED, "abgebrochen");
     }
 }

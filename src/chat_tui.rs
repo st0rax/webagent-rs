@@ -1,10 +1,13 @@
-//! Terminal-Chat (Issue #116 / T-1024): Viewport + mehrzeiliges Eingabefeld.
+//! Terminal-Chat (Issue #116 / T-1024+T-1025): Viewport + mehrzeiliges Eingabefeld.
 //! Getrennt von Pool-`tui` und zeilenweisem `repl`.
 //!
 //! Multi-Turn: dieselbe Provider-Konversation über `PersistentQueryPool`
 //! (`query_fresh` nur beim ersten Turn bzw. nach explizitem Neu-Chat;
 //! danach `query_continue` ohne `new_chat`). Nicht `isolated_query` —
 //! die startet bewusst jedes Mal frisch (Swarm/Self-Research).
+//!
+//! Slice 2: Streaming-Partials im Viewport; ESC bricht einen laufenden Turn
+//! soft ab (Browser/Pool bleiben stehen). Idle-ESC beendet die App.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
@@ -21,6 +24,13 @@ pub enum SessionTurnKind {
     Continue,
 }
 
+/// ESC-Semantik Slice 2: laufender Turn → Cancel; idle → Quit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EscAction {
+    Quit,
+    CancelInFlight,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ChatApp {
     pub brain: String,
@@ -31,6 +41,8 @@ pub struct ChatApp {
     pub scroll: u16,
     pub status: String,
     pub running: bool,
+    /// Assistenten-Nachricht wächst noch (Streaming-Partial).
+    pub streaming: bool,
     /// Mindestens ein erfolgreicher Turn in der aktuellen Provider-Konversation.
     pub conversation_active: bool,
     /// Nächster Turn soll trotz aktiver Konversation frisch starten (Ctrl+N).
@@ -66,6 +78,63 @@ pub fn request_new_chat(app: &mut ChatApp) {
     app.messages.push(ChatMessage {
         role: "system",
         text: "Neue Konversation — nächster Turn startet frisch.".to_string(),
+    });
+}
+
+pub fn esc_action(running: bool) -> EscAction {
+    if running {
+        EscAction::CancelInFlight
+    } else {
+        EscAction::Quit
+    }
+}
+
+/// Vollständigen Partial-Snapshot in die laufende Assistenten-Zeile schreiben.
+pub fn apply_partial(app: &mut ChatApp, text: &str) {
+    if app.streaming {
+        if let Some(last) = app.messages.last_mut() {
+            if last.role == "assistant" {
+                last.text = text.to_string();
+                return;
+            }
+        }
+    }
+    app.messages.push(ChatMessage {
+        role: "assistant",
+        text: text.to_string(),
+    });
+    app.streaming = true;
+}
+
+/// Erfolgreiches Turn-Ende: Finaltext setzen, Continuity markieren.
+pub fn finish_turn_ok(app: &mut ChatApp, text: &str) {
+    apply_partial(app, text);
+    app.streaming = false;
+    app.running = false;
+    app.status = "bereit".to_string();
+    mark_turn_succeeded(app);
+}
+
+/// Soft-Cancel: Partial bleibt sichtbar; kein Continuity-Erfolg.
+pub fn finish_turn_cancelled(app: &mut ChatApp) {
+    app.streaming = false;
+    app.running = false;
+    app.status = "abgebrochen".to_string();
+    app.messages.push(ChatMessage {
+        role: "system",
+        text: "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
+            .to_string(),
+    });
+}
+
+pub fn finish_turn_err(app: &mut ChatApp, error: &str) {
+    app.streaming = false;
+    app.running = false;
+    app.status = "fehler".to_string();
+    // Partial ggf. stehen lassen; Fehler als Systemzeile.
+    app.messages.push(ChatMessage {
+        role: "system",
+        text: format!("Fehler: {error}"),
     });
 }
 
@@ -143,13 +212,37 @@ fn dry_run_reply(prompt: &str) -> String {
     format!("DRY_RUN: {prompt}")
 }
 
+/// Zerlegt Dry-Run-Antwort in Chunks für simuliertes Streaming (testbar).
+#[cfg(any(feature = "tui", test))]
+pub fn dry_run_chunks(prompt: &str) -> Vec<String> {
+    let full = dry_run_reply(prompt);
+    let mut out = Vec::new();
+    let mut acc = String::new();
+    for piece in full.split_inclusive(|c: char| c.is_whitespace()) {
+        acc.push_str(piece);
+        out.push(acc.clone());
+    }
+    if out.is_empty() {
+        out.push(full);
+    }
+    out
+}
+
+#[cfg(feature = "tui")]
+#[derive(Debug)]
+enum TurnEvent {
+    Partial(String),
+    Done(Result<String, String>),
+}
+
 #[cfg(feature = "tui")]
 pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
-    use std::sync::{mpsc, Arc};
+    use std::io::{self, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::mpsc;
+    use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
-
-    use std::io::{self, Write};
 
     use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
     use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
@@ -167,7 +260,7 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     };
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Terminal-Chat (T-1024). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Esc beenden."
+        text: "Terminal-Chat (T-1025). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Esc bricht Turn ab / beendet."
             .to_string(),
     });
 
@@ -202,26 +295,30 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
         }
     };
     let mut should_quit = false;
-    let (tx, rx) = mpsc::channel();
+    let (tx, rx) = mpsc::channel::<TurnEvent>();
+    let mut cancel_flag: Option<Arc<AtomicBool>> = None;
 
     while !should_quit {
-        if let Ok(result) = rx.try_recv() {
-            app.running = false;
-            app.status = "bereit".to_string();
-            match result {
-                Ok(text) => {
-                    mark_turn_succeeded(&mut app);
-                    app.messages.push(ChatMessage {
-                        role: "assistant",
-                        text,
-                    });
+        while let Ok(event) = rx.try_recv() {
+            match event {
+                TurnEvent::Partial(text) => {
+                    if app.running {
+                        apply_partial(&mut app, &text);
+                    }
                 }
-                Err(e) => {
-                    app.status = "fehler".to_string();
-                    app.messages.push(ChatMessage {
-                        role: "system",
-                        text: format!("Fehler: {e}"),
-                    });
+                TurnEvent::Done(Ok(text)) => {
+                    cancel_flag = None;
+                    finish_turn_ok(&mut app, &text);
+                }
+                TurnEvent::Done(Err(e))
+                    if e == crate::repl::TURN_CANCELLED || e == "abgebrochen" =>
+                {
+                    cancel_flag = None;
+                    finish_turn_cancelled(&mut app);
+                }
+                TurnEvent::Done(Err(e)) => {
+                    cancel_flag = None;
+                    finish_turn_err(&mut app, &e);
                 }
             }
         }
@@ -231,15 +328,30 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
             break;
         }
 
-        if event::poll(Duration::from_millis(120)).unwrap_or(false) {
+        if event::poll(Duration::from_millis(80)).unwrap_or(false) {
             if let Ok(Event::Key(key)) = event::read() {
                 if key.kind != KeyEventKind::Press {
                     continue;
                 }
                 match key.code {
-                    KeyCode::Esc => should_quit = true,
+                    KeyCode::Esc => match esc_action(app.running) {
+                        EscAction::Quit => should_quit = true,
+                        EscAction::CancelInFlight => {
+                            if let Some(flag) = cancel_flag.as_ref() {
+                                flag.store(true, Ordering::SeqCst);
+                            }
+                            app.status = "abbrechen …".to_string();
+                        }
+                    },
                     KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        should_quit = true
+                        if app.running {
+                            if let Some(flag) = cancel_flag.as_ref() {
+                                flag.store(true, Ordering::SeqCst);
+                            }
+                            app.status = "abbrechen …".to_string();
+                        } else {
+                            should_quit = true;
+                        }
                     }
                     KeyCode::Char('n')
                         if key.modifiers.contains(KeyModifiers::CONTROL) && !app.running =>
@@ -254,39 +366,52 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                         let Some(prompt) = submit_input(&mut app) else {
                             continue;
                         };
+                        let kind = begin_session_turn(&mut app);
+                        app.running = true;
+                        app.streaming = false;
+                        app.status = match kind {
+                            SessionTurnKind::Fresh => "läuft (neu) …".to_string(),
+                            SessionTurnKind::Continue => "läuft …".to_string(),
+                        };
+                        let flag = Arc::new(AtomicBool::new(false));
+                        cancel_flag = Some(Arc::clone(&flag));
+                        let tx = tx.clone();
                         if dry_run {
-                            mark_turn_succeeded(&mut app);
-                            app.messages.push(ChatMessage {
-                                role: "assistant",
-                                text: dry_run_reply(&prompt),
+                            thread::spawn(move || {
+                                dry_run_stream_turn(&prompt, &flag, &tx);
                             });
                         } else {
                             let Some(pool) = pool.as_ref() else {
+                                cancel_flag = None;
+                                finish_turn_err(&mut app, "kein Pool");
                                 continue;
-                            };
-                            let kind = begin_session_turn(&mut app);
-                            app.running = true;
-                            app.status = match kind {
-                                SessionTurnKind::Fresh => "läuft (neu) …".to_string(),
-                                SessionTurnKind::Continue => "läuft …".to_string(),
                             };
                             let brain = app.brain.clone();
                             let pool = Arc::clone(pool);
-                            let tx = tx.clone();
+                            let (partial_tx, partial_rx) = mpsc::channel::<String>();
+                            let tx_partials = tx.clone();
+                            thread::spawn(move || {
+                                while let Ok(partial) = partial_rx.recv() {
+                                    if tx_partials.send(TurnEvent::Partial(partial)).is_err() {
+                                        break;
+                                    }
+                                }
+                            });
                             thread::spawn(move || {
                                 let out = match kind {
-                                    SessionTurnKind::Fresh => pool.query_fresh(&brain, &prompt),
-                                    SessionTurnKind::Continue => {
-                                        pool.query_continue(&brain, &prompt)
-                                    }
+                                    SessionTurnKind::Fresh => pool
+                                        .query_fresh_streaming(&brain, &prompt, partial_tx, flag),
+                                    SessionTurnKind::Continue => pool.query_continue_streaming(
+                                        &brain, &prompt, partial_tx, flag,
+                                    ),
                                 };
-                                let _ = tx.send(out);
+                                let _ = tx.send(TurnEvent::Done(out));
                             });
                         }
                     }
-                    KeyCode::Backspace => input_backspace(&mut app),
-                    KeyCode::Up if app.input.is_empty() => history_prev(&mut app),
-                    KeyCode::Down if app.input.is_empty() => history_next(&mut app),
+                    KeyCode::Backspace if !app.running => input_backspace(&mut app),
+                    KeyCode::Up if !app.running && app.input.is_empty() => history_prev(&mut app),
+                    KeyCode::Down if !app.running && app.input.is_empty() => history_next(&mut app),
                     KeyCode::PageUp => scroll_up(&mut app, 5),
                     KeyCode::PageDown => scroll_down(&mut app, 5),
                     KeyCode::Char(c) if !app.running => input_insert(&mut app, c),
@@ -301,6 +426,40 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     let _ = io::stdout().flush();
     // `pool` Drop → Shutdown der Worker / Browser-Sitzung.
     0
+}
+
+#[cfg(feature = "tui")]
+fn dry_run_stream_turn(
+    prompt: &str,
+    cancel: &std::sync::atomic::AtomicBool,
+    tx: &std::sync::mpsc::Sender<TurnEvent>,
+) {
+    use std::sync::atomic::Ordering;
+    use std::thread;
+    use std::time::Duration;
+
+    let chunks = dry_run_chunks(prompt);
+    for partial in &chunks {
+        if cancel.load(Ordering::SeqCst) {
+            let _ = tx.send(TurnEvent::Done(
+                Err(crate::repl::TURN_CANCELLED.to_string()),
+            ));
+            return;
+        }
+        let _ = tx.send(TurnEvent::Partial(partial.clone()));
+        thread::sleep(Duration::from_millis(25));
+    }
+    let final_text = chunks
+        .last()
+        .cloned()
+        .unwrap_or_else(|| dry_run_reply(prompt));
+    if cancel.load(Ordering::SeqCst) {
+        let _ = tx.send(TurnEvent::Done(
+            Err(crate::repl::TURN_CANCELLED.to_string()),
+        ));
+        return;
+    }
+    let _ = tx.send(TurnEvent::Done(Ok(final_text)));
 }
 
 #[cfg(feature = "tui")]
@@ -337,9 +496,20 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
             "assistant" => Color::Green,
             _ => Color::Gray,
         };
+        let suffix = if app.streaming
+            && m.role == "assistant"
+            && app
+                .messages
+                .last()
+                .is_some_and(|last| std::ptr::eq(m, last))
+        {
+            " ▌"
+        } else {
+            ""
+        };
         lines.push(Line::from(vec![
             Span::styled(format!("[{}] ", m.role), Style::default().fg(color)),
-            Span::raw(m.text.replace('\n', " ¶ ")),
+            Span::raw(format!("{}{suffix}", m.text.replace('\n', " ¶ "))),
         ]));
     }
     let transcript = Paragraph::new(lines)
@@ -354,7 +524,7 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
     frame.render_widget(input, chunks[2]);
 
     let footer = if app.running {
-        "Esc quit | Enter send | Shift+Enter newline | … Antwort läuft"
+        "Esc cancel turn | Ctrl+C cancel | … Antwort streamt"
     } else {
         "Esc quit | Enter send | Shift+Enter newline | Ctrl+N new chat | ↑↓ history | PgUp/PgDn scroll"
     };
@@ -462,5 +632,94 @@ mod tests {
     #[test]
     fn dry_run_echo_prefix() {
         assert_eq!(dry_run_reply("ping"), "DRY_RUN: ping");
+    }
+
+    #[test]
+    fn esc_idle_quittiert_app() {
+        assert_eq!(esc_action(false), EscAction::Quit);
+    }
+
+    #[test]
+    fn esc_running_cancels_turn() {
+        assert_eq!(esc_action(true), EscAction::CancelInFlight);
+    }
+
+    #[test]
+    fn stream_partials_wachsen_in_einer_assistant_zeile() {
+        let mut app = ChatApp {
+            running: true,
+            ..ChatApp::default()
+        };
+        apply_partial(&mut app, "Hel");
+        apply_partial(&mut app, "Hello");
+        apply_partial(&mut app, "Hello!");
+        assert_eq!(app.messages.len(), 1);
+        assert_eq!(app.messages[0].role, "assistant");
+        assert_eq!(app.messages[0].text, "Hello!");
+        assert!(app.streaming);
+        finish_turn_ok(&mut app, "Hello!");
+        assert!(!app.streaming);
+        assert!(!app.running);
+        assert!(app.conversation_active);
+        assert_eq!(app.messages.len(), 1);
+    }
+
+    #[test]
+    fn cancel_nach_partial_kein_continuity_erfolg() {
+        let mut app = ChatApp {
+            running: true,
+            ..ChatApp::default()
+        };
+        apply_partial(&mut app, "halb");
+        finish_turn_cancelled(&mut app);
+        assert!(!app.running);
+        assert!(!app.streaming);
+        assert!(!app.conversation_active);
+        assert_eq!(app.status, "abgebrochen");
+        assert!(app.messages.iter().any(|m| m.role == "system"));
+        // Nächster Turn bleibt Fresh.
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Fresh);
+    }
+
+    #[test]
+    fn cancel_nach_erfolg_bleibt_continue() {
+        let mut app = ChatApp::default();
+        finish_turn_ok(&mut app, "eins");
+        assert!(app.conversation_active);
+        app.running = true;
+        apply_partial(&mut app, "zwei…");
+        finish_turn_cancelled(&mut app);
+        assert!(app.conversation_active);
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Continue);
+    }
+
+    #[test]
+    fn dry_run_chunks_sind_wachsende_prefixe() {
+        let chunks = dry_run_chunks("hi");
+        assert!(!chunks.is_empty());
+        assert_eq!(chunks.last().unwrap(), "DRY_RUN: hi");
+        for w in chunks.windows(2) {
+            assert!(
+                w[1].starts_with(&w[0]),
+                "chunks must be growing prefixes: {} -> {}",
+                w[0],
+                w[1]
+            );
+        }
+    }
+
+    #[test]
+    fn stream_routing_fresh_vs_continue() {
+        // Chat wählt dieselbe Pool-API-Familie wie Slice 1, nur *_streaming.
+        assert_eq!(
+            session_turn_kind(false, false),
+            SessionTurnKind::Fresh,
+            "Fresh → query_fresh_streaming"
+        );
+        assert_eq!(
+            session_turn_kind(true, false),
+            SessionTurnKind::Continue,
+            "Continue → query_continue_streaming"
+        );
     }
 }
