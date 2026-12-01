@@ -2,7 +2,7 @@
 
 # T-1024 — Terminal-Chat Slice 1 (+ Continuity-Korrektur)
 
-**Status:** claimed (Branch `feature/T-1024-terminal-chat-ui`, 2026-12-01)
+**Status:** done (PR #122 gemergt als `6ea06cd`, 2026-12-01)
 **Issue:** GitHub #116 / PR #122
 
 ## Umsetzung

@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (done, gemergt)
+
+- **Stand:** done. Branch `feature/T-1024-terminal-chat-ui`, Head `0fdeecb`.
+  PR **#122** (`https://github.com/st0rax/webagent-rs/pull/122`) nach gruenen
+  CI-Checks in `master` gemergt (`6ea06cd`). Owner der Abschlussdoku:
+  `local/opencode` in Worktree `C:\\Users\\lonov\\webagent-rs`.
+- **Inhalt:** `webagent chat` (ratatui), Design, Continuity-Korrektur
+  (`PersistentQueryPool`: `query_fresh` nur Erstturn/Ctrl+N, sonst
+  `query_continue`; kein `isolated_query` im Chat-Pfad).
+- **Belege:** `cargo test --lib chat_tui` inkl. `continuity_*`; CI auf
+  `0fdeecb` alle fuenf Checks `success`. Siehe `docs/proofs/T-1024/`.
+- **Grenzen dieses Abschlusses:** kein Tag, kein GitHub-Release, kein Deploy
+  nach `Desktop\\spielewiese` in diesem Schritt; naechste optionale Aktion
+  bei Bedarf: Tag/Release/Deploy. Board `T-202` / `T-807` bleiben Folgearbeit.
+
 ## 2026-12-01 - T-1024 Continuity-Korrektur (gleiche PR #122)
 
 - **Branch:** `feature/T-1024-terminal-chat-ui`, Owner `local/cursor`
@@ -10,18 +25,18 @@
 - **Fix:** `PersistentQueryPool` sessionfest; `query_fresh` nur Erstturn/Ctrl+N,
   sonst `query_continue`. Tests `continuity_*`; Design/Proof nachgezogen.
 - **Scope-Ehrlichkeit:** Korrektur am T-1024-Chat-Pfad (PR #122), kein neuer
-  Task; API-Bridge/T-1019 unveraendert. Merge/Tag/Deploy nur mit Freigabe.
+  Task; API-Bridge/T-1019 unveraendert.
 - **CI:** `betriebs_markdown_hat_eine_wahrheit` rot wegen fehlendem
   Referenz-Banner in `docs/ops/spielewiese-betrieb.md` (Master-Regression
   `c9346f5`); Banner auf diesem Branch nachgezogen.
 
-## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (claimed)
+## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (urspr. Claim)
 
 - **Branch:** `feature/T-1024-terminal-chat-ui`, urspr. Owner `local/grok` /
   Commit `0198f42`.
 - **Inhalt:** `webagent chat`, Design, Tests fuer Input/Historie; erster
   Live-Pfad war `isolated_query` (siehe Continuity-Korrektur oben).
-- **Grenze:** kein Streaming, kein Merge/Release in diesem Slice.
+- **Grenze damals:** kein Streaming, kein Merge/Release in diesem Slice.
 
 ## 2026-12-01 - Origin-Sync, Release-Assets, Ops-Doku
 
