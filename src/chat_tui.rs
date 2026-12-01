@@ -1,4 +1,4 @@
-//! Terminal-Chat (Issue #116 / T-1024+T-1025): Viewport + mehrzeiliges Eingabefeld.
+//! Terminal-Chat (Issue #116 / T-1024..T-1026): Viewport + mehrzeiliges Eingabefeld.
 //! Getrennt von Pool-`tui` und zeilenweisem `repl`.
 //!
 //! Multi-Turn: dieselbe Provider-Konversation über `PersistentQueryPool`
@@ -8,6 +8,10 @@
 //!
 //! Slice 2: Streaming-Partials im Viewport; ESC bricht einen laufenden Turn
 //! soft ab (Browser/Pool bleiben stehen). Idle-ESC beendet die App.
+//!
+//! Slice 3: Tool-Status-Leiste (pending/running/ok/fail/cancel). Dry-Run
+//! simuliert Tool-Zyklen; Live-Brain-Chat bleibt ohne Agent-Tool-Loop (Leiste
+//! idle, bis ein Event eintrifft).
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
@@ -31,6 +35,36 @@ pub enum EscAction {
     CancelInFlight,
 }
 
+/// Phasen der Tool-Status-Leiste (Slice 3). Keine erfundenen Metriken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolPhase {
+    Pending,
+    Running,
+    Succeeded,
+    Failed,
+    Cancelled,
+}
+
+impl ToolPhase {
+    pub fn label(self) -> &'static str {
+        match self {
+            ToolPhase::Pending => "pending",
+            ToolPhase::Running => "running",
+            ToolPhase::Succeeded => "ok",
+            ToolPhase::Failed => "fail",
+            ToolPhase::Cancelled => "cancel",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ToolActivity {
+    pub id: String,
+    pub name: String,
+    pub detail: String,
+    pub phase: ToolPhase,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct ChatApp {
     pub brain: String,
@@ -47,6 +81,10 @@ pub struct ChatApp {
     pub conversation_active: bool,
     /// Nächster Turn soll trotz aktiver Konversation frisch starten (Ctrl+N).
     pub force_new_chat: bool,
+    /// Slice 3: aktuelle Tool-Aktivitäten der laufenden/letzten Runde.
+    pub tools: Vec<ToolActivity>,
+    /// Slice 3: Detailzeile der letzten Tool-Aktivität anzeigen (Tab).
+    pub tools_detail_open: bool,
 }
 
 /// Continuity-Invariante: Fresh nur ohne aktive Konversation oder nach
@@ -89,6 +127,89 @@ pub fn esc_action(running: bool) -> EscAction {
     }
 }
 
+/// Vor einem neuen Turn: Tool-Leiste leeren (letzte Runde verwerfen).
+pub fn clear_tools(app: &mut ChatApp) {
+    app.tools.clear();
+    app.tools_detail_open = false;
+}
+
+/// Tool-Eintrag anlegen oder Phase/Detail aktualisieren (gleiche `id`).
+pub fn upsert_tool(
+    app: &mut ChatApp,
+    id: impl Into<String>,
+    name: impl Into<String>,
+    phase: ToolPhase,
+    detail: impl Into<String>,
+) {
+    let id = id.into();
+    let name = name.into();
+    let detail = detail.into();
+    if let Some(existing) = app.tools.iter_mut().find(|t| t.id == id) {
+        existing.name = name;
+        existing.phase = phase;
+        existing.detail = detail;
+        return;
+    }
+    app.tools.push(ToolActivity {
+        id,
+        name,
+        detail,
+        phase,
+    });
+}
+
+/// Laufende/pending Tools als abgebrochen markieren (Soft-Cancel).
+pub fn cancel_inflight_tools(app: &mut ChatApp) {
+    for tool in &mut app.tools {
+        if matches!(tool.phase, ToolPhase::Pending | ToolPhase::Running) {
+            tool.phase = ToolPhase::Cancelled;
+            if tool.detail.is_empty() {
+                tool.detail = "abgebrochen".to_string();
+            }
+        }
+    }
+}
+
+pub fn toggle_tools_detail(app: &mut ChatApp) {
+    if app.tools.is_empty() {
+        app.tools_detail_open = false;
+        return;
+    }
+    app.tools_detail_open = !app.tools_detail_open;
+}
+
+/// Kompakte Statuszeile für die Tool-Leiste (ohne erfundene Metriken).
+pub fn format_tool_status_line(app: &ChatApp) -> String {
+    if app.tools.is_empty() {
+        return "tools: —".to_string();
+    }
+    let parts: Vec<String> = app
+        .tools
+        .iter()
+        .map(|t| format!("{}[{}]", t.name, t.phase.label()))
+        .collect();
+    format!("tools: {}", parts.join(" · "))
+}
+
+/// Optionale Detailzeile (letzte Aktivität), wenn Tab aufgeklappt.
+pub fn format_tool_detail_line(app: &ChatApp) -> Option<String> {
+    if !app.tools_detail_open {
+        return None;
+    }
+    let last = app.tools.last()?;
+    let detail = if last.detail.is_empty() {
+        "—"
+    } else {
+        last.detail.as_str()
+    };
+    Some(format!(
+        "  └ {} [{}] {}",
+        last.name,
+        last.phase.label(),
+        detail
+    ))
+}
+
 /// Vollständigen Partial-Snapshot in die laufende Assistenten-Zeile schreiben.
 pub fn apply_partial(app: &mut ChatApp, text: &str) {
     if app.streaming {
@@ -120,6 +241,7 @@ pub fn finish_turn_cancelled(app: &mut ChatApp) {
     app.streaming = false;
     app.running = false;
     app.status = "abgebrochen".to_string();
+    cancel_inflight_tools(app);
     app.messages.push(ChatMessage {
         role: "system",
         text: "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
@@ -232,6 +354,12 @@ pub fn dry_run_chunks(prompt: &str) -> Vec<String> {
 #[derive(Debug)]
 enum TurnEvent {
     Partial(String),
+    Tool {
+        id: String,
+        name: String,
+        phase: ToolPhase,
+        detail: String,
+    },
     Done(Result<String, String>),
 }
 
@@ -260,7 +388,7 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     };
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Terminal-Chat (T-1025). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Esc bricht Turn ab / beendet."
+        text: "Terminal-Chat (T-1026). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Tab Tool-Detail, Esc bricht Turn ab / beendet."
             .to_string(),
     });
 
@@ -305,6 +433,14 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                     if app.running {
                         apply_partial(&mut app, &text);
                     }
+                }
+                TurnEvent::Tool {
+                    id,
+                    name,
+                    phase,
+                    detail,
+                } => {
+                    upsert_tool(&mut app, id, name, phase, detail);
                 }
                 TurnEvent::Done(Ok(text)) => {
                     cancel_flag = None;
@@ -357,7 +493,11 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                         if key.modifiers.contains(KeyModifiers::CONTROL) && !app.running =>
                     {
                         request_new_chat(&mut app);
+                        clear_tools(&mut app);
                         app.status = "neuer chat".to_string();
+                    }
+                    KeyCode::Tab => {
+                        toggle_tools_detail(&mut app);
                     }
                     KeyCode::Enter if key.modifiers.contains(KeyModifiers::SHIFT) => {
                         input_insert(&mut app, '\n');
@@ -367,6 +507,7 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                             continue;
                         };
                         let kind = begin_session_turn(&mut app);
+                        clear_tools(&mut app);
                         app.running = true;
                         app.streaming = false;
                         app.status = match kind {
@@ -429,6 +570,22 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
 }
 
 #[cfg(feature = "tui")]
+fn dry_run_emit_tool(
+    tx: &std::sync::mpsc::Sender<TurnEvent>,
+    id: &str,
+    name: &str,
+    phase: ToolPhase,
+    detail: &str,
+) {
+    let _ = tx.send(TurnEvent::Tool {
+        id: id.to_string(),
+        name: name.to_string(),
+        phase,
+        detail: detail.to_string(),
+    });
+}
+
+#[cfg(feature = "tui")]
 fn dry_run_stream_turn(
     prompt: &str,
     cancel: &std::sync::atomic::AtomicBool,
@@ -437,6 +594,34 @@ fn dry_run_stream_turn(
     use std::sync::atomic::Ordering;
     use std::thread;
     use std::time::Duration;
+
+    // Slice 3: simulierte Tool-Zyklen (kein Agent-Controller, nur UI-Pfad).
+    dry_run_emit_tool(tx, "t1", "bash", ToolPhase::Pending, "echo dry-run");
+    thread::sleep(Duration::from_millis(20));
+    if cancel.load(Ordering::SeqCst) {
+        let _ = tx.send(TurnEvent::Done(
+            Err(crate::repl::TURN_CANCELLED.to_string()),
+        ));
+        return;
+    }
+    dry_run_emit_tool(tx, "t1", "bash", ToolPhase::Running, "echo dry-run");
+    thread::sleep(Duration::from_millis(20));
+    if cancel.load(Ordering::SeqCst) {
+        let _ = tx.send(TurnEvent::Done(
+            Err(crate::repl::TURN_CANCELLED.to_string()),
+        ));
+        return;
+    }
+    dry_run_emit_tool(tx, "t1", "bash", ToolPhase::Succeeded, "exit 0");
+    dry_run_emit_tool(tx, "t2", "read", ToolPhase::Running, "DRY_RUN.md");
+    thread::sleep(Duration::from_millis(15));
+    if cancel.load(Ordering::SeqCst) {
+        let _ = tx.send(TurnEvent::Done(
+            Err(crate::repl::TURN_CANCELLED.to_string()),
+        ));
+        return;
+    }
+    dry_run_emit_tool(tx, "t2", "read", ToolPhase::Succeeded, "ok");
 
     let chunks = dry_run_chunks(prompt);
     for partial in &chunks {
@@ -469,11 +654,13 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
     use ratatui::text::{Line, Span};
     use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
+    let tool_lines = 1u16 + u16::from(format_tool_detail_line(app).is_some());
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
             Constraint::Length(1),
             Constraint::Min(3),
+            Constraint::Length(tool_lines),
             Constraint::Length(4),
             Constraint::Length(1),
         ])
@@ -518,17 +705,40 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
         .scroll((app.scroll, 0));
     frame.render_widget(transcript, chunks[1]);
 
+    let mut tool_text = format_tool_status_line(app);
+    if let Some(detail) = format_tool_detail_line(app) {
+        tool_text.push('\n');
+        tool_text.push_str(&detail);
+    }
+    let tool_color = if app.tools.iter().any(|t| t.phase == ToolPhase::Failed) {
+        Color::Red
+    } else if app
+        .tools
+        .iter()
+        .any(|t| matches!(t.phase, ToolPhase::Pending | ToolPhase::Running))
+    {
+        Color::Yellow
+    } else if app.tools.is_empty() {
+        Color::DarkGray
+    } else {
+        Color::Magenta
+    };
+    frame.render_widget(
+        Paragraph::new(tool_text).style(Style::default().fg(tool_color)),
+        chunks[2],
+    );
+
     let input = Paragraph::new(app.input.as_str())
         .block(Block::default().borders(Borders::ALL).title("Input"))
         .wrap(Wrap { trim: false });
-    frame.render_widget(input, chunks[2]);
+    frame.render_widget(input, chunks[3]);
 
     let footer = if app.running {
-        "Esc cancel turn | Ctrl+C cancel | … Antwort streamt"
+        "Esc cancel turn | Ctrl+C cancel | Tab tool detail | … Antwort streamt"
     } else {
-        "Esc quit | Enter send | Shift+Enter newline | Ctrl+N new chat | ↑↓ history | PgUp/PgDn scroll"
+        "Esc quit | Enter send | Shift+Enter newline | Ctrl+N new chat | Tab tool detail | ↑↓ history | PgUp/PgDn scroll"
     };
-    frame.render_widget(Paragraph::new(footer), chunks[3]);
+    frame.render_widget(Paragraph::new(footer), chunks[4]);
 }
 
 #[cfg(not(feature = "tui"))]
@@ -721,5 +931,70 @@ mod tests {
             SessionTurnKind::Continue,
             "Continue → query_continue_streaming"
         );
+    }
+
+    #[test]
+    fn tool_status_idle_zeigt_em_dash() {
+        let app = ChatApp::default();
+        assert_eq!(format_tool_status_line(&app), "tools: —");
+        assert!(format_tool_detail_line(&app).is_none());
+    }
+
+    #[test]
+    fn tool_status_upsert_und_phasen() {
+        let mut app = ChatApp::default();
+        upsert_tool(&mut app, "1", "bash", ToolPhase::Pending, "ls");
+        assert_eq!(format_tool_status_line(&app), "tools: bash[pending]");
+        upsert_tool(&mut app, "1", "bash", ToolPhase::Running, "ls");
+        upsert_tool(&mut app, "2", "read", ToolPhase::Succeeded, "ok");
+        assert_eq!(
+            format_tool_status_line(&app),
+            "tools: bash[running] · read[ok]"
+        );
+        assert_eq!(app.tools.len(), 2);
+        assert_eq!(app.tools[0].phase, ToolPhase::Running);
+    }
+
+    #[test]
+    fn tool_status_cancel_markiert_inflight() {
+        let mut app = ChatApp {
+            running: true,
+            ..ChatApp::default()
+        };
+        upsert_tool(&mut app, "a", "bash", ToolPhase::Running, "sleep");
+        upsert_tool(&mut app, "b", "read", ToolPhase::Succeeded, "done");
+        finish_turn_cancelled(&mut app);
+        assert_eq!(app.tools[0].phase, ToolPhase::Cancelled);
+        assert_eq!(app.tools[1].phase, ToolPhase::Succeeded);
+        assert!(format_tool_status_line(&app).contains("bash[cancel]"));
+        assert!(format_tool_status_line(&app).contains("read[ok]"));
+    }
+
+    #[test]
+    fn tool_status_detail_toggle_und_clear() {
+        let mut app = ChatApp::default();
+        upsert_tool(&mut app, "1", "bash", ToolPhase::Succeeded, "exit 0");
+        toggle_tools_detail(&mut app);
+        assert!(app.tools_detail_open);
+        let detail = format_tool_detail_line(&app).expect("detail");
+        assert!(detail.contains("bash"));
+        assert!(detail.contains("exit 0"));
+        clear_tools(&mut app);
+        assert!(app.tools.is_empty());
+        assert!(!app.tools_detail_open);
+        assert_eq!(format_tool_status_line(&app), "tools: —");
+    }
+
+    #[test]
+    fn tool_status_clear_vor_neuem_turn_erhaelt_continuity() {
+        let mut app = ChatApp::default();
+        finish_turn_ok(&mut app, "eins");
+        upsert_tool(&mut app, "old", "bash", ToolPhase::Succeeded, "alt");
+        assert!(app.conversation_active);
+        let kind = begin_session_turn(&mut app);
+        clear_tools(&mut app);
+        assert_eq!(kind, SessionTurnKind::Continue);
+        assert!(app.tools.is_empty());
+        assert_eq!(format_tool_status_line(&app), "tools: —");
     }
 }
