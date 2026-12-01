@@ -3366,6 +3366,36 @@
       ],
       "proof_path": "docs/proofs/T-1024/README.md",
       "verification": "Slice 1 inkl. Continuity-Korrektur: Unit-Tests chat_tui (Editor/Historie + continuity_*) und Pool-Routing; CI auf Head 0fdeecb alle fuenf Checks gruen. PR #122 als Merge 6ea06cd in master. Kein Tag/Release/Deploy in diesem Abschluss."
+    },
+    {
+      "id": "T-1025",
+      "title": "Terminal-Chat-UI Slice 2 (Streaming + ESC-Cancel)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1025-terminal-chat-slice-2",
+      "claimed_at": "2026-12-01",
+      "depends_on": ["T-1024"],
+      "objective": "Streaming-Deltas und sauberer ESC-Abbruch fuer `webagent chat`: Live-Partial im Viewport, ESC bricht laufenden Turn ab (ohne Session-Stop), Idle-ESC beendet weiter die App. Continuity ueber PersistentQueryPool bleibt (Fresh nur Erstturn/Ctrl+N).",
+      "dod": "Design Slice-2 aktualisiert; `cargo test --lib chat_tui` inkl. stream/cancel-Helfer und continuity_* gruen; Pool-Streaming/Cancel-Pfad ohne isolated_query; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
+      "non_goals": [
+        "Keine volle Tool-Status-Leiste (Slice 3).",
+        "Kein Architektur-Umbau chat/repl/tui vereinheitlichen.",
+        "Kein Default-Start ohne Subcommand.",
+        "Kein Tag/Release ohne Freigabe; Deploy optional nach gruener CI."
+      ],
+      "scope": [
+        "src/chat_tui.rs",
+        "src/repl/pool.rs",
+        "docs/design/terminal-chat-ui.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1025/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1025/README.md",
+      "verification": ""
     }
   ]
 }

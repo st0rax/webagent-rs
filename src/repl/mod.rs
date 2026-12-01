@@ -11,7 +11,7 @@ mod text;
 pub use commands::parse_slash_command;
 pub use commands::{ReplAction, SlashCommand};
 pub use play::run_play;
-pub use pool::{isolated_query, PersistentQueryPool};
+pub use pool::{isolated_query, PersistentQueryPool, TURN_CANCELLED};
 
 use text::{boxed, display_chat_text, fmt_duration, fmt_est_tokens, get_facts_string};
 

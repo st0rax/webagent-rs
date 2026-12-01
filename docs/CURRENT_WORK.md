@@ -1,5 +1,16 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - T-1025 Terminal-Chat Slice 2 (claimed)
+
+- **Stand:** claimed. Branch `feature/T-1025-terminal-chat-slice-2`, Owner
+  `local/cursor` in Worktree `C:\\Users\\lonov\\webagent-rs`.
+- **Inhalt:** Streaming-Partials in `webagent chat` + ESC/Ctrl+C Soft-Cancel
+  eines laufenden Turns (Pool bleibt stehen). Continuity weiter über
+  `PersistentQueryPool` (`query_*_streaming`; Fresh nur Erstturn/Ctrl+N).
+- **Naechstes:** Tests/clippy gruen, PR, Merge bei gruener CI. Tool-Leiste =
+  Slice 3. Deploy Spielewiese optional nach Merge.
+- **Hygiene:** T-202 / T-807 sind bereits `done` (kein „next“ mehr).
+
 ## 2026-12-01 - Deploy Spielewiese nach T-1024 (master `8ed3aeb`)
 
 - **Stand:** Produktiv-EXE unter `Desktop\spielewiese` auf Build aus
@@ -35,7 +46,7 @@
 - **Belege:** `cargo test --lib chat_tui` inkl. `continuity_*`; CI auf
   `0fdeecb` alle fuenf Checks `success`. Siehe `docs/proofs/T-1024/`.
 - **Nachzug:** Deploy nach Spielewiese am 01.12.2026 Abend (Abschnitt oben).
-  Board `T-202` / `T-807` bleiben Folgearbeit.
+  Folgearbeit Terminal-Chat: **T-1025** (Streaming/Cancel).
 
 ## 2026-12-01 - T-1024 Continuity-Korrektur (gleiche PR #122)
 
@@ -65,7 +76,7 @@
 - **Stand:** `origin/master` = `8b50f63`; Tag `v0.11.12` / Build `2c0e843`.
   Produktiv-EXE und Betriebsskripte nur unter `Desktop\spielewiese`.
 - **Doku:** `docs/ops/spielewiese-betrieb.md` (Sync, Release-Assets, OpenCode-DB).
-- **Danach (nach T-1024):** Board `T-202` / `T-807` (Live-Proof / Live-Release).
+- **Danach (nach T-1024):** Terminal-Chat Slice 2 als **T-1025**.
 
 ## 2026-11-30 - T-1023: Request-ID in events.jsonl (done, gemergt)
 
