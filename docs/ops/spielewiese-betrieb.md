@@ -1,3 +1,5 @@
+**Referenz.** Betriebshinweis zu Spielewiese/Sync; laufender Stand in `docs/CURRENT_WORK.md`.
+
 # Spielewiese (Windows-Betrieb) – Sync mit diesem Repo
 
 Der Produktivordner `Desktop\spielewiese` ist **nicht** Teil von `webagent-rs`.

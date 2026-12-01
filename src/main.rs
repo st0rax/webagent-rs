@@ -211,6 +211,12 @@ fn dispatch(command: Commands) -> i32 {
             probe_prompt,
         } => cmd_diagnose(&brain, headless, timeout_secs, send_probe, &probe_prompt),
 
+        Commands::Chat {
+            brain,
+            headless,
+            dry_run,
+        } => webagent::chat_tui::run_chat(&brain, headless, dry_run),
+
         Commands::Repl { brain, headless } => webagent::repl::run_repl(&brain, headless),
 
         Commands::Play { brain, headless } => webagent::repl::run_play(&brain, headless),

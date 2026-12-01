@@ -1,11 +1,34 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - T-1024 Continuity-Korrektur (gleiche PR #122)
+
+- **Branch:** `feature/T-1024-terminal-chat-ui`, Owner `local/cursor`
+  (Worktree `C:\\Users\\lonov\\webagent-rs`; Idle-Grok-CLI nicht anfassen).
+- **Schmerz:** Jeder Prompt oeffnete eine **neue** Brain-Konversation, weil
+  Slice 1 `repl::isolated_query` (immer `new_chat` + stop) pro Enter nutzte.
+  UI-Historie allein war Scheinkontinuitaet.
+- **Fix:** `PersistentQueryPool` sessionfest; `query_fresh` nur Erstturn/Ctrl+N,
+  sonst `query_continue`. Tests `continuity_*`; Design/Proof nachgezogen.
+- **Scope-Ehrlichkeit:** Korrektur am T-1024-Chat-Pfad (PR #122), kein neuer
+  Task; API-Bridge/T-1019 unveraendert. Merge/Tag/Deploy nur mit Freigabe.
+- **CI:** `betriebs_markdown_hat_eine_wahrheit` rot wegen fehlendem
+  Referenz-Banner in `docs/ops/spielewiese-betrieb.md` (Master-Regression
+  `c9346f5`); Banner auf diesem Branch nachgezogen.
+
+## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (claimed)
+
+- **Branch:** `feature/T-1024-terminal-chat-ui`, urspr. Owner `local/grok` /
+  Commit `0198f42`.
+- **Inhalt:** `webagent chat`, Design, Tests fuer Input/Historie; erster
+  Live-Pfad war `isolated_query` (siehe Continuity-Korrektur oben).
+- **Grenze:** kein Streaming, kein Merge/Release in diesem Slice.
+
 ## 2026-12-01 - Origin-Sync, Release-Assets, Ops-Doku
 
 - **Stand:** `origin/master` = `8b50f63`; Tag `v0.11.12` / Build `2c0e843`.
   Produktiv-EXE und Betriebsskripte nur unter `Desktop\spielewiese`.
 - **Doku:** `docs/ops/spielewiese-betrieb.md` (Sync, Release-Assets, OpenCode-DB).
-- **Naechster Code-Task:** Board `T-202` / `T-807` (Live-Proof / Live-Release).
+- **Danach (nach T-1024):** Board `T-202` / `T-807` (Live-Proof / Live-Release).
 
 ## 2026-11-30 - T-1023: Request-ID in events.jsonl (done, gemergt)
 

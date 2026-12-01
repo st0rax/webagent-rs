@@ -114,6 +114,7 @@ modules = [
   "controller",
   "repl",
   "tui",
+  "chat_tui",
   "tui_ansi",
   "bin_hooks",
   "tui_bench",
