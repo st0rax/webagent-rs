@@ -1,15 +1,18 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-01 - T-1025 Terminal-Chat Slice 2 (claimed)
+## 2026-12-01 - T-1025 Terminal-Chat Slice 2 (done, gemergt)
 
-- **Stand:** claimed. Branch `feature/T-1025-terminal-chat-slice-2`, Owner
-  `local/cursor` in Worktree `C:\\Users\\lonov\\webagent-rs`.
-- **Inhalt:** Streaming-Partials in `webagent chat` + ESC/Ctrl+C Soft-Cancel
-  eines laufenden Turns (Pool bleibt stehen). Continuity weiter über
-  `PersistentQueryPool` (`query_*_streaming`; Fresh nur Erstturn/Ctrl+N).
-- **Naechstes:** Tests/clippy gruen, PR, Merge bei gruener CI. Tool-Leiste =
-  Slice 3. Deploy Spielewiese optional nach Merge.
-- **Hygiene:** T-202 / T-807 sind bereits `done` (kein „next“ mehr).
+- **Stand:** done. Branch `feature/T-1025-terminal-chat-slice-2`, Heads
+  `b262d42` / `fd831a8`. PR **#123**
+  (`https://github.com/st0rax/webagent-rs/pull/123`) nach gruenen CI-Checks
+  in `master` gemergt (`0f300ab`). Owner: `local/cursor` /
+  Commit-Author `local opencode`.
+- **Inhalt:** Streaming-Partials + ESC/Ctrl+C Soft-Cancel in `webagent chat`;
+  Pool `query_*_streaming` ohne Browser-Stop; Continuity unveraendert.
+- **Belege:** `cargo test --lib chat_tui` (15) inkl. stream/cancel; CI auf
+  `fd831a8` alle fuenf Checks `success`. Siehe `docs/proofs/T-1025/`.
+- **Offen:** Tool-Status-Leiste = Slice 3; Spielewiese-Deploy optional
+  (hier bewusst nicht nachgezogen).
 
 ## 2026-12-01 - Deploy Spielewiese nach T-1024 (master `8ed3aeb`)
 

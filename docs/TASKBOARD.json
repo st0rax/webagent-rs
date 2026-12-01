@@ -3344,7 +3344,9 @@
       "branch": "feature/T-1024-terminal-chat-ui",
       "claimed_at": "2026-12-01",
       "done_at": "2026-12-01",
-      "depends_on": ["T-1023"],
+      "depends_on": [
+        "T-1023"
+      ],
       "objective": "Neuer Befehl `webagent chat` mit ratatui-Viewport, mehrzeiligem Input und sessionfestem Turn-Pfad ueber `repl::PersistentQueryPool` (Fresh nur Erstturn/Ctrl+N, sonst Continue); Pool-`tui` und `repl` unveraendert. Kein `isolated_query` im Chat-Pfad.",
       "dod": "Design in docs/design/terminal-chat-ui.md inkl. Continuity; `cargo test --lib chat_tui` (Editor/Historie + continuity_*) gruen; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
       "non_goals": [
@@ -3372,11 +3374,13 @@
       "title": "Terminal-Chat-UI Slice 2 (Streaming + ESC-Cancel)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1025-terminal-chat-slice-2",
       "claimed_at": "2026-12-01",
-      "depends_on": ["T-1024"],
+      "depends_on": [
+        "T-1024"
+      ],
       "objective": "Streaming-Deltas und sauberer ESC-Abbruch fuer `webagent chat`: Live-Partial im Viewport, ESC bricht laufenden Turn ab (ohne Session-Stop), Idle-ESC beendet weiter die App. Continuity ueber PersistentQueryPool bleibt (Fresh nur Erstturn/Ctrl+N).",
       "dod": "Design Slice-2 aktualisiert; `cargo test --lib chat_tui` inkl. stream/cancel-Helfer und continuity_* gruen; Pool-Streaming/Cancel-Pfad ohne isolated_query; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
       "non_goals": [
@@ -3395,7 +3399,8 @@
         "docs/proofs/T-1025/README.md"
       ],
       "proof_path": "docs/proofs/T-1025/README.md",
-      "verification": ""
+      "verification": "Slice 2: Streaming-Partials + ESC Soft-Cancel; Unit-Tests chat_tui (stream/cancel/continuity) und Pool-Cancel-Marker; CI auf Head fd831a8 alle fuenf Checks gruen. PR #123 als Merge 0f300ab in master. Kein Tag/Release/Deploy in diesem Abschluss.",
+      "done_at": "2026-12-01"
     }
   ]
 }

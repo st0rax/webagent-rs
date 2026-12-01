@@ -2,9 +2,9 @@
 
 # T-1025 — Terminal-Chat Slice 2 (Streaming + ESC-Cancel)
 
-**Status:** claimed / in Arbeit
+**Status:** done (PR #123 gemergt als `0f300ab`, 2026-12-01)
 **Issue:** GitHub #116 / Folge von T-1024
-**Branch:** `feature/T-1025-terminal-chat-slice-2`
+**Branch:** `feature/T-1025-terminal-chat-slice-2` (Heads `b262d42`, `fd831a8`)
 
 ## Umsetzung
 
@@ -22,13 +22,9 @@ cargo test --lib chat_tui
 cargo test --lib cancel_flag_is_soft_abort_marker
 cargo test --lib test_should_trigger_new_chat_routing
 cargo fmt --all -- --check
+cargo clippy --locked --no-default-features --all-targets -- -D warnings
 cargo check --features tui
 cargo check --no-default-features
 ```
 
-## Manuell (optional, Live-Brain)
-
-1. `webagent chat --brain <id>`
-2. Prompt senden → Antwort wächst token-/snapshotweise.
-3. Während Generierung ESC → Status abgebrochen, Session bleibt.
-4. Folge-Prompt ohne Ctrl+N → Continue (wenn zuvor Erfolg).
+CI auf `fd831a8`: alle fünf Checks success; Merge `0f300ab`.
