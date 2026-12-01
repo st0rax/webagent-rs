@@ -1,5 +1,28 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - Deploy Spielewiese nach T-1024 (master `8ed3aeb`)
+
+- **Stand:** Produktiv-EXE unter `Desktop\spielewiese` auf Build aus
+  `8ed3aeb01` aktualisiert. Kein neuer Semver-Tag, kein GitHub-Release
+  (T-1024-Abschluss hatte das bewusst offengelassen; Freigabe war Deploy).
+- **Build:** `cargo build --locked --release --no-default-features
+  --features tui,webview` (GNU + WinLibs). Version
+  `webagent 0.11.10 (8ed3aeb01)`, SHA-256
+  `24264F9420AA56199F9D43B8C34BA5EA428D694056B7509CB6E3F63F87B6CB04`.
+  Loader-DLL unveraendert (`465A7DDF…0A6F`).
+- **Austausch:** `deploy-release.ps1`; Backup der alten EXE
+  (`031F9CF0…C64F393` / `2c0e84389`) unter
+  `backups\deploy-20261201-233712\`. Bridge neu:
+  `api serve --brain auto --headless --timeout-secs 180`, PID `16832`.
+- **Zwischenfall:** erster Doctor im Deploy-Shell ohne `opencode` im PATH
+  (1 FAIL Modellkatalog); Rollback setzte `state.json` zurueck, EXE blieb
+  wegen Dateisperre die neue. State danach manuell auf neue SHA/Version
+  und `upstream_master=8ed3aeb` korrigiert.
+- **Abnahme:** Doctor `PASS: Setup konsistent.`; `test-bridge`
+  `PASS: Bridge vollstaendig gruen.` (9/9 inkl. OpenCode-Tool-Loop).
+  Beleg: `docs/proofs/deploy-T-1024-spielewiese-2026-12-01/`.
+- **Grenzen:** keine Token-/Secret-Ausgabe; DeepSeek manuell; kein Tag.
+
 ## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (done, gemergt)
 
 - **Stand:** done. Branch `feature/T-1024-terminal-chat-ui`, Head `0fdeecb`.
@@ -11,9 +34,8 @@
   `query_continue`; kein `isolated_query` im Chat-Pfad).
 - **Belege:** `cargo test --lib chat_tui` inkl. `continuity_*`; CI auf
   `0fdeecb` alle fuenf Checks `success`. Siehe `docs/proofs/T-1024/`.
-- **Grenzen dieses Abschlusses:** kein Tag, kein GitHub-Release, kein Deploy
-  nach `Desktop\\spielewiese` in diesem Schritt; naechste optionale Aktion
-  bei Bedarf: Tag/Release/Deploy. Board `T-202` / `T-807` bleiben Folgearbeit.
+- **Nachzug:** Deploy nach Spielewiese am 01.12.2026 Abend (Abschnitt oben).
+  Board `T-202` / `T-807` bleiben Folgearbeit.
 
 ## 2026-12-01 - T-1024 Continuity-Korrektur (gleiche PR #122)
 
