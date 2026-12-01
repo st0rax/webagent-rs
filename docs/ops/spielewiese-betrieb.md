@@ -16,15 +16,18 @@ Produktiv-`webagent.exe`.
 ## Release `v0.11.12` (Windows GNU) und Folge-Deploy
 
 - Tag `v0.11.12` zeigt weiter auf Build-Commit `2c0e843` (kein neuer Tag fuer
-  T-1024).
-- Produktiv-EXE (01.12.2026 Abend, nach T-1024): Build aus `8ed3aeb`,
-  `webagent 0.11.10 (8ed3aeb01)`, SHA-256
-  `24264F9420AA56199F9D43B8C34BA5EA428D694056B7509CB6E3F63F87B6CB04`.
-  Backup der vorherigen EXE: `backups\deploy-20261201-233712\`.
+  T-1024/T-1025).
+- Produktiv-EXE (02.12.2026, nach T-1025 Slice 2): Build aus `d6b3e5b`,
+  `webagent 0.11.10 (d6b3e5bef)`, SHA-256
+  `91BEE16B645F75401EFD2DF56816E140E9C565BF828A205ED2128576ADD5130A`.
+  Backup der vorherigen EXE (`8ed3aeb` / `24264F94…`):
+  `backups\deploy-20261202-002133\`.
 - Features des Produktiv-Builds: `tui,webview` (GNU).
 - Assets zum Tag nachziehen: `publish-github-release.cmd` im Betriebsordner
-  (EXE + `WebView2Loader.dll`); der T-1024-Deploy kam lokal aus dem Repo,
-  nicht aus dem Release-Asset.
+  (EXE + `WebView2Loader.dll`); T-1024/T-1025-Deploys kamen lokal aus dem
+  Repo, nicht aus dem Release-Asset.
+- Policy (Owner 2026-12-02): nach sinnvollen Merges auf `master` Spielewiese
+  künftig automatisch mitdeployen.
 
 ## OpenCode-Transkripte
 

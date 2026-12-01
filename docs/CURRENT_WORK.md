@@ -1,5 +1,27 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - Deploy Spielewiese nach T-1025 (master `d6b3e5b`)
+
+- **Stand:** Produktiv-EXE unter `Desktop\spielewiese` auf Build aus
+  `d6b3e5bef` aktualisiert. Kein neuer Semver-Tag, kein GitHub-Release.
+- **Build:** `cargo build --locked --release --no-default-features
+  --features tui,webview` (GNU + WinLibs). Version
+  `webagent 0.11.10 (d6b3e5bef)`, SHA-256
+  `91BEE16B645F75401EFD2DF56816E140E9C565BF828A205ED2128576ADD5130A`.
+  Loader-DLL unveraendert (`465A7DDF…0A6F`).
+- **Austausch:** `deploy-release.ps1`; Backup der alten EXE
+  (`24264F94…B6CB04` / `8ed3aeb01`) unter
+  `backups\deploy-20261202-002133\`. Bridge neu:
+  `api serve --brain auto --headless --timeout-secs 180`, PID `9160`.
+  `state.json`: `upstream_master=d6b3e5b`, `updated=2026-12-02`.
+- **Abnahme:** Doctor `PASS: Setup konsistent.` (OpenCode im PATH);
+  `test-bridge` `PASS: Bridge vollstaendig gruen.` (9/9 inkl. OpenCode-Tool-Loop).
+  Beleg: `docs/proofs/deploy-T-1025-spielewiese-2026-12-02/`.
+- **Policy (Owner):** „jo immer“ — nach sinnvollen Merges/CI auf `master`
+  Spielewiese kuenftig automatisch mitdeployen. Kein separates Freigabe-
+  Ritual mehr fuer den Standardfall.
+- **Grenzen:** keine Token-/Secret-Ausgabe; DeepSeek manuell; kein Tag.
+
 ## 2026-12-01 - T-1025 Terminal-Chat Slice 2 (done, gemergt)
 
 - **Stand:** done. Branch `feature/T-1025-terminal-chat-slice-2`, Heads
@@ -11,8 +33,8 @@
   Pool `query_*_streaming` ohne Browser-Stop; Continuity unveraendert.
 - **Belege:** `cargo test --lib chat_tui` (15) inkl. stream/cancel; CI auf
   `fd831a8` alle fuenf Checks `success`. Siehe `docs/proofs/T-1025/`.
-- **Offen:** Tool-Status-Leiste = Slice 3; Spielewiese-Deploy optional
-  (hier bewusst nicht nachgezogen).
+- **Offen:** Tool-Status-Leiste = Slice 3. Spielewiese-Deploy nachgezogen
+  am 02.12.2026 (Abschnitt oben).
 
 ## 2026-12-01 - Deploy Spielewiese nach T-1024 (master `8ed3aeb`)
 
