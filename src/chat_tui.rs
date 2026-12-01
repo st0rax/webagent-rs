@@ -1,10 +1,24 @@
 //! Terminal-Chat (Issue #116 / T-1024): Viewport + mehrzeiliges Eingabefeld.
 //! Getrennt von Pool-`tui` und zeilenweisem `repl`.
+//!
+//! Multi-Turn: dieselbe Provider-Konversation über `PersistentQueryPool`
+//! (`query_fresh` nur beim ersten Turn bzw. nach explizitem Neu-Chat;
+//! danach `query_continue` ohne `new_chat`). Nicht `isolated_query` —
+//! die startet bewusst jedes Mal frisch (Swarm/Self-Research).
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
     pub role: &'static str,
     pub text: String,
+}
+
+/// Ob der nächste Live-Turn einen Provider-`new_chat` auslösen darf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionTurnKind {
+    /// Erster Turn oder explizit neue Konversation → `query_fresh` / `new_chat`.
+    Fresh,
+    /// Fortsetzung derselben Browser-Konversation → `query_continue`.
+    Continue,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -17,6 +31,42 @@ pub struct ChatApp {
     pub scroll: u16,
     pub status: String,
     pub running: bool,
+    /// Mindestens ein erfolgreicher Turn in der aktuellen Provider-Konversation.
+    pub conversation_active: bool,
+    /// Nächster Turn soll trotz aktiver Konversation frisch starten (Ctrl+N).
+    pub force_new_chat: bool,
+}
+
+/// Continuity-Invariante: Fresh nur ohne aktive Konversation oder nach
+/// explizitem Neu-Chat; sonst Continue (kein `new_chat`).
+pub fn session_turn_kind(conversation_active: bool, force_new_chat: bool) -> SessionTurnKind {
+    if force_new_chat || !conversation_active {
+        SessionTurnKind::Fresh
+    } else {
+        SessionTurnKind::Continue
+    }
+}
+
+/// Markiert den Start eines Turns und gibt die gewählte Art zurück.
+pub fn begin_session_turn(app: &mut ChatApp) -> SessionTurnKind {
+    let kind = session_turn_kind(app.conversation_active, app.force_new_chat);
+    app.force_new_chat = false;
+    kind
+}
+
+/// Nach erfolgreicher Brain-Antwort: Konversation gilt als fortsetzbar.
+pub fn mark_turn_succeeded(app: &mut ChatApp) {
+    app.conversation_active = true;
+}
+
+/// Explizit neue Provider-Konversation (wie REPL `/new`).
+pub fn request_new_chat(app: &mut ChatApp) {
+    app.force_new_chat = true;
+    app.conversation_active = false;
+    app.messages.push(ChatMessage {
+        role: "system",
+        text: "Neue Konversation — nächster Turn startet frisch.".to_string(),
+    });
 }
 
 /// Eingabe in den Verlauf übernehmen; `None` bei leerer Zeile.
@@ -88,29 +138,23 @@ pub fn scroll_down(app: &mut ChatApp, lines: u16) {
     app.scroll = app.scroll.saturating_sub(lines);
 }
 
+#[cfg(any(feature = "tui", test))]
 fn dry_run_reply(prompt: &str) -> String {
     format!("DRY_RUN: {prompt}")
 }
 
 #[cfg(feature = "tui")]
 pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
-    use std::sync::mpsc;
+    use std::sync::{mpsc, Arc};
     use std::thread;
     use std::time::Duration;
 
-    use std::io::{self, stdout, Write};
+    use std::io::{self, Write};
 
     use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
     use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
     use crossterm::ExecutableCommand;
-    use ratatui::{
-        backend::CrosstermBackend,
-        layout::{Constraint, Direction, Layout},
-        style::{Color, Modifier, Style},
-        text::{Line, Span},
-        widgets::{Block, Borders, Paragraph, Wrap},
-        Frame, Terminal,
-    };
+    use ratatui::{backend::CrosstermBackend, Terminal};
 
     let mut app = ChatApp {
         brain: brain.to_string(),
@@ -123,21 +167,32 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     };
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Terminal-Chat (T-1024). Enter senden, Shift+Enter neue Zeile, Esc beenden."
+        text: "Terminal-Chat (T-1024). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Esc beenden."
             .to_string(),
     });
+
+    // Ein Pool für die ganze Chat-Session: Browser/Profil bleiben stehen;
+    // nur Fresh löst `new_chat` aus. `isolated_query` würde jedes Mal neu starten.
+    let pool = if dry_run {
+        None
+    } else {
+        Some(Arc::new(crate::repl::PersistentQueryPool::new(
+            &[app.brain.clone()],
+            headless,
+        )))
+    };
 
     if let Err(e) = terminal::enable_raw_mode() {
         eprintln!("raw mode: {e}");
         return 1;
     }
-    let mut stdout = stdout();
-    if let Err(e) = stdout.execute(EnterAlternateScreen) {
+    let mut term_out = io::stdout();
+    if let Err(e) = term_out.execute(EnterAlternateScreen) {
         let _ = terminal::disable_raw_mode();
         eprintln!("alternate screen: {e}");
         return 1;
     }
-    let backend = CrosstermBackend::new(stdout);
+    let backend = CrosstermBackend::new(term_out);
     let mut terminal = match Terminal::new(backend) {
         Ok(t) => t,
         Err(e) => {
@@ -154,10 +209,13 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
             app.running = false;
             app.status = "bereit".to_string();
             match result {
-                Ok(text) => app.messages.push(ChatMessage {
-                    role: "assistant",
-                    text,
-                }),
+                Ok(text) => {
+                    mark_turn_succeeded(&mut app);
+                    app.messages.push(ChatMessage {
+                        role: "assistant",
+                        text,
+                    });
+                }
                 Err(e) => {
                     app.status = "fehler".to_string();
                     app.messages.push(ChatMessage {
@@ -183,6 +241,12 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                     KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                         should_quit = true
                     }
+                    KeyCode::Char('n')
+                        if key.modifiers.contains(KeyModifiers::CONTROL) && !app.running =>
+                    {
+                        request_new_chat(&mut app);
+                        app.status = "neuer chat".to_string();
+                    }
                     KeyCode::Enter if key.modifiers.contains(KeyModifiers::SHIFT) => {
                         input_insert(&mut app, '\n');
                     }
@@ -191,18 +255,31 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                             continue;
                         };
                         if dry_run {
+                            mark_turn_succeeded(&mut app);
                             app.messages.push(ChatMessage {
                                 role: "assistant",
                                 text: dry_run_reply(&prompt),
                             });
                         } else {
+                            let Some(pool) = pool.as_ref() else {
+                                continue;
+                            };
+                            let kind = begin_session_turn(&mut app);
                             app.running = true;
-                            app.status = "läuft …".to_string();
+                            app.status = match kind {
+                                SessionTurnKind::Fresh => "läuft (neu) …".to_string(),
+                                SessionTurnKind::Continue => "läuft …".to_string(),
+                            };
                             let brain = app.brain.clone();
+                            let pool = Arc::clone(pool);
                             let tx = tx.clone();
                             thread::spawn(move || {
-                                let out =
-                                    crate::repl::isolated_query(&brain, &prompt, headless, None);
+                                let out = match kind {
+                                    SessionTurnKind::Fresh => pool.query_fresh(&brain, &prompt),
+                                    SessionTurnKind::Continue => {
+                                        pool.query_continue(&brain, &prompt)
+                                    }
+                                };
                                 let _ = tx.send(out);
                             });
                         }
@@ -220,13 +297,17 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     }
 
     let _ = terminal::disable_raw_mode();
-    let _ = stdout().execute(LeaveAlternateScreen);
-    let _ = stdout().flush();
+    let _ = io::stdout().execute(LeaveAlternateScreen);
+    let _ = io::stdout().flush();
+    // `pool` Drop → Shutdown der Worker / Browser-Sitzung.
     0
 }
 
 #[cfg(feature = "tui")]
-fn draw_chat(frame: &mut Frame<'_>, app: &ChatApp) {
+fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
+    use ratatui::layout::{Constraint, Direction, Layout};
+    use ratatui::style::{Color, Modifier, Style};
+    use ratatui::text::{Line, Span};
     use ratatui::widgets::{Block, Borders, Paragraph, Wrap};
 
     let chunks = Layout::default()
@@ -275,7 +356,7 @@ fn draw_chat(frame: &mut Frame<'_>, app: &ChatApp) {
     let footer = if app.running {
         "Esc quit | Enter send | Shift+Enter newline | … Antwort läuft"
     } else {
-        "Esc quit | Enter send | Shift+Enter newline | ↑↓ history | PgUp/PgDn scroll"
+        "Esc quit | Enter send | Shift+Enter newline | Ctrl+N new chat | ↑↓ history | PgUp/PgDn scroll"
     };
     frame.render_widget(Paragraph::new(footer), chunks[3]);
 }
@@ -322,5 +403,62 @@ mod tests {
         assert_eq!(app.input, "eins");
         history_next(&mut app);
         assert_eq!(app.input, "zwei");
+    }
+
+    #[test]
+    fn continuity_erster_turn_ist_fresh() {
+        assert_eq!(
+            session_turn_kind(false, false),
+            SessionTurnKind::Fresh,
+            "ohne aktive Konversation muss Fresh/new_chat greifen"
+        );
+    }
+
+    #[test]
+    fn continuity_folge_turn_ist_continue() {
+        assert_eq!(
+            session_turn_kind(true, false),
+            SessionTurnKind::Continue,
+            "aktive Konversation darf keinen new_chat auslösen"
+        );
+    }
+
+    #[test]
+    fn continuity_explizites_new_resettet_auf_fresh() {
+        let mut app = ChatApp::default();
+        mark_turn_succeeded(&mut app);
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Continue);
+        request_new_chat(&mut app);
+        assert!(!app.conversation_active);
+        assert!(app.force_new_chat);
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Fresh);
+        assert!(!app.force_new_chat);
+        // Fehlschlag vor Erfolg → weiter Fresh, kein Continue ohne Beleg.
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Fresh);
+        mark_turn_succeeded(&mut app);
+        assert_eq!(begin_session_turn(&mut app), SessionTurnKind::Continue);
+    }
+
+    #[test]
+    fn continuity_pool_routing_matches_session_turn_kind() {
+        // Spiegel der Pool-Invariante in repl::pool::should_trigger_new_chat:
+        // Fresh → new_chat, Continue → kein new_chat.
+        assert!(matches!(
+            session_turn_kind(false, false),
+            SessionTurnKind::Fresh
+        ));
+        assert!(matches!(
+            session_turn_kind(true, false),
+            SessionTurnKind::Continue
+        ));
+        assert!(matches!(
+            session_turn_kind(true, true),
+            SessionTurnKind::Fresh
+        ));
+    }
+
+    #[test]
+    fn dry_run_echo_prefix() {
+        assert_eq!(dry_run_reply("ping"), "DRY_RUN: ping");
     }
 }

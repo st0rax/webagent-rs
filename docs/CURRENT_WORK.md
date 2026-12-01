@@ -1,10 +1,23 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-01 - T-1024 Continuity-Korrektur (gleiche PR #122)
+
+- **Branch:** `feature/T-1024-terminal-chat-ui`, Owner `local/cursor`
+  (Worktree `C:\\Users\\lonov\\webagent-rs`; Idle-Grok-CLI nicht anfassen).
+- **Schmerz:** Jeder Prompt oeffnete eine **neue** Brain-Konversation, weil
+  Slice 1 `repl::isolated_query` (immer `new_chat` + stop) pro Enter nutzte.
+  UI-Historie allein war Scheinkontinuitaet.
+- **Fix:** `PersistentQueryPool` sessionfest; `query_fresh` nur Erstturn/Ctrl+N,
+  sonst `query_continue`. Tests `continuity_*`; Design/Proof nachgezogen.
+- **Scope-Ehrlichkeit:** Korrektur am T-1024-Chat-Pfad (PR #122 updaten), kein
+  neuer Task; API-Bridge/T-1019 unveraendert. Kein Push/Merge ohne Review-Stand.
+
 ## 2026-12-01 - T-1024 Terminal-Chat Slice 1 (claimed)
 
-- **Branch:** `feature/T-1024-terminal-chat-ui`, Owner `local/grok`.
-- **Inhalt:** `webagent chat`, Design `docs/design/terminal-chat-ui.md`, Tests
-  fuer Input/Historie; Live-Turn via `repl::isolated_query` im Hintergrundthread.
+- **Branch:** `feature/T-1024-terminal-chat-ui`, urspr. Owner `local/grok` /
+  Commit `0198f42`.
+- **Inhalt:** `webagent chat`, Design, Tests fuer Input/Historie; erster
+  Live-Pfad war `isolated_query` (siehe Continuity-Korrektur oben).
 - **Grenze:** kein Streaming, kein Merge/Release in diesem Slice.
 
 ## 2026-12-01 - Origin-Sync, Release-Assets, Ops-Doku

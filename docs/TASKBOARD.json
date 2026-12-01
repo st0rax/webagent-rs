@@ -3340,16 +3340,17 @@
       "type": "code",
       "phase": "17",
       "status": "claimed",
-      "owner": "local/grok",
+      "owner": "local/cursor",
       "branch": "feature/T-1024-terminal-chat-ui",
       "claimed_at": "2026-12-01",
       "depends_on": ["T-1023"],
-      "objective": "Neuer Befehl `webagent chat` mit ratatui-Viewport, mehrzeiligem Input und Turn-Pfad ueber `repl::isolated_query`; Pool-`tui` und `repl` unveraendert.",
-      "dod": "Design in docs/design/terminal-chat-ui.md; `cargo test` fuer Editor/Historie gruen; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
+      "objective": "Neuer Befehl `webagent chat` mit ratatui-Viewport, mehrzeiligem Input und sessionfestem Turn-Pfad ueber `repl::PersistentQueryPool` (Fresh nur Erstturn/Ctrl+N, sonst Continue); Pool-`tui` und `repl` unveraendert. Kein `isolated_query` im Chat-Pfad.",
+      "dod": "Design in docs/design/terminal-chat-ui.md inkl. Continuity; `cargo test --lib chat_tui` (Editor/Historie + continuity_*) gruen; `cargo check --features tui` und `--no-default-features` gruen; fmt/clippy per CI; PR gegen master.",
       "non_goals": [
         "Kein Streaming-Delta, keine Tool-Leiste in Slice 1.",
         "Kein Default-Start ohne Subcommand.",
-        "Kein Tag/Release ohne Freigabe."
+        "Kein Tag/Release ohne Freigabe.",
+        "Kein Umbau von API-Bridge/T-1019 in diesem Task."
       ],
       "scope": [
         "src/chat_tui.rs",
@@ -3363,7 +3364,7 @@
         "docs/proofs/T-1024/README.md"
       ],
       "proof_path": "docs/proofs/T-1024/README.md",
-      "verification": "Slice 1: Unit-Tests in chat_tui; manuell `webagent chat --dry-run` unter `--features tui`."
+      "verification": "Slice 1: Unit-Tests in chat_tui inkl. continuity_*; manuell `webagent chat --dry-run`; optional Live Zwei-Turn-Codewort."
     }
   ]
 }
