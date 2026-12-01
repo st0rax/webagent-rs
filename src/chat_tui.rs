@@ -646,8 +646,10 @@ mod tests {
 
     #[test]
     fn stream_partials_wachsen_in_einer_assistant_zeile() {
-        let mut app = ChatApp::default();
-        app.running = true;
+        let mut app = ChatApp {
+            running: true,
+            ..ChatApp::default()
+        };
         apply_partial(&mut app, "Hel");
         apply_partial(&mut app, "Hello");
         apply_partial(&mut app, "Hello!");
@@ -664,8 +666,10 @@ mod tests {
 
     #[test]
     fn cancel_nach_partial_kein_continuity_erfolg() {
-        let mut app = ChatApp::default();
-        app.running = true;
+        let mut app = ChatApp {
+            running: true,
+            ..ChatApp::default()
+        };
         apply_partial(&mut app, "halb");
         finish_turn_cancelled(&mut app);
         assert!(!app.running);
