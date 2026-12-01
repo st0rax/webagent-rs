@@ -3401,6 +3401,38 @@
       "proof_path": "docs/proofs/T-1025/README.md",
       "verification": "Slice 2: Streaming-Partials + ESC Soft-Cancel; Unit-Tests chat_tui (stream/cancel/continuity) und Pool-Cancel-Marker; CI auf Head fd831a8 alle fuenf Checks gruen. PR #123 als Merge 0f300ab in master. Kein Tag/Release/Deploy in diesem Abschluss.",
       "done_at": "2026-12-01"
+    },
+    {
+      "id": "T-1026",
+      "title": "Terminal-Chat-UI Slice 3 (Tool-Status-Leiste)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1026-terminal-chat-slice-3",
+      "claimed_at": "2026-12-02",
+      "depends_on": [
+        "T-1025"
+      ],
+      "objective": "Tool-Status-Leiste in webagent chat: pending/running/succeeded/failed Anzeige, Dry-Run-Simulation, Layout ohne Umbau von Continuity/Streaming/Cancel. Live-Agent-Tool-Loop bleibt optional/spaeter.",
+      "dod": "Design Slice-3; cargo test --lib chat_tui inkl. tool_status_*; Continuity/stream/cancel Tests weiter gruen; cargo check --features tui und --no-default-features; fmt/clippy per CI; PR gegen master.",
+      "non_goals": [
+        "Kein Anbinden von AgentController/API-Bridge-Tool-Loop an chat.",
+        "Keine erfundenen Token-Zaehler.",
+        "Kein Umbau chat/repl/tui vereinheitlichen.",
+        "Kein Tag/Release-Bump noetig; Deploy nach gruener CI erlaubt."
+      ],
+      "scope": [
+        "src/chat_tui.rs",
+        "docs/design/terminal-chat-ui.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1026/README.md",
+        "GOALS.md"
+      ],
+      "proof_path": "docs/proofs/T-1026/README.md",
+      "verification": ""
     }
   ]
 }
