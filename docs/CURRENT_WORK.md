@@ -1,17 +1,24 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-02 - T-1030 CLI Root-Hilfe Cleanup (in Arbeit)
+## 2026-12-02 - T-1030 CLI Root-Hilfe Cleanup (done) + Deploy
 
-- **Stand:** claimed auf `feature/T-1030-cli-root-help-cleanup`. Owner
-  `local/cursor` / Author `local opencode`.
+- **Stand:** done. Branch `feature/T-1030-cli-root-help-cleanup`, Head
+  `af8efd1`. PR **#128** nach gruenen CI-Checks in `master` gemergt
+  (`c9e64ae`). Owner: `local/cursor` / Author `local opencode`.
 - **Inhalt:** Root-Hilfe sichtbar kuerzen — Gruppen
   `ask`/`chat`/`check`/`brain`/`dev`/`ui`/`api`/`serve`/`swarm` zuerst
   (`display_order`); flache Aliasse `run`/`relay`/`login`/`show`/`diagnose`
   und bereits genestete Leaves `hide = true` (Aufruf bleibt); soft
   `after_help`-Hinweis. `ensure-bridge.ps1` / `api serve` unveraendert.
-- **Checks:** `cargo test --bin webagent --locked cli::` 12 passed
-  (Help-Snapshot + hidden-parse).
-- **Beleg:** `docs/proofs/T-1030/README.md`. PR/CI/Merge/Deploy folgen.
+- **Checks:** `cargo test --bin webagent --locked cli::` 12 passed;
+  fmt/clippy gruen; CI auf `af8efd1`/`c9e64ae` success. Beleg:
+  `docs/proofs/T-1030/`.
+- **Deploy Spielewiese:** `webagent 0.12.0 (c9e64ae39)`, SHA-256
+  `2FA1315F…9C3F14`. Erster `deploy-release`-Lauf: Doctor FAIL ohne OpenCode
+  im PATH; State-Rollback, EXE blieb die neue. State manuell korrigiert
+  (`upstream_master=c9e64ae`). Danach Doctor PASS; test-bridge 9/9. Bridge
+  PID `25348`. Backup: `backups\deploy-20261202-073302\`. Beleg:
+  `docs/proofs/deploy-T-1030-spielewiese-2026-12-02/`.
 - **Restschuld:** `run`-Gruppe; optionales Nest tui/benchmark unter `dev`;
   harte Diagnose-JSON.
 

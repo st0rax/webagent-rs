@@ -2,8 +2,9 @@
 
 # T-1030 — CLI Root-Hilfe aufräumen (flache Aliasse hide)
 
-**Status:** in progress → done nach Merge/Deploy  
+**Status:** done  
 **Branch:** `feature/T-1030-cli-root-help-cleanup`  
+**Basis / Merge:** PR **#128** → master `c9e64ae` (CI + Android/aarch64 success)  
 **Owner:** `local/cursor` / Author `local opencode`
 
 ## Before / After (Root-Hilfe)
@@ -63,11 +64,20 @@ Gruppen zuerst (`display_order`); flache Aliasse `hide = true`, Aufruf bleibt.
 cargo test --bin webagent --locked cli::   → 12 passed
   (inkl. root_help_blendet_flache_aliasse_aus + versteckte_root_aliasse_bleiben_parsebar)
 cargo fmt --all -- --check
-cargo clippy --features webview --all-targets --locked -- -D warnings
+cargo clippy --features webview --all-targets --locked -- -D warnings → 0
+CI PR #128: alle Checks success; Merge c9e64ae
 ```
+
+## Deploy Spielewiese
+
+- `webagent 0.12.0 (c9e64ae39)`
+- SHA-256 `2FA1315F77ED4103C4978DD636BDDAB975FA9710B9935F46A5FD5918369C3F14`
+- Doctor + test-bridge 9/9; Beleg
+  `docs/proofs/deploy-T-1030-spielewiese-2026-12-02/`
 
 ## Restschuld
 
 - `run`-Gruppe (Leaf-Konflikt mit `run --task`)
 - Optionales Nest `tui`/`benchmark` unter `dev`
 - Harte Diagnose-JSON-Schema-Vereinheitlichung
+- `deploy-release.ps1` Doctor braucht OpenCode im PATH (sonst FAIL + State-Rollback)

@@ -3545,7 +3545,7 @@
       "title": "CLI Root-Hilfe aufraeumen (flache Aliasse hide)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1030-cli-root-help-cleanup",
       "claimed_at": "2026-12-02",
@@ -3571,7 +3571,8 @@
         "docs/CLI_UI_REDESIGN.md"
       ],
       "proof_path": "docs/proofs/T-1030/README.md",
-      "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --features webview --all-targets --locked -- -D warnings"
+      "verification": "cargo test --bin webagent --locked cli:: 12 passed; CI PR #128 success; Merge c9e64ae; Spielewiese Doctor+test-bridge 9/9.",
+      "done_at": "2026-12-02"
     }
   ]
 }
