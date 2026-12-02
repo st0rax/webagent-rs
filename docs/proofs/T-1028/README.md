@@ -2,9 +2,10 @@
 
 # T-1028 — CLI-Gruppen Slice 1 (check/brain/dev)
 
-**Status:** in Arbeit → done nach Merge
-**Branch:** `feature/T-1028-cli-groups-slice`
-**Basis:** master `a5720a1`
+**Status:** done  
+**Branch:** `feature/T-1028-cli-groups-slice`  
+**Basis:** master `a5720a1`  
+**Merge:** PR **#126** → master `1ee128c` (CI + Android success)
 
 ## Migration (kurz)
 
@@ -25,13 +26,21 @@
 - Root-Hilfe blendet die verschobenen Diagnose-/Brain-/Dev-Nebenbefehle aus
 - `run`-Gruppe **nicht** in dieser Scheibe (Leaf-Konflikt mit `run --task`)
 
-## Checks (lokal)
+## Checks
 
 ```text
 cargo test --bin webagent --locked cli::   → 8 passed
 cargo fmt --all -- --check
 cargo clippy --features webview --all-targets --locked -- -D warnings → 0
+CI master 1ee128c: CI + Android success
 ```
+
+## Deploy Spielewiese
+
+- `webagent 0.11.10 (1ee128c5c)`
+- SHA-256 `D087AD85D2E4CBCC94621F25EA96EAD1960D191DB8CB4CD830C55E79373956F0`
+- Doctor + test-bridge 9/9; Beleg
+  `docs/proofs/deploy-T-1028-spielewiese-2026-12-02/`
 
 ## Restschuld (nicht in dieser Scheibe)
 

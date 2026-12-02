@@ -1,15 +1,23 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-02 - T-1028 CLI-Gruppen Slice 1 (claimed)
+## 2026-12-02 - T-1028 CLI-Gruppen Slice 1 (done) + Deploy
 
-- **Stand:** claimed. Branch `feature/T-1028-cli-groups-slice`, Owner
-  `local/cursor` / Author `local opencode`. Basis master `a5720a1`.
+- **Stand:** done. Branch `feature/T-1028-cli-groups-slice`, Head `73ca55c`.
+  PR **#126** nach gruenen CI-Checks in `master` gemergt (`1ee128c`).
+  Owner: `local/cursor` / Author `local opencode`.
 - **Inhalt:** Nested Aliasse `check`/`brain`/`dev` (+`advanced`); Diagnose-
   Orientierung in `check --help`; Root-Aliasse bleiben; `api serve --brain`
   Default weiter `chatgpt` (Hilfe klaert Ops-`auto`). `run`-Gruppe deferred.
-- **Checks:** `cargo test --bin webagent --locked cli::` 8 passed; clippy
-  webview `-D warnings` 0. Beleg: `docs/proofs/T-1028/README.md`.
-- **Naechstes:** PR, CI, Merge, Spielewiese-Deploy; Restschuld dokumentiert.
+- **Checks:** `cargo test --bin webagent --locked cli::` 8 passed; CI auf
+  `73ca55c` alle fuenf Checks success. Beleg: `docs/proofs/T-1028/`.
+- **Deploy Spielewiese:** `webagent 0.11.10 (1ee128c5c)`, SHA-256
+  `D087AD85D2E4CBCC94621F25EA96EAD1960D191DB8CB4CD830C55E79373956F0`.
+  Bridge PID `15776`; Doctor + test-bridge 9/9 gruen. Backup:
+  `backups\deploy-20261202-020933\`. Beleg:
+  `docs/proofs/deploy-T-1028-spielewiese-2026-12-02/`.
+- **Semver:** Cargo bewusst `0.11.10` (kein Tag/Release in dieser Scheibe).
+- **Restschuld:** `run`-Gruppe; Selector-Nested unter brain/dev; harte
+  Diagnose-JSON-Vereinheitlichung.
 
 ## 2026-12-02 - T-1027 CLI-Parameter-Aufräumen (done) + Deploy
 

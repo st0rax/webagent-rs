@@ -3473,7 +3473,7 @@
       "title": "CLI-Gruppen Slice 1 (check/brain/dev Aliasse + Diagnose-Hilfe)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1028-cli-groups-slice",
       "claimed_at": "2026-12-02",
@@ -3500,7 +3500,8 @@
         "docs/CLI_UI_REDESIGN.md"
       ],
       "proof_path": "docs/proofs/T-1028/README.md",
-      "verification": ""
+      "verification": "cargo test --bin webagent --locked cli:: 8 passed; CI auf 73ca55c alle fuenf Checks success; PR #126 Merge 1ee128c; Spielewiese deploy Doctor+test-bridge 9/9.",
+      "done_at": "2026-12-02"
     }
   ]
 }
