@@ -764,7 +764,7 @@ pub fn cmd_probe(
 
     if proposals.is_empty() {
         println!("[probe] {id}: keine Bedienelemente gefunden — ist ein Login noetig?");
-        println!("[probe] Tipp: mit --visible laeuft der Browser sichtbar, dann einloggen.");
+        println!("[probe] Tipp: ohne --headless laeuft der Browser sichtbar; dann einloggen.");
         return 1;
     }
 

@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1027 CLI-Parameter-Aufräumen (claimed / in PR)
+
+- **Stand:** claimed. Branch `feature/T-1027-cli-parameter-cleanup`, Owner
+  `local/cursor` / Author `local opencode`. Basis master `59bbdbf`.
+- **Slice (bewusst klein):** Hilfe/Aliasse/Port-Konsistenz — kein T-1005-
+  Gruppen-Mega-Rewrite. `webagent serve` = Alias von `api serve`; shared
+  `ApiServeArgs`; `show`/`hide` nutzen `DEFAULT_PORT`; `--debug` und Port
+  `8787` warnen auf stderr; Root-Hilfe blendet `bot2bot-worker`/`sync-master`
+  aus (Aufruf bleibt); Probe-Tipp ohne `--visible`; Cloud-Hilfe-Mojibake weg.
+- **Migration:** Spielewiese `ensure-bridge.ps1` weiter
+  `api serve --brain auto --headless --timeout-secs 180` — unverändert gültig.
+  Beleg: `docs/proofs/T-1027/README.md`.
+- **Restschuld:** CLI-Gruppen aus T-1005; Diagnose-Pfad-Konsolidierung;
+  Default-Brain `chatgpt` vs. Ops-`auto` bei `api serve`.
+
 ## 2026-12-02 - T-1026 Terminal-Chat Slice 3 (done) + Deploy
 
 - **Stand:** done. Branch `feature/T-1026-terminal-chat-slice-3`, Heads

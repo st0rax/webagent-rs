@@ -329,3 +329,17 @@ historische Zahl und wird nirgendwo mehr gebunden.
   ist Referenz auf den neuen Zustand (alle `:8787`-Angriffsflächen auf `:8788`
   vereinheitlicht). Historische Belege (`docs/proofs/*`) und der isolierte
   Beispielprovider `scripts/test-pi-provider.ps1` bleiben unverändert.
+
+---
+
+## 9. CLI-Cleanup-Slice T-1027 (2026-12-02)
+
+Kleine, brucharme Nacharbeit — **kein** Gruppen-Rewrite aus T-1005:
+
+- `show`/`hide` Port-Default über `web_ui::DEFAULT_PORT` (kein Magic `8788`)
+- Root-Alias `webagent serve` ≡ `webagent api serve` (shared `ApiServeArgs`)
+- Deprecation-Hinweis für `--debug`; Soft-Hinweis bei `--port 8787`
+- Hilfe: `run`/`relay` als Ask-Aliasse; About für `watchdog`/`quests`;
+  `bot2bot-worker`/`sync-master` in Root-Hilfe ausgeblendet (Aufruf bleibt)
+- Probe-Tipp: kein `--visible` mehr
+- Migration/Beleg: `docs/proofs/T-1027/README.md`

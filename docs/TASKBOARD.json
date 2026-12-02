@@ -3434,6 +3434,38 @@
       "proof_path": "docs/proofs/T-1026/README.md",
       "verification": "Slice 3: Tool-Status-Leiste + Dry-Run-Phasen + Tab-Detail; Unit-Tests chat_tui (20 inkl. tool_status_*); CI auf Head a3b38e7 nach Rerun alle Checks success. PR #124 als Merge 2b24638 in master. Live-Agent-Tool-Loop deferred (Design).",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1027",
+      "title": "CLI-Parameter-Aufräumen (Hilfe, Aliasse, Port-Konsistenz)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1027-cli-parameter-cleanup",
+      "claimed_at": "2026-12-02",
+      "depends_on": [
+        "T-1026"
+      ],
+      "objective": "Erste, brucharme CLI-Cleanup-Scheibe: Hilfe/Docs angleichen, show/hide auf DEFAULT_PORT, fehlende About-Texte, Root-Alias serve fuer api serve, gemeinsame ApiServeArgs, Deprecation-Warnung fuer --debug und Port 8787; Spielewiese api serve bleibt gueltig.",
+      "dod": "Keine Entfernung bestehender Befehlsnamen; ensure-bridge.ps1 (api serve) weiter kompatibel; cargo test --lib cli::tests gruen; fmt/clippy/CI gruen; Migration in docs/CURRENT_WORK.md + docs/proofs/T-1027/; PR gegen master.",
+      "non_goals": [
+        "Kein Mega-Rewrite der Subcommand-Gruppen aus T-1005.",
+        "Keine hard-removes von run/relay/api serve.",
+        "Kein Semver-Tag/Release-Bump noetig; Deploy nach gruener CI erlaubt."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/main.rs",
+        "src/commands/ui.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1027/README.md",
+        "docs/CLI_UI_REDESIGN.md"
+      ],
+      "proof_path": "docs/proofs/T-1027/README.md",
+      "verification": "cargo fmt --check; cargo clippy --features webview --all-targets --locked -- -D warnings; cargo test --bin webagent --locked cli:: (6 passed); git diff --check; Spielewiese ensure-bridge.ps1 unveraendert api serve."
     }
   ]
 }
