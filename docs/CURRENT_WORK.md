@@ -1,5 +1,16 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1028 CLI-Gruppen Slice 1 (claimed)
+
+- **Stand:** claimed. Branch `feature/T-1028-cli-groups-slice`, Owner
+  `local/cursor` / Author `local opencode`. Basis master `a5720a1`.
+- **Inhalt:** Nested Aliasse `check`/`brain`/`dev` (+`advanced`); Diagnose-
+  Orientierung in `check --help`; Root-Aliasse bleiben; `api serve --brain`
+  Default weiter `chatgpt` (Hilfe klaert Ops-`auto`). `run`-Gruppe deferred.
+- **Checks:** `cargo test --bin webagent --locked cli::` 8 passed; clippy
+  webview `-D warnings` 0. Beleg: `docs/proofs/T-1028/README.md`.
+- **Naechstes:** PR, CI, Merge, Spielewiese-Deploy; Restschuld dokumentiert.
+
 ## 2026-12-02 - T-1027 CLI-Parameter-Aufräumen (done) + Deploy
 
 - **Stand:** done. Branch `feature/T-1027-cli-parameter-cleanup`, Head

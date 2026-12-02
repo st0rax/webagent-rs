@@ -202,11 +202,12 @@ together expose all 43 commands.
 
 ## 8. Boundaries and open questions
 
-- Design only: no clap attribute, no shell completion, no documentation outside
-  this file and the T-1005 proof was changed.
-- Not decided here: whether `serve` should map to `api` or to `ui --api`; that
-  needs an owner decision before implementation because it touches role
-  routing. The alias table above chooses the non-invasive option (`api`).
+- Design only (T-1005): no clap attribute, no shell completion, no documentation
+  outside this file and the T-1005 proof was changed.
+- **Implementation Slice 1 (T-1028, 2026-12-02):** groups `check` / `brain` /
+  `dev` (`advanced`) landed as nested clap aliases; root names stay callable.
+  `serve` maps to `api serve` (T-1027). `run`-group deferred (Leaf-Konflikt mit
+  `run --task`). Selector-Werkzeuge und volle Default-Hilfe-Kuerzung: Restschuld.
 - Not decided here: whether hidden root aliases should appear in
   `webagent help --all` or only in group help.
 - No command name is removed; the legacy TUI remains a documented exception

@@ -343,3 +343,14 @@ Kleine, brucharme Nacharbeit — **kein** Gruppen-Rewrite aus T-1005:
   `bot2bot-worker`/`sync-master` in Root-Hilfe ausgeblendet (Aufruf bleibt)
 - Probe-Tipp: kein `--visible` mehr
 - Migration/Beleg: `docs/proofs/T-1027/README.md`
+
+## 10. CLI-Gruppen Slice 1 T-1028 (2026-12-02)
+
+Erste Implementierung der T-1005-Gruppen, weiter brucharm:
+
+- Nested `check` / `brain` / `dev` (`advanced`); Root-Aliasse bleiben
+- Diagnose-Orientierung in `check --help` (offline vs live vs selftest)
+- `api serve --brain` Default bleibt `chatgpt`; Hilfe nennt Ops-`--brain auto`
+- **Nicht** in dieser Scheibe: `run`-Gruppe (Leaf-Konflikt), Selector-Nested,
+  harte Diagnose-JSON-Vereinheitlichung
+- Beleg: `docs/proofs/T-1028/README.md`
