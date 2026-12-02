@@ -750,6 +750,26 @@ fn attach_network_observation(
     }
 }
 
+/// Verdeutlicht WebView2-Profilkonflikte (0x80070057 / E_INVALIDARG), die
+/// entstehen, wenn zwei Prozesse dasselbe User-Data-Dir oeffnen (T-1030).
+fn annotate_webview_launch_error(err: impl ToString) -> String {
+    let s = err.to_string();
+    let low = s.to_ascii_lowercase();
+    if s.contains("0x80070057")
+        || s.contains("80070057")
+        || low.contains("e_invalidarg")
+        || low.contains("invalid argument")
+    {
+        format!(
+            "{s} — Hinweis: WebView2-Profil vermutlich bereits in Benutzung \
+             (anderer webagent-/Bridge-Prozess teilt dasselbe data dir). \
+             Prozess beenden oder eigenes Profil nutzen."
+        )
+    } else {
+        s
+    }
+}
+
 fn open_page(
     rt: &mut SharedRuntime,
     event_loop: &mut EventLoop<()>,
@@ -833,7 +853,7 @@ Object.defineProperty(navigator, 'webdriver', { get: function() { return undefin
     let builder = builder.with_additional_browser_args(browser_args());
     let webview = builder
         .build(&window)
-        .map_err(|e| PageDriverError::Launch(e.to_string()))?;
+        .map_err(|e| PageDriverError::Launch(annotate_webview_launch_error(e)))?;
 
     // Native JS-Dialoge (alert/confirm/prompt/beforeunload) sind fuer einen
     // Agenten-gesteuerten Tab reine Blocker: ohne Nutzer, der sie wegklickt,

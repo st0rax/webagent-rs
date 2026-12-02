@@ -3536,6 +3536,42 @@
       "proof_path": "docs/proofs/T-1029/README.md",
       "verification": "fmt/clippy/lib green (transport 293, api 196); Live Fixed-Binary bridge PID 15428: chatgpt 75k HTTP 200 / 54.3s token CTRL-T1029-75K-042460; 80k HTTP 200 / 58.2s token CTRL-T1029-80K-462643; no ContentCheck. Beleg docs/proofs/T-1029/.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1030",
+      "title": "measure-limits correctness: Soft-Cap, Truncation-Klassifikation, Timeout-Nesting",
+      "type": "fix",
+      "phase": "17",
+      "status": "done",
+      "owner": "local/cursor",
+      "branch": "fix/T-1030-measure-limits-correctness",
+      "claimed_at": "2026-12-02T04:50:00+01:00",
+      "depends_on": [
+        "T-1029",
+        "T-1014"
+      ],
+      "objective": "measure-limits misst UI-Grenzen falsch: Gemini Soft-Cap 24k blockiert vor dem Browser; ContentCheck/prompt_zu_lang wird als 'kein Laengenproblem' abgebrochen; webview_recv 8s < browser_nav 15s erzeugt Fake-Navigation-Timeouts; Aborted persistiert unvertrauenswuerdige untere Schranken. Live 2026-12-02: chatgpt/claude/deepseek/zai akzeptiert bis 100k/200k; gemini ContentCheck 32000/99868 nicht in brain_limits.",
+      "dod": "Claim zuerst; Soft-Cap Bypass nur via WEBAGENT_MEASURE_LIMITS (measure-limits-scoped); looks_like_length_rejection erkennt prompt_zu_lang + ContentCheck Truncation; webview_recv Default >= browser_nav; Aborted persistiert keinen accepted-Wert; optional klarerer 0x80070057 Profil-Hinweis; Unit-Tests; Gates gruen; Beleg docs/proofs/T-1030/; Board+CURRENT_WORK aktuell.",
+      "non_goals": [
+        "Kein globales Entfernen des Gemini Soft-Caps in Produktion.",
+        "Kein erneuter Full-measure-limits Live-Lauf als Merge-Pflicht (optional Nachmessung).",
+        "Kein Semver-Tag/Release-Bump in dieser Scheibe.",
+        "Kein Paste-all statt chunked insert_text."
+      ],
+      "scope": [
+        "crates/webagent-core/src/brain_limits.rs",
+        "crates/webagent-core/src/config/limits.rs",
+        "crates/webagent-core/src/timeouts.rs",
+        "src/commands/ops.rs",
+        "crates/webagent-transport/src/webview_runtime.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1030/"
+      ],
+      "proof_path": "docs/proofs/T-1030/README.md",
+      "verification": "brain_limits 15 ok; timeouts 9 ok (inkl. recv>=nav); config::limits 6 ok (inkl. measure soft-cap bypass); webview profilkonflikt hint ok; taskboard_invarianten ok; clippy -D warnings core+transport+bin webview 0; bridge neu PID 17896 health 200.",
+      "done_at": "2026-12-02"
     }
   ]
 }

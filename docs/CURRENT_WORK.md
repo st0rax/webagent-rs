@@ -1,5 +1,29 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1030 measure-limits correctness (done)
+
+- **Stand:** done. Branch `fix/T-1030-measure-limits-correctness`
+  (von `fix/T-1029-large-prompt-fill` HEAD; T-1029 noch nicht in master).
+  Owner: `local/cursor`.
+- **Messlauf 2026-12-02 (beendet vor Fixes):**
+  | Brain | Ergebnis | Klasse |
+  |---|---|---|
+  | chatgpt | accepted 100k, rejected null | untere Schranke OK |
+  | claude | accepted 100k, rejected null | untere Schranke OK |
+  | deepseek | accepted 200k, rejected null | untere Schranke OK |
+  | zai | accepted 100k, rejected null | untere Schranke OK |
+  | gemini | ContentCheck pasted=32000/99868, **nicht** in brain_limits | Truncation missklassifiziert |
+  | kimi/mistral/perplexity/qwen | fehlen in brain_limits | nicht gemessen / Abort |
+- **Fixes:** Soft-Cap Bypass via `WEBAGENT_MEASURE_LIMITS` (nur measure);
+  `looks_like_length_rejection` + ContentCheck/`prompt_zu_lang`;
+  `webview_recv` 20s (>= nav 15s); kein Persist bei Aborted; 0x80070057
+  Profil-Hinweis.
+- **Gates:** brain_limits 15; timeouts 9; config::limits 6; profilkonflikt;
+  taskboard_invarianten; clippy -D warnings 0. Beleg `docs/proofs/T-1030/`.
+- **Bridge:** neu `api serve --brain auto --headless --timeout-secs 180`
+  PID 17896; `/health` 200.
+- **Rest:** optionale gemini-Nachmessung mit `--force`; Merge/PR nach Review.
+
 ## 2026-12-02 - T-1029 Large-Prompt Composer Fill (done, Live gruen)
 
 - **Stand:** done. Branch `fix/T-1029-large-prompt-fill`. Owner:

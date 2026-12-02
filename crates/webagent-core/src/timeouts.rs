@@ -254,10 +254,12 @@ env_duration!(
     "WEBAGENT_WEBVIEW_WAKE_TIMEOUT_MS",
     15_000
 );
+// Empfangskanal muss mind. so lang wie browser_nav (15s) sein — sonst bricht
+// recv vor Navigate ab und masqueradiert als „Navigation timeout" (T-1030).
 env_duration!(
     webview_recv_timeout,
     "WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS",
-    8_000
+    20_000
 );
 env_duration!(
     webview_eval_timeout,
@@ -385,5 +387,24 @@ mod tests {
         std::env::set_var(name, "nonsense");
         assert_eq!(preflight_timeout_secs(), 15.0);
         std::env::remove_var(name);
+    }
+
+    #[test]
+    fn webview_recv_deckt_browser_nav_ab() {
+        let _g = env_guard();
+        // Defaults ohne Env-Override: recv muss >= nav sein, sonst Fake-
+        // Navigation-Timeouts (T-1030).
+        for name in [
+            "WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS",
+            "WEBAGENT_BROWSER_NAV_TIMEOUT_MS",
+        ] {
+            std::env::remove_var(name);
+        }
+        assert!(
+            webview_recv_timeout() >= browser_nav_timeout(),
+            "recv {:?} < nav {:?}",
+            webview_recv_timeout(),
+            browser_nav_timeout()
+        );
     }
 }

@@ -257,6 +257,11 @@ pub fn cmd_measure_limits(
     }
     println!("[limits] zu messen: {}", offen.join(", "));
 
+    // Soft-Cap (z. B. Gemini 24k) wuerde die UI-Grenze maskieren: die Messung
+    // faende die Bridge-Schutzgrenze statt der Composer-Decke. Scope: nur
+    // dieser Prozess / dieser Befehl (T-1030).
+    std::env::set_var("WEBAGENT_MEASURE_LIMITS", "1");
+
     let cfg = webagent::brain_limits::SearchConfig {
         start,
         ceiling,
@@ -314,6 +319,17 @@ pub fn cmd_measure_limits(
                 "  {brain}: abgebrochen, kein Laengenproblem: {}",
                 webagent::char_prefix(grund, 100)
             );
+            // T-1030: Teil-Accepted nach Abort ist unvertrauenswuerdig
+            // (Timeout, Profilkonflikt, Fehleinstufung). Nicht als untere
+            // Schranke persistieren — sonst blockiert unmeasured() spaetere
+            // korrekte Messungen und speichert Scheingrenzen.
+            if ergebnis.accepted.is_some() {
+                eprintln!(
+                    "  {brain}: Teilergebnis verworfen (Abbruch — kein vertrauenswuerdiger Messwert)"
+                );
+            }
+            fehler += 1;
+            continue;
         }
 
         match ergebnis.accepted {

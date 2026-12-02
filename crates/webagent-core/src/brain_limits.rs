@@ -283,6 +283,16 @@ pub fn looks_like_length_rejection(text: &str) -> bool {
         "字数限制",
         "超出长度",
         "超过字数",
+        // Soft-Cap / ContentCheck der Bridge (T-1030): Gemini ~32k kuerzt still,
+        // die Bridge meldet `prompt_zu_lang` oder ContentCheck pasted≪expected.
+        // Ohne diese Marker verbucht measure-limits das als „kein Laengenproblem".
+        "prompt_zu_lang",
+        "contentcheck",
+        "content_check",
+        "composer-inhalt unvollstaendig",
+        "composer enthaelt nur",
+        "eingabe wurde gekuerzt",
+        "wurde gekuerzt",
     ]
     .iter()
     .any(|m| low.contains(m))
@@ -421,6 +431,22 @@ mod tests {
         // Eine normale Antwort darf nicht als Ablehnung gelten.
         assert!(!looks_like_length_rejection(
             "OK, ich habe die Datei gelesen und schlage folgende Aenderung vor."
+        ));
+    }
+
+    #[test]
+    fn soft_cap_und_contentcheck_gelten_als_laengenablehnung() {
+        assert!(looks_like_length_rejection(
+            "prompt_zu_lang: gemini nimmt maximal 24000 Zeichen an (gemessen), erhalten 99868; bitte Kontext verkleinern"
+        ));
+        assert!(looks_like_length_rejection(
+            "send_phase=content_check: Composer-Inhalt unvollstaendig (ContentCheck; pasted=32000 expected=99868)"
+        ));
+        assert!(looks_like_length_rejection(
+            "send_phase=content_check: Composer enthaelt nur 32000 von 99868 Zeichen (Eingabe wurde gekuerzt)"
+        ));
+        assert!(!looks_like_length_rejection(
+            "Navigation timeout nach 15s — Seite antwortet nicht"
         ));
     }
 

@@ -1,4 +1,6 @@
-use super::{cdp_click_events, parse_eval_result, press_key_script, wrap_eval};
+use super::{
+    annotate_webview_launch_error, cdp_click_events, parse_eval_result, press_key_script, wrap_eval,
+};
 
 // Der vertrauenswuerdige Klick ist eine Pointer-Sequenz
 // (pressed -> released) mit Koordinaten, button und clickCount —
@@ -92,4 +94,16 @@ fn parse_eval_result_on_empty_object_yields_no_value() {
         v.get("value").is_none(),
         "leeres Objekt darf keinen Wert vortaeuschen"
     );
+}
+
+#[test]
+fn profilkonflikt_hinweis_bei_webview2_0x80070057() {
+    let msg = annotate_webview_launch_error("Create failed: 0x80070057");
+    assert!(msg.contains("0x80070057"), "{msg}");
+    assert!(
+        msg.contains("Profil") || msg.contains("data dir"),
+        "Hinweis fehlt: {msg}"
+    );
+    let plain = annotate_webview_launch_error("timeout waiting for page");
+    assert_eq!(plain, "timeout waiting for page");
 }

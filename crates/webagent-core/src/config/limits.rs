@@ -165,13 +165,30 @@ pub fn resolve_prompt_chars(raw: Option<&str>) -> usize {
     }
 }
 
+/// Wahr, wenn `measure-limits` den Soft-Cap bewusst aussetzt, damit die
+/// echte UI-Grenze vermessen werden kann (T-1030). Produktion setzt das
+/// Flag nicht; nur der Messbefehl setzt `WEBAGENT_MEASURE_LIMITS=1`.
+pub fn measuring_limits() -> bool {
+    match env::var("WEBAGENT_MEASURE_LIMITS") {
+        Ok(raw) => matches!(
+            raw.trim().to_ascii_lowercase().as_str(),
+            "1" | "true" | "yes" | "on"
+        ),
+        Err(_) => false,
+    }
+}
+
 /// Promt-Obergrenze je Brain, BEVOR ein Browser geoeffnet wird.
 ///
 /// Nur Gemini ist gemessen begrenzt; andere Brains behalten ihr Verhalten
 /// (live bis 300k Zeichen belegt). Null bedeutet "keine Grenze" und wird
 /// nie als solche fehlinterpretiert: ein ungueltiger Env-Wert faellt auf den
-/// Messwert zurueck.
+/// Messwert zurueck. Waehrend `measure-limits` greift kein Soft-Cap, sonst
+/// wuerde die Messung die Bridge-Schutzgrenze statt der UI finden.
 pub fn max_prompt_chars_for(brain_id: &str) -> usize {
+    if measuring_limits() {
+        return usize::MAX;
+    }
     if brain_id == "gemini" {
         resolve_prompt_chars(env::var("WEBAGENT_GEMINI_PROMPT_CHARS").ok().as_deref())
     } else {
@@ -258,6 +275,8 @@ mod tests {
 
     #[test]
     fn prompt_cap_nur_fuer_gemini_und_mit_fallback() {
+        let _guard = MEASURE_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("WEBAGENT_MEASURE_LIMITS");
         assert_eq!(max_prompt_chars_for("gemini"), DEFAULT_GEMINI_PROMPT_CHARS);
         assert_eq!(max_prompt_chars_for("chatgpt"), usize::MAX);
         assert_eq!(resolve_prompt_chars(None), 24_000);
@@ -267,5 +286,20 @@ mod tests {
             resolve_prompt_chars(Some("nonsense")),
             DEFAULT_GEMINI_PROMPT_CHARS
         );
+    }
+
+    static MEASURE_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn measure_limits_setzt_soft_cap_aus() {
+        let _guard = MEASURE_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("WEBAGENT_MEASURE_LIMITS");
+        assert!(!measuring_limits());
+        assert_eq!(max_prompt_chars_for("gemini"), DEFAULT_GEMINI_PROMPT_CHARS);
+        std::env::set_var("WEBAGENT_MEASURE_LIMITS", "1");
+        assert!(measuring_limits());
+        assert_eq!(max_prompt_chars_for("gemini"), usize::MAX);
+        assert_eq!(max_prompt_chars_for("chatgpt"), usize::MAX);
+        std::env::remove_var("WEBAGENT_MEASURE_LIMITS");
     }
 }
