@@ -2,9 +2,9 @@
 
 # T-1027 — CLI-Parameter-Aufräumen (Hilfe, Aliasse, Port-Konsistenz)
 
-**Status:** in Arbeit / PR
+**Status:** done (PR #125 gemergt als `9ca6b51`, 2026-12-02)
 **Branch:** `feature/T-1027-cli-parameter-cleanup`
-**Basis:** master `59bbdbf`
+**Basis:** master `59bbdbf` → Merge `9ca6b51`
 
 ## Migration (kurz)
 

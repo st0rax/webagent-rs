@@ -1,17 +1,22 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-02 - T-1027 CLI-Parameter-Aufräumen (claimed / in PR)
+## 2026-12-02 - T-1027 CLI-Parameter-Aufräumen (done) + Deploy
 
-- **Stand:** claimed. Branch `feature/T-1027-cli-parameter-cleanup`, Owner
-  `local/cursor` / Author `local opencode`. Basis master `59bbdbf`.
-- **Slice (bewusst klein):** Hilfe/Aliasse/Port-Konsistenz — kein T-1005-
-  Gruppen-Mega-Rewrite. `webagent serve` = Alias von `api serve`; shared
-  `ApiServeArgs`; `show`/`hide` nutzen `DEFAULT_PORT`; `--debug` und Port
-  `8787` warnen auf stderr; Root-Hilfe blendet `bot2bot-worker`/`sync-master`
-  aus (Aufruf bleibt); Probe-Tipp ohne `--visible`; Cloud-Hilfe-Mojibake weg.
-- **Migration:** Spielewiese `ensure-bridge.ps1` weiter
-  `api serve --brain auto --headless --timeout-secs 180` — unverändert gültig.
-  Beleg: `docs/proofs/T-1027/README.md`.
+- **Stand:** done. Branch `feature/T-1027-cli-parameter-cleanup`, Head
+  `cca6257`. PR **#125** nach gruenen CI-Checks in `master` gemergt
+  (`9ca6b51`). Owner: `local/cursor` / Author `local opencode`.
+- **Inhalt:** Hilfe/Aliasse/Port-Konsistenz ohne Mega-Rewrite.
+  `webagent serve` = Alias von `api serve` (shared `ApiServeArgs`);
+  `show`/`hide` → `DEFAULT_PORT`; Soft-Warnungen fuer `--debug` und Port
+  `8787`; Root-Hilfe blendet `bot2bot-worker`/`sync-master` aus (Aufruf
+  bleibt); Probe-Tipp ohne `--visible`; Cloud-Hilfe-Mojibake weg.
+- **Migration:** Spielewiese `ensure-bridge.ps1` unveraendert
+  `api serve --brain auto --headless --timeout-secs 180`. Beleg:
+  `docs/proofs/T-1027/README.md`.
+- **Deploy Spielewiese:** `webagent 0.11.10 (9ca6b5170)`, SHA-256
+  `6D3A896012AA262766DB206980CC7B728CF7B20CD66B3E56EB22EE351888ADB3`.
+  Doctor + test-bridge 9/9 gruen. Beleg:
+  `docs/proofs/deploy-T-1027-spielewiese-2026-12-02/`.
 - **Restschuld:** CLI-Gruppen aus T-1005; Diagnose-Pfad-Konsolidierung;
   Default-Brain `chatgpt` vs. Ops-`auto` bei `api serve`.
 

@@ -3440,7 +3440,7 @@
       "title": "CLI-Parameter-Aufräumen (Hilfe, Aliasse, Port-Konsistenz)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1027-cli-parameter-cleanup",
       "claimed_at": "2026-12-02",
@@ -3448,7 +3448,7 @@
         "T-1026"
       ],
       "objective": "Erste, brucharme CLI-Cleanup-Scheibe: Hilfe/Docs angleichen, show/hide auf DEFAULT_PORT, fehlende About-Texte, Root-Alias serve fuer api serve, gemeinsame ApiServeArgs, Deprecation-Warnung fuer --debug und Port 8787; Spielewiese api serve bleibt gueltig.",
-      "dod": "Keine Entfernung bestehender Befehlsnamen; ensure-bridge.ps1 (api serve) weiter kompatibel; cargo test --lib cli::tests gruen; fmt/clippy/CI gruen; Migration in docs/CURRENT_WORK.md + docs/proofs/T-1027/; PR gegen master.",
+      "dod": "Keine Entfernung bestehender Befehlsnamen; ensure-bridge.ps1 (api serve) weiter kompatibel; cargo test --bin webagent cli:: gruen; fmt/clippy/CI gruen; Migration in docs/CURRENT_WORK.md + docs/proofs/T-1027/; PR gegen master.",
       "non_goals": [
         "Kein Mega-Rewrite der Subcommand-Gruppen aus T-1005.",
         "Keine hard-removes von run/relay/api serve.",
@@ -3465,7 +3465,8 @@
         "docs/CLI_UI_REDESIGN.md"
       ],
       "proof_path": "docs/proofs/T-1027/README.md",
-      "verification": "cargo fmt --check; cargo clippy --features webview --all-targets --locked -- -D warnings; cargo test --bin webagent --locked cli:: (6 passed); git diff --check; Spielewiese ensure-bridge.ps1 unveraendert api serve."
+      "verification": "cargo test --bin webagent --locked cli:: 6 passed; CI auf cca6257 alle fuenf Checks success; PR #125 Merge 9ca6b51; Spielewiese deploy Doctor+test-bridge 9/9.",
+      "done_at": "2026-12-02"
     }
   ]
 }
