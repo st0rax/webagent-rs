@@ -1,5 +1,17 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1026 Terminal-Chat Slice 3 (claimed)
+
+- **Stand:** claimed. Branch `feature/T-1026-terminal-chat-slice-3`, Owner
+  `local/cursor` in Worktree `C:\\Users\\lonov\\webagent-rs`.
+- **Inhalt:** Tool-Status-Leiste in `webagent chat` (pending/running/ok/fail/
+  cancel), Dry-Run-Simulation, Tab-Detail. Continuity/Streaming/Cancel
+  unveraendert. Live-Agent-Tool-Loop bewusst deferred.
+- **Naechstes:** Tests/clippy gruen, PR, Merge bei gruener CI, Spielewiese-
+  Deploy, Issue #116 schliessen bzw. Rest als optional markieren.
+- **Semver:** Cargo `0.11.10` vs Tag `v0.11.12` bleibt bewusst ungebumpt
+  (Deploy-Builds tragen Commit-SHA; kein Release-Ritual in dieser Scheibe).
+
 ## 2026-12-02 - Deploy Spielewiese nach T-1025 (master `d6b3e5b`)
 
 - **Stand:** Produktiv-EXE unter `Desktop\spielewiese` auf Build aus

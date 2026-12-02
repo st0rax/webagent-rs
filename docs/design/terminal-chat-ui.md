@@ -1,4 +1,4 @@
-﻿**Referenz.** Design zu GitHub Issue #116 und Tasks T-1024/T-1025; Stand in `docs/CURRENT_WORK.md`.
+﻿**Referenz.** Design zu GitHub Issue #116 und Tasks T-1024..T-1026; Stand in `docs/CURRENT_WORK.md`.
 
 # Terminal-Chat-UI (OpenCode/Pi-Anlehnung)
 
@@ -12,7 +12,8 @@ Vollbild-Terminal-Chat getrennt von `webagent tui` (Pool/Wand/Bench) und
 `webagent chat [--brain auto] [--headless] [--dry-run]`
 
 - Erfordert Build mit `--features tui` (ratatui/crossterm).
-- `--dry-run`: keine Browser-Session; Antwort ist Echo mit simuliertem Streaming.
+- `--dry-run`: keine Browser-Session; Antwort ist Echo mit simuliertem Streaming
+  und simulierten Tool-Phasen (Slice 3).
 
 ## Laufzeit / Konversations-Kontinuität
 
@@ -37,6 +38,7 @@ Session-Store. Soft-Cancel zählt nicht als Circuit-Failure.
 ┌─ brain · status ─────────────────────────────┐
 │ Transcript (scrollbar, live Partials)         │
 │                                               │
+├─ tools: name[phase] · …  (Tab = Detail) ─────┤
 ├─ input (multiline) ──────────────────────────┤
 │ footer: shortcuts                             │
 └───────────────────────────────────────────────┘
@@ -45,6 +47,7 @@ Session-Store. Soft-Cancel zählt nicht als Circuit-Failure.
 - **Enter:** senden (wenn nicht `Shift`)
 - **Shift+Enter:** Zeilenumbruch
 - **Ctrl+N:** neue Provider-Konversation (nächster Turn = Fresh)
+- **Tab:** Tool-Detailzeile ein/aus
 - **Esc (idle):** App beenden
 - **Esc / Ctrl+C (Turn läuft):** Soft-Cancel des laufenden Turns
 - **PgUp/PgDown:** scrollen
@@ -65,9 +68,23 @@ Session-Store. Soft-Cancel zählt nicht als Circuit-Failure.
   Partial bleibt sichtbar; kein Continuity-Erfolg für diesen Turn.
 - Dry-Run streamt Echo-Chunks und respektiert Cancel.
 
+## Slice 3 (T-1026)
+
+- Tool-Status-Leiste: `pending` / `running` / `ok` / `fail` / `cancel`.
+- Kompakte Zeile `tools: name[phase] · …`; Tab klappt Detail der letzten
+  Aktivität auf (kein zweites Panel, keine erfundenen Token-Zähler).
+- Soft-Cancel markiert inflight Tools als `cancel`.
+- Dry-Run simuliert `bash` + `read`-Zyklen vor dem Echo-Stream.
+- Live-Brain-Chat über `PersistentQueryPool` emittiert keine Managed-Tool-
+  Events (Chat ≠ AgentController/API-Bridge-Tool-Loop). Die Leiste bleibt
+  dann `tools: —`, bis künftig ein Event-Kanal angebunden wird.
+- **Explizit deferred (optional später):** Anbinden der Agent-/Bridge-
+  Tool-Events an `webagent chat`; expandierbare Mehrfach-Tool-Karten;
+  Token-/Context-Metriken nur wenn das Backend sie wirklich liefert.
+
 ## Nicht-Ziele
 
-- Keine volle Tool-Status-Leiste (Slice 3).
 - `webagent tui` / `repl` / Web-Default nicht umbauen oder vereinheitlichen.
 - Keine erfundenen Token-Zähler.
 - API-Bridge/`WEBAGENT_CONTINUE_PROVIDER_CHAT` (T-1019) bleibt eigener Pfad.
+- Kein Architektur-Umbau, der Chat an den AgentController koppelt.

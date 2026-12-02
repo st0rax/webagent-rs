@@ -341,4 +341,5 @@ the owner pasted it in chat and approved renumbering the phase-16 tasks to T-997
 | T-1023 | done |
 | T-1024 | done |
 | T-1025 | done |
+| T-1026 | claimed |
 <!-- TASKBOARD-MIRROR-END -->
