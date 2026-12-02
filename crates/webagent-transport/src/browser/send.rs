@@ -1144,29 +1144,7 @@ impl WebBrainBackend {
         };
         if !filled {
             self.capture_submit_failure_trace();
-            // T-936: der gemeinsame Fehlertext "Composer-Feld nicht gefunden"
-            // meint je nach Lage mindestens zwei Zustaende. Durch die
-            // Beobachtungen unterscheidbar: Elementmasse liegt vor = Klick daneben
-            // / Inhalt nie akzeptiert (ContentCheck), keine Masse = Selektor
-            // traf kein Element (Insert). Der alte Substring bleibt fuer externe
-            // Erkennung im Detail erhalten.
-            let phase = if webagent_core::brain_score::pending_turn_snapshot()
-                .and_then(|obs| obs.element_w)
-                .is_some()
-            {
-                webagent_core::brain_score::SendPhase::ContentCheck
-            } else {
-                webagent_core::brain_score::SendPhase::Insert
-            };
-            webagent_core::brain_score::update_pending_turn(|obs| {
-                obs.phase = phase;
-                obs.pasted_chars = Some(self.composer_char_count());
-                obs.expected_chars = Some(text.chars().count());
-            });
-            return Err(webagent_core::brain_score::phase_error(
-                phase,
-                "Composer-Feld nicht gefunden (Timeout)",
-            ));
+            return Err(self.composer_fill_failure_error(text));
         }
         self.ensure_composer_full(text)?;
         if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
@@ -1494,6 +1472,38 @@ impl WebBrainBackend {
         self.eval(&js).ok().and_then(|v| v.as_u64()).unwrap_or(0) as usize
     }
 
+    /// T-1029 / T-936: Fill-Timeout-Fehlertext nach Lage. Elementmasse oder
+    /// Partial-Paste (`pasted_chars>0`) → ContentCheck mit
+    /// `Composer-Inhalt unvollstaendig (… pasted=… expected=…)`. Keine Masse und
+    /// leerer Composer → Insert mit dem alten „Composer-Feld nicht gefunden",
+    /// damit Selektor-Misses von Partial-Fills unterscheidbar bleiben.
+    fn composer_fill_failure_error(&self, text: &str) -> String {
+        let pasted = self.composer_char_count();
+        let expected = text.chars().count();
+        let has_metrics = webagent_core::brain_score::pending_turn_snapshot()
+            .and_then(|obs| obs.element_w)
+            .is_some();
+        let partial_or_visible = has_metrics || pasted > 0;
+        let phase = if partial_or_visible {
+            webagent_core::brain_score::SendPhase::ContentCheck
+        } else {
+            webagent_core::brain_score::SendPhase::Insert
+        };
+        webagent_core::brain_score::update_pending_turn(|obs| {
+            obs.phase = phase;
+            obs.pasted_chars = Some(pasted);
+            obs.expected_chars = Some(expected);
+        });
+        let detail = if partial_or_visible {
+            format!(
+                "Composer-Inhalt unvollstaendig (ContentCheck; pasted={pasted} expected={expected})"
+            )
+        } else {
+            "Composer-Feld nicht gefunden (Timeout)".to_string()
+        };
+        webagent_core::brain_score::phase_error(phase, &detail)
+    }
+
     /// T-943: Nach dem Fuellen gegenpruefen, dass der **vollstaendige** Text im
     /// Composer steht. Einige Oberflaechen kuertzen sehr lange Eingaben still
     /// (gemini z.B. bei ~32k Zeichen), waehrend das Fuellen aus Sicht des
@@ -1515,11 +1525,12 @@ impl WebBrainBackend {
             obs.expected_chars = Some(intended);
         });
         if intended > 0 && actual.saturating_add(reserve) < intended {
+            // T-1029: gleicher Marker wie composer_fill_failure_error, damit
+            // Relay den Partial-Fill fail-closed als deterministic erkennt.
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
                 &format!(
-                    "Composer enthaelt nur {} von {} Zeichen (Eingabe wurde gekuerzt)",
-                    actual, intended
+                    "Composer-Inhalt unvollstaendig (ContentCheck; pasted={actual} expected={intended})"
                 ),
             ));
         }
@@ -1577,15 +1588,7 @@ return best?best.slice(0,300):null;})()"#;
         }) && !self.wait_fill_composer(&composer_js, text, |s, js, t| {
             s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
         }) {
-            webagent_core::brain_score::update_pending_turn(|obs| {
-                obs.phase = webagent_core::brain_score::SendPhase::ContentCheck;
-                obs.pasted_chars = Some(self.composer_char_count());
-                obs.expected_chars = Some(text.chars().count());
-            });
-            return Err(webagent_core::brain_score::phase_error(
-                webagent_core::brain_score::SendPhase::ContentCheck,
-                "Composer-Feld nicht gefunden (Timeout)",
-            ));
+            return Err(self.composer_fill_failure_error(text));
         }
         std::thread::sleep(Duration::from_millis(200));
         // Gibt die Oberflaeche den Text nicht an ProseMirror weiter, bleibt der
@@ -1641,15 +1644,7 @@ return best?best.slice(0,300):null;})()"#;
         }) && !self.wait_fill_composer(&composer_js, text, |s, js, t| {
             s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
         }) {
-            webagent_core::brain_score::update_pending_turn(|obs| {
-                obs.phase = webagent_core::brain_score::SendPhase::ContentCheck;
-                obs.pasted_chars = Some(self.composer_char_count());
-                obs.expected_chars = Some(text.chars().count());
-            });
-            return Err(webagent_core::brain_score::phase_error(
-                webagent_core::brain_score::SendPhase::ContentCheck,
-                "Composer-Feld nicht gefunden (Timeout)",
-            ));
+            return Err(self.composer_fill_failure_error(text));
         }
         self.ensure_composer_full(text)?;
         std::thread::sleep(Duration::from_millis(300));
@@ -1698,7 +1693,9 @@ return best?best.slice(0,300):null;})()"#;
         // (20k+ Zeichen) brauchen laenger, weil CDP Input.insertText in
         // ProseMirror sonst mitten im Fuellen den 4s-Deadline reisst und der
         // Retry dann in die Mitte eines 13k-px-hohen Editors klickt.
-        let boost = (text.len() as u64 / 4000).min(26);
+        // T-1029: Budget nach Unicode-Zeichenzahl, nicht Bytes — 80k-Prompts
+        // brauchen ~20s Boost (plus Basis), damit eine Fill-Runde reicht.
+        let boost = (text.chars().count() as u64 / 4000).min(26);
         let deadline = Instant::now()
             + webagent_core::timeouts::send_response_deadline()
             + Duration::from_secs(boost);
@@ -1924,8 +1921,9 @@ mod tests {
         let err = backend
             .ensure_composer_full(&text)
             .expect_err("gekuerzte Eingabe muss scheitern");
-        assert!(err.contains("gekuerzt"), "{err}");
-        assert!(err.contains("200 von 1000"), "{err}");
+        assert!(err.contains("Composer-Inhalt unvollstaendig"), "{err}");
+        assert!(err.contains("pasted=200"), "{err}");
+        assert!(err.contains("expected=1000"), "{err}");
     }
 
     /// T-943: Eine vollstaendige Eingabe passiert die Pruefung (kein falscher
@@ -1964,7 +1962,11 @@ mod tests {
         let err = backend_with_char_count((1000 - reserve - 1) as u64)
             .ensure_composer_full(&text)
             .expect_err("Luecke jenseits des Puffers muss scheitern");
-        assert!(err.contains("gekuerzt"), "{err}");
+        assert!(err.contains("Composer-Inhalt unvollstaendig"), "{err}");
+        assert!(
+            err.contains(&format!("pasted={}", 1000 - reserve - 1)),
+            "{err}"
+        );
     }
 
     /// Minimal eval map so attach_files can reach the native CDP call without a
@@ -2108,6 +2110,50 @@ mod tests {
             .attach_files(&[png_attachment()])
             .expect("qwen should soft-accept vanished input after native Ok");
         assert!(state.set_file_input_files_calls() >= 1);
+    }
+
+    /// T-1029: ContentCheck-Fehler nennt pasted/expected und den Marker
+    /// `Composer-Inhalt unvollstaendig`, wenn Elementmasse vorliegt.
+    #[test]
+    fn contentcheck_fehlertext_nennt_pasted_und_expected() {
+        let _scope = webagent_core::brain_score::PendingScope::new();
+        let text = "x".repeat(5000);
+        let probe = WebBrainBackend::from_config("chatgpt").expect("chatgpt");
+        let expr = char_count_expr(&probe);
+        let state = MockPageState::new()
+            .on_eval(&expr, json!(4692))
+            .with_default_eval(json!({"x": 5.0, "y": 5.0, "w": 400.0, "h": 20000.0}));
+        let backend = WebBrainBackend::from_config("chatgpt").expect("chatgpt");
+        backend.attach_page_driver(Box::new(MockPageDriver::new(state)));
+        webagent_core::brain_score::update_pending_turn(|obs| {
+            obs.element_w = Some(400.0);
+            obs.element_h = Some(20000.0);
+        });
+        let err = backend.composer_fill_failure_error(&text);
+        assert!(err.contains("Composer-Inhalt unvollstaendig"), "{err}");
+        assert!(err.contains("pasted=4692"), "{err}");
+        assert!(err.contains("expected=5000"), "{err}");
+        assert!(err.contains("send_phase=content_check"), "{err}");
+    }
+
+    /// T-1029: Ohne Elementmasse und ohne Paste bleibt der Insert-Wortlaut
+    /// (Selektor-Miss), damit Partial-Fill und fehlendes Feld unterscheidbar sind.
+    #[test]
+    fn insert_fehlertext_bleibt_bei_fehlendem_selektor() {
+        let _scope = webagent_core::brain_score::PendingScope::new();
+        let text = "kurz";
+        let probe = WebBrainBackend::from_config("chatgpt").expect("chatgpt");
+        let expr = char_count_expr(&probe);
+        let state = MockPageState::new().on_eval(&expr, json!(0));
+        let backend = WebBrainBackend::from_config("chatgpt").expect("chatgpt");
+        backend.attach_page_driver(Box::new(MockPageDriver::new(state)));
+        webagent_core::brain_score::set_pending_turn(
+            webagent_core::brain_score::TurnObservation::default(),
+        );
+        let err = backend.composer_fill_failure_error(text);
+        assert!(err.contains("Composer-Feld nicht gefunden"), "{err}");
+        assert!(err.contains("send_phase=insert"), "{err}");
+        assert!(!err.contains("unvollstaendig"), "{err}");
     }
 
     /// Grosse Prompts duerfen den WebView-Loop nicht in einem Stueck

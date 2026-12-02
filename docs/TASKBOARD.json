@@ -3502,6 +3502,40 @@
       "proof_path": "docs/proofs/T-1028/README.md",
       "verification": "cargo test --bin webagent --locked cli:: 8 passed; CI auf 73ca55c alle fuenf Checks success; PR #126 Merge 1ee128c; Spielewiese deploy Doctor+test-bridge 9/9.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1029",
+      "title": "Large-Prompt Composer Fill: Partial-Append + ContentCheck",
+      "type": "fix",
+      "phase": "17",
+      "status": "done",
+      "owner": "local/cursor",
+      "branch": "fix/T-1029-large-prompt-fill",
+      "claimed_at": "2026-12-02T02:04:31+01:00",
+      "depends_on": [
+        "T-1014",
+        "T-935"
+      ],
+      "objective": "ChatGPT-Composer ContentCheck-Timeout bei ~73k-Pi-Prompts dauerhaft beheben: nach chunked insert messen und fehlenden Suffix nachlegen, eine Clear+Refill-Reparatur, Fallbacks auch bei Unterlaenge (nicht nur leer), Fill-Budget nach chars().count(), klarer ContentCheck-Fehlertext und Relay-Marker, damit Pi nicht in leere Retry-Loops laeuft. Ziel: zuverlaessig >=80k ueber die Bridge.",
+      "dod": "Claim vor Source-Aenderung; fill_composer misst nach Chunks, appended Suffix und eine Repair-Runde; Fallbacks bei Unterlaenge; wait_fill Budget nach chars().count(); ContentCheck-Fehler 'Composer-Inhalt unvollstaendig (pasted/expected)'; Relay deterministic Marker; Unit-Tests fuer missing_suffix_to_append und Fill-Repair; Gates gruen; Beleg docs/proofs/T-1029/; Live 75k/80k wenn Bridge verfuegbar, sonst ehrlich pending.",
+      "non_goals": [
+        "Kein Desktop-BYOK/Tunnel.",
+        "Keine automatische Kontext-Zusammenfassung in der API-Bridge.",
+        "Keine reine Timeout-Erhoehung ohne Fill-Logik.",
+        "Kein Semver-Tag/Release-Bump in dieser Scheibe."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/composer.rs",
+        "crates/webagent-transport/src/browser/send.rs",
+        "crates/webagent-api/src/relay.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1029/"
+      ],
+      "proof_path": "docs/proofs/T-1029/README.md",
+      "verification": "fmt/clippy/lib green (transport 293, api 196); Live Fixed-Binary bridge PID 15428: chatgpt 75k HTTP 200 / 54.3s token CTRL-T1029-75K-042460; 80k HTTP 200 / 58.2s token CTRL-T1029-80K-462643; no ContentCheck. Beleg docs/proofs/T-1029/.",
+      "done_at": "2026-12-02"
     }
   ]
 }

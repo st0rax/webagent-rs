@@ -1,0 +1,9 @@
+chars_requested=75000
+prompt_len=75000
+token=CTRL-T1029-75K-042460
+http_status=200
+latency_ms=54293
+token_in_reply=True
+contentcheck_like=False
+reply_len=21
+reply_tail=CTRL-T1029-75K-042460

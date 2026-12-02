@@ -1,0 +1,1 @@
+{"choices":[{"finish_reason":"stop","index":0,"logprobs":null,"message":{"content":"CTRL-T1029-80K-462643","role":"assistant"}}],"created":1796177795,"id":"chatcmpl-18ed4e30355afaf0","model":"webagent/chatgpt","object":"chat.completion","system_fingerprint":null,"usage":{"completion_tokens":0,"prompt_tokens":0,"total_tokens":0}}

@@ -1,5 +1,24 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1029 Large-Prompt Composer Fill (done, Live gruen)
+
+- **Stand:** done. Branch `fix/T-1029-large-prompt-fill`. Owner:
+  `local/cursor`. **Noch nicht committed** (keine explizite Anweisung).
+- **Inhalt:** `fill_composer` misst nach Chunks, appended Suffix, eine
+  Clear+Refill-Repair; Fallbacks bei Unterlaenge; `wait_fill` Budget
+  `chars().count()`; Fehler
+  `Composer-Inhalt unvollstaendig (ContentCheck; pasted=… expected=…)`;
+  Relay-Marker deterministic. Pure Helpers + Unit-Tests.
+- **Gates:** fmt 0; clippy transport+api webview -D warnings 0; transport lib
+  293 passed; api lib 196 passed. Beleg: `docs/proofs/T-1029/`.
+- **Live 75k/80k:** PASSED gegen Fixed-Binary Bridge. Pre-Fix PID 1860
+  gestoppt; `cargo build --locked --features webview`; neu
+  `api serve --brain auto --headless --timeout-secs 180` (PID 15428).
+  `webagent/chatgpt`: 75k HTTP 200 / 54.3s Token genannt; 80k HTTP 200 /
+  58.2s Token genannt; kein ContentCheck. Beleg:
+  `docs/proofs/T-1029/live-proof-results.md`.
+- **Naechster Schritt:** Commit/Push auf Wunsch; Merge/PR nach Review.
+
 ## 2026-12-02 - FINISH: v0.12.0 + Spielewiese aligned
 
 - **Stand:** Projekt-FINISH. T-1028 done (PR **#126** / `1ee128c`, CI+Android

@@ -875,6 +875,8 @@ fn is_deterministic_send_failure(error: &str) -> bool {
             "cloudflare",
             "login required",
             "composer-feld nicht gefunden",
+            // T-1029: Partial-Fill nach Repair — kein Blind-Retry / keine Pi-Totschleife.
+            "composer-inhalt unvollstaendig",
         ]
         .iter()
         .any(|marker| lower.contains(marker))
@@ -1193,6 +1195,9 @@ mod tests {
         ));
         assert!(is_deterministic_send_failure(
             "Absendeknopf ist deaktiviert, obwohl der Text vollstaendig im Composer steht"
+        ));
+        assert!(is_deterministic_send_failure(
+            "send_phase=content_check: Composer-Inhalt unvollstaendig (ContentCheck; pasted=72692 expected=73000)"
         ));
         assert!(!is_deterministic_send_failure("CDP connection reset"));
     }

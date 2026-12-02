@@ -521,8 +521,90 @@ impl WebBrainBackend {
             .map_err(|e| e.to_string())
     }
 
+    /// Chunk-Groesse fuer trusted `insert_text`. Gross genug fuer Durchsatz,
+    /// klein genug, damit der WebView-Loop zwischen Bloecken atmen kann.
+    const INSERT_CHUNK_CHARS: usize = 2000;
+
+    /// T-1029: Reine Suffix-Berechnung fuer Partial-Fill-Repair. Wenn der
+    /// Composer bereits `actual_len` Zeichen haelt und das Ziel `expected`
+    /// ist, liefert diese Funktion den fehlenden Rest — oder `None`, wenn
+    /// nichts mehr fehlt (auch bei `actual_len >= expected`).
+    pub(super) fn missing_suffix_to_append(expected: &str, actual_len: usize) -> Option<String> {
+        let chars: Vec<char> = expected.chars().collect();
+        if actual_len >= chars.len() {
+            return None;
+        }
+        Some(chars[actual_len..].iter().collect())
+    }
+
+    /// T-1029: Ist die gemessene Composer-Laenge klar unter dem Ziel (ausserhalb
+    /// der Normalisierungs-Reserve)? Dann ist der Fill unvollstaendig — nicht
+    /// nur „leer".
+    pub(super) fn composer_fill_is_short(intended: usize, actual: usize, reserve: usize) -> bool {
+        intended > 0 && actual.saturating_add(reserve) < intended
+    }
+
+    /// Zeichenzahl im sichtbaren Composer (Unicode-Codepoints via `Array.from`).
+    /// `None`, wenn die Eval-Antwort keine Zahl ist — dann kein Partial-Repair
+    /// auf Basis eines Mock-/Parse-Fehlers (sonst verdoppeln Chunk-Tests).
+    fn composer_len_now(&self, composer_js: &str) -> Option<usize> {
+        let body = "var el=Q(S[i]);if(el){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');return Array.from(v).length;}return null;";
+        match self.eval(&Self::js_scan(composer_js, body, "null")) {
+            Ok(Value::Number(n)) => n.as_u64().map(|u| u as usize),
+            _ => None,
+        }
+    }
+
+    /// Trusted `insert_text` in Bloecken. Gibt `false`, wenn ein Chunk scheiterte
+    /// (Aufrufer misst und repaired). Kleine Texte bleiben ein Aufruf.
+    fn insert_text_chunked(&self, text: &str) -> bool {
+        let mut guard = self.driver.borrow_mut();
+        let Some(driver) = guard.as_mut() else {
+            return false;
+        };
+        let chars: Vec<char> = text.chars().collect();
+        if chars.len() <= Self::INSERT_CHUNK_CHARS {
+            return driver.insert_text(text).is_ok();
+        }
+        for piece in chars.chunks(Self::INSERT_CHUNK_CHARS) {
+            let part: String = piece.iter().collect();
+            if driver.insert_text(&part).is_err() {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn clear_composer_field(&self, composer_js: &str) {
+        let clear_body = "var el=Q(S[i]);if(el){el.focus();try{if('value' in el){el.value='';}else{el.textContent='';}el.dispatchEvent(new InputEvent('input',{bubbles:true}));}catch(e){}return true;}";
+        let _ = self.eval_bool(&Self::js_scan(composer_js, clear_body, "false"));
+    }
+
+    /// Chunked Insert + Suffix-Append bei messbarer Unterlaenge. Eine Runde, kein Clear.
+    /// Rueckgabe: letzte gemessene Laenge, falls die Eval eine Zahl lieferte.
+    fn fill_composer_insert_pass(&self, composer_js: &str, text: &str) -> Option<usize> {
+        let _chunks_ok = self.insert_text_chunked(text);
+        let intended = text.chars().count();
+        let reserve = Self::composer_length_reserve(text);
+        let mut measured = self.composer_len_now(composer_js);
+        if let Some(actual) = measured {
+            if Self::composer_fill_is_short(intended, actual, reserve) {
+                if let Some(suffix) = Self::missing_suffix_to_append(text, actual) {
+                    let _ = self.insert_text_chunked(&suffix);
+                    measured = self.composer_len_now(composer_js);
+                }
+            }
+        }
+        measured
+    }
+
     /// Setzt den Text in den Composer (fokussiert, `value`/`textContent`, feuert
     /// `input`). Gibt true, wenn ein Composer gefunden wurde.
+    ///
+    /// T-1029: Nach dem Chunk-Loop wird gemessen. Fehlt Material, wird nur der
+    /// Suffix nachgelegt. Bleibt der Editor klar zu kurz, folgt **eine**
+    /// Clear+Refill-Reparatur. Fallbacks (`execCommand` / DOM-set) greifen nicht
+    /// nur bei leerem Feld, sondern auch bei nachweislicher Unterlaenge.
     pub(super) fn fill_composer(&self, composer_js: &str, text: &str) -> bool {
         // 1) Klickpunkt = Viewport-Schnitt des Composer-Rects (nicht gefunden -> false).
         //    ChatGPT-ProseMirror meldet bei grossen Prompts h=13k/y=-10k; geometrischer
@@ -546,8 +628,7 @@ impl WebBrainBackend {
         if out.method == FocusMethod::None {
             return false;
         }
-        let clear_body = "var el=Q(S[i]);if(el){el.focus();try{if('value' in el){el.value='';}else{el.textContent='';}el.dispatchEvent(new InputEvent('input',{bubbles:true}));}catch(e){}return true;}";
-        let _ = self.eval_bool(&Self::js_scan(composer_js, clear_body, "false"));
+        self.clear_composer_field(composer_js);
         // 3) Echt tippen via PageDriver::insert_text — in Bloecken, damit der
         //    WebView-Loop zwischen den Bloecken ansprechbar bleibt. Ein einziger
         //    25k-Zeichen-execCommand blockiert ihn synchron ueber Sekunden
@@ -555,39 +636,66 @@ impl WebBrainBackend {
         //    (Klick, Navigation, Verify) liefe dann in den 8s-Page-Befehl-Timeout
         //    ("eingefroren"), obwohl die Seite lebt und der Cursor blinkt.
         //    Kleine Texte unveraendert in einem Aufruf (kein Verhaltenswechsel).
-        {
-            let mut guard = self.driver.borrow_mut();
-            if let Some(driver) = guard.as_mut() {
-                const INSERT_CHUNK_CHARS: usize = 2000;
-                let chars: Vec<char> = text.chars().collect();
-                if chars.len() <= INSERT_CHUNK_CHARS {
-                    let _ = driver.insert_text(text);
-                } else {
-                    for piece in chars.chunks(INSERT_CHUNK_CHARS) {
-                        let part: String = piece.iter().collect();
-                        if driver.insert_text(&part).is_err() {
-                            break;
-                        }
-                    }
-                }
+        //    T-1029: Nach Chunks messen; fehlenden Suffix nachlegen; bei weiter
+        //    klarer Unterlaenge genau eine Clear+Refill-Reparatur.
+        let intended = text.chars().count();
+        let reserve = Self::composer_length_reserve(text);
+        let mut measured = self.fill_composer_insert_pass(composer_js, text);
+        if let Some(actual) = measured {
+            if Self::composer_fill_is_short(intended, actual, reserve) {
+                self.clear_composer_field(composer_js);
+                measured = self.fill_composer_insert_pass(composer_js, text);
             }
         }
         let t = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-        // 4) Falls der Composer weiterhin leer ist: execCommand('insertText'). Das
-        //    feuert beforeinput/input mit inputType 'insertText' — der Weg, den
+        // Nachweislich zu kurz (Messzahl liegt vor): clear + voller Fallback.
+        // Keine Messzahl: bisheriges Verhalten — nur bei leerem Composer greifen.
+        let known_short =
+            measured.is_some_and(|a| Self::composer_fill_is_short(intended, a, reserve) || a == 0);
+        // 4) Falls der Composer leer ODER klar zu kurz ist: execCommand('insertText').
+        //    Das feuert beforeinput/input mit inputType 'insertText' — der Weg, den
         //    Rich-Text-Editoren (Lexical bei kimi, ProseMirror bei mistral) als echte
-        //    Eingabe registrieren. Ein direktes textContent=… (Schritt 5) rendert zwar
-        //    sichtbar, aber Lexical verwirft es beim naechsten Reconcile, sodass Enter
-        //    nichts abschickt — genau das machte kimi frueher unzuverlaessig.
-        let exec_body = format!(
-            "var el=Q(S[i]);if(el){{var cur=('value' in el)?(el.value||''):(el.textContent||'');if(cur.trim().length===0){{el.focus();try{{document.execCommand('insertText',false,{t});}}catch(e){{}}}}return true;}}"
-        );
-        let _ = self.eval_bool(&Self::js_scan(composer_js, &exec_body, "false"));
-        // 5) Letzter Ausweg: nur falls immer noch leer, roh .value/.textContent setzen.
-        let set_body = format!(
-            "var el=Q(S[i]);if(el){{var cur=('value' in el)?(el.value||''):(el.textContent||'');if(cur.trim().length===0){{if('value' in el){{el.value={t};}}else{{el.textContent={t};}}el.dispatchEvent(new InputEvent('input',{{bubbles:true}}));}}return true;}}"
-        );
-        self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"))
+        //    Eingabe registrieren. Bei Unterlaenge vorher clearen, sonst Duplikat.
+        //    Ein direktes textContent=… (Schritt 5) rendert zwar sichtbar, aber
+        //    Lexical verwirft es beim naechsten Reconcile, sodass Enter nichts
+        //    abschickt — genau das machte kimi frueher unzuverlaessig.
+        if known_short {
+            if measured.is_some_and(|a| a > 0) {
+                self.clear_composer_field(composer_js);
+            }
+            let exec_body = format!(
+                "var el=Q(S[i]);if(el){{el.focus();try{{document.execCommand('insertText',false,{t});}}catch(e){{}}return true;}}return false;"
+            );
+            let _ = self.eval_bool(&Self::js_scan(composer_js, &exec_body, "false"));
+            measured = self.composer_len_now(composer_js);
+        } else {
+            let exec_body = format!(
+                "var el=Q(S[i]);if(el){{var cur=('value' in el)?(el.value||''):(el.textContent||'');if(cur.trim().length===0){{el.focus();try{{document.execCommand('insertText',false,{t});}}catch(e){{}}}}return true;}}"
+            );
+            let _ = self.eval_bool(&Self::js_scan(composer_js, &exec_body, "false"));
+            if measured.is_none() {
+                measured = self.composer_len_now(composer_js);
+            }
+        }
+        // 5) Letzter Ausweg: roh .value/.textContent setzen.
+        let still_known_short =
+            measured.is_some_and(|a| Self::composer_fill_is_short(intended, a, reserve) || a == 0);
+        if still_known_short {
+            if measured.is_some_and(|a| a > 0) {
+                self.clear_composer_field(composer_js);
+            }
+            let set_body = format!(
+                "var el=Q(S[i]);if(el){{if('value' in el){{el.value={t};}}else{{el.textContent={t};}}el.dispatchEvent(new InputEvent('input',{{bubbles:true}}));return true;}}return false;"
+            );
+            return self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"));
+        }
+        if measured.is_none() {
+            let set_body = format!(
+                "var el=Q(S[i]);if(el){{var cur=('value' in el)?(el.value||''):(el.textContent||'');if(cur.trim().length===0){{if('value' in el){{el.value={t};}}else{{el.textContent={t};}}el.dispatchEvent(new InputEvent('input',{{bubbles:true}}));}}return true;}}"
+            );
+            return self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"));
+        }
+        true
     }
 }
 
@@ -1025,5 +1133,39 @@ mod tests {
         );
         let backend = backend_for("qwen", state);
         assert!(backend.composer_holds_text(&composer_js, text));
+    }
+
+    /// T-1029: Partial-Fill liefert genau den fehlenden Suffix; voller Stand
+    /// liefert None.
+    #[test]
+    fn missing_suffix_to_append_schneidet_rest_ab() {
+        let expected = "abcdefghij";
+        assert_eq!(
+            WebBrainBackend::missing_suffix_to_append(expected, 7).as_deref(),
+            Some("hij")
+        );
+        assert_eq!(
+            WebBrainBackend::missing_suffix_to_append(expected, 0).as_deref(),
+            Some(expected)
+        );
+        assert!(WebBrainBackend::missing_suffix_to_append(expected, 10).is_none());
+        assert!(WebBrainBackend::missing_suffix_to_append(expected, 99).is_none());
+        // Live-Fall ~73k: Shortfall > Reserve 256 — Suffix bleibt berechenbar.
+        let long = "π".repeat(1000) + &"x".repeat(72_000);
+        let shortfall = 308;
+        let actual = long.chars().count() - shortfall;
+        let suffix = WebBrainBackend::missing_suffix_to_append(&long, actual).expect("suffix");
+        assert_eq!(suffix.chars().count(), shortfall);
+        assert!(long.ends_with(&suffix));
+    }
+
+    /// T-1029: Unterlaenge ist nicht nur „leer" — Reserve deckt Messrauschen,
+    /// aber nicht hunderte fehlende Zeichen.
+    #[test]
+    fn composer_fill_is_short_achtet_reserve() {
+        assert!(!WebBrainBackend::composer_fill_is_short(1000, 990, 16));
+        assert!(WebBrainBackend::composer_fill_is_short(1000, 700, 256));
+        assert!(!WebBrainBackend::composer_fill_is_short(1000, 800, 256));
+        assert!(!WebBrainBackend::composer_fill_is_short(0, 0, 16));
     }
 }

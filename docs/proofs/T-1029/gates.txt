@@ -1,0 +1,17 @@
+T-1029 gates — 2026-12-02 (local/cursor, branch fix/T-1029-large-prompt-fill)
+
+cargo fmt --all -- --check                          exit 0
+cargo clippy -p webagent-transport -p webagent-api
+  --features webview --all-targets -- -D warnings   exit 0
+cargo test -p webagent-transport --lib --features webview
+  293 passed / 0 failed / 0 ignored
+cargo test -p webagent-api --lib
+  196 passed / 0 failed / 0 ignored
+docs/TASKBOARD.json                                  parse OK
+
+Live 75k/80k chatgpt: PASSED (2026-12-02)
+  Bridge restarted with Fixed-Binary target\debug\webagent.exe (PID 15428).
+  model=webagent/chatgpt; neutral pad + trailing control token.
+  75000 chars: HTTP 200, 54293 ms, token CTRL-T1029-75K-042460 in reply, no ContentCheck.
+  80000 chars: HTTP 200, 58217 ms, token CTRL-T1029-80K-462643 in reply, no ContentCheck.
+  Belege: live-proof-results.md, live-*-meta.txt, live-*-response.json.
