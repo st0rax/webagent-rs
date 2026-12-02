@@ -23,7 +23,7 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    /// Autonomen Run starten
+    /// Autonomen Run starten (kompatibler Alias von `ask --auto`)
     Run {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -133,14 +133,14 @@ pub enum Commands {
     },
 
     /// Offscreen-WebView eines laufenden Brains onscreen holen (Login/Captcha).
-    /// Spricht bevorzugt die lokale Web-UI/API (`127.0.0.1:8788`) an.
+    /// Spricht bevorzugt die lokale Web-UI/API auf dem gemeinsamen Loopback-Port an.
     Show {
         /// Brain-ID (z.B. chatgpt)
         #[arg(long)]
         brain: String,
 
-        /// Port der laufenden Web-UI / API-Bridge (Default 8788)
-        #[arg(long, default_value_t = 8788)]
+        /// Port der laufenden Web-UI / API-Bridge (Default: gemeinsamer Loopback-Port)
+        #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
         port: u16,
     },
 
@@ -150,8 +150,8 @@ pub enum Commands {
         #[arg(long)]
         brain: String,
 
-        /// Port der laufenden Web-UI / API-Bridge (Default 8788)
-        #[arg(long, default_value_t = 8788)]
+        /// Port der laufenden Web-UI / API-Bridge (Default: gemeinsamer Loopback-Port)
+        #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
         port: u16,
     },
 
@@ -296,6 +296,7 @@ pub enum Commands {
         #[arg(long)]
         headless: bool,
     },
+    /// Stale-Locks und verwaiste Runs pruefen (optional --repair)
     Watchdog {
         /// Bridge-Lock-Root (bot2bot Verzeichnis)
         #[arg(long)]
@@ -564,6 +565,7 @@ pub enum Commands {
         #[arg(long)]
         headless: bool,
     },
+    /// Quest-Liste und Fortschritt anzeigen
     Quests {
         /// Maschinenlesbar statt Konsolenansicht
         #[arg(long)]
@@ -591,7 +593,7 @@ pub enum Commands {
         tolerance: usize,
     },
 
-    /// Single send+wait turn (bot2bot bridge debugging)
+    /// Einzelner send+wait-Turn (kompatibler Alias von `ask --chat`)
     Relay {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -642,10 +644,8 @@ pub enum Commands {
         json: bool,
     },
 
-    /// Autonomer bot2bot-Worker: Inbox pollen, Task via Controller abarbeiten,
-    /// Ergebnis zurueck an Absender (grok-Aequivalent). Jeder Prozess nutzt ein
-    /// eigenes isoliertes Profil (Q5-copy) -> N Worker laufen parallel.
-    #[command(name = "bot2bot-worker")]
+    /// Autonomer bot2bot-Worker (intern; Root-Hilfe ausgeblendet, Aufruf bleibt).
+    #[command(name = "bot2bot-worker", hide = true)]
     Bot2BotWorker {
         /// Brain-Backend (z.B. deepseek)
         #[arg(long)]
@@ -687,10 +687,7 @@ pub enum Commands {
         headless: bool,
     },
 
-    /// Lokale Web-UI (eingebettete Assets, Loopback). Default ohne Subcommand.
-    /// `--api` aktiviert die OpenAI-/Anthropic-kompatible `/v1/*`-Rolle auf
-    /// demselben Port (ein Listener, zwei Rollen; 8787 bleibt als Dead-Zahl
-    /// nur im Doku-Archiv).
+    /// Lokale Web-UI (Default ohne Subcommand). Mit `--api` zusaetzlich `/v1/*`.
     #[command(name = "ui")]
     Ui {
         /// Bind-Adresse (nur Loopback)
@@ -916,11 +913,8 @@ pub enum Commands {
         pytest_timeout: f64,
     },
 
-    /// Spielt die neueste Laufzeit-Kopie (profiles/encapsulated/pool_*) ins
-    /// Master-Profil zurueck. Manueller Rettungsweg, wenn der TUI-Exit den
-    /// Rueckweg nicht mehr selbst schafft (alter Binärstand) oder eine Kopie
-    /// uebrig geblieben ist.
-    #[command(name = "sync-master")]
+    /// Master-Profil aus Pool-Kopie zurueckspielen (Rettungsweg; Hilfe ausgeblendet).
+    #[command(name = "sync-master", hide = true)]
     SyncMaster,
 
     /// Versionierten Zielvertrag lokal verwalten.
@@ -935,13 +929,16 @@ pub enum Commands {
         command: PlanCommands,
     },
 
-    /// Lokale OpenAI-/Anthropic-kompatible Provider-Bridge fuer Pi starten.
+    /// Lokale OpenAI-/Anthropic-kompatible Provider-Bridge (`api serve` = `ui --api --no-open`).
     Api {
         #[command(subcommand)]
         command: ApiCommands,
     },
 
-    /// Lokale Registry und Free-only-Entscheidungen fÃ¼r optionale Cloud-Textchats.
+    /// Alias fuer `api serve` (ein Listener, gemeinsamer Port).
+    Serve(ApiServeArgs),
+
+    /// Lokale Registry und Free-only-Entscheidungen fuer optionale Cloud-Textchats.
     Cloud {
         #[command(subcommand)]
         command: CloudCommands,
@@ -954,21 +951,21 @@ pub enum Commands {
 pub enum CloudCommands {
     /// Listet die versionierte lokale Cloud-Registry ohne Netz- oder Providerzugriff.
     List,
-    /// Durchsucht die lokale Registry und erklÃ¤rt jede Trefferentscheidung.
+    /// Durchsucht die lokale Registry und erklaert jede Trefferentscheidung.
     Search {
         #[arg(long, default_value = "custom")]
         profile: String,
         #[arg(long, default_value = "")]
         query: String,
-        /// Erlaubt Modelle mit explizit bestÃ¤tigten Credits; Standard bleibt Free-only.
+        /// Erlaubt Modelle mit explizit bestaetigten Credits; Standard bleibt Free-only.
         #[arg(long)]
         allow_credits: bool,
     },
-    /// Zeigt fÃ¼r einen Registry-Eintrag die konkrete Routerentscheidung.
+    /// Zeigt fuer einen Registry-Eintrag die konkrete Routerentscheidung.
     Decide {
         #[arg(long)]
         model_id: String,
-        /// Erlaubt Modelle mit explizit bestÃ¤tigten Credits; Standard bleibt Free-only.
+        /// Erlaubt Modelle mit explizit bestaetigten Credits; Standard bleibt Free-only.
         #[arg(long)]
         allow_credits: bool,
     },
@@ -995,39 +992,41 @@ pub enum CloudCommands {
     },
 }
 
+/// Gemeinsame Flags fuer `api serve` und Root-Alias `serve` (T-1027).
+#[derive(Args, Debug, Clone)]
+pub struct ApiServeArgs {
+    /// Lokale Bind-Adresse; nur Loopback-Adressen werden akzeptiert.
+    #[arg(long, default_value = "127.0.0.1")]
+    pub bind: String,
+    /// TCP-Port des lokalen Dienstes (gemeinsam mit der Web-UI).
+    #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
+    pub port: u16,
+    /// Standard-Brain fuer den Modell-Alias `webagent`.
+    #[arg(long, default_value = "chatgpt")]
+    pub brain: String,
+    /// Optionales Zeitlimit fuer den einzelnen Browser-Inference-Turn.
+    #[arg(long)]
+    pub timeout_secs: Option<f64>,
+    /// Browser ohne sichtbares Fenster ausfuehren.
+    #[arg(long)]
+    pub headless: bool,
+    /// Veraltet: sichtbare Fenster. Lieber `--headless` weglassen. Warnt auf stderr.
+    #[arg(long)]
+    pub debug: bool,
+    /// Name der Umgebungsvariable mit dem lokalen Bearer-Token.
+    #[arg(long, default_value = "WEBAGENT_API_KEY")]
+    pub api_key_env: String,
+    /// T-961: tool_choice=auto serverseitig zu required eskalieren.
+    /// Erzwingt einen Werkzeugaufruf pro Turn; eine Textabschlussantwort
+    /// im Werkzeugloop ist dann nicht mehr moeglich.
+    #[arg(long)]
+    pub auto_tool_choice_required: bool,
+}
+
 #[derive(Subcommand, Debug, Clone)]
 pub enum ApiCommands {
-    /// Startet die lokale Bridge-Rolle: ein Listener mit der Web-UI
-    /// (`ui --api --no-open`), gemeinsamer Port 8788. 8787 ist eine
-    /// historische Dead-Zahl.
-    Serve {
-        /// Lokale Bind-Adresse; nur Loopback-Adressen werden akzeptiert.
-        #[arg(long, default_value = "127.0.0.1")]
-        bind: String,
-        /// TCP-Port des lokalen Dienstes (gemeinsam mit der Web-UI).
-        #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
-        port: u16,
-        /// Standard-Brain fuer den Modell-Alias `webagent`.
-        #[arg(long, default_value = "chatgpt")]
-        brain: String,
-        /// Optionales Zeitlimit fuer den einzelnen Browser-Inference-Turn.
-        #[arg(long)]
-        timeout_secs: Option<f64>,
-        /// Browser ohne sichtbares Fenster ausfuehren.
-        #[arg(long)]
-        headless: bool,
-        /// Sichtbare Browserfenster zur Fehlersuche aktivieren.
-        #[arg(long)]
-        debug: bool,
-        /// Name der Umgebungsvariable mit dem lokalen Bearer-Token.
-        #[arg(long, default_value = "WEBAGENT_API_KEY")]
-        api_key_env: String,
-        /// T-961: tool_choice=auto serverseitig zu required eskalieren.
-        /// Erzwingt einen Werkzeugaufruf pro Turn; eine Textabschlussantwort
-        /// im Werkzeugloop ist dann nicht mehr moeglich.
-        #[arg(long)]
-        auto_tool_choice_required: bool,
-    },
+    /// Startet die Bridge-Rolle (`ui --api --no-open`); gemeinsamer Port, 8787 historisch.
+    Serve(ApiServeArgs),
 }
 
 #[derive(Subcommand, Debug, Clone)]
@@ -1185,6 +1184,81 @@ mod tests {
                 assert!(json);
             }
             _other => panic!("falsches Subcommand"),
+        }
+    }
+
+    #[test]
+    fn show_hide_nutzen_default_port() {
+        let show = Cli::try_parse_from(["webagent", "show", "--brain", "chatgpt"]).expect("show");
+        match show.command.expect("Subcommand") {
+            Commands::Show { port, .. } => assert_eq!(port, webagent::web_ui::DEFAULT_PORT),
+            _other => panic!("show erwartet"),
+        }
+        let hide = Cli::try_parse_from(["webagent", "hide", "--brain", "chatgpt"]).expect("hide");
+        match hide.command.expect("Subcommand") {
+            Commands::Hide { port, .. } => assert_eq!(port, webagent::web_ui::DEFAULT_PORT),
+            _other => panic!("hide erwartet"),
+        }
+    }
+
+    #[test]
+    fn serve_alias_entspricht_api_serve() {
+        let via_api = Cli::try_parse_from([
+            "webagent",
+            "api",
+            "serve",
+            "--brain",
+            "auto",
+            "--headless",
+            "--timeout-secs",
+            "180",
+        ])
+        .expect("api serve");
+        let via_alias = Cli::try_parse_from([
+            "webagent",
+            "serve",
+            "--brain",
+            "auto",
+            "--headless",
+            "--timeout-secs",
+            "180",
+        ])
+        .expect("serve");
+        let api_args = match via_api.command.expect("Subcommand") {
+            Commands::Api {
+                command: ApiCommands::Serve(args),
+            } => args,
+            _other => panic!("api serve erwartet"),
+        };
+        let alias_args = match via_alias.command.expect("Subcommand") {
+            Commands::Serve(args) => args,
+            _other => panic!("serve erwartet"),
+        };
+        assert_eq!(api_args.brain, "auto");
+        assert_eq!(alias_args.brain, "auto");
+        assert!(api_args.headless && alias_args.headless);
+        assert_eq!(api_args.timeout_secs, Some(180.0));
+        assert_eq!(alias_args.timeout_secs, Some(180.0));
+        assert_eq!(api_args.port, webagent::web_ui::DEFAULT_PORT);
+        assert_eq!(alias_args.port, webagent::web_ui::DEFAULT_PORT);
+    }
+
+    #[test]
+    fn bot2bot_worker_bleibt_aufrufbar() {
+        let cli = Cli::try_parse_from([
+            "webagent",
+            "bot2bot-worker",
+            "--brain",
+            "deepseek",
+            "--once",
+        ])
+        .expect("bot2bot-worker trotz hide");
+        match cli.command.expect("Subcommand") {
+            Commands::Bot2BotWorker { brain, once, .. } => {
+                assert_eq!(brain, "deepseek");
+                assert!(once);
+            }
+            _other => panic!("bot2bot-worker erwartet"),
         }
     }
 }

@@ -514,6 +514,7 @@ fn dispatch(command: Commands) -> i32 {
         Commands::Goal { command } => cmd_goal(command),
         Commands::Plan { command } => cmd_plan(command),
         Commands::Api { command } => cmd_api(command),
+        Commands::Serve(args) => cmd_api(cli::ApiCommands::Serve(args)),
         Commands::Cloud { command } => cmd_cloud(command),
         Commands::SyncMaster => cmd_sync_master(),
     }
@@ -692,7 +693,17 @@ struct UiLaunch {
     auto_tool_choice_required: bool,
 }
 
+fn warn_legacy_port(port: u16) {
+    if port == 8787 {
+        eprintln!(
+            "[cli] Hinweis: Port 8787 ist historisch; Standard ist {} (ein Listener, zwei Rollen).",
+            webagent::web_ui::DEFAULT_PORT
+        );
+    }
+}
+
 fn cmd_ui(launch: UiLaunch) -> i32 {
+    warn_legacy_port(launch.port);
     let ip: std::net::IpAddr = match launch.bind.parse::<std::net::IpAddr>() {
         Ok(ip) if ip.is_loopback() => ip,
         Ok(_) => {
@@ -758,7 +769,7 @@ fn cmd_ui(launch: UiLaunch) -> i32 {
 
 fn cmd_api(command: cli::ApiCommands) -> i32 {
     match command {
-        cli::ApiCommands::Serve {
+        cli::ApiCommands::Serve(cli::ApiServeArgs {
             bind,
             port,
             brain,
@@ -767,9 +778,13 @@ fn cmd_api(command: cli::ApiCommands) -> i32 {
             debug,
             api_key_env,
             auto_tool_choice_required,
-        } => {
-            // Ein Listener, zwei Rollen: `api serve` = `ui --api --no-open`.
-            // Der Port ist gemeinsamer Standard (DEFAULT_PORT), 8787 ist tot.
+        }) => {
+            // Ein Listener, zwei Rollen: `api serve` / `serve` = `ui --api --no-open`.
+            if debug {
+                eprintln!(
+                    "[cli] Warnung: --debug ist veraltet; fuer sichtbare Fenster --headless weglassen."
+                );
+            }
             cmd_ui(UiLaunch {
                 bind,
                 port,
