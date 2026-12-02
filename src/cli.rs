@@ -109,69 +109,23 @@ pub enum Commands {
         json: bool,
     },
 
-    /// Sichtbaren Browser oeffnen und auf manuellen Login warten (keine Zugangsdaten-Eingabe)
-    Login {
-        /// Brain-Backend (z.B. chatgpt, claude, deepseek)
-        #[arg(long)]
-        brain: String,
-
-        /// Maximale Wartezeit auf den Login in Sekunden
-        #[arg(long, default_value = "300")]
-        timeout: u64,
-
-        /// Fenster offen halten, auch wenn der Login-Check schon "eingeloggt" meldet.
-        /// Noetig, wo die Erkennung zu optimistisch ist (kimi, mistral: Composer ist
-        /// auch anonym sichtbar) oder wo nur ein Dialog zu bestaetigen ist (mistral-AGB).
-        #[arg(long)]
-        force: bool,
-
-        /// Login-Kette selbst durchklicken (Anmelden → ggf. Google-SSO → warten),
-        /// statt nur auf manuelle Eingabe zu warten. Passwort/2FA bleibt Sache
-        /// des Menschen; das Fenster bleibt offen.
-        #[arg(long)]
-        auto: bool,
-    },
+    /// Sichtbaren Browser oeffnen und auf manuellen Login warten (keine Zugangsdaten-Eingabe).
+    /// Einstieg auch: `webagent brain login` (T-1028).
+    Login(LoginArgs),
 
     /// Offscreen-WebView eines laufenden Brains onscreen holen (Login/Captcha).
     /// Spricht bevorzugt die lokale Web-UI/API auf dem gemeinsamen Loopback-Port an.
-    Show {
-        /// Brain-ID (z.B. chatgpt)
-        #[arg(long)]
-        brain: String,
+    /// Einstieg auch: `webagent brain show`.
+    Show(ShowHideArgs),
 
-        /// Port der laufenden Web-UI / API-Bridge (Default: gemeinsamer Loopback-Port)
-        #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
-        port: u16,
-    },
-
-    /// Onscreen-WebView wieder offscreen parken.
-    Hide {
-        /// Brain-ID (z.B. chatgpt)
-        #[arg(long)]
-        brain: String,
-
-        /// Port der laufenden Web-UI / API-Bridge (Default: gemeinsamer Loopback-Port)
-        #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
-        port: u16,
-    },
+    /// Onscreen-WebView wieder offscreen parken. Einstieg auch: `webagent brain hide`.
+    #[command(hide = true)]
+    Hide(ShowHideArgs),
 
     /// Alle Brains einloggen (canonical profiles/<brain>).
     /// Parallel startet pro Brain einen eigenen login-worker-Kindprozess.
-    LoginAll {
-        /// Maximale Wartezeit pro Brain in Sekunden
-        #[arg(long, default_value = "300")]
-        timeout: u64,
-
-        /// Auch bei positivem Login-Check erneut oeffnen
-        #[arg(long)]
-        force: bool,
-
-        /// Parallelitaet (0 = sequenziell/Default; 1..=3 = je Brain ein
-        /// eigener Kindprozess). Gedeckelt auf 3; bei WEBAGENT_USE_SHARED_BROWSER=1
-        /// automatisch sequenziell, weil alle Brains dort in EIN Profil schreiben.
-        #[arg(long, default_value = "0")]
-        parallel: usize,
-    },
+    #[command(name = "login-all", hide = true)]
+    LoginAll(LoginAllArgs),
 
     /// Interner Helfer von `login-all --parallel`: loggt EIN Brain ein und
     /// meldet das Ergebnis als `LOGIN_RESULT=<json>` (in die über
@@ -192,29 +146,9 @@ pub enum Commands {
         force: bool,
     },
 
-    /// Live-Diagnose: echten Browser oeffnen und Login/Composer/Selektoren pruefen
-    Diagnose {
-        /// Brain-Backend (z.B. chatgpt, claude, deepseek)
-        #[arg(long)]
-        brain: String,
-
-        /// Preflight-Timeout in Sekunden (0 = automatisch aus timeouts.rs)
-        #[arg(long, default_value_t = 0.0)]
-        timeout_secs: f64,
-
-        /// Opt-in: nach der Sichtbarkeitspruefung einen echten send+wait-Turn
-        /// mit dem Probe-Prompt ausfuehren (hat Nebenwirkungen/tokens)
-        #[arg(long)]
-        send_probe: bool,
-
-        /// Prompt fuer `--send-probe`
-        #[arg(long, default_value = "Antworte genau mit: DIAGNOSE_OK")]
-        probe_prompt: String,
-
-        /// Headless statt sichtbar (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Live-Diagnose: echten Browser oeffnen und Login/Composer/Selektoren pruefen.
+    /// Einstieg auch: `webagent check diagnose` (T-1028).
+    Diagnose(DiagnoseArgs),
 
     /// Vollbild-Terminal-Chat (getrennt von Pool-`tui` und zeilenweisem `repl`)
     Chat {
@@ -253,32 +187,16 @@ pub enum Commands {
         headless: bool,
     },
 
-    /// Pro-Brain Diagnose: Selektoren, Profil-Lock, letzte Antwort, Recovery
-    Doctor {
-        /// Nur diese Gehirne prüfen (leer = alle)
-        #[arg(long)]
-        brain: Vec<String>,
-
-        /// Maschinenlesbares JSON
-        #[arg(long)]
-        json: bool,
-    },
+    /// Offline-Preflight je Brain (Selektoren/Profil/letzte Antwort). Live-Browser: `diagnose`.
+    /// Einstieg: `webagent check doctor` (Root-Alias bleibt).
+    #[command(hide = true)]
+    Doctor(DoctorArgs),
 
     /// Capability-Verifikation: echte Live-Laeufe belegen die Faehigkeiten
-    /// (ProofKind-gesteuert, schreibt Belege nach proofs.jsonl)
-    Verify {
-        /// Nur diese Gehirne pruefen (leer = alle)
-        #[arg(long)]
-        brain: Vec<String>,
-
-        /// Nur diese Faehigkeiten pruefen (wiederholbar); leer = alle
-        #[arg(long)]
-        cap: Vec<String>,
-
-        /// Headless statt sichtbar (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// (ProofKind-gesteuert, schreibt Belege nach proofs.jsonl).
+    /// Einstieg: `webagent check verify`.
+    #[command(hide = true)]
+    Verify(VerifyArgs),
 
     /// Zaehl-Spiel: die Brains zaehlen abwechselnd der Reihe nach bis `count`
     /// (Ball wandert im Kreis). Performance- und Zuverlaessigkeitsmass: eine
@@ -296,37 +214,15 @@ pub enum Commands {
         #[arg(long)]
         headless: bool,
     },
-    /// Stale-Locks und verwaiste Runs pruefen (optional --repair)
-    Watchdog {
-        /// Bridge-Lock-Root (bot2bot Verzeichnis)
-        #[arg(long)]
-        bot2bot_root: Option<String>,
-
-        /// Profil-Verzeichnis
-        #[arg(long)]
-        profile_dir: Option<String>,
-
-        /// Runs-Verzeichnis (Fallback wenn kein RunStore)
-        #[arg(long)]
-        runs_dir: Option<String>,
-
-        /// Reparieren (Standard: Dry-Run)
-        #[arg(long)]
-        repair: bool,
-
-        /// Maschinenlesbares JSON
-        #[arg(long)]
-        json: bool,
-    },
+    /// Stale-Locks und verwaiste Runs pruefen (optional --repair).
+    /// Einstieg: `webagent check watchdog`.
+    #[command(hide = true)]
+    Watchdog(WatchdogArgs),
 
     /// Fehlerursachen vergangener Laeufe klassifizieren: trennt Harness-Fehler
-    /// von echter Unfaehigkeit der Brains
-    #[command(name = "runs-report")]
-    RunsReport {
-        /// Wie viele der juengsten Laeufe betrachtet werden
-        #[arg(long, default_value = "20")]
-        limit: usize,
-    },
+    /// von echter Unfaehigkeit der Brains. Einstieg: `webagent check runs-report`.
+    #[command(name = "runs-report", hide = true)]
+    RunsReport(RunsReportArgs),
 
     /// Swarm entwirft ein TUI-Design, stimmt im Ausscheidungsverfahren ab
     /// (kick vote), der Gewinner wird von einem Brain umgesetzt
@@ -353,27 +249,20 @@ pub enum Commands {
         headless: bool,
     },
 
-    /// Pre-flight: Profile, Selektoren, Flags (ohne Browser)
-    BrainsHealth {
-        /// Leeres Shared-Profil akzeptieren (Exit 0)
-        #[arg(long)]
-        allow_empty_profile: bool,
-    },
+    /// Pre-flight: Profile, Selektoren, Flags (ohne Browser).
+    /// Einstieg: `webagent check brains-health`.
+    #[command(name = "brains-health", hide = true)]
+    BrainsHealth(BrainsHealthArgs),
 
-    /// Offline-Canary: prueft je Brain nur, ob Spec und Selektor-Datei da sind
-    /// (kein Browser, kein Login, kein Netz — dafuer `diagnose`)
+    /// Offline-Canary: Spec + Selektor-Datei je Brain (kein Browser). Live: `diagnose`.
+    /// Einstieg: `webagent check canary`.
+    #[command(hide = true)]
     Canary,
 
-    /// Kombinierter Selftest: Doctor + Canary + optional ein echter Relay-Turn
-    Selftest {
-        /// Echten send+wait-Turn einschliessen (tokens/Nebenwirkungen)
-        #[arg(long)]
-        live: bool,
-
-        /// Maschinenlesbare Ausgabe
-        #[arg(long)]
-        json: bool,
-    },
+    /// Kombinierter Selftest: Doctor + Canary + optional ein Relay-Turn.
+    /// Einstieg: `webagent check selftest`.
+    #[command(hide = true)]
+    Selftest(SelftestArgs),
 
     /// Einen Bereich der Oberflaeche oeffnen (z.B. projects_button) und den
     /// Wechsel ueber die URL belegen
@@ -791,40 +680,19 @@ pub enum Commands {
         force_tui: bool,
     },
 
-    /// First-run setup: Brain-Auswahl und optional Login-Hinweise
-    Oobe {
-        #[arg(long)]
-        brains: String,
-        #[arg(long)]
-        skip_login: bool,
-        #[arg(long)]
-        yes: bool,
-    },
+    /// First-run setup: Brain-Auswahl und optional Login-Hinweise.
+    /// Einstieg: `webagent brain oobe`.
+    #[command(hide = true)]
+    Oobe(OobeArgs),
 
-    /// Autoresearch: messbare Metrik autonom verbessern (Modify→Verify→Keep/Discard,
-    /// Git als Sicherheitsnetz, eigener Branch autoresearch/<timestamp>)
+    /// Autoresearch: messbare Metrik autonom verbessern. Einstieg: `webagent dev autoresearch`.
+    #[command(hide = true)]
     Autoresearch(AutoresearchArgs),
 
-    /// Swarm-Selbstbewertung: der Brain-Pool sammelt/konsolidiert/abstimmt die
-    /// wichtigsten nächsten Verbesserungen (Prioritätsfindung, kein Modify-Loop).
-    #[command(name = "autoresearch-self")]
-    AutoresearchSelf {
-        /// Vorschläge je Brain (Phase 1)
-        #[arg(long, default_value = "10")]
-        suggestions: usize,
-
-        /// Größe der gerankten Top-Liste (Phase 4)
-        #[arg(long, default_value = "10")]
-        top: usize,
-
-        /// Headless-Browser (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-
-        /// Projektfakten aus dieser Datei statt aus README/PROGRESS/src
-        #[arg(long)]
-        facts: Option<String>,
-    },
+    /// Swarm-Selbstbewertung (Prioritätsfindung, kein Modify-Loop).
+    /// Einstieg: `webagent dev autoresearch-self`.
+    #[command(name = "autoresearch-self", hide = true)]
+    AutoresearchSelf(AutoresearchSelfArgs),
 
     /// Code-Benchmark: vote-driven objektiver Code-Kompetenz-Score. Der Schwarm
     /// stimmt über den nächsten Verbesserungsschritt ab; jedes Brain baut den
@@ -898,32 +766,23 @@ pub enum Commands {
         loop_forever: bool,
     },
 
-    /// Read-only gate for autonomous maintenance
-    MaintenanceCheck {
-        /// Maschinenlesbares JSON
-        #[arg(long)]
-        json: bool,
-
-        /// Zusätzlich vollständige Test-Suite ausführen
-        #[arg(long)]
-        pytest: bool,
-
-        /// Maximale Testlaufzeit in Sekunden
-        #[arg(long, default_value = "600")]
-        pytest_timeout: f64,
-    },
+    /// Read-only gate for autonomous maintenance. Einstieg: `webagent check maintenance-check`.
+    #[command(name = "maintenance-check", hide = true)]
+    MaintenanceCheck(MaintenanceCheckArgs),
 
     /// Master-Profil aus Pool-Kopie zurueckspielen (Rettungsweg; Hilfe ausgeblendet).
     #[command(name = "sync-master", hide = true)]
     SyncMaster,
 
-    /// Versionierten Zielvertrag lokal verwalten.
+    /// Versionierten Zielvertrag lokal verwalten. Einstieg: `webagent dev goal`.
+    #[command(hide = true)]
     Goal {
         #[command(subcommand)]
         command: GoalCommands,
     },
 
-    /// Aktive Arbeitsscheiben des lokalen Zielvertrags verwalten.
+    /// Aktive Arbeitsscheiben des lokalen Zielvertrags verwalten. Einstieg: `webagent dev plan`.
+    #[command(hide = true)]
     Plan {
         #[command(subcommand)]
         command: PlanCommands,
@@ -939,9 +798,35 @@ pub enum Commands {
     Serve(ApiServeArgs),
 
     /// Lokale Registry und Free-only-Entscheidungen fuer optionale Cloud-Textchats.
+    /// Einstieg: `webagent dev cloud`.
+    #[command(hide = true)]
     Cloud {
         #[command(subcommand)]
         command: CloudCommands,
+    },
+
+    /// Pruefungen und Belege (T-1005/T-1028). Root-Namen bleiben Aliasse.
+    ///
+    /// Orientierung: `doctor`/`brains-health`/`canary` = offline; `diagnose` = Live-Browser;
+    /// `selftest` = Doctor+Canary (+optional live); `verify` = Capability-Belege;
+    /// `watchdog` = Locks/Runs; `runs-report`/`maintenance-check` = Auswertung/Gate.
+    Check {
+        #[command(subcommand)]
+        command: CheckCommands,
+    },
+
+    /// Brain-Zugang, Profile, Login (T-1005/T-1028). Root-Namen bleiben Aliasse.
+    Brain {
+        #[command(subcommand)]
+        command: BrainCommands,
+    },
+
+    /// Dev/Advanced: Ziele, Cloud, Autoresearch (T-1005/T-1028).
+    /// `tui`/`benchmark`/`design-vote` bleiben vorerst Root-Aliasse (run-Gruppe deferred).
+    #[command(visible_alias = "advanced")]
+    Dev {
+        #[command(subcommand)]
+        command: DevCommands,
     },
 }
 
@@ -1002,6 +887,8 @@ pub struct ApiServeArgs {
     #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
     pub port: u16,
     /// Standard-Brain fuer den Modell-Alias `webagent`.
+    /// Default bleibt `chatgpt` (stabiler Katalog-Alias). Ops/Spielewiese setzen
+    /// bewusst `--brain auto` (Router); kein stiller Prod-Default-Wechsel (T-1028).
     #[arg(long, default_value = "chatgpt")]
     pub brain: String,
     /// Optionales Zeitlimit fuer den einzelnen Browser-Inference-Turn.
@@ -1026,7 +913,248 @@ pub struct ApiServeArgs {
 #[derive(Subcommand, Debug, Clone)]
 pub enum ApiCommands {
     /// Startet die Bridge-Rolle (`ui --api --no-open`); gemeinsamer Port, 8787 historisch.
+    /// `--brain` Default `chatgpt`; fuer Router explizit `--brain auto` (ensure-bridge).
     Serve(ApiServeArgs),
+}
+
+/// Offline-/Live-Pruefungen (Gruppe `check`, T-1028).
+#[derive(Subcommand, Debug, Clone)]
+pub enum CheckCommands {
+    /// Live-Diagnose mit Browser (Login/Composer/Selektoren).
+    Diagnose(DiagnoseArgs),
+    /// Offline-Preflight: Selektoren, Profil-Lock, letzte Antwort.
+    Doctor(DoctorArgs),
+    /// Stale-Locks und verwaiste Runs (optional --repair).
+    Watchdog(WatchdogArgs),
+    /// Profile/Selektoren/Flags ohne Browser.
+    #[command(name = "brains-health")]
+    BrainsHealth(BrainsHealthArgs),
+    /// Spec + Selektor-Datei je Brain (kein Browser).
+    Canary,
+    /// Doctor + Canary (+ optional Relay-Turn).
+    Selftest(SelftestArgs),
+    /// Read-only Maintenance-Gate.
+    #[command(name = "maintenance-check")]
+    MaintenanceCheck(MaintenanceCheckArgs),
+    /// Harness- vs. Brain-Fehler in Run-Historie.
+    #[command(name = "runs-report")]
+    RunsReport(RunsReportArgs),
+    /// Live Capability-Belege nach proofs.jsonl.
+    Verify(VerifyArgs),
+}
+
+/// Brain-Zugang (Gruppe `brain`, T-1028).
+#[derive(Subcommand, Debug, Clone)]
+pub enum BrainCommands {
+    /// Sichtbaren Browser oeffnen und auf manuellen Login warten.
+    Login(LoginArgs),
+    /// Alle Brains einloggen (canonical profiles).
+    #[command(name = "login-all")]
+    LoginAll(LoginAllArgs),
+    /// Offscreen-WebView onscreen holen.
+    Show(ShowHideArgs),
+    /// Onscreen-WebView offscreen parken.
+    Hide(ShowHideArgs),
+    /// First-run setup.
+    Oobe(OobeArgs),
+    /// Master-Profil aus Pool-Kopie zurueckspielen.
+    #[command(name = "sync-master")]
+    SyncMaster,
+}
+
+/// Dev/Advanced (Gruppe `dev`, Alias `advanced`, T-1028).
+#[derive(Subcommand, Debug, Clone)]
+pub enum DevCommands {
+    /// Autoresearch Modify→Verify→Keep/Discard.
+    Autoresearch(AutoresearchArgs),
+    /// Swarm-Selbstbewertung ohne Modify-Loop.
+    #[command(name = "autoresearch-self")]
+    AutoresearchSelf(AutoresearchSelfArgs),
+    /// Versionierter Zielvertrag.
+    Goal {
+        #[command(subcommand)]
+        command: GoalCommands,
+    },
+    /// Aktive Arbeitsscheiben.
+    Plan {
+        #[command(subcommand)]
+        command: PlanCommands,
+    },
+    /// Lokale Cloud-Registry / Free-only.
+    Cloud {
+        #[command(subcommand)]
+        command: CloudCommands,
+    },
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct DiagnoseArgs {
+    /// Brain-Backend (z.B. chatgpt, claude, deepseek)
+    #[arg(long)]
+    pub brain: String,
+    /// Preflight-Timeout in Sekunden (0 = automatisch aus timeouts.rs)
+    #[arg(long, default_value_t = 0.0)]
+    pub timeout_secs: f64,
+    /// Opt-in: nach der Sichtbarkeitspruefung einen echten send+wait-Turn
+    /// mit dem Probe-Prompt ausfuehren (hat Nebenwirkungen/tokens)
+    #[arg(long)]
+    pub send_probe: bool,
+    /// Prompt fuer `--send-probe`
+    #[arg(long, default_value = "Antworte genau mit: DIAGNOSE_OK")]
+    pub probe_prompt: String,
+    /// Headless statt sichtbar (Standard: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct DoctorArgs {
+    /// Nur diese Gehirne prüfen (leer = alle)
+    #[arg(long)]
+    pub brain: Vec<String>,
+    /// Maschinenlesbares JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct VerifyArgs {
+    /// Nur diese Gehirne pruefen (leer = alle)
+    #[arg(long)]
+    pub brain: Vec<String>,
+    /// Nur diese Faehigkeiten pruefen (wiederholbar); leer = alle
+    #[arg(long)]
+    pub cap: Vec<String>,
+    /// Headless statt sichtbar (Standard: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct WatchdogArgs {
+    /// Bridge-Lock-Root (bot2bot Verzeichnis)
+    #[arg(long)]
+    pub bot2bot_root: Option<String>,
+    /// Profil-Verzeichnis
+    #[arg(long)]
+    pub profile_dir: Option<String>,
+    /// Runs-Verzeichnis (Fallback wenn kein RunStore)
+    #[arg(long)]
+    pub runs_dir: Option<String>,
+    /// Reparieren (Standard: Dry-Run)
+    #[arg(long)]
+    pub repair: bool,
+    /// Maschinenlesbares JSON
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct RunsReportArgs {
+    /// Wie viele der juengsten Laeufe betrachtet werden
+    #[arg(long, default_value = "20")]
+    pub limit: usize,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct BrainsHealthArgs {
+    /// Leeres Shared-Profil akzeptieren (Exit 0)
+    #[arg(long)]
+    pub allow_empty_profile: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct SelftestArgs {
+    /// Echten send+wait-Turn einschliessen (tokens/Nebenwirkungen)
+    #[arg(long)]
+    pub live: bool,
+    /// Maschinenlesbare Ausgabe
+    #[arg(long)]
+    pub json: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct MaintenanceCheckArgs {
+    /// Maschinenlesbares JSON
+    #[arg(long)]
+    pub json: bool,
+    /// Zusätzlich vollständige Test-Suite ausführen
+    #[arg(long)]
+    pub pytest: bool,
+    /// Maximale Testlaufzeit in Sekunden
+    #[arg(long, default_value = "600")]
+    pub pytest_timeout: f64,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct LoginArgs {
+    /// Brain-Backend (z.B. chatgpt, claude, deepseek)
+    #[arg(long)]
+    pub brain: String,
+    /// Maximale Wartezeit auf den Login in Sekunden
+    #[arg(long, default_value = "300")]
+    pub timeout: u64,
+    /// Fenster offen halten, auch wenn der Login-Check schon "eingeloggt" meldet.
+    /// Noetig, wo die Erkennung zu optimistisch ist (kimi, mistral: Composer ist
+    /// auch anonym sichtbar) oder wo nur ein Dialog zu bestaetigen ist (mistral-AGB).
+    #[arg(long)]
+    pub force: bool,
+    /// Login-Kette selbst durchklicken (Anmelden → ggf. Google-SSO → warten),
+    /// statt nur auf manuelle Eingabe zu warten. Passwort/2FA bleibt Sache
+    /// des Menschen; das Fenster bleibt offen.
+    #[arg(long)]
+    pub auto: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct LoginAllArgs {
+    /// Maximale Wartezeit pro Brain in Sekunden
+    #[arg(long, default_value = "300")]
+    pub timeout: u64,
+    /// Auch bei positivem Login-Check erneut oeffnen
+    #[arg(long)]
+    pub force: bool,
+    /// Parallelitaet (0 = sequenziell/Default; 1..=3 = je Brain ein
+    /// eigener Kindprozess). Gedeckelt auf 3; bei WEBAGENT_USE_SHARED_BROWSER=1
+    /// automatisch sequenziell, weil alle Brains dort in EIN Profil schreiben.
+    #[arg(long, default_value = "0")]
+    pub parallel: usize,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ShowHideArgs {
+    /// Brain-ID (z.B. chatgpt)
+    #[arg(long)]
+    pub brain: String,
+    /// Port der laufenden Web-UI / API-Bridge (Default: gemeinsamer Loopback-Port)
+    #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
+    pub port: u16,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct OobeArgs {
+    #[arg(long)]
+    pub brains: String,
+    #[arg(long)]
+    pub skip_login: bool,
+    #[arg(long)]
+    pub yes: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct AutoresearchSelfArgs {
+    /// Vorschläge je Brain (Phase 1)
+    #[arg(long, default_value = "10")]
+    pub suggestions: usize,
+    /// Größe der gerankten Top-Liste (Phase 4)
+    #[arg(long, default_value = "10")]
+    pub top: usize,
+    /// Headless-Browser (Standard: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+    /// Projektfakten aus dieser Datei statt aus README/PROGRESS/src
+    #[arg(long)]
+    pub facts: Option<String>,
 }
 
 #[derive(Subcommand, Debug, Clone)]
@@ -1075,7 +1203,7 @@ pub enum PlanCommands {
     },
 }
 
-#[derive(Args)]
+#[derive(Args, Debug, Clone)]
 pub struct AutoresearchArgs {
     /// Brain-Backend (z.B. chatgpt, claude, deepseek)
     #[arg(long)]
@@ -1132,18 +1260,12 @@ mod tests {
         ])
         .expect("diagnose sollte parsen");
         match cli.command.expect("Subcommand") {
-            Commands::Diagnose {
-                brain,
-                headless,
-                timeout_secs,
-                send_probe,
-                probe_prompt,
-            } => {
-                assert_eq!(brain, "mistral");
-                assert!(headless);
-                assert_eq!(timeout_secs, 30.0);
-                assert!(send_probe);
-                assert_eq!(probe_prompt, "Antworte genau mit: DIAGNOSE_OK");
+            Commands::Diagnose(args) => {
+                assert_eq!(args.brain, "mistral");
+                assert!(args.headless);
+                assert_eq!(args.timeout_secs, 30.0);
+                assert!(args.send_probe);
+                assert_eq!(args.probe_prompt, "Antworte genau mit: DIAGNOSE_OK");
             }
             _other => panic!("falsches Subcommand"),
         }
@@ -1179,9 +1301,9 @@ mod tests {
         let cli =
             Cli::try_parse_from(["webagent", "selftest", "--live", "--json"]).expect("selftest");
         match cli.command.expect("Subcommand") {
-            Commands::Selftest { live, json } => {
-                assert!(live);
-                assert!(json);
+            Commands::Selftest(args) => {
+                assert!(args.live);
+                assert!(args.json);
             }
             _other => panic!("falsches Subcommand"),
         }
@@ -1191,13 +1313,75 @@ mod tests {
     fn show_hide_nutzen_default_port() {
         let show = Cli::try_parse_from(["webagent", "show", "--brain", "chatgpt"]).expect("show");
         match show.command.expect("Subcommand") {
-            Commands::Show { port, .. } => assert_eq!(port, webagent::web_ui::DEFAULT_PORT),
+            Commands::Show(args) => assert_eq!(args.port, webagent::web_ui::DEFAULT_PORT),
             _other => panic!("show erwartet"),
         }
         let hide = Cli::try_parse_from(["webagent", "hide", "--brain", "chatgpt"]).expect("hide");
         match hide.command.expect("Subcommand") {
-            Commands::Hide { port, .. } => assert_eq!(port, webagent::web_ui::DEFAULT_PORT),
+            Commands::Hide(args) => assert_eq!(args.port, webagent::web_ui::DEFAULT_PORT),
             _other => panic!("hide erwartet"),
+        }
+    }
+
+    #[test]
+    fn check_brain_dev_gruppen_aliasen_root() {
+        let via_root = Cli::try_parse_from(["webagent", "doctor", "--brain", "claude", "--json"])
+            .expect("doctor");
+        let via_check =
+            Cli::try_parse_from(["webagent", "check", "doctor", "--brain", "claude", "--json"])
+                .expect("check doctor");
+        let root_args = match via_root.command.expect("cmd") {
+            Commands::Doctor(args) => args,
+            _other => panic!("doctor root"),
+        };
+        let check_args = match via_check.command.expect("cmd") {
+            Commands::Check {
+                command: CheckCommands::Doctor(args),
+            } => args,
+            _other => panic!("check doctor"),
+        };
+        assert_eq!(root_args.brain, check_args.brain);
+        assert_eq!(root_args.json, check_args.json);
+
+        let login_root =
+            Cli::try_parse_from(["webagent", "login", "--brain", "kimi"]).expect("login");
+        let login_brain = Cli::try_parse_from(["webagent", "brain", "login", "--brain", "kimi"])
+            .expect("brain login");
+        match (login_root.command, login_brain.command) {
+            (Some(Commands::Login(a)), Some(Commands::Brain { command })) => match command {
+                BrainCommands::Login(b) => {
+                    assert_eq!(a.brain, b.brain);
+                    assert_eq!(a.timeout, b.timeout);
+                }
+                _other => panic!("brain login"),
+            },
+            _other => panic!("login alias"),
+        }
+
+        let advanced = Cli::try_parse_from([
+            "webagent",
+            "advanced",
+            "autoresearch-self",
+            "--suggestions",
+            "3",
+        ])
+        .expect("advanced alias");
+        match advanced.command.expect("cmd") {
+            Commands::Dev {
+                command: DevCommands::AutoresearchSelf(args),
+            } => assert_eq!(args.suggestions, 3),
+            _other => panic!("dev autoresearch-self"),
+        }
+    }
+
+    #[test]
+    fn api_serve_brain_default_bleibt_chatgpt() {
+        let cli = Cli::try_parse_from(["webagent", "api", "serve"]).expect("api serve");
+        match cli.command.expect("cmd") {
+            Commands::Api {
+                command: ApiCommands::Serve(args),
+            } => assert_eq!(args.brain, "chatgpt"),
+            _other => panic!("api serve"),
         }
     }
 

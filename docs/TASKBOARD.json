@@ -3467,6 +3467,40 @@
       "proof_path": "docs/proofs/T-1027/README.md",
       "verification": "cargo test --bin webagent --locked cli:: 6 passed; CI auf cca6257 alle fuenf Checks success; PR #125 Merge 9ca6b51; Spielewiese deploy Doctor+test-bridge 9/9.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1028",
+      "title": "CLI-Gruppen Slice 1 (check/brain/dev Aliasse + Diagnose-Hilfe)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1028-cli-groups-slice",
+      "claimed_at": "2026-12-02",
+      "depends_on": [
+        "T-1027",
+        "T-1005"
+      ],
+      "objective": "Erste Implementierungs-Scheibe der T-1005-Gruppen: Nested Aliasse check/brain/dev (kein hard break), Diagnose-Pfad in Hilfe konsolidieren, api-serve Brain-Default soft klaeren (chatgpt bleibt Default; Ops nutzt --brain auto). run-Gruppe deferred wegen Leaf-Konflikt.",
+      "dod": "webagent check|brain|dev --help listen Nested-Befehle; Root-Aliasse aller bisherigen Namen bleiben aufrufbar; ensure-bridge.ps1 (api serve --brain auto) unveraendert; cargo test --bin webagent cli:: gruen; fmt/clippy/CI gruen; Beleg docs/proofs/T-1028/; PR gegen master; Restschuld (run-Gruppe, harte Diagnose-JSON-Vereinheitlichung) dokumentiert.",
+      "non_goals": [
+        "Keine Umbenennung/Entfernung von Root-Befehlen.",
+        "Keine run-Gruppe (Kollision mit Leaf run --task); spaeterer Slice.",
+        "Kein Wechsel des api-serve Defaults von chatgpt auf auto.",
+        "Kein Semver-Tag/Release-Bump noetig; Deploy nach gruener CI erlaubt."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/main.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1028/README.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/CLI_UI_REDESIGN.md"
+      ],
+      "proof_path": "docs/proofs/T-1028/README.md",
+      "verification": ""
     }
   ]
 }

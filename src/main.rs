@@ -5,7 +5,11 @@ use std::process;
 
 mod cli;
 mod commands;
-use cli::{Cli, Commands};
+use cli::{
+    AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
+    DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs, MaintenanceCheckArgs, OobeArgs,
+    RunsReportArgs, SelftestArgs, ShowHideArgs, VerifyArgs, WatchdogArgs,
+};
 use commands::ops::*;
 use commands::research::*;
 use commands::ui::*;
@@ -62,7 +66,7 @@ fn run() -> i32 {
     // hÃ¤lt ihre Zusage "kein Browser, kein Profil, kein Netz" ein.
     if matches!(
         &cli.command,
-        Some(Commands::MaintenanceCheck { .. } | Commands::Cloud { .. })
+        Some(Commands::MaintenanceCheck(_) | Commands::Cloud { .. })
     ) {
         return dispatch(cli.command.expect("geprÃ¼fter lokaler Befehl fehlt"));
     }
@@ -89,7 +93,7 @@ fn run() -> i32 {
 
     let exit_code = if matches!(
         command,
-        Commands::MaintenanceCheck { .. } | Commands::Cloud { .. }
+        Commands::MaintenanceCheck(_) | Commands::Cloud { .. }
     ) {
         dispatch(command)
     } else {
@@ -176,18 +180,8 @@ fn dispatch(command: Commands) -> i32 {
             json,
         ),
 
-        Commands::Login {
-            brain,
-            timeout,
-            force,
-            auto,
-        } => cmd_login(&brain, timeout, force, auto),
-
-        Commands::LoginAll {
-            timeout,
-            force,
-            parallel,
-        } => cmd_login_all(timeout, force, parallel),
+        Commands::Login(args) => dispatch_login(args),
+        Commands::LoginAll(args) => dispatch_login_all(args),
 
         Commands::LoginWorker {
             brain,
@@ -200,16 +194,10 @@ fn dispatch(command: Commands) -> i32 {
             webagent::login::run_login_worker(&brain, timeout, force, dest.as_deref())
         }
 
-        Commands::Show { brain, port } => cmd_show(&brain, port),
-        Commands::Hide { brain, port } => cmd_hide(&brain, port),
+        Commands::Show(args) => dispatch_show(args),
+        Commands::Hide(args) => dispatch_hide(args),
 
-        Commands::Diagnose {
-            brain,
-            headless,
-            timeout_secs,
-            send_probe,
-            probe_prompt,
-        } => cmd_diagnose(&brain, headless, timeout_secs, send_probe, &probe_prompt),
+        Commands::Diagnose(args) => dispatch_diagnose(args),
 
         Commands::Chat {
             brain,
@@ -221,19 +209,8 @@ fn dispatch(command: Commands) -> i32 {
 
         Commands::Play { brain, headless } => webagent::repl::run_play(&brain, headless),
 
-        Commands::Doctor { brain, json } => {
-            cmd_doctor(if brain.is_empty() { None } else { Some(brain) }, json)
-        }
-
-        Commands::Verify {
-            brain,
-            cap,
-            headless,
-        } => cmd_verify(
-            if brain.is_empty() { None } else { Some(brain) },
-            cap,
-            headless,
-        ),
+        Commands::Doctor(args) => dispatch_doctor(args),
+        Commands::Verify(args) => dispatch_verify(args),
 
         Commands::Count {
             brain,
@@ -245,21 +222,10 @@ fn dispatch(command: Commands) -> i32 {
             headless,
         ),
 
-        Commands::Watchdog {
-            bot2bot_root,
-            profile_dir,
-            runs_dir,
-            repair,
-            json,
-        } => cmd_watchdog(bot2bot_root, profile_dir, runs_dir, repair, json),
-
-        Commands::BrainsHealth {
-            allow_empty_profile,
-        } => webagent::brains_health::run_brains_health(allow_empty_profile),
-
+        Commands::Watchdog(args) => dispatch_watchdog(args),
+        Commands::BrainsHealth(args) => dispatch_brains_health(args),
         Commands::Canary => cmd_canary(),
-
-        Commands::Selftest { live, json } => cmd_selftest(live, json),
+        Commands::Selftest(args) => dispatch_selftest(args),
 
         Commands::Section {
             brain,
@@ -437,20 +403,11 @@ fn dispatch(command: Commands) -> i32 {
             force_tui,
         ),
 
-        Commands::Oobe {
-            brains,
-            skip_login,
-            yes,
-        } => cmd_oobe(&brains, skip_login, yes),
+        Commands::Oobe(args) => dispatch_oobe(args),
 
         Commands::Autoresearch(args) => cmd_autoresearch(args),
 
-        Commands::AutoresearchSelf {
-            suggestions,
-            top,
-            headless,
-            facts,
-        } => cmd_autoresearch_self(suggestions, top, headless, facts),
+        Commands::AutoresearchSelf(args) => dispatch_autoresearch_self(args),
 
         Commands::Benchmark {
             brains,
@@ -494,22 +451,8 @@ fn dispatch(command: Commands) -> i32 {
             headless,
         } => cmd_design_vote(brains, topic, context, implement_brain, headless),
 
-        Commands::RunsReport { limit } => {
-            let dir = webagent::config::data_dir().join("runs");
-            let runs = webagent::runs_report::recent_runs(&dir, limit);
-            if runs.is_empty() {
-                println!("Keine Laeufe unter {}", dir.display());
-                return 0;
-            }
-            print!("{}", webagent::runs_report::format_report(&runs));
-            0
-        }
-
-        Commands::MaintenanceCheck {
-            json,
-            pytest,
-            pytest_timeout,
-        } => cmd_maintenance_check(json, pytest, pytest_timeout),
+        Commands::RunsReport(args) => dispatch_runs_report(args),
+        Commands::MaintenanceCheck(args) => dispatch_maintenance_check(args),
 
         Commands::Goal { command } => cmd_goal(command),
         Commands::Plan { command } => cmd_plan(command),
@@ -517,7 +460,136 @@ fn dispatch(command: Commands) -> i32 {
         Commands::Serve(args) => cmd_api(cli::ApiCommands::Serve(args)),
         Commands::Cloud { command } => cmd_cloud(command),
         Commands::SyncMaster => cmd_sync_master(),
+
+        Commands::Check { command } => dispatch_check(command),
+        Commands::Brain { command } => dispatch_brain(command),
+        Commands::Dev { command } => dispatch_dev(command),
     }
+}
+
+fn dispatch_check(command: CheckCommands) -> i32 {
+    match command {
+        CheckCommands::Diagnose(args) => dispatch_diagnose(args),
+        CheckCommands::Doctor(args) => dispatch_doctor(args),
+        CheckCommands::Watchdog(args) => dispatch_watchdog(args),
+        CheckCommands::BrainsHealth(args) => dispatch_brains_health(args),
+        CheckCommands::Canary => cmd_canary(),
+        CheckCommands::Selftest(args) => dispatch_selftest(args),
+        CheckCommands::MaintenanceCheck(args) => dispatch_maintenance_check(args),
+        CheckCommands::RunsReport(args) => dispatch_runs_report(args),
+        CheckCommands::Verify(args) => dispatch_verify(args),
+    }
+}
+
+fn dispatch_brain(command: BrainCommands) -> i32 {
+    match command {
+        BrainCommands::Login(args) => dispatch_login(args),
+        BrainCommands::LoginAll(args) => dispatch_login_all(args),
+        BrainCommands::Show(args) => dispatch_show(args),
+        BrainCommands::Hide(args) => dispatch_hide(args),
+        BrainCommands::Oobe(args) => dispatch_oobe(args),
+        BrainCommands::SyncMaster => cmd_sync_master(),
+    }
+}
+
+fn dispatch_dev(command: DevCommands) -> i32 {
+    match command {
+        DevCommands::Autoresearch(args) => cmd_autoresearch(args),
+        DevCommands::AutoresearchSelf(args) => dispatch_autoresearch_self(args),
+        DevCommands::Goal { command } => cmd_goal(command),
+        DevCommands::Plan { command } => cmd_plan(command),
+        DevCommands::Cloud { command } => cmd_cloud(command),
+    }
+}
+
+fn dispatch_diagnose(args: DiagnoseArgs) -> i32 {
+    cmd_diagnose(
+        &args.brain,
+        args.headless,
+        args.timeout_secs,
+        args.send_probe,
+        &args.probe_prompt,
+    )
+}
+
+fn dispatch_doctor(args: DoctorArgs) -> i32 {
+    cmd_doctor(
+        if args.brain.is_empty() {
+            None
+        } else {
+            Some(args.brain)
+        },
+        args.json,
+    )
+}
+
+fn dispatch_verify(args: VerifyArgs) -> i32 {
+    cmd_verify(
+        if args.brain.is_empty() {
+            None
+        } else {
+            Some(args.brain)
+        },
+        args.cap,
+        args.headless,
+    )
+}
+
+fn dispatch_watchdog(args: WatchdogArgs) -> i32 {
+    cmd_watchdog(
+        args.bot2bot_root,
+        args.profile_dir,
+        args.runs_dir,
+        args.repair,
+        args.json,
+    )
+}
+
+fn dispatch_brains_health(args: BrainsHealthArgs) -> i32 {
+    webagent::brains_health::run_brains_health(args.allow_empty_profile)
+}
+
+fn dispatch_selftest(args: SelftestArgs) -> i32 {
+    cmd_selftest(args.live, args.json)
+}
+
+fn dispatch_runs_report(args: RunsReportArgs) -> i32 {
+    let dir = webagent::config::data_dir().join("runs");
+    let runs = webagent::runs_report::recent_runs(&dir, args.limit);
+    if runs.is_empty() {
+        println!("Keine Laeufe unter {}", dir.display());
+        return 0;
+    }
+    print!("{}", webagent::runs_report::format_report(&runs));
+    0
+}
+
+fn dispatch_maintenance_check(args: MaintenanceCheckArgs) -> i32 {
+    cmd_maintenance_check(args.json, args.pytest, args.pytest_timeout)
+}
+
+fn dispatch_login(args: LoginArgs) -> i32 {
+    cmd_login(&args.brain, args.timeout, args.force, args.auto)
+}
+
+fn dispatch_login_all(args: LoginAllArgs) -> i32 {
+    cmd_login_all(args.timeout, args.force, args.parallel)
+}
+
+fn dispatch_show(args: ShowHideArgs) -> i32 {
+    cmd_show(&args.brain, args.port)
+}
+
+fn dispatch_hide(args: ShowHideArgs) -> i32 {
+    cmd_hide(&args.brain, args.port)
+}
+
+fn dispatch_oobe(args: OobeArgs) -> i32 {
+    cmd_oobe(&args.brains, args.skip_login, args.yes)
+}
+
+fn dispatch_autoresearch_self(args: AutoresearchSelfArgs) -> i32 {
+    cmd_autoresearch_self(args.suggestions, args.top, args.headless, args.facts)
 }
 
 fn print_goal_plan_result(result: Result<String, String>) -> i32 {
