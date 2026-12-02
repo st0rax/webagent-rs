@@ -23,7 +23,9 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
-    /// Autonomen Run starten (kompatibler Alias von `ask --auto`)
+    /// Kompatibler Alias von `ask --auto` (kanonisch: `ask`).
+    /// Claim/Proof-Flags (`--acquire-task`, `--complete-task`, Receipt) bleiben nur hier.
+    /// Keine `run`-Gruppe: Leaf `run --task` kollidiert mit clap-Subcommands (T-1028/T-1029).
     Run {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -68,19 +70,19 @@ pub enum Commands {
         acquire_task: Option<String>,
     },
 
-    /// Einheitliche Eingabe: autonomer Run (Default) oder Konversations-Einzelturn.
-    /// Nachfolger von `run`/`relay` (beide bleiben kompatible Aliasse).
+    /// Kanonische Eingabe: autonomer Run (Default) oder `--chat` Einzelturn.
+    /// `run` ≈ `ask --auto` (Claim/Proof bleiben auf `run`); `relay` ≈ `ask --chat`.
     Ask {
-        /// Benutzeraufgabe
-        #[arg(long)]
+        /// Benutzeraufgabe (bei `--chat` + `--message-file` optional/leer)
+        #[arg(long, default_value = "")]
         task: String,
 
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
         brain: String,
 
-        /// Autonome Aufgabe (Default): Controller + Shell, bis `status=done`.
-        /// Gegenstueck zu --chat.
+        /// Autonome Aufgabe (explizit): Controller + Shell, bis `status=done`.
+        /// Gegenstueck zu --chat; ohne Flag gilt derselbe Auto-Pfad wie Default.
         #[arg(long)]
         auto: bool,
 
@@ -88,7 +90,7 @@ pub enum Commands {
         #[arg(long, conflicts_with = "auto")]
         chat: bool,
 
-        /// Run-ID fortsetzen (nur --auto)
+        /// Run-ID fortsetzen (nur Auto-Pfad)
         #[arg(long)]
         resume: Option<String>,
 
@@ -96,17 +98,29 @@ pub enum Commands {
         #[arg(long)]
         headless: bool,
 
-        /// Maximale Anzahl an Zyklen (nur --auto)
+        /// Maximale Anzahl an Zyklen (nur Auto-Pfad)
         #[arg(long, default_value = "100")]
         max_cycles: u32,
 
-        /// Aufgabe ohne alte Run-Episoden und Wiki-Kontext starten (nur --auto)
+        /// Aufgabe ohne alte Run-Episoden und Wiki-Kontext starten (nur Auto-Pfad)
         #[arg(long)]
         no_memory: bool,
 
         /// Maschinenlesbare Ausgabe (nur --chat)
         #[arg(long)]
         json: bool,
+
+        /// Timeout in Sekunden fuer --chat (0 = Default); Relay-Paritaet
+        #[arg(long, default_value = "0")]
+        timeout: f64,
+
+        /// Zielmodell vor dem Chat-Turn (nur --chat); Relay-Paritaet
+        #[arg(long)]
+        model: Option<String>,
+
+        /// Nachricht aus Datei statt `--task` (nur --chat); Relay-Paritaet
+        #[arg(long)]
+        message_file: Option<String>,
     },
 
     /// Sichtbaren Browser oeffnen und auf manuellen Login warten (keine Zugangsdaten-Eingabe).
@@ -224,30 +238,9 @@ pub enum Commands {
     #[command(name = "runs-report", hide = true)]
     RunsReport(RunsReportArgs),
 
-    /// Swarm entwirft ein TUI-Design, stimmt im Ausscheidungsverfahren ab
-    /// (kick vote), der Gewinner wird von einem Brain umgesetzt
-    #[command(name = "design-vote")]
-    DesignVote {
-        /// Komma-getrennte Brain-IDs (leer = alle verfuegbaren)
-        #[arg(long, default_value = "")]
-        brains: String,
-
-        /// Worum es geht (Thema des Designs)
-        #[arg(long, default_value = "das Worker-Pool-Dashboard der webagent-TUI")]
-        topic: String,
-
-        /// Optionaler Kontext (aktuelles Layout, Randbedingungen)
-        #[arg(long, default_value = "")]
-        context: String,
-
-        /// Brain, das den Gewinner umsetzt (leer = nur abstimmen, nicht bauen)
-        #[arg(long, default_value = "")]
-        implement_brain: String,
-
-        /// Headless-Browser
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Swarm-Design-Abstimmung. Einstieg: `webagent dev design-vote`.
+    #[command(name = "design-vote", hide = true)]
+    DesignVote(DesignVoteArgs),
 
     /// Pre-flight: Profile, Selektoren, Flags (ohne Browser).
     /// Einstieg: `webagent check brains-health`.
@@ -264,69 +257,21 @@ pub enum Commands {
     #[command(hide = true)]
     Selftest(SelftestArgs),
 
-    /// Einen Bereich der Oberflaeche oeffnen (z.B. projects_button) und den
-    /// Wechsel ueber die URL belegen
-    Section {
-        /// Brain-ID
-        #[arg(long)]
-        brain: String,
-        /// Selektor-Schluessel des Bereichs
-        #[arg(long)]
-        key: String,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Bereich oeffnen + URL-Beleg. Einstieg: `webagent brain section`.
+    #[command(hide = true)]
+    Section(SectionArgs),
 
-    /// Segmentleiste umschalten (alle Stellungen sichtbar, z.B. deepseeks
-    /// Instant/Expert/Vision)
-    Mode {
-        /// Brain-ID
-        #[arg(long)]
-        brain: String,
-        /// Zu waehlende Stellung (Teilstring)
-        #[arg(long)]
-        set: String,
-        /// Selektor-Schluessel der Stellungen
-        #[arg(long, default_value = "mode_option")]
-        options: String,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Segmentleiste umschalten. Einstieg: `webagent brain mode`.
+    #[command(hide = true)]
+    Mode(ModeArgs),
 
-    /// Beliebiges Aufklappmenue lesen oder waehlen (z.B. Denkstufe)
-    Menu {
-        /// Brain-ID
-        #[arg(long)]
-        brain: String,
-        /// Selektor-Schluessel des Menuebuttons, z.B. reasoning_effort_menu
-        #[arg(long)]
-        key: String,
-        /// Selektor-Schluessel der Eintraege (Default: model_option)
-        #[arg(long, default_value = "model_option")]
-        options: String,
-        /// Zu waehlender Eintrag (Teilstring); ohne Angabe wird nur gelistet
-        #[arg(long)]
-        set: Option<String>,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Aufklappmenue lesen/waehlen. Einstieg: `webagent brain menu`.
+    #[command(hide = true)]
+    Menu(MenuArgs),
 
-    /// Eine Option umschalten (z.B. reasoning_toggle, web_search_toggle) und
-    /// belegen, dass sich der Zustand wirklich geaendert hat
-    Toggle {
-        /// Brain-ID
-        #[arg(long)]
-        brain: String,
-        /// Selektor-Schluessel der Option
-        #[arg(long)]
-        option: String,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Option umschalten + Zustandsbeleg. Einstieg: `webagent brain toggle`.
+    #[command(hide = true)]
+    Toggle(ToggleArgs),
 
     /// Bilderwand: alle Brains nebeneinander in einem Fenster, wie mehrere
     /// TV-Kanaele gleichzeitig
@@ -342,118 +287,21 @@ pub enum Commands {
         brain: Vec<String>,
     },
 
-    /// Modelle eines Brains auflisten oder umschalten (mit Nachpruefung, dass
-    /// der Wechsel wirklich griff)
-    Model {
-        /// Brain-ID
-        #[arg(long)]
-        brain: String,
-        /// Zu waehlendes Modell (Teilstring genuegt); ohne Angabe wird nur gelistet
-        #[arg(long)]
-        set: Option<String>,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Modelle listen/umschalten. Einstieg: `webagent brain model`.
+    #[command(hide = true)]
+    Model(ModelArgs),
 
-    /// Nimmt die Oberflaeche eines Brains als PNG auf (Vorlage fuer die
-    /// Faehigkeits-Vermessung: was im DOM keinen Namen hat, ist im Bild sichtbar)
-    Shot {
-        /// Brain-ID; ohne Angabe werden alle aufgenommen
-        #[arg(long)]
-        brain: Option<String>,
-        /// Zielverzeichnis (Default: <stable_root>/data/shots)
-        #[arg(long)]
-        out: Option<String>,
-        /// Vor der Aufnahme diesen Selektor-Schluessel anklicken, z.B.
-        /// `model_menu` — ein geschlossenes Menue zeigt seine Eintraege nicht.
-        /// Verschachtelte Menues als Kette: `model_menu > effort_submenu`
-        #[arg(long)]
-        open: Option<String>,
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// PNG-Aufnahme der Oberflaeche. Einstieg: `webagent brain shot`.
+    #[command(hide = true)]
+    Shot(ShotArgs),
 
-    /// Vermisst die Oberflaeche eines Brains im echten DOM und traegt die
-    /// gefundenen Optionen als `ui_options` ein (der Nenner des Levels)
-    Survey {
-        /// Brain-ID; ohne Angabe werden alle vermessen
-        #[arg(long)]
-        brain: Option<String>,
-        /// Ergebnis in die Nutzer-Selektordatei schreiben statt nur anzeigen
-        #[arg(long)]
-        write: bool,
-        /// Vor der Vermessung diesen Selektor-Schluessel anklicken (z.B.
-        /// model_menu). Verschachtelte Menues als Kette:
-        /// `model_menu > effort_submenu`
-        #[arg(long)]
-        open: Option<String>,
+    /// DOM vermessen → `ui_options`. Einstieg: `webagent brain survey`.
+    #[command(hide = true)]
+    Survey(SurveyArgs),
 
-        /// Rohe Beschriftungen aller gefundenen Bedienelemente ausgeben
-        #[arg(long)]
-        dump: bool,
-
-        /// Headless ausfuehren (Default: sichtbar)
-        #[arg(long)]
-        headless: bool,
-    },
-
-    /// Oberflaechen-Analyse wie die Link-Analyse in JDownloader: oeffnet eine
-    /// Chat-URL, sammelt die Bedienelemente ein und deutet sie als
-    /// Selektoren-Vorschlaege. Mit `--write` wird das Brain automatisch
-    /// eingebunden: Selektoren-Datei schreiben + als Custom-Brain registrieren.
-    Probe {
-        /// URL des zu analysierenden Chats (neuer Brain) oder ohne URL ueber
-        /// `--brain` ein bestehendes Brain nachvermessend pruefen
-        #[arg(long)]
-        url: Option<String>,
-        /// Brain-ID für die Selektoren-Datei (Default: aus URL abgeleitet)
-        #[arg(long)]
-        brain_id: Option<String>,
-        /// Bestehendes Brain nachvermessend pruefen (Featureliste auffuellen)
-        #[arg(long)]
-        brain: Option<String>,
-        /// Ergebnis schreiben: `selectors/<id>.json` + Custom-Brain registrieren
-        #[arg(long)]
-        write: bool,
-        /// Vorschlaege live nachpruefen (Zustandsbeleg, kann Zeit kosten)
-        #[arg(long)]
-        verify: bool,
-        /// Nach dem ersten Scan diesen Vorschlag anklicken und erneut scannen
-        /// (z.B. `model_menu`, damit die Menue-Eintraege sichtbar werden)
-        #[arg(long)]
-        open: Option<String>,
-        /// Rohe DOM-Kandidaten ausgeben (fuer die Analyse von Fehlfunden)
-        #[arg(long)]
-        dump: bool,
-
-        /// TEXTCONTAINER statt Bedienelemente auflisten — die Kandidaten fuer
-        /// `assistant_message`.
-        ///
-        /// Der normale Scan sieht nur Interaktives; ein Antwortbereich ist
-        /// nichts davon und blieb deshalb fuer jedes Brain unsichtbar. Am
-        /// sinnvollsten zusammen mit `--generating`, damit ueberhaupt eine
-        /// Antwort auf der Seite steht.
-        #[arg(long)]
-        dump_text: bool,
-        /// Waehrend einer laufenden Generierung scannen: sendet eine Probe und
-        /// scannt erst, wenn die Antwort laeuft. Noetig fuer `stop_button` —
-        /// den gibt es im Ruhezustand nicht. Schreibt eine echte Nachricht.
-        #[arg(long)]
-        generating: bool,
-        /// Stop-Knopf ueber sein VERSCHWINDEN finden: scannt waehrend der
-        /// Generierung und danach und meldet, was nur waehrenddessen da war.
-        /// Fuer Oberflaechen ohne Label/Text/id an den Bedienelementen
-        /// (deepseek). Schreibt eine echte Nachricht und wartet die ganze
-        /// Antwort ab.
-        #[arg(long)]
-        stop_diff: bool,
-        /// Headless ausfuehren (Default: sichtbar; beim ersten Mal fuer den Login
-        /// sichtbar lassen)
-        #[arg(long)]
-        headless: bool,
-    },
+    /// Selektor-Vorschlaege aus Chat-URL/Brain. Einstieg: `webagent brain probe`.
+    #[command(hide = true)]
+    Probe(ProbeArgs),
     /// Quest-Liste und Fortschritt anzeigen
     Quests {
         /// Maschinenlesbar statt Konsolenansicht
@@ -482,7 +330,8 @@ pub enum Commands {
         tolerance: usize,
     },
 
-    /// Einzelner send+wait-Turn (kompatibler Alias von `ask --chat`)
+    /// Kompatibler Alias von `ask --chat` (kanonisch: `ask --chat`).
+    /// Extra-Flags `--message`/`--message-file`/`--model`/`--timeout` auch via `ask --chat`.
     Relay {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -576,14 +425,16 @@ pub enum Commands {
         headless: bool,
     },
 
-    /// Lokale Web-UI (Default ohne Subcommand). Mit `--api` zusaetzlich `/v1/*`.
+    /// Session-Web-UI (Default ohne Subcommand, gemeinsamer Loopback-Port).
+    /// `--api` = Bridge-Rolle auf demselben Port (`api serve` ≈ `ui --api --no-open`).
+    /// Brain-Default nur fuer `--api`: `chatgpt` (Ops/Spielewiese: `--brain auto`).
     #[command(name = "ui")]
     Ui {
         /// Bind-Adresse (nur Loopback)
         #[arg(long, default_value = "127.0.0.1")]
         bind: String,
 
-        /// Gemeinsamer Loopback-Port (Web-UI und API-Rolle)
+        /// Gemeinsamer Loopback-Port (Web-UI und API-Rolle; Default 8788)
         #[arg(long, default_value_t = webagent::web_ui::DEFAULT_PORT)]
         port: u16,
 
@@ -599,7 +450,7 @@ pub enum Commands {
         #[arg(long, default_value = "WEBAGENT_API_KEY")]
         api_key_env: String,
 
-        /// Standard-Brain fuer den Modell-Alias `webagent` (nur --api)
+        /// Standard-Brain fuer den Modell-Alias `webagent` (nur --api; Default chatgpt)
         #[arg(long, default_value = "chatgpt")]
         brain: String,
 
@@ -805,24 +656,28 @@ pub enum Commands {
         command: CloudCommands,
     },
 
-    /// Pruefungen und Belege (T-1005/T-1028). Root-Namen bleiben Aliasse.
+    /// Pruefungen und Belege (T-1005/T-1028/T-1029). Root-Namen bleiben Aliasse.
     ///
     /// Orientierung: `doctor`/`brains-health`/`canary` = offline; `diagnose` = Live-Browser;
     /// `selftest` = Doctor+Canary (+optional live); `verify` = Capability-Belege;
     /// `watchdog` = Locks/Runs; `runs-report`/`maintenance-check` = Auswertung/Gate.
+    /// JSON: `doctor`/`selftest`/`watchdog`/`maintenance-check` mit `--json`
+    /// (Orientierung; harte Schema-Vereinheitlichung bleibt Restschuld).
     Check {
         #[command(subcommand)]
         command: CheckCommands,
     },
 
-    /// Brain-Zugang, Profile, Login (T-1005/T-1028). Root-Namen bleiben Aliasse.
+    /// Brain-Zugang, Profile, Login, Selector-Werkzeuge (T-1005/T-1028/T-1029).
+    /// Root-Namen (`probe`/`survey`/…) bleiben Aliasse.
     Brain {
         #[command(subcommand)]
         command: BrainCommands,
     },
 
-    /// Dev/Advanced: Ziele, Cloud, Autoresearch (T-1005/T-1028).
-    /// `tui`/`benchmark`/`design-vote` bleiben vorerst Root-Aliasse (run-Gruppe deferred).
+    /// Dev/Advanced: Ziele, Cloud, Autoresearch, design-vote (T-1005/T-1028/T-1029).
+    /// `tui`/`benchmark` bleiben Root-Aliasse. `run`-Gruppe weiter deferred
+    /// (Leaf-Konflikt mit `run --task`).
     #[command(visible_alias = "advanced")]
     Dev {
         #[command(subcommand)]
@@ -943,7 +798,7 @@ pub enum CheckCommands {
     Verify(VerifyArgs),
 }
 
-/// Brain-Zugang (Gruppe `brain`, T-1028).
+/// Brain-Zugang + Selector-Werkzeuge (Gruppe `brain`, T-1028/T-1029).
 #[derive(Subcommand, Debug, Clone)]
 pub enum BrainCommands {
     /// Sichtbaren Browser oeffnen und auf manuellen Login warten.
@@ -960,9 +815,25 @@ pub enum BrainCommands {
     /// Master-Profil aus Pool-Kopie zurueckspielen.
     #[command(name = "sync-master")]
     SyncMaster,
+    /// Selektor-Vorschlaege aus Chat-URL oder bestehendem Brain.
+    Probe(ProbeArgs),
+    /// DOM vermessen und `ui_options` fuellen.
+    Survey(SurveyArgs),
+    /// UI-Bereich oeffnen und URL-Wechsel belegen.
+    Section(SectionArgs),
+    /// Segmentleiste umschalten.
+    Mode(ModeArgs),
+    /// Aufklappmenue lesen oder waehlen.
+    Menu(MenuArgs),
+    /// Option umschalten und Zustandswechsel belegen.
+    Toggle(ToggleArgs),
+    /// Oberflaeche als PNG aufnehmen.
+    Shot(ShotArgs),
+    /// Modelle listen oder umschalten.
+    Model(ModelArgs),
 }
 
-/// Dev/Advanced (Gruppe `dev`, Alias `advanced`, T-1028).
+/// Dev/Advanced (Gruppe `dev`, Alias `advanced`, T-1028/T-1029).
 #[derive(Subcommand, Debug, Clone)]
 pub enum DevCommands {
     /// Autoresearch Modify→Verify→Keep/Discard.
@@ -970,6 +841,9 @@ pub enum DevCommands {
     /// Swarm-Selbstbewertung ohne Modify-Loop.
     #[command(name = "autoresearch-self")]
     AutoresearchSelf(AutoresearchSelfArgs),
+    /// Swarm entwirft/abstimmt ein TUI-Design (Root-Alias bleibt).
+    #[command(name = "design-vote")]
+    DesignVote(DesignVoteArgs),
     /// Versionierter Zielvertrag.
     Goal {
         #[command(subcommand)]
@@ -985,6 +859,178 @@ pub enum DevCommands {
         #[command(subcommand)]
         command: CloudCommands,
     },
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct DesignVoteArgs {
+    /// Komma-getrennte Brain-IDs (leer = alle verfuegbaren)
+    #[arg(long, default_value = "")]
+    pub brains: String,
+    /// Worum es geht (Thema des Designs)
+    #[arg(long, default_value = "das Worker-Pool-Dashboard der webagent-TUI")]
+    pub topic: String,
+    /// Optionaler Kontext (aktuelles Layout, Randbedingungen)
+    #[arg(long, default_value = "")]
+    pub context: String,
+    /// Brain, das den Gewinner umsetzt (leer = nur abstimmen, nicht bauen)
+    #[arg(long, default_value = "")]
+    pub implement_brain: String,
+    /// Headless-Browser
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct SectionArgs {
+    /// Brain-ID
+    #[arg(long)]
+    pub brain: String,
+    /// Selektor-Schluessel des Bereichs
+    #[arg(long)]
+    pub key: String,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ModeArgs {
+    /// Brain-ID
+    #[arg(long)]
+    pub brain: String,
+    /// Zu waehlende Stellung (Teilstring)
+    #[arg(long)]
+    pub set: String,
+    /// Selektor-Schluessel der Stellungen
+    #[arg(long, default_value = "mode_option")]
+    pub options: String,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct MenuArgs {
+    /// Brain-ID
+    #[arg(long)]
+    pub brain: String,
+    /// Selektor-Schluessel des Menuebuttons, z.B. reasoning_effort_menu
+    #[arg(long)]
+    pub key: String,
+    /// Selektor-Schluessel der Eintraege (Default: model_option)
+    #[arg(long, default_value = "model_option")]
+    pub options: String,
+    /// Zu waehlender Eintrag (Teilstring); ohne Angabe wird nur gelistet
+    #[arg(long)]
+    pub set: Option<String>,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ToggleArgs {
+    /// Brain-ID
+    #[arg(long)]
+    pub brain: String,
+    /// Selektor-Schluessel der Option
+    #[arg(long)]
+    pub option: String,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ModelArgs {
+    /// Brain-ID
+    #[arg(long)]
+    pub brain: String,
+    /// Zu waehlendes Modell (Teilstring genuegt); ohne Angabe wird nur gelistet
+    #[arg(long)]
+    pub set: Option<String>,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ShotArgs {
+    /// Brain-ID; ohne Angabe werden alle aufgenommen
+    #[arg(long)]
+    pub brain: Option<String>,
+    /// Zielverzeichnis (Default: <stable_root>/data/shots)
+    #[arg(long)]
+    pub out: Option<String>,
+    /// Vor der Aufnahme diesen Selektor-Schluessel anklicken, z.B.
+    /// `model_menu` — ein geschlossenes Menue zeigt seine Eintraege nicht.
+    /// Verschachtelte Menues als Kette: `model_menu > effort_submenu`
+    #[arg(long)]
+    pub open: Option<String>,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct SurveyArgs {
+    /// Brain-ID; ohne Angabe werden alle vermessen
+    #[arg(long)]
+    pub brain: Option<String>,
+    /// Ergebnis in die Nutzer-Selektordatei schreiben statt nur anzeigen
+    #[arg(long)]
+    pub write: bool,
+    /// Vor der Vermessung diesen Selektor-Schluessel anklicken (z.B.
+    /// model_menu). Verschachtelte Menues als Kette:
+    /// `model_menu > effort_submenu`
+    #[arg(long)]
+    pub open: Option<String>,
+    /// Rohe Beschriftungen aller gefundenen Bedienelemente ausgeben
+    #[arg(long)]
+    pub dump: bool,
+    /// Headless ausfuehren (Default: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct ProbeArgs {
+    /// URL des zu analysierenden Chats (neuer Brain) oder ohne URL ueber
+    /// `--brain` ein bestehendes Brain nachvermessend pruefen
+    #[arg(long)]
+    pub url: Option<String>,
+    /// Brain-ID fuer die Selektoren-Datei (Default: aus URL abgeleitet)
+    #[arg(long)]
+    pub brain_id: Option<String>,
+    /// Bestehendes Brain nachvermessend pruefen (Featureliste auffuellen)
+    #[arg(long)]
+    pub brain: Option<String>,
+    /// Ergebnis schreiben: `selectors/<id>.json` + Custom-Brain registrieren
+    #[arg(long)]
+    pub write: bool,
+    /// Vorschlaege live nachpruefen (Zustandsbeleg, kann Zeit kosten)
+    #[arg(long)]
+    pub verify: bool,
+    /// Nach dem ersten Scan diesen Vorschlag anklicken und erneut scannen
+    /// (z.B. `model_menu`, damit die Menue-Eintraege sichtbar werden)
+    #[arg(long)]
+    pub open: Option<String>,
+    /// Rohe DOM-Kandidaten ausgeben (fuer die Analyse von Fehlfunden)
+    #[arg(long)]
+    pub dump: bool,
+    /// TEXTCONTAINER statt Bedienelemente auflisten — Kandidaten fuer
+    /// `assistant_message`. Am sinnvollsten mit `--generating`.
+    #[arg(long)]
+    pub dump_text: bool,
+    /// Waehrend einer laufenden Generierung scannen (echte Nachricht).
+    #[arg(long)]
+    pub generating: bool,
+    /// Stop-Knopf ueber Verschwinden finden (echte Nachricht, volle Antwort).
+    #[arg(long)]
+    pub stop_diff: bool,
+    /// Headless ausfuehren (Default: sichtbar; Login oft sichtbar lassen)
+    #[arg(long)]
+    pub headless: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -1443,6 +1489,89 @@ mod tests {
                 assert!(once);
             }
             _other => panic!("bot2bot-worker erwartet"),
+        }
+    }
+
+    #[test]
+    fn ask_chat_paritaet_mit_relay_flags() {
+        let cli = Cli::try_parse_from([
+            "webagent",
+            "ask",
+            "--chat",
+            "--task",
+            "ping",
+            "--brain",
+            "claude",
+            "--json",
+            "--timeout",
+            "12",
+            "--model",
+            "sonnet",
+            "--message-file",
+            "msg.txt",
+        ])
+        .expect("ask --chat");
+        match cli.command.expect("cmd") {
+            Commands::Ask {
+                chat,
+                json,
+                timeout,
+                model,
+                message_file,
+                ..
+            } => {
+                assert!(chat);
+                assert!(json);
+                assert_eq!(timeout, 12.0);
+                assert_eq!(model.as_deref(), Some("sonnet"));
+                assert_eq!(message_file.as_deref(), Some("msg.txt"));
+            }
+            _other => panic!("ask erwartet"),
+        }
+    }
+
+    #[test]
+    fn brain_selector_aliasen_root() {
+        let via_root = Cli::try_parse_from(["webagent", "probe", "--brain", "chatgpt", "--dump"])
+            .expect("probe root");
+        let via_brain =
+            Cli::try_parse_from(["webagent", "brain", "probe", "--brain", "chatgpt", "--dump"])
+                .expect("brain probe");
+        let root = match via_root.command.expect("cmd") {
+            Commands::Probe(args) => args,
+            _other => panic!("probe root"),
+        };
+        let nested = match via_brain.command.expect("cmd") {
+            Commands::Brain {
+                command: BrainCommands::Probe(args),
+            } => args,
+            _other => panic!("brain probe"),
+        };
+        assert_eq!(root.brain, nested.brain);
+        assert_eq!(root.dump, nested.dump);
+
+        let survey =
+            Cli::try_parse_from(["webagent", "brain", "survey", "--write"]).expect("survey");
+        match survey.command.expect("cmd") {
+            Commands::Brain {
+                command: BrainCommands::Survey(args),
+            } => assert!(args.write),
+            _other => panic!("brain survey"),
+        }
+
+        let vote = Cli::try_parse_from(["webagent", "dev", "design-vote", "--topic", "test"])
+            .expect("dev design-vote");
+        match vote.command.expect("cmd") {
+            Commands::Dev {
+                command: DevCommands::DesignVote(args),
+            } => assert_eq!(args.topic, "test"),
+            _other => panic!("dev design-vote"),
+        }
+        let vote_root =
+            Cli::try_parse_from(["webagent", "design-vote", "--topic", "root"]).expect("root vote");
+        match vote_root.command.expect("cmd") {
+            Commands::DesignVote(args) => assert_eq!(args.topic, "root"),
+            _other => panic!("design-vote root"),
         }
     }
 }

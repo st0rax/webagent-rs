@@ -208,6 +208,11 @@ together expose all 43 commands.
   `dev` (`advanced`) landed as nested clap aliases; root names stay callable.
   `serve` maps to `api serve` (T-1027). `run`-group deferred (Leaf-Konflikt mit
   `run --task`). Selector-Werkzeuge und volle Default-Hilfe-Kuerzung: Restschuld.
+- **Implementation Slice 2 (T-1029, 2026-12-02):** ask-Zentrierung
+  (`run`≈`ask --auto`, `relay`≈`ask --chat` + Flag-Paritaet); Selector-
+  Werkzeuge unter `brain` (probe/survey/section/mode/menu/toggle/shot/model);
+  `design-vote` unter `dev`. `run`-Gruppe weiter deferred. Harte Diagnose-JSON
+  und volle Default-Hilfe-Kuerzung: Restschuld.
 - Not decided here: whether hidden root aliases should appear in
   `webagent help --all` or only in group help.
 - No command name is removed; the legacy TUI remains a documented exception
