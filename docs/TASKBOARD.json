@@ -3508,7 +3508,7 @@
       "title": "CLI-Cleanup Slice 2 (ask-Zentrierung + Selector unter brain)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1029-cli-cleanup-slice",
       "claimed_at": "2026-12-02",
@@ -3537,7 +3537,8 @@
         "docs/CLI_UI_REDESIGN.md"
       ],
       "proof_path": "docs/proofs/T-1029/README.md",
-      "verification": ""
+      "verification": "cargo test --bin webagent --locked cli:: 10 passed; CI auf b824876/487a56a success; PR #127 Merge 487a56a; Spielewiese deploy Doctor+test-bridge 9/9.",
+      "done_at": "2026-12-02"
     }
   ]
 }

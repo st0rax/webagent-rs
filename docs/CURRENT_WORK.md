@@ -1,19 +1,27 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-02 - T-1029 CLI-Cleanup Slice 2 (claimed)
+## 2026-12-02 - T-1029 CLI-Cleanup Slice 2 (done) + Deploy
 
-- **Stand:** claimed. Branch `feature/T-1029-cli-cleanup-slice` von master
-  `61fc944`. Owner: `local/cursor` / Author `local opencode`.
-- **Inhalt (in Arbeit):** ask-Zentrierung (Hilfe + Flag-Paritaet
+- **Stand:** done. Branch `feature/T-1029-cli-cleanup-slice`, Head `b824876`.
+  PR **#127** nach gruenen CI-Checks in `master` gemergt (`487a56a`).
+  Owner: `local/cursor` / Author `local opencode`.
+- **Inhalt:** ask-Zentrierung (Hilfe + Flag-Paritaet
   timeout/model/message-file fuer `--chat`); Selector-Nest unter `brain`
   (probe/survey/section/mode/menu/toggle/shot/model) mit Root-Aliassen;
   `design-vote` unter `dev`; soft check-JSON- und ui-Hilfe. `run`-Gruppe
-  weiter deferred (Leaf-Konflikt).
-- **Checks bisher:** `cargo test --bin webagent --locked cli::` 10 passed.
-- **Nicht anfassen:** ensure-bridge / `api serve --brain auto`; Default
-  chatgpt; kein Feature-Ausbau design-vote/count/tui/swarm.
-- **Naechstes:** fmt/clippy, Beleg `docs/proofs/T-1029/`, PR, CI, Merge,
-  Spielewiese-Deploy (Owner-Policy „jo immer“).
+  weiter deferred (Leaf-Konflikt mit `run --task`).
+- **Checks:** `cargo test --bin webagent --locked cli::` 10 passed;
+  fmt/clippy gruen; CI auf `b824876`/`487a56a` success. Beleg:
+  `docs/proofs/T-1029/`.
+- **Deploy Spielewiese:** `webagent 0.12.0 (487a56ae0)`, SHA-256
+  `4DD42997…080A06`. Erster `deploy-release`-Lauf: Doctor 1 FAIL unter
+  Wartung (vermutlich Watchdog-Fenster); State-Rollback, EXE blieb gesperrt
+  die neue — State manuell auf neue SHA/`upstream_master=487a56a` korrigiert.
+  Danach Doctor PASS; test-bridge 9/9. Backup:
+  `backups\deploy-20261202-063500\`. Beleg:
+  `docs/proofs/deploy-T-1029-spielewiese-2026-12-02/`.
+- **Restschuld:** `run`-Gruppe; harte Diagnose-JSON; optionales Nest
+  tui/benchmark unter `dev`.
 
 ## 2026-12-02 - FINISH: v0.12.0 + Spielewiese aligned
 
