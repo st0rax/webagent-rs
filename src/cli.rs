@@ -10,6 +10,10 @@ use clap::{Args, Parser, Subcommand};
 #[command(name = "webagent")]
 #[command(version = concat!(env!("CARGO_PKG_VERSION"), " (", env!("WEBAGENT_GIT_HASH"), ")"))]
 #[command(about = "Gehirnunabhängiger lokaler Agent (Rust-Port)", long_about = None)]
+#[command(
+    after_help = "Hinweis: flache Aliasse (login, diagnose, probe, run, relay, …) bleiben aufrufbar,\n\
+sind in der Root-Hilfe aber ausgeblendet — kanonisch unter ask / check / brain / dev."
+)]
 pub struct Cli {
     /// Verwaiste Runs beim Start nicht automatisch reconciliieren.
     /// Der Check bleibt standardmäßig aktiv; dieses Flag ist für schnelle
@@ -26,6 +30,8 @@ pub enum Commands {
     /// Kompatibler Alias von `ask --auto` (kanonisch: `ask`).
     /// Claim/Proof-Flags (`--acquire-task`, `--complete-task`, Receipt) bleiben nur hier.
     /// Keine `run`-Gruppe: Leaf `run --task` kollidiert mit clap-Subcommands (T-1028/T-1029).
+    /// Root-Hilfe ausgeblendet (T-1030); Aufruf bleibt fuer Scripts/Claims.
+    #[command(hide = true)]
     Run {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -72,6 +78,7 @@ pub enum Commands {
 
     /// Kanonische Eingabe: autonomer Run (Default) oder `--chat` Einzelturn.
     /// `run` ≈ `ask --auto` (Claim/Proof bleiben auf `run`); `relay` ≈ `ask --chat`.
+    #[command(display_order = 1)]
     Ask {
         /// Benutzeraufgabe (bei `--chat` + `--message-file` optional/leer)
         #[arg(long, default_value = "")]
@@ -124,12 +131,14 @@ pub enum Commands {
     },
 
     /// Sichtbaren Browser oeffnen und auf manuellen Login warten (keine Zugangsdaten-Eingabe).
-    /// Einstieg auch: `webagent brain login` (T-1028).
+    /// Kanonisch: `webagent brain login` (Root-Alias hidden, T-1030).
+    #[command(hide = true)]
     Login(LoginArgs),
 
     /// Offscreen-WebView eines laufenden Brains onscreen holen (Login/Captcha).
     /// Spricht bevorzugt die lokale Web-UI/API auf dem gemeinsamen Loopback-Port an.
-    /// Einstieg auch: `webagent brain show`.
+    /// Kanonisch: `webagent brain show` (Root-Alias hidden, T-1030).
+    #[command(hide = true)]
     Show(ShowHideArgs),
 
     /// Onscreen-WebView wieder offscreen parken. Einstieg auch: `webagent brain hide`.
@@ -161,10 +170,12 @@ pub enum Commands {
     },
 
     /// Live-Diagnose: echten Browser oeffnen und Login/Composer/Selektoren pruefen.
-    /// Einstieg auch: `webagent check diagnose` (T-1028).
+    /// Kanonisch: `webagent check diagnose` (Root-Alias hidden, T-1030).
+    #[command(hide = true)]
     Diagnose(DiagnoseArgs),
 
     /// Vollbild-Terminal-Chat (getrennt von Pool-`tui` und zeilenweisem `repl`)
+    #[command(display_order = 2)]
     Chat {
         /// Brain-Backend (z.B. chatgpt, claude); `auto` = Default-Brain
         #[arg(long, default_value = "auto")]
@@ -180,6 +191,7 @@ pub enum Commands {
     },
 
     /// Interaktive REPL: mehrere Aufgaben nacheinander gegen dasselbe Brain
+    #[command(display_order = 20)]
     Repl {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt das Default-Brain
         #[arg(long, default_value = "auto")]
@@ -332,6 +344,8 @@ pub enum Commands {
 
     /// Kompatibler Alias von `ask --chat` (kanonisch: `ask --chat`).
     /// Extra-Flags `--message`/`--message-file`/`--model`/`--timeout` auch via `ask --chat`.
+    /// Root-Hilfe ausgeblendet (T-1030); Aufruf bleibt.
+    #[command(hide = true)]
     Relay {
         /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
         #[arg(long, default_value = "auto")]
@@ -364,6 +378,7 @@ pub enum Commands {
     },
 
     /// Multi-Brain-Swarm (Relay je Brain + Synthese). Default menschenlesbar; `--json` fuer CLI-Anbindung.
+    #[command(display_order = 9)]
     Swarm {
         /// Aufgabe / Prompt an alle Brains
         #[arg(long)]
@@ -428,7 +443,7 @@ pub enum Commands {
     /// Session-Web-UI (Default ohne Subcommand, gemeinsamer Loopback-Port).
     /// `--api` = Bridge-Rolle auf demselben Port (`api serve` ≈ `ui --api --no-open`).
     /// Brain-Default nur fuer `--api`: `chatgpt` (Ops/Spielewiese: `--brain auto`).
-    #[command(name = "ui")]
+    #[command(name = "ui", display_order = 6)]
     Ui {
         /// Bind-Adresse (nur Loopback)
         #[arg(long, default_value = "127.0.0.1")]
@@ -640,12 +655,14 @@ pub enum Commands {
     },
 
     /// Lokale OpenAI-/Anthropic-kompatible Provider-Bridge (`api serve` = `ui --api --no-open`).
+    #[command(display_order = 7)]
     Api {
         #[command(subcommand)]
         command: ApiCommands,
     },
 
     /// Alias fuer `api serve` (ein Listener, gemeinsamer Port).
+    #[command(display_order = 8)]
     Serve(ApiServeArgs),
 
     /// Lokale Registry und Free-only-Entscheidungen fuer optionale Cloud-Textchats.
@@ -656,29 +673,31 @@ pub enum Commands {
         command: CloudCommands,
     },
 
-    /// Pruefungen und Belege (T-1005/T-1028/T-1029). Root-Namen bleiben Aliasse.
+    /// Pruefungen und Belege (T-1005/T-1028/T-1030). Flache Root-Aliasse sind hidden.
     ///
     /// Orientierung: `doctor`/`brains-health`/`canary` = offline; `diagnose` = Live-Browser;
     /// `selftest` = Doctor+Canary (+optional live); `verify` = Capability-Belege;
     /// `watchdog` = Locks/Runs; `runs-report`/`maintenance-check` = Auswertung/Gate.
     /// JSON: `doctor`/`selftest`/`watchdog`/`maintenance-check` mit `--json`
     /// (Orientierung; harte Schema-Vereinheitlichung bleibt Restschuld).
+    #[command(display_order = 3)]
     Check {
         #[command(subcommand)]
         command: CheckCommands,
     },
 
-    /// Brain-Zugang, Profile, Login, Selector-Werkzeuge (T-1005/T-1028/T-1029).
-    /// Root-Namen (`probe`/`survey`/…) bleiben Aliasse.
+    /// Brain-Zugang, Profile, Login, Selector-Werkzeuge (T-1005/T-1028/T-1030).
+    /// Flache Root-Aliasse (`login`/`probe`/`survey`/…) bleiben aufrufbar, Hilfe hidden.
+    #[command(display_order = 4)]
     Brain {
         #[command(subcommand)]
         command: BrainCommands,
     },
 
-    /// Dev/Advanced: Ziele, Cloud, Autoresearch, design-vote (T-1005/T-1028/T-1029).
-    /// `tui`/`benchmark` bleiben Root-Aliasse. `run`-Gruppe weiter deferred
+    /// Dev/Advanced: Ziele, Cloud, Autoresearch, design-vote (T-1005/T-1028/T-1030).
+    /// `tui`/`benchmark` bleiben vorerst Root-sichtbar. `run`-Gruppe weiter deferred
     /// (Leaf-Konflikt mit `run --task`).
-    #[command(visible_alias = "advanced")]
+    #[command(visible_alias = "advanced", display_order = 5)]
     Dev {
         #[command(subcommand)]
         command: DevCommands,
@@ -841,7 +860,7 @@ pub enum DevCommands {
     /// Swarm-Selbstbewertung ohne Modify-Loop.
     #[command(name = "autoresearch-self")]
     AutoresearchSelf(AutoresearchSelfArgs),
-    /// Swarm entwirft/abstimmt ein TUI-Design (Root-Alias bleibt).
+    /// Swarm entwirft/abstimmt ein TUI-Design (Root-Alias hidden, T-1030).
     #[command(name = "design-vote")]
     DesignVote(DesignVoteArgs),
     /// Versionierter Zielvertrag.
@@ -1291,6 +1310,89 @@ pub struct AutoresearchArgs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
+
+    fn root_help_commands_section() -> String {
+        let help = Cli::command().render_long_help().to_string();
+        let start = help
+            .find("Commands:")
+            .expect("Commands-Abschnitt in Root-Hilfe");
+        let section = &help[start..];
+        let end = section.find("\nOptions:").unwrap_or(section.len());
+        section[..end].to_string()
+    }
+
+    #[test]
+    fn root_help_blendet_flache_aliasse_aus() {
+        let commands = root_help_commands_section();
+        let command_names: Vec<&str> = commands
+            .lines()
+            .filter_map(|line| {
+                let trimmed = line.trim_start();
+                if trimmed.is_empty() || trimmed.starts_with("Commands:") {
+                    return None;
+                }
+                trimmed.split_whitespace().next()
+            })
+            .collect();
+        for name in [
+            "probe",
+            "survey",
+            "section",
+            "mode",
+            "menu",
+            "toggle",
+            "shot",
+            "login",
+            "show",
+            "diagnose",
+            "relay",
+            "run",
+            "design-vote",
+            "doctor",
+            "selftest",
+        ] {
+            assert!(
+                !command_names.contains(&name),
+                "Root-Hilfe darf `{name}` nicht als Primaerbefehl listen:\n{commands}"
+            );
+        }
+        for name in [
+            "ask", "check", "brain", "dev", "ui", "api", "serve", "chat", "swarm",
+        ] {
+            assert!(
+                command_names.contains(&name),
+                "Root-Hilfe muss `{name}` listen:\n{commands}"
+            );
+        }
+        let full = Cli::command().render_long_help().to_string();
+        assert!(
+            full.contains("flache Aliasse"),
+            "soft Deprecation-Hinweis in after_help"
+        );
+        // Gruppen vor flachem Ballast: ask vor workers/benchmark in der Liste.
+        let ask_idx = command_names.iter().position(|n| *n == "ask");
+        let workers_idx = command_names.iter().position(|n| *n == "workers");
+        if let (Some(a), Some(w)) = (ask_idx, workers_idx) {
+            assert!(a < w, "ask sollte vor workers stehen: {command_names:?}");
+        }
+    }
+
+    #[test]
+    fn versteckte_root_aliasse_bleiben_parsebar() {
+        for args in [
+            vec!["webagent", "run", "--task", "x"],
+            vec!["webagent", "relay", "--message", "ping"],
+            vec!["webagent", "login", "--brain", "claude"],
+            vec!["webagent", "show", "--brain", "chatgpt"],
+            vec!["webagent", "diagnose", "--brain", "mistral"],
+            vec!["webagent", "probe", "--brain", "chatgpt"],
+            vec!["webagent", "design-vote", "--topic", "t"],
+        ] {
+            Cli::try_parse_from(args.clone())
+                .unwrap_or_else(|e| panic!("Alias {:?} muss parsen: {e}", args));
+        }
+    }
 
     #[test]
     fn diagnose_flags_parsen() {

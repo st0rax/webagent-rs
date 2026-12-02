@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1030 CLI Root-Hilfe Cleanup (in Arbeit)
+
+- **Stand:** claimed auf `feature/T-1030-cli-root-help-cleanup`. Owner
+  `local/cursor` / Author `local opencode`.
+- **Inhalt:** Root-Hilfe sichtbar kuerzen — Gruppen
+  `ask`/`chat`/`check`/`brain`/`dev`/`ui`/`api`/`serve`/`swarm` zuerst
+  (`display_order`); flache Aliasse `run`/`relay`/`login`/`show`/`diagnose`
+  und bereits genestete Leaves `hide = true` (Aufruf bleibt); soft
+  `after_help`-Hinweis. `ensure-bridge.ps1` / `api serve` unveraendert.
+- **Checks:** `cargo test --bin webagent --locked cli::` 12 passed
+  (Help-Snapshot + hidden-parse).
+- **Beleg:** `docs/proofs/T-1030/README.md`. PR/CI/Merge/Deploy folgen.
+- **Restschuld:** `run`-Gruppe; optionales Nest tui/benchmark unter `dev`;
+  harte Diagnose-JSON.
+
 ## 2026-12-02 - Frische Spielewiese-EXE aus master `fbfe029`
 
 - **Stand:** Deploy done. Master blieb `fbfe029` (Docs nach T-1029); Nutzer

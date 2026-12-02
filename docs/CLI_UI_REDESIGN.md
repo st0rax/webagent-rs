@@ -367,3 +367,14 @@ Sanity-Check-Cleanup ohne Mega-Rewrite:
 - `run`-Gruppe weiter deferred (Leaf-Konflikt mit `run --task`)
 - Beleg: `docs/proofs/T-1029/README.md`
 
+## 12. CLI Root-Hilfe Cleanup T-1030 (2026-12-02)
+
+Sichtbare Hilfe gekürzt, Nesting prominent:
+
+- Root-`hide` für flache Aliasse: `run`/`relay`/`login`/`show`/`diagnose` (+ bereits
+  genestete Selector-/check-/dev-Leaves)
+- `display_order`: `ask`, `chat`, `check`, `brain`, `dev`, `ui`, `api`, `serve`, `swarm` zuerst
+- Soft `after_help`-Hinweis einmal; Aufruf der Aliasse bleibt (Scripts/Claims)
+- `api serve` / `serve` und Spielewiese `ensure-bridge.ps1` unverändert
+- Beleg: `docs/proofs/T-1030/README.md`
+

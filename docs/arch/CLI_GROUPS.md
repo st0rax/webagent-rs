@@ -213,7 +213,13 @@ together expose all 43 commands.
   Werkzeuge unter `brain` (probe/survey/section/mode/menu/toggle/shot/model);
   `design-vote` unter `dev`. `run`-Gruppe weiter deferred. Harte Diagnose-JSON
   und volle Default-Hilfe-Kuerzung: Restschuld.
-- Not decided here: whether hidden root aliases should appear in
-  `webagent help --all` or only in group help.
+- **Implementation Slice 3 (T-1030, 2026-12-02):** Root-Hilfe sichtbar
+  gekuerzt. Flache Aliasse `run`/`relay`/`login`/`show`/`diagnose` (+ bereits
+  genestete Selector-/check-/dev-Leaves) mit `hide = true`; Gruppen
+  `ask`/`chat`/`check`/`brain`/`dev`/`ui`/`api`/`serve`/`swarm` via
+  `display_order` zuerst; soft `after_help`-Hinweis. Aufruf der Aliasse bleibt.
+  `run`-Gruppe weiter deferred. Optional spaeter: `tui`/`benchmark` unter `dev`.
+- Hidden root aliases appear only via direct invocation or group help, not in
+  default `webagent --help` (kein separates `help --all` noetig).
 - No command name is removed; the legacy TUI remains a documented exception
   (`docs/arch/layer_exceptions.txt`).
