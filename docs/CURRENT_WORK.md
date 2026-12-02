@@ -1,5 +1,19 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - Frische Spielewiese-EXE aus master `fbfe029`
+
+- **Stand:** Deploy done. Master blieb `fbfe029` (Docs nach T-1029); Nutzer
+  wollte trotzdem neue EXE → Rebuild + Redeploy.
+- **Build:** `cargo build --locked --release --no-default-features
+  --features tui,webview` (WinLibs gcc). `--version`:
+  `webagent 0.12.0 (fbfe029d2)`. SHA-256
+  `6604222197585DF8D66565BDD24B6AA0FA2465FD20C8ACDF9E5A575BEB3F3CBE`.
+- **Deploy:** `deploy-release.ps1` sauber; Doctor PASS; test-bridge 9/9.
+  Bridge PID `25604` (`api serve --brain auto --headless --timeout-secs 180`).
+  Backup der vorherigen EXE (`487a56ae0` / `4DD42997…`):
+  `backups\deploy-20261202-070702\`. `upstream_master` in `state.json` auf
+  `fbfe029`. Beleg: `docs/proofs/deploy-fbfe029-spielewiese-2026-12-02/`.
+
 ## 2026-12-02 - T-1029 CLI-Cleanup Slice 2 (done) + Deploy
 
 - **Stand:** done. Branch `feature/T-1029-cli-cleanup-slice`, Head `b824876`.
@@ -20,6 +34,8 @@
   Danach Doctor PASS; test-bridge 9/9. Backup:
   `backups\deploy-20261202-063500\`. Beleg:
   `docs/proofs/deploy-T-1029-spielewiese-2026-12-02/`.
+  **Hinweis:** spaeter ersetzt durch frischen Deploy `fbfe029` (siehe
+  Eintrag oben).
 - **Restschuld:** `run`-Gruppe; harte Diagnose-JSON; optionales Nest
   tui/benchmark unter `dev`.
 

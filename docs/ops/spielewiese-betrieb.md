@@ -15,13 +15,13 @@ Produktiv-`webagent.exe`.
 
 ## Release `v0.12.0` (Windows GNU) — aktuelle Spielewiese
 
-- Tag/Cargo: `v0.12.0` / `0.12.0` auf Commit `e95de46` (nach T-1028 Merge
-  `1ee128c`). Frueherer Drift Cargo `0.11.10` vs Tag `v0.11.12` ist beendet.
-- Produktiv-EXE (02.12.2026, FINISH): Build aus `e95de46`,
-  `webagent 0.12.0 (e95de4670)`, SHA-256
-  `402C2DE9BFB6E031EAAEA5FBAE2764AFE52A4CA3ED14C3BF438E41CD530FB6F0`.
-  Backup der vorherigen EXE (`1ee128c` / `D087AD85…`):
-  `backups\deploy-20261202-022048\`.
+- Tag/Cargo: `v0.12.0` / `0.12.0` (Semver-Tag-Commit `e95de46`). Frueherer
+  Drift Cargo `0.11.10` vs Tag `v0.11.12` ist beendet.
+- Produktiv-EXE (02.12.2026, frischer Rebuild): Build aus master
+  `fbfe029`, `webagent 0.12.0 (fbfe029d2)`, SHA-256
+  `6604222197585DF8D66565BDD24B6AA0FA2465FD20C8ACDF9E5A575BEB3F3CBE`.
+  Backup der vorherigen EXE (`487a56ae0` / `4DD42997…`):
+  `backups\deploy-20261202-070702\`.
 - Features des Produktiv-Builds: `tui,webview` (GNU).
 - Assets: Release-Workflow an Tag `v*` plus lokal
   `publish-github-release.ps1` (EXE + `WebView2Loader.dll`).
