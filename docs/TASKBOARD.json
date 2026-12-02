@@ -3539,6 +3539,39 @@
       "proof_path": "docs/proofs/T-1029/README.md",
       "verification": "cargo test --bin webagent --locked cli:: 10 passed; CI auf b824876/487a56a success; PR #127 Merge 487a56a; Spielewiese deploy Doctor+test-bridge 9/9.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1030",
+      "title": "CLI Root-Hilfe aufraeumen (flache Aliasse hide)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1030-cli-root-help-cleanup",
+      "claimed_at": "2026-12-02",
+      "depends_on": [
+        "T-1029",
+        "T-1005"
+      ],
+      "objective": "Sichtbare Root-Hilfe verkuerzen: Gruppen ask/check/brain/dev/ui/api|serve/chat/swarm zuerst; flache Aliasse (login/show/diagnose/run/relay sowie bereits genestete Selector-/Diagnose-/dev-Leaves) mit hide=true ausblenden, Aufruf bleibt; soft Deprecation-Hinweis einmal in after_help; ensure-bridge api serve unveraendert.",
+      "dod": "webagent --help listet probe/login/diagnose/run/relay/design-vote nicht als Primaerbefehle; Gruppen prominent (display_order); Root-Aliasse weiter parsebar; cargo test --bin webagent --locked cli:: gruen inkl. Help-Snapshot-Test; fmt/clippy/CI gruen; Beleg docs/proofs/T-1030/; PR gegen master; Spielewiese-Deploy nach gruener CI.",
+      "non_goals": [
+        "Keine run-Gruppe (Leaf-Konflikt bleibt).",
+        "Kein Entfernen von Befehlsnamen.",
+        "Kein Wechsel des api-serve Defaults.",
+        "Kein Semver-Tag/Release-Bump noetig."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1030/README.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/CLI_UI_REDESIGN.md"
+      ],
+      "proof_path": "docs/proofs/T-1030/README.md",
+      "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --features webview --all-targets --locked -- -D warnings"
     }
   ]
 }
