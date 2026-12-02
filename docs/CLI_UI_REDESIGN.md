@@ -354,3 +354,16 @@ Erste Implementierung der T-1005-Gruppen, weiter brucharm:
 - **Nicht** in dieser Scheibe: `run`-Gruppe (Leaf-Konflikt), Selector-Nested,
   harte Diagnose-JSON-Vereinheitlichung
 - Beleg: `docs/proofs/T-1028/README.md`
+
+## 11. CLI-Cleanup Slice 2 T-1029 (2026-12-02)
+
+Sanity-Check-Cleanup ohne Mega-Rewrite:
+
+- `ask` kanonisch; `run` ≈ `ask --auto` (Claim/Proof nur auf `run`);
+  `relay` ≈ `ask --chat`; Flag-Parität `--timeout`/`--model`/`--message-file`
+- Selector-Nest unter `brain` (probe/survey/section/mode/menu/toggle/shot/model);
+  Root-Aliasse bleiben
+- Soft: `check` JSON-Orientierung in Hilfe; `ui` Defaults; `design-vote` unter `dev`
+- `run`-Gruppe weiter deferred (Leaf-Konflikt mit `run --task`)
+- Beleg: `docs/proofs/T-1029/README.md`
+

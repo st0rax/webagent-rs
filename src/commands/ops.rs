@@ -782,9 +782,8 @@ fn resolve_brain_for_task(brain: &str, task: &str) -> Result<String, String> {
     }
 }
 
-/// Einheitliche Eingabe `webagent ask`: autonomer Run (Default) oder
-/// Konversations-Einzelturn (`--chat`). Delegiert 1:1 an die existierenden
-/// Pfade (cmd_run bzw. relay_single_turn) statt eigene Logik zu duplizieren.
+/// Kanonische Eingabe `webagent ask`: Auto-Pfad (Default) oder `--chat`.
+/// `run`/`relay` bleiben Aliasse; Claim/Proof nur auf `run`.
 #[allow(clippy::too_many_arguments)]
 pub fn cmd_ask(
     task: &str,
@@ -796,19 +795,34 @@ pub fn cmd_ask(
     max_cycles: u32,
     no_memory: bool,
     json: bool,
+    timeout: f64,
+    model: Option<&str>,
+    message_file: Option<&str>,
 ) -> i32 {
     use webagent::relay::relay_single_turn;
 
-    if task.trim().is_empty() {
-        eprintln!("[ask] --task fehlt oder ist leer");
-        return 2;
-    }
     if chat {
         if resume.is_some() {
-            eprintln!("[ask] --resume gilt nur fuer --auto (autonomen Run)");
+            eprintln!("[ask] --resume gilt nur fuer den Auto-Pfad (ask / ask --auto)");
             return 2;
         }
-        let brain = match resolve_brain_for_task(brain, task) {
+        let text = match message_file {
+            Some(p) => match std::fs::read_to_string(p) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("[ask] {p} nicht lesbar: {e}");
+                    return 2;
+                }
+            },
+            None => task.to_string(),
+        };
+        if text.trim().is_empty() {
+            eprintln!("[ask] leere Nachricht — --task oder --message-file angeben");
+            return 2;
+        }
+        let message = text.as_str();
+        let to = if timeout > 0.0 { Some(timeout) } else { None };
+        let brain = match resolve_brain_for_task(brain, message) {
             Ok(b) => b,
             Err(e) => {
                 eprintln!("[ask] {e}");
@@ -816,7 +830,7 @@ pub fn cmd_ask(
             }
         };
         let started = std::time::Instant::now();
-        match relay_single_turn(&brain, task, headless, None, None) {
+        match relay_single_turn(&brain, message, headless, to, model) {
             Ok(reply) => {
                 if json {
                     let r = BrainIoResult {
@@ -849,6 +863,16 @@ pub fn cmd_ask(
             }
         }
     } else {
+        if message_file.is_some() || model.is_some() || timeout > 0.0 {
+            eprintln!(
+                "[ask] --message-file/--model/--timeout gelten nur fuer --chat (Alias: relay)"
+            );
+            return 2;
+        }
+        if task.trim().is_empty() {
+            eprintln!("[ask] --task fehlt oder ist leer");
+            return 2;
+        }
         cmd_run(
             brain, task, resume, headless, max_cycles, no_memory, None, None, None, None,
         )

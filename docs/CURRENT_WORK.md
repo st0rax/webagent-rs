@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - T-1029 CLI-Cleanup Slice 2 (claimed)
+
+- **Stand:** claimed. Branch `feature/T-1029-cli-cleanup-slice` von master
+  `61fc944`. Owner: `local/cursor` / Author `local opencode`.
+- **Inhalt (in Arbeit):** ask-Zentrierung (Hilfe + Flag-Paritaet
+  timeout/model/message-file fuer `--chat`); Selector-Nest unter `brain`
+  (probe/survey/section/mode/menu/toggle/shot/model) mit Root-Aliassen;
+  `design-vote` unter `dev`; soft check-JSON- und ui-Hilfe. `run`-Gruppe
+  weiter deferred (Leaf-Konflikt).
+- **Checks bisher:** `cargo test --bin webagent --locked cli::` 10 passed.
+- **Nicht anfassen:** ensure-bridge / `api serve --brain auto`; Default
+  chatgpt; kein Feature-Ausbau design-vote/count/tui/swarm.
+- **Naechstes:** fmt/clippy, Beleg `docs/proofs/T-1029/`, PR, CI, Merge,
+  Spielewiese-Deploy (Owner-Policy „jo immer“).
+
 ## 2026-12-02 - FINISH: v0.12.0 + Spielewiese aligned
 
 - **Stand:** Projekt-FINISH. T-1028 done (PR **#126** / `1ee128c`, CI+Android

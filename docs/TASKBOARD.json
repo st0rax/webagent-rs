@@ -3502,6 +3502,42 @@
       "proof_path": "docs/proofs/T-1028/README.md",
       "verification": "cargo test --bin webagent --locked cli:: 8 passed; CI auf 73ca55c alle fuenf Checks success; PR #126 Merge 1ee128c; Spielewiese deploy Doctor+test-bridge 9/9.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1029",
+      "title": "CLI-Cleanup Slice 2 (ask-Zentrierung + Selector unter brain)",
+      "type": "code",
+      "phase": "17",
+      "status": "claimed",
+      "owner": "local/cursor",
+      "branch": "feature/T-1029-cli-cleanup-slice",
+      "claimed_at": "2026-12-02",
+      "depends_on": [
+        "T-1028",
+        "T-1005"
+      ],
+      "objective": "Sanity-Check-Cleanup ohne Mega-Rewrite: ask als kanonische Eingabe (run≈ask --auto, relay≈ask --chat, Flag-Paritaet); Selector-Werkzeuge unter brain nesten (Root-Aliasse bleiben); soft check-JSON-Orientierung, ui-Hilfe, design-vote unter dev; run-Gruppe weiter deferred dokumentieren.",
+      "dod": "webagent brain probe|survey|section|mode|menu|toggle|shot|model --help; root-Aliasse aufrufbar; ask --chat akzeptiert timeout/model/message-file; design-vote via dev; ensure-bridge.ps1 und api-serve Default chatgpt unveraendert; cargo test --bin webagent cli:: gruen; fmt/clippy/CI gruen; Beleg docs/proofs/T-1029/; PR gegen master; Restschuld dokumentiert.",
+      "non_goals": [
+        "Kein Feature-Ausbau von design-vote/count/tui/swarm.",
+        "Kein Merge workers→swarm oder ui→tui.",
+        "Keine run-Gruppe (Leaf-Konflikt mit run --task bleibt).",
+        "Kein Wechsel des api-serve Defaults von chatgpt auf auto.",
+        "Kein Semver-Tag/Release-Bump noetig; Deploy nach gruener CI erlaubt."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/main.rs",
+        "src/commands/ops.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1029/README.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/CLI_UI_REDESIGN.md"
+      ],
+      "proof_path": "docs/proofs/T-1029/README.md",
+      "verification": ""
     }
   ]
 }

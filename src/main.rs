@@ -7,8 +7,10 @@ mod cli;
 mod commands;
 use cli::{
     AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
-    DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs, MaintenanceCheckArgs, OobeArgs,
-    RunsReportArgs, SelftestArgs, ShowHideArgs, VerifyArgs, WatchdogArgs,
+    DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
+    MaintenanceCheckArgs, MenuArgs, ModeArgs, ModelArgs, OobeArgs, ProbeArgs, RunsReportArgs,
+    SectionArgs, SelftestArgs, ShotArgs, ShowHideArgs, SurveyArgs, ToggleArgs, VerifyArgs,
+    WatchdogArgs,
 };
 use commands::ops::*;
 use commands::research::*;
@@ -168,6 +170,9 @@ fn dispatch(command: Commands) -> i32 {
             max_cycles,
             no_memory,
             json,
+            timeout,
+            model,
+            message_file,
         } => cmd_ask(
             &task,
             &brain,
@@ -178,6 +183,9 @@ fn dispatch(command: Commands) -> i32 {
             max_cycles,
             no_memory,
             json,
+            timeout,
+            model.as_deref(),
+            message_file.as_deref(),
         ),
 
         Commands::Login(args) => dispatch_login(args),
@@ -227,32 +235,10 @@ fn dispatch(command: Commands) -> i32 {
         Commands::Canary => cmd_canary(),
         Commands::Selftest(args) => dispatch_selftest(args),
 
-        Commands::Section {
-            brain,
-            key,
-            headless,
-        } => cmd_section(&brain, &key, headless),
-
-        Commands::Mode {
-            brain,
-            set,
-            options,
-            headless,
-        } => cmd_mode(&brain, &set, &options, headless),
-
-        Commands::Menu {
-            brain,
-            key,
-            options,
-            set,
-            headless,
-        } => cmd_menu(&brain, &key, &options, set.as_deref(), headless),
-
-        Commands::Toggle {
-            brain,
-            option,
-            headless,
-        } => cmd_toggle(&brain, &option, headless),
+        Commands::Section(args) => dispatch_section(args),
+        Commands::Mode(args) => dispatch_mode(args),
+        Commands::Menu(args) => dispatch_menu(args),
+        Commands::Toggle(args) => dispatch_toggle(args),
 
         Commands::Wall {
             interval,
@@ -260,52 +246,10 @@ fn dispatch(command: Commands) -> i32 {
             brain,
         } => cmd_wall(interval, once, &brain),
 
-        Commands::Model {
-            brain,
-            set,
-            headless,
-        } => cmd_model(&brain, set.as_deref(), headless),
-
-        Commands::Shot {
-            brain,
-            out,
-            open,
-            headless,
-        } => cmd_shot(brain.as_deref(), out.as_deref(), open.as_deref(), headless),
-
-        Commands::Survey {
-            brain,
-            write,
-            open,
-            dump,
-            headless,
-        } => cmd_survey(brain.as_deref(), write, headless, dump, open.as_deref()),
-
-        Commands::Probe {
-            url,
-            brain_id,
-            brain,
-            write,
-            verify,
-            open,
-            dump,
-            dump_text,
-            generating,
-            stop_diff,
-            headless,
-        } => cmd_probe(
-            url.as_deref(),
-            brain_id.as_deref(),
-            brain.as_deref(),
-            write,
-            verify,
-            open.as_deref(),
-            dump,
-            dump_text,
-            generating,
-            stop_diff,
-            headless,
-        ),
+        Commands::Model(args) => dispatch_model(args),
+        Commands::Shot(args) => dispatch_shot(args),
+        Commands::Survey(args) => dispatch_survey(args),
+        Commands::Probe(args) => dispatch_probe(args),
 
         Commands::Quests { json } => cmd_quests(json),
 
@@ -443,13 +387,7 @@ fn dispatch(command: Commands) -> i32 {
             loop_forever,
         ),
 
-        Commands::DesignVote {
-            brains,
-            topic,
-            context,
-            implement_brain,
-            headless,
-        } => cmd_design_vote(brains, topic, context, implement_brain, headless),
+        Commands::DesignVote(args) => dispatch_design_vote(args),
 
         Commands::RunsReport(args) => dispatch_runs_report(args),
         Commands::MaintenanceCheck(args) => dispatch_maintenance_check(args),
@@ -489,6 +427,14 @@ fn dispatch_brain(command: BrainCommands) -> i32 {
         BrainCommands::Hide(args) => dispatch_hide(args),
         BrainCommands::Oobe(args) => dispatch_oobe(args),
         BrainCommands::SyncMaster => cmd_sync_master(),
+        BrainCommands::Probe(args) => dispatch_probe(args),
+        BrainCommands::Survey(args) => dispatch_survey(args),
+        BrainCommands::Section(args) => dispatch_section(args),
+        BrainCommands::Mode(args) => dispatch_mode(args),
+        BrainCommands::Menu(args) => dispatch_menu(args),
+        BrainCommands::Toggle(args) => dispatch_toggle(args),
+        BrainCommands::Shot(args) => dispatch_shot(args),
+        BrainCommands::Model(args) => dispatch_model(args),
     }
 }
 
@@ -496,6 +442,7 @@ fn dispatch_dev(command: DevCommands) -> i32 {
     match command {
         DevCommands::Autoresearch(args) => cmd_autoresearch(args),
         DevCommands::AutoresearchSelf(args) => dispatch_autoresearch_self(args),
+        DevCommands::DesignVote(args) => dispatch_design_vote(args),
         DevCommands::Goal { command } => cmd_goal(command),
         DevCommands::Plan { command } => cmd_plan(command),
         DevCommands::Cloud { command } => cmd_cloud(command),
@@ -566,6 +513,77 @@ fn dispatch_runs_report(args: RunsReportArgs) -> i32 {
 
 fn dispatch_maintenance_check(args: MaintenanceCheckArgs) -> i32 {
     cmd_maintenance_check(args.json, args.pytest, args.pytest_timeout)
+}
+
+fn dispatch_design_vote(args: DesignVoteArgs) -> i32 {
+    cmd_design_vote(
+        args.brains,
+        args.topic,
+        args.context,
+        args.implement_brain,
+        args.headless,
+    )
+}
+
+fn dispatch_section(args: SectionArgs) -> i32 {
+    cmd_section(&args.brain, &args.key, args.headless)
+}
+
+fn dispatch_mode(args: ModeArgs) -> i32 {
+    cmd_mode(&args.brain, &args.set, &args.options, args.headless)
+}
+
+fn dispatch_menu(args: MenuArgs) -> i32 {
+    cmd_menu(
+        &args.brain,
+        &args.key,
+        &args.options,
+        args.set.as_deref(),
+        args.headless,
+    )
+}
+
+fn dispatch_toggle(args: ToggleArgs) -> i32 {
+    cmd_toggle(&args.brain, &args.option, args.headless)
+}
+
+fn dispatch_model(args: ModelArgs) -> i32 {
+    cmd_model(&args.brain, args.set.as_deref(), args.headless)
+}
+
+fn dispatch_shot(args: ShotArgs) -> i32 {
+    cmd_shot(
+        args.brain.as_deref(),
+        args.out.as_deref(),
+        args.open.as_deref(),
+        args.headless,
+    )
+}
+
+fn dispatch_survey(args: SurveyArgs) -> i32 {
+    cmd_survey(
+        args.brain.as_deref(),
+        args.write,
+        args.headless,
+        args.dump,
+        args.open.as_deref(),
+    )
+}
+
+fn dispatch_probe(args: ProbeArgs) -> i32 {
+    cmd_probe(
+        args.url.as_deref(),
+        args.brain_id.as_deref(),
+        args.brain.as_deref(),
+        args.write,
+        args.verify,
+        args.open.as_deref(),
+        args.dump,
+        args.dump_text,
+        args.generating,
+        args.stop_diff,
+        args.headless,
+    )
 }
 
 fn dispatch_login(args: LoginArgs) -> i32 {
