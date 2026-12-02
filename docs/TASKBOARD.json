@@ -3407,7 +3407,7 @@
       "title": "Terminal-Chat-UI Slice 3 (Tool-Status-Leiste)",
       "type": "code",
       "phase": "17",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/cursor",
       "branch": "feature/T-1026-terminal-chat-slice-3",
       "claimed_at": "2026-12-02",
@@ -3432,7 +3432,8 @@
         "GOALS.md"
       ],
       "proof_path": "docs/proofs/T-1026/README.md",
-      "verification": ""
+      "verification": "Slice 3: Tool-Status-Leiste + Dry-Run-Phasen + Tab-Detail; Unit-Tests chat_tui (20 inkl. tool_status_*); CI auf Head a3b38e7 nach Rerun alle Checks success. PR #124 als Merge 2b24638 in master. Live-Agent-Tool-Loop deferred (Design).",
+      "done_at": "2026-12-02"
     }
   ]
 }

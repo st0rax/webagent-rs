@@ -2,7 +2,7 @@
 
 # T-1026 — Terminal-Chat Slice 3 (Tool-Status-Leiste)
 
-**Status:** claimed → PR (Branch `feature/T-1026-terminal-chat-slice-3`)
+**Status:** done (PR #124 gemergt als `2b24638`, 2026-12-02)
 **Issue:** GitHub #116 / Folge von T-1025
 **Branch:** `feature/T-1026-terminal-chat-slice-3`
 

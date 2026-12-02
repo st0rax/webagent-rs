@@ -1,16 +1,25 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-02 - T-1026 Terminal-Chat Slice 3 (claimed)
+## 2026-12-02 - T-1026 Terminal-Chat Slice 3 (done) + Deploy
 
-- **Stand:** claimed. Branch `feature/T-1026-terminal-chat-slice-3`, Owner
-  `local/cursor` in Worktree `C:\\Users\\lonov\\webagent-rs`.
-- **Inhalt:** Tool-Status-Leiste in `webagent chat` (pending/running/ok/fail/
-  cancel), Dry-Run-Simulation, Tab-Detail. Continuity/Streaming/Cancel
-  unveraendert. Live-Agent-Tool-Loop bewusst deferred.
-- **Naechstes:** Tests/clippy gruen, PR, Merge bei gruener CI, Spielewiese-
-  Deploy, Issue #116 schliessen bzw. Rest als optional markieren.
-- **Semver:** Cargo `0.11.10` vs Tag `v0.11.12` bleibt bewusst ungebumpt
-  (Deploy-Builds tragen Commit-SHA; kein Release-Ritual in dieser Scheibe).
+- **Stand:** done. Branch `feature/T-1026-terminal-chat-slice-3`, Heads
+  `cc8af6d` / `a3b38e7`. PR **#124** nach gruenen CI-Checks (Linux-WebKit
+  einmal apt-Timeout/124, Rerun success) in `master` gemergt (`2b24638`).
+  Owner: `local/cursor` / Author `local opencode`.
+- **Inhalt:** Tool-Status-Leiste in `webagent chat`; Dry-Run bash/read-Phasen;
+  Tab-Detail; Soft-Cancel markiert inflight Tools. Continuity/Streaming/ESC
+  intakt. Live-Agent-Tool-Loop deferred (Design Slice 3).
+- **Deploy Spielewiese:** `webagent 0.11.10 (2b2463899)`, SHA-256
+  `47BEA1F69F88004FFE6ABA0D55164FC797AA29594217B9C4BB422C87F46EEC59`.
+  Doctor + test-bridge 9/9 gruen. Beleg:
+  `docs/proofs/deploy-T-1026-spielewiese-2026-12-02/`.
+- **Issue #116:** Terminal-Chat-Slices 1–3 abgeschlossen; Rest (Agent-Tool-
+  Events in chat, Token-Metriken, chat/repl/tui-Vereinheitlichung) optional
+  deferred. Continuity-Smoke-Notiz:
+  `docs/proofs/T-1026-continuity-smoke/`.
+- **Semver:** Cargo `0.11.10` vs Tag `v0.11.12` bewusst ungebumpt.
+- **Produktbogen:** final fuer diesen Arc — keine weiteren free/claimed
+  Tasks zu #116.
 
 ## 2026-12-02 - Deploy Spielewiese nach T-1025 (master `d6b3e5b`)
 
