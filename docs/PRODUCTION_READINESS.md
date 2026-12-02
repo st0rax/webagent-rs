@@ -2,10 +2,11 @@
 
 > **Referenz.** Bewertung des damals veröffentlichten und lokal ausgelieferten
 > Stands `v0.11.7`, keine neue Freigabe. Die Tabelle unten wurde nicht auf den
-> aktuellen Stand (`v0.11.10`, Tag-Commit `629009b`) neu bewertet;
-> operative Wahrheit: `docs/CURRENT_WORK.md`. Das lokale Deployment läuft
-> inzwischen mit `v0.11.10`; Beleg:
-> `docs/proofs/release-v0.11.10-2026-11-27/README.md`.
+> aktuellen Stand (`v0.12.0`, Spielewiese-Commit `e95de46`) neu bewertet;
+> operative Wahrheit: `docs/CURRENT_WORK.md`. Aktuelles lokales Deployment:
+> Spielewiese `webagent 0.12.0 (e95de4670)`, SHA-256 `402C2DE9…530FB6F0`;
+> Rollback: `Desktop\spielewiese\backups\deploy-20261202-022048\` (vorher
+> `1ee128c` / `0.11.10`). Beleg: `docs/proofs/deploy-v0.12.0-spielewiese-2026-12-02/`.
 
 **Urteil:** Release- und Installationsreife **ja**. Der definierte Zielbetrieb
 auf diesem Windows-Rechner (Browser-Chat als Gehirn, lokale Provider-Rolle für
@@ -63,14 +64,19 @@ Die technische Auslieferungsreife ist davon unabhängig gegeben.
 
 ## Rückbau des lokalen Deployments
 
-Zur Wiederherstellung des vorherigen Stands:
+**Aktuell (Spielewiese, Stand `v0.12.0` / `e95de46`):** vorherige EXE unter
+`C:\Users\lonov\Desktop\spielewiese\backups\deploy-20261202-022048\` —
+über `deploy-release.ps1 -SourceExe <backup\webagent.exe>` zurückspielen
+(oder manuell tauschen + Bridge neu starten). Ältere Deploy-Backups liegen
+ebenfalls unter `Desktop\spielewiese\backups\`.
+
+Historischer Hinweis (Deploy-Target `v0.11.7`-Zeit):
 
 ```powershell
 $target = 'C:\Users\storax\Documents\Standardprojekt\webagent-deploy-target\release'
 Copy-Item -LiteralPath "$target\v0.11.6-backup\*" -Destination $target -Force
 ```
 
-Oder eine ältere Sicherung (`v0.11.5-backup`) bzw. den gesamten Zielordner
-verwenden. Sonst wurden keine Systemänderungen vorgenommen: keine
+Sonst wurden in jener Auslieferung keine Systemänderungen vorgenommen: keine
 PATH-Änderung, kein dauerhaft laufender Prozess, keine Zugangsdaten gelesen oder
 geschrieben.

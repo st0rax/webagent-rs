@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-02 - FINISH: v0.12.0 + Spielewiese aligned
+
+- **Stand:** Projekt-FINISH. T-1028 done (PR **#126** / `1ee128c`, CI+Android
+  gruen). Semver `0.12.0` auf Commit `e95de46`; Tag `v0.12.0`.
+- **Spielewiese:** `webagent 0.12.0 (e95de4670)`, SHA-256
+  `402C2DE9BFB6E031EAAEA5FBAE2764AFE52A4CA3ED14C3BF438E41CD530FB6F0`.
+  Bridge PID `19036`; Doctor + test-bridge 9/9 gruen. Backup
+  (`1ee128c` / `D087AD85…`): `backups\deploy-20261202-022048\`. Beleg:
+  `docs/proofs/deploy-v0.12.0-spielewiese-2026-12-02/`.
+- **Wahrheit:** README close-out, OVERVIEW-Kopf, `spielewiese-betrieb.md`,
+  PRODUCTION_READINESS-Rollback und GOALS „Was wahr ist“ zeigen dieselbe
+  Spielewiese-SHA. Frueherer Drift Cargo `0.11.10` vs Tag `v0.11.12` beendet.
+- **Restschuld:** `run`-Gruppe; Selector-Nested; harte Diagnose-JSON;
+  Fernbetrieb weiter No-Go. Keine neuen Feature-Slices in diesem Finish.
+
 ## 2026-12-02 - T-1028 CLI-Gruppen Slice 1 (done) + Deploy
 
 - **Stand:** done. Branch `feature/T-1028-cli-groups-slice`, Head `73ca55c`.
@@ -10,12 +25,10 @@
   Default weiter `chatgpt` (Hilfe klaert Ops-`auto`). `run`-Gruppe deferred.
 - **Checks:** `cargo test --bin webagent --locked cli::` 8 passed; CI auf
   `73ca55c` alle fuenf Checks success. Beleg: `docs/proofs/T-1028/`.
-- **Deploy Spielewiese:** `webagent 0.11.10 (1ee128c5c)`, SHA-256
-  `D087AD85D2E4CBCC94621F25EA96EAD1960D191DB8CB4CD830C55E79373956F0`.
-  Bridge PID `15776`; Doctor + test-bridge 9/9 gruen. Backup:
-  `backups\deploy-20261202-020933\`. Beleg:
+- **Deploy Spielewiese (Zwischenstand):** `webagent 0.11.10 (1ee128c5c)`,
+  SHA-256 `D087AD85…73956F0` — danach ersetzt durch FINISH `v0.12.0`
+  (`e95de46`). Beleg Zwischenstand:
   `docs/proofs/deploy-T-1028-spielewiese-2026-12-02/`.
-- **Semver:** Cargo bewusst `0.11.10` (kein Tag/Release in dieser Scheibe).
 - **Restschuld:** `run`-Gruppe; Selector-Nested unter brain/dev; harte
   Diagnose-JSON-Vereinheitlichung.
 

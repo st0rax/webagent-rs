@@ -13,22 +13,22 @@ Produktiv-`webagent.exe`.
 - Im Betriebsordner: `sync-origin.cmd` (ruft `sync-origin.ps1` auf).
 - PowerShell 5.1: Befehle mit `;` ketten, nicht `&&`.
 
-## Release `v0.11.12` (Windows GNU) und Folge-Deploy
+## Release `v0.12.0` (Windows GNU) — aktuelle Spielewiese
 
-- Tag `v0.11.12` zeigt weiter auf Build-Commit `2c0e843` (kein neuer Tag fuer
-  T-1024/T-1025/T-1026). Cargo bleibt `0.11.10`; Deploy-Builds tragen
-  Commit-SHA — bewusster Semver-Drift, kein Bug.
-- Produktiv-EXE (02.12.2026, nach T-1028): Build aus `1ee128c`,
-  `webagent 0.11.10 (1ee128c5c)`, SHA-256
-  `D087AD85D2E4CBCC94621F25EA96EAD1960D191DB8CB4CD830C55E79373956F0`.
-  Backup der vorherigen EXE (T-1027 / `6D3A8960…`):
-  `backups\deploy-20261202-020933\`.
+- Tag/Cargo: `v0.12.0` / `0.12.0` auf Commit `e95de46` (nach T-1028 Merge
+  `1ee128c`). Frueherer Drift Cargo `0.11.10` vs Tag `v0.11.12` ist beendet.
+- Produktiv-EXE (02.12.2026, FINISH): Build aus `e95de46`,
+  `webagent 0.12.0 (e95de4670)`, SHA-256
+  `402C2DE9BFB6E031EAAEA5FBAE2764AFE52A4CA3ED14C3BF438E41CD530FB6F0`.
+  Backup der vorherigen EXE (`1ee128c` / `D087AD85…`):
+  `backups\deploy-20261202-022048\`.
 - Features des Produktiv-Builds: `tui,webview` (GNU).
-- Assets zum Tag nachziehen: `publish-github-release.cmd` im Betriebsordner
-  (EXE + `WebView2Loader.dll`); Folge-Deploys kamen lokal aus dem Repo,
-  nicht aus dem Release-Asset.
+- Assets: Release-Workflow an Tag `v*` plus lokal
+  `publish-github-release.ps1` (EXE + `WebView2Loader.dll`).
 - Policy (Owner 2026-12-02): nach sinnvollen Merges auf `master` Spielewiese
   künftig automatisch mitdeployen.
+- Rollback: Backup-Ordner oben nach `Desktop\spielewiese` zurueckspielen
+  bzw. `deploy-release.ps1` mit der gesicherten EXE.
 
 ## OpenCode-Transkripte
 
