@@ -205,6 +205,22 @@ the owner pasted it in chat and approved renumbering the phase-16 tasks to T-997
 | T-1012 | 16 | Extract browser/transport modules into webagent-transport | refactor | done | local/opencode | refactor/T-1012-transport-extraction |
 | T-1013 | 16 | Extract API/relay modules into webagent-api | refactor | done | local/opencode | refactor/T-1013-api-extraction |
 
+
+## Phase 18 - structure bazaar (T-1031..T-1037)
+
+Source: code-quality review of master @ 20e7d16 (v0.12.0) and `docs/arch/STRUCTURE_BAZAAR.md`.
+Bazaar continues: one free task per contributor; behavior-preserving refactors preferred.
+
+| ID | Phase | Task | Type | Status | Notes |
+|---|---|---|---|---|---|
+| T-1031 | 18 | Phase 18 board + STRUCTURE_BAZAAR instructions | docs | claimed | opens free queue |
+| T-1032 | 18 | CLI shared Args flatten (Ask/Run/Relay) | refactor | free | after T-1031 |
+| T-1033 | 18 | Diagnose-JSON unify (phase-17 debt) | code | free | parallel OK |
+| T-1034 | 18 | Unify send_generic/gemini/qwen pipelines | refactor | free | after T-1031 |
+| T-1035 | 18 | Split send.rs (attach/submit/diagnostics) | refactor | free | after T-1034 |
+| T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | free | after T-1034 |
+| T-1037 | 18 | Nest tui/benchmark under dev (aliases stay) | code | free | phase-17 debt |
+
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
 <!-- TASKBOARD-MIRROR-BEGIN -->
@@ -327,11 +343,11 @@ the owner pasted it in chat and approved renumbering the phase-16 tasks to T-997
 | T-1011 | done |
 | T-1012 | done |
 | T-1013 | done |
+| T-976 | done |
+| T-977 | done |
 | T-1014 | done |
 | T-1015 | done |
 | T-1016 | done |
-| T-976 | done |
-| T-977 | done |
 | T-1017 | done |
 | T-1018 | done |
 | T-1019 | done |
@@ -346,4 +362,11 @@ the owner pasted it in chat and approved renumbering the phase-16 tasks to T-997
 | T-1028 | done |
 | T-1029 | done |
 | T-1030 | done |
+| T-1031 | claimed |
+| T-1032 | free |
+| T-1033 | free |
+| T-1034 | free |
+| T-1035 | free |
+| T-1036 | free |
+| T-1037 | free |
 <!-- TASKBOARD-MIRROR-END -->
