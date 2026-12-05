@@ -1225,11 +1225,11 @@ impl WebBrainBackend {
                     // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
                     // wechselnde Send-Affordance nach dem ersten Turn).
                     if attempt % 2 == 0 {
-                        if self.click_visible_real("send_button") || self.click_first("send_button")
+                        if (self.click_visible_real("send_button")
+                            || self.click_first("send_button"))
+                            && click_settle_ms > 0
                         {
-                            if click_settle_ms > 0 {
-                                std::thread::sleep(Duration::from_millis(click_settle_ms));
-                            }
+                            std::thread::sleep(Duration::from_millis(click_settle_ms));
                         }
                     } else {
                         let _ = self.press_enter();
