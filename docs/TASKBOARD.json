@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-12-03",
+  "as_of": "2026-12-05",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -3579,7 +3579,7 @@
       "title": "Phase 18 Struktur-Bazaar: Anweisung + freie Tasks auf dem Board",
       "type": "docs",
       "phase": "18",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "docs/T-1031-structure-bazaar-board",
       "claimed_at": "2026-12-03",
@@ -3605,7 +3605,8 @@
         "docs/proofs/T-1031/README.md"
       ],
       "proof_path": "docs/proofs/T-1031/README.md",
-      "verification": "JSON parsebar; free-Tasks T-1032..T-1037 sichtbar; Spiegel enthaelt Phase 18; git diff --check"
+      "verification": "JSON parsebar; free-Tasks T-1032..T-1037 sichtbar; Spiegel enthaelt Phase 18; git diff --check; PR #129 merged c54b866; banner fix 08043e0; CI green.",
+      "done_at": "2026-12-05"
     },
     {
       "id": "T-1032",
@@ -3672,7 +3673,7 @@
       "title": "Send-Pipeline vereinheitlichen (gemini/qwen als Datenprofil)",
       "type": "refactor",
       "phase": "18",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1031"
       ],
@@ -3695,7 +3696,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1034/README.md",
-      "verification": "cargo test -p webagent-transport --locked; cargo test --lib --locked; fmt/clippy"
+      "verification": "cargo test -p webagent-transport --locked; cargo test --lib --locked; fmt/clippy",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1034-send-pipeline-unify",
+      "claimed_at": "2026-12-05"
     },
     {
       "id": "T-1035",

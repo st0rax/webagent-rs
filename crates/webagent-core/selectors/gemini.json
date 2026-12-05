@@ -7,9 +7,12 @@
     "textarea",
     "div[role='textbox']"
   ],
-  "send_strategy": [
-    "gemini"
-  ],
+  "send_handle_interruptions": ["yes"],
+  "submit_mode": ["alternate_click_enter"],
+  "submit_max_attempts": ["3"],
+  "submit_settle_ms": ["200"],
+  "submit_click_settle_ms": ["400"],
+  "submit_retry_when_disabled": ["yes"],
   "attach_button": [
     "button[aria-label*='Uploads' i]",
     "button[aria-label*='Upload' i]"

@@ -1,19 +1,23 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-05 - T-1031 done + T-1034 Send-Pipeline unify (in PR)
+
+- **T-1031:** PR **#129** gemergt (`c54b866`); Banner-Fix CI gruen; Board `done`.
+- **T-1034:** claimed → Implementierung auf
+  `refactor/T-1034-send-pipeline-unify` (Owner `grok-agent`).
+  `send_gemini`/`send_qwen` entfernt; `send` → nur `send_generic`;
+  gemini/qwen-Keys in Selektoren; Drift (Preflight/`user_baseline`) auf
+  gemeinsamen Pfad. Send-Tests 12/12 lokal; Proof `docs/proofs/T-1034/`.
+- **Naechste sichere Aktion:** PR T-1034 CI gruen + mergen; danach T-1035/T-1036
+  oder parallel T-1032/T-1033/T-1037.
+
 ## 2026-12-03 - T-1031 Phase 18 Struktur-Bazaar (Board oeffnen)
 
-- **Stand:** claimed → PR. Branch `docs/T-1031-structure-bazaar-board`,
-  Owner `grok-agent`. Docs-only nach Code-Quality-Review von master
-  `20e7d16` / v0.12.0.
-- **Inhalt:** `docs/arch/STRUCTURE_BAZAAR.md` (Bazaar-Anweisung: Verhalten
-  halten, Komplexitaet loeschen, Attach-Muster fuer Send, 1k-Zeilen-Regel).
-  Freie Tasks **T-1032..T-1037** auf dem Board (CLI Args-Flatten,
-  Diagnose-JSON, Send-Unify, send/verify-Split, tui/benchmark unter `dev`).
-- **Naechste sichere Aktion:** einen **free**-Task mit erfuelltem
-  `depends_on` claimen (nach Merge von T-1031 sind T-1032/T-1033/T-1034/T-1037
-  claimbar; T-1035/T-1036 warten auf T-1034). Kein Mega-Refactor ohne Claim.
-- **Checks:** Board-JSON + Spiegel; keine Rust-Aenderung in diesem Schnitt.
-  Beleg: `docs/proofs/T-1031/`.
+- **Stand:** done (siehe Eintrag 2026-12-05). Branch
+  `docs/T-1031-structure-bazaar-board`, Owner `grok-agent`. Docs-only nach
+  Code-Quality-Review von master `20e7d16` / v0.12.0.
+- **Inhalt:** `docs/arch/STRUCTURE_BAZAAR.md`; freie Tasks T-1032..T-1037.
+- **Checks:** Board-JSON + Spiegel; PR #129. Beleg: `docs/proofs/T-1031/`.
 
 ## 2026-12-02 - T-1030 CLI Root-Hilfe Cleanup (done) + Deploy
 
