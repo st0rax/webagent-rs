@@ -3707,7 +3707,7 @@
       "title": "send.rs zerlegen (attach / submit / diagnostics)",
       "type": "refactor",
       "phase": "18",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1034"
       ],
@@ -3731,7 +3731,8 @@
       "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
       "owner": "grok-agent",
       "branch": "refactor/T-1035-send-modules",
-      "claimed_at": "2026-12-06"
+      "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1036",

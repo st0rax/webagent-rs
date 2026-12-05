@@ -1,13 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1035 send.rs Module (claimed / in PR)
+## 2026-12-06 - T-1035 send.rs Module (done)
 
-- **T-1035:** Branch `refactor/T-1035-send-modules`, Owner `grok-agent`,
-  PR **#132**. Monolith `browser/send.rs` (2089 LOC) →
+- **T-1035:** PR **#132** gemergt (`913e237`). Owner `grok-agent`.
+  Monolith `browser/send.rs` (2089 LOC) →
   `send/{mod,attach,submit,diagnostics,tests}.rs`. Produktionsdateien alle
-  <1000 (`attach.rs` 991). Tests 12/12 gruen; Beleg `docs/proofs/T-1035/`.
-- **Naechste sichere Aktion nach Merge:** T-1036 (verify) oder parallel
-  free T-1032/T-1033/T-1037.
+  <1000 (`attach.rs` 991). Beleg `docs/proofs/T-1035/`.
+- **Naechste sichere Aktion:** T-1036 (verify) claimen; parallel free:
+  T-1032/T-1033/T-1037.
 
 ## 2026-12-05 - T-1034 Send-Pipeline unify (done) + T-1031 done
 
