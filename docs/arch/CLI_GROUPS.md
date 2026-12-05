@@ -221,8 +221,8 @@ together expose all 43 commands.
   `run`-Gruppe weiter deferred. Optional spaeter: `tui`/`benchmark` unter `dev`.
 - **Phase 18 Restschuld → claimbare Tasks** (`docs/arch/STRUCTURE_BAZAAR.md`):
   - T-1032 — shared clap-Args / flatten fuer Ask/Run/Relay (Dual-Surface duenn).
-  - T-1033 — harte Diagnose-JSON-Vereinheitlichung.
-  - T-1037 — `tui`/`benchmark` unter `dev` nesten (Root-Aliasse bleiben; in Arbeit).
+  - T-1033 — harte Diagnose-JSON-Vereinheitlichung (in Arbeit).
+  - T-1037 — `tui`/`benchmark` unter `dev` nesten (done, PR #136).
   - `run`-Gruppe bleibt bewusst **ohne** Task: Leaf-Konflikt mit `run --task`
     ungeloest; erst klaeren, dann eigenen Claim oeffnen.
 - Hidden root aliases appear only via direct invocation or group help, not in

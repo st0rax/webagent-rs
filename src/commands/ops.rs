@@ -1258,12 +1258,47 @@ Connection: close
     }
 }
 
+/// Gemeinsames JSON-Envelope fuer Check-Kommandos (T-1033).
+pub const CHECK_JSON_SCHEMA_VERSION: u32 = 1;
+
+/// Baut das Diagnose-JSON aus den Live-Feldern (testbar ohne Browser).
+#[allow(clippy::too_many_arguments)]
+pub fn diagnose_json_value(
+    brain: &str,
+    session_state: &str,
+    logged_in: bool,
+    login_button_visible: bool,
+    composer_found: bool,
+    assistant_count: i32,
+    cloudflare: bool,
+    url: &str,
+    send_probe: &str,
+    healthy: bool,
+) -> serde_json::Value {
+    serde_json::json!({
+        "schema_version": CHECK_JSON_SCHEMA_VERSION,
+        "command": "diagnose",
+        "ok": healthy && send_probe != "failed",
+        "brain": brain,
+        "healthy": healthy,
+        "session_state": session_state,
+        "logged_in": logged_in,
+        "login_button_visible": login_button_visible,
+        "composer_found": composer_found,
+        "assistant_count": assistant_count,
+        "cloudflare": cloudflare,
+        "url": url,
+        "send_probe": send_probe,
+    })
+}
+
 pub fn cmd_diagnose(
     brain: &str,
     headless: bool,
     timeout_secs: f64,
     send_probe: bool,
     probe_prompt: &str,
+    json: bool,
 ) -> i32 {
     use webagent::browser::WebBrainBackend;
 
@@ -1281,33 +1316,35 @@ pub fn cmd_diagnose(
     let mut backend = match WebBrainBackend::from_config(brain) {
         Ok(b) => b,
         Err(e) => {
-            eprintln!("[diagnose] {e}");
+            if json {
+                let payload = serde_json::json!({
+                    "schema_version": CHECK_JSON_SCHEMA_VERSION,
+                    "command": "diagnose",
+                    "ok": false,
+                    "brain": brain,
+                    "error": e.to_string(),
+                });
+                println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+            } else {
+                eprintln!("[diagnose] {e}");
+            }
             return 2;
         }
     };
-    println!(
-        "[diagnose] {brain}: starte Browser (headless={headless}, preflight={preflight_secs}s, retries={retries})…"
-    );
+    if !json {
+        println!(
+            "[diagnose] {brain}: starte Browser (headless={headless}, preflight={preflight_secs}s, retries={retries})…"
+        );
+    }
     for attempt in 0..=retries {
         match backend.live_diagnose(headless) {
             Ok(d) => {
-                let ok = |b: bool| if b { "ok" } else { "FEHLT" };
-                println!("[diagnose] {}", d.brain_id);
-                println!("    session_state:  {:?}", d.session_state);
-                println!("    logged_in:      {}", d.logged_in);
-                println!("    login_button:   {}", d.login_button_visible);
-                println!("    composer:       {}", ok(d.composer_found));
-                println!("    assistant_msgs: {}", d.assistant_count);
-                println!("    cloudflare:     {}", d.cloudflare);
-                println!("    url:            {}", d.url);
-                // Healthy = Preflight bereit, eingeloggt, Composer da, keine Cloudflare-Blockade.
-                // Ein weicher Login-Zweifel (LoginRequired/Unbestimmt) bleibt bewusst
-                // erlaubt - die harte Prompt-Sperre liegt in brain.rs::is_hard_block().
                 let healthy = d.session_state == webagent_core::brain::SessionState::Ready
                     && d.logged_in
                     && d.composer_found
                     && !d.cloudflare;
 
+                let mut probe_status = if send_probe { "pending" } else { "skipped" };
                 if send_probe {
                     let timeout = if timeout_secs > 0.0 {
                         Some(timeout_secs)
@@ -1322,29 +1359,116 @@ pub fn cmd_diagnose(
                         None,
                     ) {
                         Ok(answer) if answer.contains("DIAGNOSE_OK") => {
-                            println!("    send_probe:     ok (echter send+wait-Turn)");
+                            probe_status = "ok";
                         }
                         Ok(_) => {
-                            println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                            probe_status = "failed";
+                            if json {
+                                let payload = diagnose_json_value(
+                                    &d.brain_id,
+                                    &format!("{:?}", d.session_state),
+                                    d.logged_in,
+                                    d.login_button_visible,
+                                    d.composer_found,
+                                    d.assistant_count,
+                                    d.cloudflare,
+                                    &d.url,
+                                    probe_status,
+                                    healthy,
+                                );
+                                println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                            } else {
+                                println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                            }
                             return 1;
                         }
                         Err(e) => {
-                            println!("    send_probe:     FEHLT ({e})");
+                            probe_status = "failed";
+                            if json {
+                                let mut payload = diagnose_json_value(
+                                    &d.brain_id,
+                                    &format!("{:?}", d.session_state),
+                                    d.logged_in,
+                                    d.login_button_visible,
+                                    d.composer_found,
+                                    d.assistant_count,
+                                    d.cloudflare,
+                                    &d.url,
+                                    probe_status,
+                                    healthy,
+                                );
+                                payload.as_object_mut().map(|o| {
+                                    o.insert("error".into(), serde_json::json!(e.to_string()))
+                                });
+                                println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                            } else {
+                                println!("    send_probe:     FEHLT ({e})");
+                            }
                             return 1;
                         }
                     }
-                } else {
-                    println!("    send_probe:     uebersprungen (nur Sichtbarkeit geprueft)");
                 }
 
-                return if healthy { 0 } else { 1 };
+                if json {
+                    let payload = diagnose_json_value(
+                        &d.brain_id,
+                        &format!("{:?}", d.session_state),
+                        d.logged_in,
+                        d.login_button_visible,
+                        d.composer_found,
+                        d.assistant_count,
+                        d.cloudflare,
+                        &d.url,
+                        probe_status,
+                        healthy,
+                    );
+                    println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                } else {
+                    let ok = |b: bool| if b { "ok" } else { "FEHLT" };
+                    println!("[diagnose] {}", d.brain_id);
+                    println!("    session_state:  {:?}", d.session_state);
+                    println!("    logged_in:      {}", d.logged_in);
+                    println!("    login_button:   {}", d.login_button_visible);
+                    println!("    composer:       {}", ok(d.composer_found));
+                    println!("    assistant_msgs: {}", d.assistant_count);
+                    println!("    cloudflare:     {}", d.cloudflare);
+                    println!("    url:            {}", d.url);
+                    match probe_status {
+                        "ok" => println!("    send_probe:     ok (echter send+wait-Turn)"),
+                        "skipped" => {
+                            println!(
+                                "    send_probe:     uebersprungen (nur Sichtbarkeit geprueft)"
+                            )
+                        }
+                        _ => println!("    send_probe:     {probe_status}"),
+                    }
+                }
+
+                return if healthy && probe_status != "failed" {
+                    0
+                } else {
+                    1
+                };
             }
             Err(e) => {
                 if attempt < retries {
-                    eprintln!("[diagnose] {brain}: Retry {}/{}: {e}", attempt + 1, retries);
+                    if !json {
+                        eprintln!("[diagnose] {brain}: Retry {}/{}: {e}", attempt + 1, retries);
+                    }
                     continue;
                 }
-                eprintln!("[diagnose] {brain}: Fehler: {e}");
+                if json {
+                    let payload = serde_json::json!({
+                        "schema_version": CHECK_JSON_SCHEMA_VERSION,
+                        "command": "diagnose",
+                        "ok": false,
+                        "brain": brain,
+                        "error": e.to_string(),
+                    });
+                    println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                } else {
+                    eprintln!("[diagnose] {brain}: Fehler: {e}");
+                }
                 return 1;
             }
         }
@@ -1368,8 +1492,10 @@ pub fn cmd_doctor(brain_ids: Option<Vec<String>>, json: bool) -> i32 {
     );
 
     if json {
-        // JSON-Ausgabe
+        // JSON-Ausgabe (Envelope an Diagnose angeglichen, T-1033)
         match serde_json::to_string_pretty(&serde_json::json!({
+            "schema_version": CHECK_JSON_SCHEMA_VERSION,
+            "command": "doctor",
             "ok": report.ok(),
             "timestamp": report.timestamp,
             "healthy": report.healthy_brain_ids(),
@@ -1803,5 +1929,29 @@ mod tests {
         // Übt den Gate-Pfad (doctor + watchdog) ohne pytest aus.
         // Der Test besteht, wenn die Prüfung ohne Panic durchläuft.
         maintenance_healthy(false, 60.0);
+    }
+
+    #[test]
+    fn t1033_diagnose_json_envelope() {
+        let v = diagnose_json_value(
+            "claude",
+            "Ready",
+            true,
+            false,
+            true,
+            2,
+            false,
+            "https://claude.ai/new",
+            "skipped",
+            true,
+        );
+        assert_eq!(v["schema_version"], CHECK_JSON_SCHEMA_VERSION);
+        assert_eq!(v["command"], "diagnose");
+        assert_eq!(v["ok"], true);
+        assert_eq!(v["brain"], "claude");
+        assert_eq!(v["healthy"], true);
+        assert_eq!(v["send_probe"], "skipped");
+        assert!(v.get("url").is_some());
+        assert!(v.get("composer_found").is_some());
     }
 }
