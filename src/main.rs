@@ -372,7 +372,6 @@ fn dispatch_brain(command: BrainCommands) -> i32 {
     }
 }
 
-
 fn dispatch_tui(args: TuiArgs) -> i32 {
     webagent::tui::run_tui(
         args.active,

@@ -641,10 +641,8 @@ pub enum DevCommands {
     },
 }
 
-
 #[derive(Args, Debug, Clone)]
 pub struct TuiArgs {
-
     /// Zielanzahl gleichzeitig aktiver Worker (Default 2)
     #[arg(long, default_value = "2")]
     pub active: usize,
@@ -705,7 +703,6 @@ pub struct TuiArgs {
 
 #[derive(Args, Debug, Clone)]
 pub struct BenchmarkArgs {
-
     /// Brains als CSV (Standard: alle registrierten)
     #[arg(long)]
     pub brains: Option<String>,
@@ -1566,10 +1563,9 @@ mod tests {
 
     #[test]
     fn t1037_tui_benchmark_unter_dev_mit_root_alias() {
-        let via_dev = Cli::try_parse_from([
-            "webagent", "dev", "tui", "--active", "3", "--force-tui",
-        ])
-        .expect("dev tui");
+        let via_dev =
+            Cli::try_parse_from(["webagent", "dev", "tui", "--active", "3", "--force-tui"])
+                .expect("dev tui");
         match via_dev.command.expect("cmd") {
             Commands::Dev {
                 command: DevCommands::Tui(args),
@@ -1585,7 +1581,12 @@ mod tests {
             _other => panic!("tui root"),
         }
         let bench = Cli::try_parse_from([
-            "webagent", "dev", "benchmark", "--rounds", "2", "--headless",
+            "webagent",
+            "dev",
+            "benchmark",
+            "--rounds",
+            "2",
+            "--headless",
         ])
         .expect("dev benchmark");
         match bench.command.expect("cmd") {
