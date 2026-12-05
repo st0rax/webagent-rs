@@ -1,10 +1,11 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1037 tui/benchmark under dev (claimed)
+## 2026-12-06 - T-1033 Diagnose-JSON (claimed) + T-1037 done
 
-- **T-1037:** Branch `feature/T-1037-dev-tui-benchmark-nest`, Owner `grok-agent`.
-  `tui`/`benchmark` unter `dev`; Root-Aliasse `hide`, Aufruf bleibt.
-- **Danach free:** T-1033.
+- **T-1037:** PR **#136** gemergt (`9c356bc`). `tui`/`benchmark` unter `dev`.
+- **T-1033:** Branch `feature/T-1033-diagnose-json-unify`, Owner `grok-agent`.
+  `diagnose --json` + gemeinsames Check-Envelope; Doctor-JSON angeglichen.
+- **Phase 18 free:** keine (nach Merge von T-1033).
 
 ## 2026-12-06 - T-1032 CLI shared Args (done) + T-1036 done
 

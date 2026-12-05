@@ -435,8 +435,8 @@ pub enum Commands {
     /// Orientierung: `doctor`/`brains-health`/`canary` = offline; `diagnose` = Live-Browser;
     /// `selftest` = Doctor+Canary (+optional live); `verify` = Capability-Belege;
     /// `watchdog` = Locks/Runs; `runs-report`/`maintenance-check` = Auswertung/Gate.
-    /// JSON: `doctor`/`selftest`/`watchdog`/`maintenance-check` mit `--json`
-    /// (Orientierung; harte Schema-Vereinheitlichung bleibt Restschuld).
+    /// JSON: `diagnose`/`doctor`/`selftest`/`watchdog`/`maintenance-check` mit
+    /// `--json` (gemeinsames Envelope `schema_version`+`command`+`ok`, T-1033).
     #[command(display_order = 3)]
     Check {
         #[command(subcommand)]
@@ -451,8 +451,8 @@ pub enum Commands {
         command: BrainCommands,
     },
 
-    /// Dev/Advanced: Ziele, Cloud, Autoresearch, design-vote (T-1005/T-1028/T-1030).
-    /// `tui`/`benchmark` bleiben vorerst Root-sichtbar. `run`-Gruppe weiter deferred
+    /// Dev/Advanced: Ziele, Cloud, Autoresearch, design-vote, tui, benchmark
+    /// (T-1005/T-1028/T-1030/T-1037). `run`-Gruppe weiter deferred
     /// (Leaf-Konflikt mit `run --task`).
     #[command(visible_alias = "advanced", display_order = 5)]
     Dev {
@@ -961,6 +961,9 @@ pub struct DiagnoseArgs {
     /// Headless statt sichtbar (Standard: sichtbar)
     #[arg(long)]
     pub headless: bool,
+    /// Maschinenlesbares JSON (gemeinsames Check-Envelope, T-1033)
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -1304,9 +1307,17 @@ mod tests {
                 assert!(args.headless);
                 assert_eq!(args.timeout_secs, 30.0);
                 assert!(args.send_probe);
+                assert!(!args.json);
                 assert_eq!(args.probe_prompt, "Antworte genau mit: DIAGNOSE_OK");
             }
             _other => panic!("falsches Subcommand"),
+        }
+        let with_json =
+            Cli::try_parse_from(["webagent", "diagnose", "--brain", "claude", "--json"])
+                .expect("diagnose --json");
+        match with_json.command.expect("Subcommand") {
+            Commands::Diagnose(args) => assert!(args.json),
+            _other => panic!("diagnose json"),
         }
     }
 
