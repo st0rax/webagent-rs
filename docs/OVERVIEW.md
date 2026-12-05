@@ -212,6 +212,14 @@ als Daten behandelt und in Prompts markiert.
 
 ## Priorisierte Roadmap
 
+### Struktur-Bazaar (Phase 18, offen)
+
+Nach v0.12.0 / CLI-Gruppen: freiwillige Scheiben gegen God-Files und Dual-CLI,
+ohne Laufzeitverhalten zu aendern. Anweisung und Claim-Queue:
+[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks T-1031..T-1037 in
+`docs/TASKBOARD.json`. Naechste sichere Aktion: einen `free`-Task claimen
+(siehe `docs/CURRENT_WORK.md`).
+
 ### 0. Erledigter Meilenstein: lokale Provider-Bridge
 
 **Status:** umgesetzt als lokaler, token-geschuetzter Loopback-Dienst. Der Befehl `webagent api serve` bietet einen OpenAI-Chat-Completions- und einen Anthropic-Messages-Adapter, einen token-geschuetzten Modellkatalog sowie dokumentierte Text- und Streaminggrenzen. Seit der Browser-Inference-Scheibe vom 29.08.2026 startet dieser Pfad keinen `AgentController` mehr, sondern genau einen harnessfreien Browserturn. OpenAI-Function-Tools werden als experimentelle, fail-closed `tool_calls` normalisiert; ihre Live-Zuverlaessigkeit ist noch nicht belegt.

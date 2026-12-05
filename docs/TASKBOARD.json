@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-11-29",
+  "as_of": "2026-12-03",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -3573,6 +3573,215 @@
       "proof_path": "docs/proofs/T-1030/README.md",
       "verification": "cargo test --bin webagent --locked cli:: 12 passed; CI PR #128 success; Merge c9e64ae; Spielewiese Doctor+test-bridge 9/9.",
       "done_at": "2026-12-02"
+    },
+    {
+      "id": "T-1031",
+      "title": "Phase 18 Struktur-Bazaar: Anweisung + freie Tasks auf dem Board",
+      "type": "docs",
+      "phase": "18",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "docs/T-1031-structure-bazaar-board",
+      "claimed_at": "2026-12-03",
+      "depends_on": [
+        "T-1030"
+      ],
+      "objective": "Bazaar nach der Code-Quality-Review weiterfuehren: Phase-18-Anweisung (Struktur statt Feature-Spaghetti), freie claimbare Tasks fuer CLI-Args-Flatten, Send-Pipeline-Vereinheitlichung, send/verify-Dekomposition und Phase-17-Restschuld; Handover/GOALS/Spiegel konsistent.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md liegt; T-1032..T-1037 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-18-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CLI_GROUPS Restschuld zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "non_goals": [
+        "Keine Rust-Quellcode-Aenderungen.",
+        "Kein Claim der Code-Tasks T-1032..T-1037 in diesem Schnitt.",
+        "Kein Semver/Tag/Release/Deploy."
+      ],
+      "scope": [
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "GOALS.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/NEWCOMER_GUIDE.md",
+        "docs/OVERVIEW.md",
+        "docs/proofs/T-1031/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1031/README.md",
+      "verification": "JSON parsebar; free-Tasks T-1032..T-1037 sichtbar; Spiegel enthaelt Phase 18; git diff --check"
+    },
+    {
+      "id": "T-1032",
+      "title": "CLI shared Args: Ask/Run/Relay flatten, Dual-Dispatch duenn",
+      "type": "refactor",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1031"
+      ],
+      "objective": "Ask/Run/Relay und Nested-Aliasse auf gemeinsame clap-*Args mit #[command(flatten)] bringen; Feld-Duplikate und doppelte Match-Arme in main.rs reduzieren; Verhalten und Root-Aliasse unveraendert. cli.rs soll nicht weiter wachsen — ideal Modul-Split unter src/cli/ wenn weiter >1k Zeilen. Intended branch on claim: \\refactor/T-1032-cli-shared-args\\.",
+      "dod": "Shared Args fuer Auto-/Chat-Pfade; Root-Aliasse weiter parsebar; ensure-bridge.ps1 und api serve unveraendert; cargo test --bin webagent --locked cli:: gruen; fmt/clippy/CI gruen; Beleg docs/proofs/T-1032/; PR gegen master; Zeilenbudget cli.rs dokumentiert (nicht hoeher ohne Split).",
+      "non_goals": [
+        "Keine run-Gruppe (T-1033/Restschuld separat).",
+        "Keine Entfernung von Alias-Namen.",
+        "Kein Semver/Tag noetig."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/cli/",
+        "src/main.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1032/README.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1032/README.md",
+      "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --all-targets -- -D warnings"
+    },
+    {
+      "id": "T-1033",
+      "title": "CLI Restschuld: Diagnose-JSON vereinheitlichen (hart)",
+      "type": "code",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1031",
+        "T-1030"
+      ],
+      "objective": "Phase-17-Restschuld: Diagnose-/Check-JSON-Ausgabe vereinheitlichen (ein Schema, ein Flag-Vertrag), ohne Nested-Gruppen oder api-serve Defaults zu brechen. Intended branch on claim: \\feature/T-1033-diagnose-json-unify\\.",
+      "dod": "Dokumentiertes JSON-Schema bzw. Snapshot-Tests; Root- und check diagnose kompatibel; cargo test --bin webagent --locked cli:: gruen; Beleg docs/proofs/T-1033/; PR gegen master.",
+      "non_goals": [
+        "Keine run-Gruppe.",
+        "Kein Wechsel api-serve Default-Brain.",
+        "Kein Send/Verify-Refactor."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/main.rs",
+        "src/commands/ops.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1033/README.md",
+        "docs/arch/CLI_GROUPS.md"
+      ],
+      "proof_path": "docs/proofs/T-1033/README.md",
+      "verification": "cargo test --bin webagent --locked cli::; fmt/clippy/CI"
+    },
+    {
+      "id": "T-1034",
+      "title": "Send-Pipeline vereinheitlichen (gemini/qwen als Datenprofil)",
+      "type": "refactor",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1031"
+      ],
+      "objective": "send_gemini/send_qwen in eine Pipeline (wie send_generic) aufloesen; Verhalten ueber Selektordaten (submit_mode, preflight, proof_*, attempts) statt send_strategy→Funktionsname. Drift schliessen: Preflight, user_baseline, strat_flags gelten fuer alle Profile. Intended branch on claim: \\refactor/T-1034-send-pipeline-unify\\.",
+      "dod": "backend.send ruft eine Pipeline; send_gemini/send_qwen geloescht oder duenne Deprecated-Wrapper weg; gemini.json/qwen.json tragen Semantik-Keys; bestehende browser/send-Tests gruen + Regression fuer Preflight/Proof-Paritaet; Beleg docs/proofs/T-1034/; PR gegen master; kein bewusstes Verhaltens-Delta ohne Messung.",
+      "non_goals": [
+        "Kein Zerlegen von send.rs in Dateien (das ist T-1035).",
+        "Kein verify.rs-Split (T-1036).",
+        "Keine neuen Provider."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/backend.rs",
+        "crates/webagent-transport/src/browser/send.rs",
+        "selectors/gemini.json",
+        "selectors/qwen.json",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1034/README.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1034/README.md",
+      "verification": "cargo test -p webagent-transport --locked; cargo test --lib --locked; fmt/clippy"
+    },
+    {
+      "id": "T-1035",
+      "title": "send.rs zerlegen (attach / submit / diagnostics)",
+      "type": "refactor",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1034"
+      ],
+      "objective": "Nach vereinheitlichter Pipeline die Monolith-Datei send.rs in fokussierte Module splitten (attach, submit/proof, diagnostics); WebBrainBackend bleibt duenn delegierend. Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: \\refactor/T-1035-send-modules\\.",
+      "dod": "Module unter browser/ (z.B. send_attach.rs, send_submit.rs); Tests mitgezogen; cargo test -p webagent-transport gruen; Beleg docs/proofs/T-1035/; PR; Zeilenzahl vorher/nachher im Proof.",
+      "non_goals": [
+        "Keine neuen Submit-Strategien.",
+        "Kein verify-Split (T-1036)."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/send.rs",
+        "crates/webagent-transport/src/browser/send_*.rs",
+        "crates/webagent-transport/src/browser/mod.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1035/README.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1035/README.md",
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1036",
+      "title": "verify.rs zerlegen + gemeinsames submission_proof",
+      "type": "refactor",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1034"
+      ],
+      "objective": "verify.rs entflechten: generation_sequence und Menue-/Nav-Pfade trennen; gemeinsames Proof-Modell mit send (submission_proof) statt paralleler Poll-State-Machines; Tests aus der God-Datei auslagern. Intended branch on claim: \\refactor/T-1036-verify-decompose\\.",
+      "dod": "Fokussierte Module (z.B. verify_generation.rs, submission_proof.rs); Tests nicht >40% in verify.rs; transport-Tests gruen; Beleg docs/proofs/T-1036/; PR; Zeilen vorher/nachher.",
+      "non_goals": [
+        "Keine neuen Capability-Arten.",
+        "Kein Live-Rezertifizieren aller Provider in diesem Task (Unit/Mock reichen; Live optional Owner)."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/verify.rs",
+        "crates/webagent-transport/src/browser/verify_*.rs",
+        "crates/webagent-transport/src/browser/send.rs",
+        "crates/webagent-transport/src/browser/mod.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1036/README.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1036/README.md",
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1037",
+      "title": "CLI Restschuld: tui/benchmark unter dev nesten (Aliasse bleiben)",
+      "type": "code",
+      "phase": "18",
+      "status": "free",
+      "depends_on": [
+        "T-1031",
+        "T-1030"
+      ],
+      "objective": "Optionale Phase-17-Restschuld: tui und benchmark unter dev nesten; Root-Aliasse hide+aufrufbar; kein Verhaltensbruch fuer Scripts. Intended branch on claim: \\feature/T-1037-dev-tui-benchmark-nest\\.",
+      "dod": "webagent dev tui|benchmark --help; Root tui/benchmark weiter parsebar; cargo test --bin webagent --locked cli:: gruen; Beleg docs/proofs/T-1037/; PR.",
+      "non_goals": [
+        "Keine run-Gruppe.",
+        "Kein TUI-Feature-Ausbau.",
+        "Kein Send/Verify-Refactor."
+      ],
+      "scope": [
+        "src/cli.rs",
+        "src/main.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1037/README.md",
+        "docs/arch/CLI_GROUPS.md"
+      ],
+      "proof_path": "docs/proofs/T-1037/README.md",
+      "verification": "cargo test --bin webagent --locked cli::; fmt/clippy/CI"
     }
   ]
 }

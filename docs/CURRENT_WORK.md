@@ -1,5 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-03 - T-1031 Phase 18 Struktur-Bazaar (Board oeffnen)
+
+- **Stand:** claimed → PR. Branch `docs/T-1031-structure-bazaar-board`,
+  Owner `grok-agent`. Docs-only nach Code-Quality-Review von master
+  `20e7d16` / v0.12.0.
+- **Inhalt:** `docs/arch/STRUCTURE_BAZAAR.md` (Bazaar-Anweisung: Verhalten
+  halten, Komplexitaet loeschen, Attach-Muster fuer Send, 1k-Zeilen-Regel).
+  Freie Tasks **T-1032..T-1037** auf dem Board (CLI Args-Flatten,
+  Diagnose-JSON, Send-Unify, send/verify-Split, tui/benchmark unter `dev`).
+- **Naechste sichere Aktion:** einen **free**-Task mit erfuelltem
+  `depends_on` claimen (nach Merge von T-1031 sind T-1032/T-1033/T-1034/T-1037
+  claimbar; T-1035/T-1036 warten auf T-1034). Kein Mega-Refactor ohne Claim.
+- **Checks:** Board-JSON + Spiegel; keine Rust-Aenderung in diesem Schnitt.
+  Beleg: `docs/proofs/T-1031/`.
+
 ## 2026-12-02 - T-1030 CLI Root-Hilfe Cleanup (done) + Deploy
 
 - **Stand:** done. Branch `feature/T-1030-cli-root-help-cleanup`, Head

@@ -219,6 +219,12 @@ together expose all 43 commands.
   `ask`/`chat`/`check`/`brain`/`dev`/`ui`/`api`/`serve`/`swarm` via
   `display_order` zuerst; soft `after_help`-Hinweis. Aufruf der Aliasse bleibt.
   `run`-Gruppe weiter deferred. Optional spaeter: `tui`/`benchmark` unter `dev`.
+- **Phase 18 Restschuld → claimbare Tasks** (`docs/arch/STRUCTURE_BAZAAR.md`):
+  - T-1032 — shared clap-Args / flatten fuer Ask/Run/Relay (Dual-Surface duenn).
+  - T-1033 — harte Diagnose-JSON-Vereinheitlichung.
+  - T-1037 — `tui`/`benchmark` unter `dev` nesten (Root-Aliasse bleiben).
+  - `run`-Gruppe bleibt bewusst **ohne** Task: Leaf-Konflikt mit `run --task`
+    ungeloest; erst klaeren, dann eigenen Claim oeffnen.
 - Hidden root aliases appear only via direct invocation or group help, not in
   default `webagent --help` (kein separates `help --all` noetig).
 - No command name is removed; the legacy TUI remains a documented exception
