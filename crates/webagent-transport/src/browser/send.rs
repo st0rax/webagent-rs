@@ -1109,9 +1109,15 @@ impl WebBrainBackend {
                 "Keine Composer-Selektoren konfiguriert",
             ));
         }
-        // Werbe-/Consent-Modals wegklicken, bevor gefuellt wird — sonst blockiert
-        // z.B. mistrals "Vibe CLI"-Announcement den Composer und jeder Versuch scheitert.
-        self.dismiss_consent();
+        // T-1034: gemini nutzte `handle_interruptions`, alle anderen `dismiss_consent`.
+        // Beides bleibt selektorgetrieben — kein brain_id-Fork mehr.
+        if self.strat_flag("send_handle_interruptions") {
+            self.handle_interruptions();
+        } else {
+            // Werbe-/Consent-Modals wegklicken, bevor gefuellt wird — sonst blockiert
+            // z.B. mistrals "Vibe CLI"-Announcement den Composer und jeder Versuch scheitert.
+            self.dismiss_consent();
+        }
         if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
             eprintln!("[submit] composer fill begins");
         }
@@ -1169,28 +1175,42 @@ impl WebBrainBackend {
             ));
         }
         self.ensure_composer_full(text)?;
+        // T-1034 / gemini: ProseMirror laesst den Send-Button grau, wenn insertText
+        // nicht griff — zweiter chunk-/char-Versuch statt eigener send_gemini-Pipeline.
+        if self.strat_flag("submit_retry_when_disabled")
+            && self.send_button_disabled() == Some(true)
+        {
+            if char_by_char_fallback_for(text) {
+                let _ = self.type_text_char_by_char(text);
+            } else {
+                let _ = self.fill_composer(&composer_js, text);
+            }
+            self.ensure_composer_full(text)?;
+        }
         if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
             eprintln!("[submit] composer fill confirmed; dispatch begins");
         }
-        std::thread::sleep(Duration::from_millis(150));
+        let settle_ms = self.strat_ms("submit_settle_ms", 150);
+        std::thread::sleep(Duration::from_millis(settle_ms));
         let url_before = self.get_conversation_ref();
         // zai (und a priori andere Svelte-Oberflaechen) rendern den Send-Button
         // mit `pointer-events:none` auf Button UND Parent: er sieht enabled aus,
         // aber ein vertrauenswuerdiger Echtklick wird vom OS-Hit-Testing DURCH
         // ihn hindurchgeschickt und loest nie den Handler aus. Ein synthetisches
         // `el.click()` ignoriert das und trifft den Handler. Wird hier EINMAL vor
-        // der Schleife ermittelt, damit die 5 Versuche konsistent denselben
+        // der Schleife ermittelt, damit die Versuche konsistent denselben
         // Absendeweg nehmen statt zwischen Echt- und Synthetik-Klick zu flippen.
         let pointer_transparent = self.send_button_pointer_transparent();
+        let alternate = self.strat_first("submit_mode").as_deref() == Some("alternate_click_enter");
+        let max_attempts = self.strat_ms("submit_max_attempts", 5).clamp(1, 20) as u32;
+        let click_settle_ms = self.strat_ms("submit_click_settle_ms", 0);
         // T-936: Submit-Phase erreicht; die Beweiswartezeit ist die Settle-Phase.
         webagent_core::brain_score::update_pending_turn(|obs| {
             obs.phase = webagent_core::brain_score::SendPhase::Submit;
         });
-        // Fuenf Versuche statt drei: das Absenden in Lexical-/contenteditable-Editoren
-        // (kimi) greift pro Versuch nur ~zur Haelfte; jeder weitere Versuch, der bei
-        // Erfolg gar nicht erst laeuft, hebt die Zuverlaessigkeit deutlich. Bei einem
-        // wirklich blockierten Composer (mistral-Dialog) scheitern trotzdem alle.
-        for attempt in 0..5 {
+        // Default 5 Versuche: Lexical-/contenteditable (kimi) greift oft erst spaeter.
+        // gemini/qwen setzen `submit_max_attempts` in den Selektoren (3 bzw. 4).
+        for attempt in 0..max_attempts {
             // Absendung ist im Gange, wenn der Composer die Eingabe schon
             // konsumiert hat (leer): dann NUR den Beweis abwarten, nicht neu
             // fuellen/senden — sonst ensteht ein Doppel-Send bei Brains, deren
@@ -1201,20 +1221,26 @@ impl WebBrainBackend {
                 eprintln!("[submit] attempt {} consumed={consumed}", attempt + 1);
             }
             if !consumed {
-                // Kimi's Lexical editor treats Enter as a line break. Its
-                // actual send affordance is the arrow button inside the
-                // send-button container, so do not spend the first attempt
-                // on a keystroke which can never submit this provider.
-                if self.strat_flag("composer_submit_button") && has_send_button {
+                if alternate {
+                    // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
+                    // wechselnde Send-Affordance nach dem ersten Turn).
+                    if attempt % 2 == 0 {
+                        if (self.click_visible_real("send_button")
+                            || self.click_first("send_button"))
+                            && click_settle_ms > 0
+                        {
+                            std::thread::sleep(Duration::from_millis(click_settle_ms));
+                        }
+                    } else {
+                        let _ = self.press_enter();
+                    }
+                } else if self.strat_flag("composer_submit_button") && has_send_button {
+                    // Kimi's Lexical editor treats Enter as a line break.
                     if !self.click_visible_real("send_button") {
                         self.click_first("send_button");
                     }
                 } else if pointer_transparent && has_send_button {
-                    // zai-Sende-Button ist `disabled:false` (sieht enabled aus)
-                    // aber `pointer-events:none` — ein vertrauenswuerdiger
-                    // Echtklick wird vom OS-Hit-Testing durch ihn hindurch
-                    // geschickt und feuert den `on:click`-Handler nie. Der
-                    // synthetische Klick ignoriert das und trifft zuverlaessig.
+                    // zai: pointer-events:none — nur synthetischer Klick trifft.
                     self.click_first("send_button");
                 } else if attempt == 0 || !has_send_button {
                     self.press_enter().ok();
@@ -1222,6 +1248,8 @@ impl WebBrainBackend {
                     self.click_first("send_button");
                 }
             }
+            // T-1034 Drift-Schluss: immer user_baseline mitgeben (chatgpt-Echo-Proof),
+            // auch fuer ehemalige gemini/qwen-Pfade die zuvor `None` uebergaben.
             if self.verify_submitted(baseline, user_baseline, url_before.as_deref()) {
                 if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
                     eprintln!("[submit] submission proved");
@@ -1240,12 +1268,12 @@ impl WebBrainBackend {
         // das nur zu vermuten: die Seite nach einem bekannten Block-Text absuchen und
         // den tatsaechlichen Text melden, falls vorhanden, damit der naechste
         // Auftritt im Log/`/score` diagnostizierbar ist statt ein Ratespiel zu bleiben.
-        Err(self.submit_failed_error(5))
+        Err(self.submit_failed_error(max_attempts))
     }
 
     /// Einheitlicher Fehler, wenn kein Absende-Beweis (URL-Wechsel / Stop-Button /
-    /// neue Antwort) zustande kam. WICHTIG: alle send_*-Funktionen MÜSSEN diesen
-    /// Fehler zurückgeben statt `Ok(baseline)`, sonst hält `wait_response` den
+    /// neue Antwort) zustande kam. WICHTIG: `send_generic` MUSS diesen Fehler
+    /// zurückgeben statt `Ok(baseline)`, sonst hält `wait_response` den
     /// stehengebliebenen (oft STALE) Bildschirmtext für die Antwort — genau die
     /// Konversations-Vergiftung, die gemini/deepseek im Swarm zeigten
     /// ("gemini lebt um 11:19:06" aus einem alten Chat).
@@ -1563,120 +1591,6 @@ return best?best.slice(0,300):null;})()"#;
         Some(text)
     }
 
-    pub(crate) fn send_gemini(&mut self, text: &str) -> Result<i32, String> {
-        let baseline = self.prepare_send_baseline();
-        self.handle_interruptions();
-        let composer_js = self.sel_js("composer", &[]);
-        // ProseMirror (geminis Editor) registriert ein reines DOM-Set (textContent
-        // + InputEvent) NICHT — der Absendeknopf bleibt dann deaktiviert und der
-        // ehrliche Fehler "kein Absende-Beweis" war die Folge. Darum zuerst echt
-        // tippen (`fill_composer`: Klick + trusted `Input.insertText`) und den
-        // Inhalt bestaetigen; DOM-Set nur als Fallback, kein Zeichen-Nachtippen.
-        if !self.wait_fill_composer(&composer_js, text, |s, js, t| {
-            s.fill_composer(js, t) && s.composer_holds_text(js, t)
-        }) && !self.wait_fill_composer(&composer_js, text, |s, js, t| {
-            s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
-        }) {
-            webagent_core::brain_score::update_pending_turn(|obs| {
-                obs.phase = webagent_core::brain_score::SendPhase::ContentCheck;
-                obs.pasted_chars = Some(self.composer_char_count());
-                obs.expected_chars = Some(text.chars().count());
-            });
-            return Err(webagent_core::brain_score::phase_error(
-                webagent_core::brain_score::SendPhase::ContentCheck,
-                "Composer-Feld nicht gefunden (Timeout)",
-            ));
-        }
-        std::thread::sleep(Duration::from_millis(200));
-        // Gibt die Oberflaeche den Text nicht an ProseMirror weiter, bleibt der
-        // Absendeknopf grau. Frueher folgte ein Zeichen-fuer-Zeichen-Nachtippen —
-        // bei 43k Zeichen ein >5-min-Leerlauf ohne Absendung (T-1014). Jetzt:
-        // ein zweiter chunk-basierter insertText-Versuch; echte Tasten nur bei
-        // kurzen Prompts, wo ProseMirror sie noch registriert.
-        if self.send_button_disabled() == Some(true) {
-            if char_by_char_fallback_for(text) {
-                let _ = self.type_text_char_by_char(text);
-            } else {
-                let _ = self.fill_composer(&composer_js, text);
-            }
-        }
-        self.ensure_composer_full(text)?;
-        let url_before = self.get_conversation_ref();
-        for attempt in 0..3 {
-            // Wenn der Composer den Text schon konsumiert hat (geleert), ist das
-            // Senden bereits im Gange: dann NUR den Beweis abwarten, nicht neu
-            // fuellen/senden — sonst Doppel-Send (registers long nach DeepSeek/
-            // perplexity). Gleiche Garantie wie in send_generic.
-            let consumed = !self.composer_holds_text(&composer_js, text);
-            if !consumed {
-                // Abwechselnd echten Klick und Enter: Geminis "Nachricht senden"-Button
-                // ignoriert gelegentlich den trusted Klick (Anti-Automation), Enter
-                // sendet zuverlaessig, wenn der Text im Composer steht. Nach dem
-                // ersten Senden einer Konversation wechselt die UI teils den Knopf.
-                if attempt % 2 == 0 {
-                    if self.click_visible_real("send_button") || self.click_first("send_button") {
-                        std::thread::sleep(Duration::from_millis(400));
-                    }
-                } else {
-                    let _ = self.press_enter();
-                }
-            }
-            if self.verify_submitted(baseline, None, url_before.as_deref()) {
-                return Ok(baseline);
-            }
-        }
-        // Kein Ok(baseline) bei ausbleibendem Absende-Beweis (Vergiftungsquelle) —
-        // ehrlicher Fehler wie in send_generic.
-        Err(self.submit_failed_error(3))
-    }
-
-    pub(crate) fn send_qwen(&mut self, text: &str) -> Result<i32, String> {
-        let baseline = self.prepare_send_baseline();
-        self.dismiss_consent();
-        let composer_js = self.sel_js("composer", &[]);
-        // Fuellen und bestaetigen, dass der Text wirklich im Editor steht —
-        // gleiche Forderung wie in send_generic (nur Fill-Erfolg zaehlt nicht).
-        if !self.wait_fill_composer(&composer_js, text, |s, js, t| {
-            s.fill_composer(js, t) && s.composer_holds_text(js, t)
-        }) && !self.wait_fill_composer(&composer_js, text, |s, js, t| {
-            s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
-        }) {
-            webagent_core::brain_score::update_pending_turn(|obs| {
-                obs.phase = webagent_core::brain_score::SendPhase::ContentCheck;
-                obs.pasted_chars = Some(self.composer_char_count());
-                obs.expected_chars = Some(text.chars().count());
-            });
-            return Err(webagent_core::brain_score::phase_error(
-                webagent_core::brain_score::SendPhase::ContentCheck,
-                "Composer-Feld nicht gefunden (Timeout)",
-            ));
-        }
-        self.ensure_composer_full(text)?;
-        std::thread::sleep(Duration::from_millis(300));
-        let url_before = self.get_conversation_ref();
-        for attempt in 0..4 {
-            // Consumed bedeutet: das Senden ist bereits registriert (qwen braucht
-            // fuer die Send-Registrierung teils mehrere Sekunden) — dann nur den
-            // Beweis abwarten, nie neu fuellen (Doppel-Send-Gegenprobe).
-            let consumed = !self.composer_holds_text(&composer_js, text);
-            if !consumed {
-                if attempt % 2 == 0 {
-                    if !self.click_visible_real("send_button") {
-                        self.click_first("send_button");
-                    }
-                } else {
-                    self.press_enter().ok();
-                }
-            }
-            if self.verify_submitted(baseline, None, url_before.as_deref()) {
-                return Ok(baseline);
-            }
-        }
-        // Kein Ok(baseline) bei ausbleibendem Absende-Beweis (Vergiftungsquelle) —
-        // ehrlicher Fehler wie in send_generic.
-        Err(self.submit_failed_error(4))
-    }
-
     fn prepare_send_baseline(&mut self) -> i32 {
         let baseline = self.assistant_count();
         let bt = if baseline > 0 {
@@ -1873,6 +1787,33 @@ mod tests {
         assert!(!submission_is_proven(true, false, true, false, true, false));
         assert!(submission_is_proven(true, true, true, false, false, false));
         assert!(submission_is_proven(true, false, false, true, false, false));
+    }
+
+    /// T-1034: gemini/qwen steuern Submit ueber Semantik-Keys, nicht ueber
+    /// `send_strategy` → Funktionsname.
+    #[test]
+    fn t1034_gemini_qwen_nutzen_submit_mode_statt_send_strategy() {
+        for id in ["gemini", "qwen"] {
+            let backend = WebBrainBackend::from_config(id).expect(id);
+            assert!(
+                backend.sel("send_strategy").is_empty(),
+                "{id}: send_strategy muss weg"
+            );
+            assert_eq!(
+                backend.strat_first("submit_mode").as_deref(),
+                Some("alternate_click_enter"),
+                "{id}"
+            );
+        }
+        let gemini = WebBrainBackend::from_config("gemini").expect("gemini");
+        assert!(gemini.strat_flag("send_handle_interruptions"));
+        assert!(gemini.strat_flag("submit_retry_when_disabled"));
+        assert_eq!(gemini.strat_ms("submit_max_attempts", 0), 3);
+        assert_eq!(gemini.strat_ms("submit_settle_ms", 0), 200);
+        let qwen = WebBrainBackend::from_config("qwen").expect("qwen");
+        assert!(!qwen.strat_flag("send_handle_interruptions"));
+        assert_eq!(qwen.strat_ms("submit_max_attempts", 0), 4);
+        assert_eq!(qwen.strat_ms("submit_settle_ms", 0), 300);
     }
 
     /// T-939: Die Wahl des trusted-CDP-Uploads ist keine brain_id-Verzweigung

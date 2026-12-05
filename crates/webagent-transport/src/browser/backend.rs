@@ -496,12 +496,9 @@ impl BrainBackend for WebBrainBackend {
 
     fn send(&mut self, text: &str) -> Result<i32, String> {
         *self.last_sent.borrow_mut() = text.to_string();
-        let strategy = self.sel("send_strategy").into_iter().next();
-        match strategy.as_deref() {
-            Some("gemini") => self.send_gemini(text),
-            Some("qwen") => self.send_qwen(text),
-            _ => self.send_generic(text),
-        }
+        // T-1034: eine Pipeline; gemini/qwen-Verhalten kommt aus Selektordaten
+        // (`submit_mode`, `submit_max_attempts`, …), nicht aus Funktionsnamen.
+        self.send_generic(text)
     }
 
     fn wait_response(

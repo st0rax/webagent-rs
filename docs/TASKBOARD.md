@@ -213,10 +213,10 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 
 | ID | Phase | Task | Type | Status | Notes |
 |---|---|---|---|---|---|
-| T-1031 | 18 | Phase 18 board + STRUCTURE_BAZAAR instructions | docs | claimed | opens free queue |
+| T-1031 | 18 | Phase 18 board + STRUCTURE_BAZAAR instructions | docs | done | PR #129 |
 | T-1032 | 18 | CLI shared Args flatten (Ask/Run/Relay) | refactor | free | after T-1031 |
 | T-1033 | 18 | Diagnose-JSON unify (phase-17 debt) | code | free | parallel OK |
-| T-1034 | 18 | Unify send_generic/gemini/qwen pipelines | refactor | free | after T-1031 |
+| T-1034 | 18 | Unify send_generic/gemini/qwen pipelines | refactor | claimed | grok-agent |
 | T-1035 | 18 | Split send.rs (attach/submit/diagnostics) | refactor | free | after T-1034 |
 | T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | free | after T-1034 |
 | T-1037 | 18 | Nest tui/benchmark under dev (aliases stay) | code | free | phase-17 debt |
@@ -362,10 +362,10 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1028 | done |
 | T-1029 | done |
 | T-1030 | done |
-| T-1031 | claimed |
+| T-1031 | done |
 | T-1032 | free |
 | T-1033 | free |
-| T-1034 | free |
+| T-1034 | claimed |
 | T-1035 | free |
 | T-1036 | free |
 | T-1037 | free |
