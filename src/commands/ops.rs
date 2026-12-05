@@ -1262,6 +1262,7 @@ Connection: close
 pub const CHECK_JSON_SCHEMA_VERSION: u32 = 1;
 
 /// Baut das Diagnose-JSON aus den Live-Feldern (testbar ohne Browser).
+#[allow(clippy::too_many_arguments)]
 pub fn diagnose_json_value(
     brain: &str,
     session_state: &str,
