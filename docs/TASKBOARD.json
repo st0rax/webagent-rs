@@ -3613,7 +3613,7 @@
       "title": "CLI shared Args: Ask/Run/Relay flatten, Dual-Dispatch duenn",
       "type": "refactor",
       "phase": "18",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1031"
       ],
@@ -3639,7 +3639,8 @@
       "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --all-targets -- -D warnings",
       "owner": "grok-agent",
       "branch": "refactor/T-1032-cli-shared-args",
-      "claimed_at": "2026-12-06"
+      "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1033",
@@ -3775,7 +3776,7 @@
       "title": "CLI Restschuld: tui/benchmark unter dev nesten (Aliasse bleiben)",
       "type": "code",
       "phase": "18",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1031",
         "T-1030"
@@ -3797,7 +3798,10 @@
         "docs/arch/CLI_GROUPS.md"
       ],
       "proof_path": "docs/proofs/T-1037/README.md",
-      "verification": "cargo test --bin webagent --locked cli::; fmt/clippy/CI"
+      "verification": "cargo test --bin webagent --locked cli::; fmt/clippy/CI",
+      "owner": "grok-agent",
+      "branch": "feature/T-1037-dev-tui-benchmark-nest",
+      "claimed_at": "2026-12-06"
     }
   ]
 }

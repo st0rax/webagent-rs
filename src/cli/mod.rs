@@ -367,67 +367,9 @@ pub enum Commands {
         auto_tool_choice_required: bool,
     },
 
-    /// Pool/Wand/Bench-TUI. Ohne Subcommand startet `webagent` die Web-UI;
-    /// `webagent tui` bleibt diese Pool-Wand (Legacy).
-    #[command(name = "tui")]
-    Tui {
-        /// Zielanzahl gleichzeitig aktiver Worker (Default 2)
-        #[arg(long, default_value = "2")]
-        active: usize,
-
-        /// Komma-getrennte Brain-IDs (leer = alle verfuegbaren mit Profil)
-        #[arg(long, default_value = "")]
-        brains: String,
-
-        /// Poll-Intervall der Supervisor-Schleife in Sekunden
-        #[arg(long, default_value = "5")]
-        poll_secs: u64,
-
-        /// Headless-Browser fuer die Worker-Kindprozesse
-        #[arg(long)]
-        headless: bool,
-
-        /// Nach dieser Laufzeit (Sekunden) regulaer beenden, als haette jemand
-        /// `q` gedrueckt — inklusive Pool-Shutdown und Write-back ins
-        /// Master-Profil. 0 = laeuft bis zur Eingabe.
-        ///
-        /// Ohne das ist der Rueckweg ins Master ueberhaupt nicht ohne Hand am
-        /// Terminal erreichbar: `shutdown_with_result` hat genau einen
-        /// Aufrufer, und der sitzt hinter der Tastenabfrage. Die Datei-IPC
-        /// (`pool_control.json`) hilft nicht — ihr `stop` beendet den
-        /// Worker-Supervisor, nicht die TUI-Schleife (gemessen 2026-08-23).
-        #[arg(long, default_value = "0")]
-        run_secs: u64,
-
-        /// Startet beim Öffnen der TUI sofort diesen Benchmark-Argumentstring.
-        ///
-        /// Der Wert beginnt selbst mit `--`, deshalb MUSS die Gleichheitszeichen-
-        /// Form benutzt werden — mit Leerzeichen haelt clap den Wert fuer ein
-        /// weiteres Argument und bricht ab:
-        /// `--benchmark="--rounds 1 --suggestions 3 --harvest"`
-        #[arg(long)]
-        benchmark: Option<String>,
-
-        /// Ansicht, mit der die TUI startet: `session`, `workers`, `bench`,
-        /// `capabilities` oder `config`.
-        ///
-        /// Ohne Angabe entscheidet der Kontext (mit `--benchmark` startet sie
-        /// im Ereignisstrom, sonst im Worker-Dashboard). Explizit gesetzt,
-        /// laesst sich jede Ansicht ohne Tastendruck oeffnen — noetig fuer
-        /// automatisierte Abnahme per Screenshot.
-        ///
-        /// Die Liste hier muss zu `tui_state::parse_view` passen. Sie lief
-        /// schon einmal auseinander: parse_view kannte vier Ansichten, clap
-        /// liess zwei zu — die beiden anderen waren ueber die Kommandozeile
-        /// unerreichbar, ohne dass irgendetwas gemeckert haette.
-        #[arg(long, value_parser = ["session", "workers", "bench", "capabilities", "config"])]
-        view: Option<String>,
-
-        /// ratatui-TUI erzwingen, auch wenn stdout kein Terminal ist
-        /// (z.B. fuer Launch aus opencode oder anderen Kontexten)
-        #[arg(long)]
-        force_tui: bool,
-    },
+    /// Pool/Wand/Bench-TUI (Legacy-Root-Alias; kanonisch: `webagent dev tui`).
+    #[command(name = "tui", hide = true)]
+    Tui(TuiArgs),
 
     /// First-run setup: Brain-Auswahl und optional Login-Hinweise.
     /// Einstieg: `webagent brain oobe`.
@@ -443,77 +385,9 @@ pub enum Commands {
     #[command(name = "autoresearch-self", hide = true)]
     AutoresearchSelf(AutoresearchSelfArgs),
 
-    /// Code-Benchmark: vote-driven objektiver Code-Kompetenz-Score. Der Schwarm
-    /// stimmt über den nächsten Verbesserungsschritt ab; jedes Brain baut den
-    /// Sieger sequenziell, gemessen wird hart (Compiler + Tests, kein Selbst-Report).
-    Benchmark {
-        /// Brains als CSV (Standard: alle registrierten)
-        #[arg(long)]
-        brains: Option<String>,
-
-        /// Anzahl Abstimm-/Bau-Runden
-        #[arg(long, default_value = "1")]
-        rounds: usize,
-
-        /// Vorschläge je Brain in der Sammelphase
-        #[arg(long, default_value = "10")]
-        suggestions: usize,
-
-        /// Harte Obergrenze der Repair-Iterationen je Brain. Frueher gestoppt
-        /// wird ueber --stall-limit, sobald kein Fortschritt mehr kommt
-        #[arg(long, default_value = "20")]
-        max_iterations: u32,
-
-        /// Reines Messgeraet: bestandenen Brain-Code verwerfen statt ihn
-        /// einzuspielen und zu committen (Standard ist ernten)
-        #[arg(long)]
-        no_harvest: bool,
-
-        /// Ausklappen: jeden Schritt (Shell-Kommandos, Datei-Aktionen,
-        /// Brain-Antworten) als eigene Zeile zeigen, nicht nur den aktuellen
-        /// in der mitlaufenden Zeile
-        #[arg(long)]
-        verbose: bool,
-
-        /// Wie viele Brains beim Sammeln und Abstimmen gleichzeitig befragt
-        /// werden (Bauen bleibt sequenziell)
-        #[arg(long, default_value = "4")]
-        parallel: usize,
-
-        /// Nach wie vielen Iterationen ohne Fortschritt ein Brain aufgibt und
-        /// die Aufgabe an das naechste weitergereicht wird
-        #[arg(long, default_value = "3")]
-        stall_limit: u32,
-
-        /// Wie oft eine Aufgabe hoechstens weitergereicht wird
-        #[arg(long, default_value = "2")]
-        max_handoffs: usize,
-
-        /// Lint-Tor fuer die Ernte: geernteter Code muss auch hier gruen sein
-        /// (leer = kein Lint-Gate)
-        #[arg(long, default_value = "cargo clippy --all-targets -- -D warnings")]
-        lint_eval: String,
-
-        /// Eval-Kommando „baut es?"
-        #[arg(long, default_value = "cargo build --lib")]
-        build_eval: String,
-
-        /// Eval-Kommando „Tests grün?"
-        #[arg(long, default_value = "cargo test --lib")]
-        test_eval: String,
-
-        /// Arbeitsverzeichnis (Standard: Repo-Root)
-        #[arg(long)]
-        workdir: Option<String>,
-
-        /// Headless-Browser (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-
-        /// Endlos-Schleife: nach der letzten Runde sofort neu starten
-        #[arg(long)]
-        loop_forever: bool,
-    },
+    /// Code-Benchmark (Root-Alias; kanonisch: `webagent dev benchmark`).
+    #[command(hide = true)]
+    Benchmark(BenchmarkArgs),
 
     /// Read-only gate for autonomous maintenance. Einstieg: `webagent check maintenance-check`.
     #[command(name = "maintenance-check", hide = true)]
@@ -746,6 +620,10 @@ pub enum DevCommands {
     /// Swarm entwirft/abstimmt ein TUI-Design (Root-Alias hidden, T-1030).
     #[command(name = "design-vote")]
     DesignVote(DesignVoteArgs),
+    /// Pool/Wand/Bench-TUI.
+    Tui(TuiArgs),
+    /// Code-Benchmark (vote-driven).
+    Benchmark(BenchmarkArgs),
     /// Versionierter Zielvertrag.
     Goal {
         #[command(subcommand)]
@@ -761,6 +639,139 @@ pub enum DevCommands {
         #[command(subcommand)]
         command: CloudCommands,
     },
+}
+
+
+#[derive(Args, Debug, Clone)]
+pub struct TuiArgs {
+
+    /// Zielanzahl gleichzeitig aktiver Worker (Default 2)
+    #[arg(long, default_value = "2")]
+    pub active: usize,
+
+    /// Komma-getrennte Brain-IDs (leer = alle verfuegbaren mit Profil)
+    #[arg(long, default_value = "")]
+    pub brains: String,
+
+    /// Poll-Intervall der Supervisor-Schleife in Sekunden
+    #[arg(long, default_value = "5")]
+    pub poll_secs: u64,
+
+    /// Headless-Browser fuer die Worker-Kindprozesse
+    #[arg(long)]
+    pub headless: bool,
+
+    /// Nach dieser Laufzeit (Sekunden) regulaer beenden, als haette jemand
+    /// `q` gedrueckt — inklusive Pool-Shutdown und Write-back ins
+    /// Master-Profil. 0 = laeuft bis zur Eingabe.
+    ///
+    /// Ohne das ist der Rueckweg ins Master ueberhaupt nicht ohne Hand am
+    /// Terminal erreichbar: `shutdown_with_result` hat genau einen
+    /// Aufrufer, und der sitzt hinter der Tastenabfrage. Die Datei-IPC
+    /// (`pool_control.json`) hilft nicht — ihr `stop` beendet den
+    /// Worker-Supervisor, nicht die TUI-Schleife (gemessen 2026-08-23).
+    #[arg(long, default_value = "0")]
+    pub run_secs: u64,
+
+    /// Startet beim Öffnen der TUI sofort diesen Benchmark-Argumentstring.
+    ///
+    /// Der Wert beginnt selbst mit `--`, deshalb MUSS die Gleichheitszeichen-
+    /// Form benutzt werden — mit Leerzeichen haelt clap den Wert fuer ein
+    /// weiteres Argument und bricht ab:
+    /// `--benchmark="--rounds 1 --suggestions 3 --harvest"`
+    #[arg(long)]
+    pub benchmark: Option<String>,
+
+    /// Ansicht, mit der die TUI startet: `session`, `workers`, `bench`,
+    /// `capabilities` oder `config`.
+    ///
+    /// Ohne Angabe entscheidet der Kontext (mit `--benchmark` startet sie
+    /// im Ereignisstrom, sonst im Worker-Dashboard). Explizit gesetzt,
+    /// laesst sich jede Ansicht ohne Tastendruck oeffnen — noetig fuer
+    /// automatisierte Abnahme per Screenshot.
+    ///
+    /// Die Liste hier muss zu `tui_state::parse_view` passen. Sie lief
+    /// schon einmal auseinander: parse_view kannte vier Ansichten, clap
+    /// liess zwei zu — die beiden anderen waren ueber die Kommandozeile
+    /// unerreichbar, ohne dass irgendetwas gemeckert haette.
+    #[arg(long, value_parser = ["session", "workers", "bench", "capabilities", "config"])]
+    pub view: Option<String>,
+
+    /// ratatui-TUI erzwingen, auch wenn stdout kein Terminal ist
+    /// (z.B. fuer Launch aus opencode oder anderen Kontexten)
+    #[arg(long)]
+    pub force_tui: bool,
+}
+
+#[derive(Args, Debug, Clone)]
+pub struct BenchmarkArgs {
+
+    /// Brains als CSV (Standard: alle registrierten)
+    #[arg(long)]
+    pub brains: Option<String>,
+
+    /// Anzahl Abstimm-/Bau-Runden
+    #[arg(long, default_value = "1")]
+    pub rounds: usize,
+
+    /// Vorschläge je Brain in der Sammelphase
+    #[arg(long, default_value = "10")]
+    pub suggestions: usize,
+
+    /// Harte Obergrenze der Repair-Iterationen je Brain. Frueher gestoppt
+    /// wird ueber --stall-limit, sobald kein Fortschritt mehr kommt
+    #[arg(long, default_value = "20")]
+    pub max_iterations: u32,
+
+    /// Reines Messgeraet: bestandenen Brain-Code verwerfen statt ihn
+    /// einzuspielen und zu committen (Standard ist ernten)
+    #[arg(long)]
+    pub no_harvest: bool,
+
+    /// Ausklappen: jeden Schritt (Shell-Kommandos, Datei-Aktionen,
+    /// Brain-Antworten) als eigene Zeile zeigen, nicht nur den aktuellen
+    /// in der mitlaufenden Zeile
+    #[arg(long)]
+    pub verbose: bool,
+
+    /// Wie viele Brains beim Sammeln und Abstimmen gleichzeitig befragt
+    /// werden (Bauen bleibt sequenziell)
+    #[arg(long, default_value = "4")]
+    pub parallel: usize,
+
+    /// Nach wie vielen Iterationen ohne Fortschritt ein Brain aufgibt und
+    /// die Aufgabe an das naechste weitergereicht wird
+    #[arg(long, default_value = "3")]
+    pub stall_limit: u32,
+
+    /// Wie oft eine Aufgabe hoechstens weitergereicht wird
+    #[arg(long, default_value = "2")]
+    pub max_handoffs: usize,
+
+    /// Lint-Tor fuer die Ernte: geernteter Code muss auch hier gruen sein
+    /// (leer = kein Lint-Gate)
+    #[arg(long, default_value = "cargo clippy --all-targets -- -D warnings")]
+    pub lint_eval: String,
+
+    /// Eval-Kommando „baut es?"
+    #[arg(long, default_value = "cargo build --lib")]
+    pub build_eval: String,
+
+    /// Eval-Kommando „Tests grün?"
+    #[arg(long, default_value = "cargo test --lib")]
+    pub test_eval: String,
+
+    /// Arbeitsverzeichnis (Standard: Repo-Root)
+    #[arg(long)]
+    pub workdir: Option<String>,
+
+    /// Headless-Browser (Standard: sichtbar)
+    #[arg(long)]
+    pub headless: bool,
+
+    /// Endlos-Schleife: nach der letzten Runde sofort neu starten
+    #[arg(long)]
+    pub loop_forever: bool,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -1551,5 +1562,41 @@ mod tests {
             Commands::DesignVote(args) => assert_eq!(args.topic, "root"),
             _other => panic!("design-vote root"),
         }
+    }
+
+    #[test]
+    fn t1037_tui_benchmark_unter_dev_mit_root_alias() {
+        let via_dev = Cli::try_parse_from([
+            "webagent", "dev", "tui", "--active", "3", "--force-tui",
+        ])
+        .expect("dev tui");
+        match via_dev.command.expect("cmd") {
+            Commands::Dev {
+                command: DevCommands::Tui(args),
+            } => {
+                assert_eq!(args.active, 3);
+                assert!(args.force_tui);
+            }
+            _other => panic!("dev tui"),
+        }
+        let via_root = Cli::try_parse_from(["webagent", "tui", "--active", "1"]).expect("root tui");
+        match via_root.command.expect("cmd") {
+            Commands::Tui(args) => assert_eq!(args.active, 1),
+            _other => panic!("tui root"),
+        }
+        let bench = Cli::try_parse_from([
+            "webagent", "dev", "benchmark", "--rounds", "2", "--headless",
+        ])
+        .expect("dev benchmark");
+        match bench.command.expect("cmd") {
+            Commands::Dev {
+                command: DevCommands::Benchmark(args),
+            } => {
+                assert_eq!(args.rounds, 2);
+                assert!(args.headless);
+            }
+            _other => panic!("dev benchmark"),
+        }
+        Cli::try_parse_from(["webagent", "benchmark", "--rounds", "1"]).expect("root benchmark");
     }
 }
