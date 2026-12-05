@@ -45,4 +45,4 @@ All production files under the DoD ideal of <1000 lines (`attach.rs` 991).
   → clean
 - `cargo fmt -p webagent-transport`
 - `cargo test -p webagent-core --locked taskboard_invarianten_halten` → ok after mirror sync
-- Board/CURRENT_WORK updated; CI on PR is the full gate
+- Board/CURRENT_WORK updated; CI on PR **#132** is the full gate

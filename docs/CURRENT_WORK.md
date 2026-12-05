@@ -2,10 +2,10 @@
 
 ## 2026-12-06 - T-1035 send.rs Module (claimed / in PR)
 
-- **T-1035:** Branch `refactor/T-1035-send-modules`, Owner `grok-agent`.
-  Monolith `browser/send.rs` (2089 LOC) → `send/{mod,attach,submit,diagnostics,tests}.rs`.
-  Produktionsdateien alle <1000 (`attach.rs` 991). Tests 12/12 gruen;
-  Beleg `docs/proofs/T-1035/`.
+- **T-1035:** Branch `refactor/T-1035-send-modules`, Owner `grok-agent`,
+  PR **#132**. Monolith `browser/send.rs` (2089 LOC) →
+  `send/{mod,attach,submit,diagnostics,tests}.rs`. Produktionsdateien alle
+  <1000 (`attach.rs` 991). Tests 12/12 gruen; Beleg `docs/proofs/T-1035/`.
 - **Naechste sichere Aktion nach Merge:** T-1036 (verify) oder parallel
   free T-1032/T-1033/T-1037.
 
