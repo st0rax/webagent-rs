@@ -15,6 +15,7 @@ mod tests;
 use webagent_core::brain::BrainBackend;
 use webagent_core::inference_types::BrowserAttachment;
 
+use super::submission_proof::submission_is_proven;
 use super::WebBrainBackend;
 
 /// Wie viele 250-ms-Runden auf den Absende-Beweis gewartet wird.
@@ -65,21 +66,6 @@ pub const SHORT_PROMPT_TYPE_CHARS: usize = 256;
 /// Entscheidungshilfe fuer den Nachtipp-Fallback (rein, testbar).
 pub fn char_by_char_fallback_for(text: &str) -> bool {
     text.chars().count() <= SHORT_PROMPT_TYPE_CHARS
-}
-
-fn submission_is_proven(
-    chatgpt_user_baseline_known: bool,
-    user_echo: bool,
-    composer_consumed: bool,
-    stop_visible: bool,
-    assistant_grew: bool,
-    url_changed: bool,
-) -> bool {
-    if chatgpt_user_baseline_known {
-        stop_visible || (composer_consumed && (user_echo || url_changed))
-    } else {
-        stop_visible || assistant_grew || (url_changed && composer_consumed)
-    }
 }
 
 impl WebBrainBackend {

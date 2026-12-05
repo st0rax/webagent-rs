@@ -3739,7 +3739,7 @@
       "title": "verify.rs zerlegen + gemeinsames submission_proof",
       "type": "refactor",
       "phase": "18",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1034"
       ],
@@ -3761,7 +3761,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1036/README.md",
-      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1036-verify-decompose",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1037",

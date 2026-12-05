@@ -218,7 +218,7 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1033 | 18 | Diagnose-JSON unify (phase-17 debt) | code | free | parallel OK |
 | T-1034 | 18 | Unify send_generic/gemini/qwen pipelines | refactor | done | PR #130 |
 | T-1035 | 18 | Split send.rs (attach/submit/diagnostics) | refactor | done | PR #132 |
-| T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | free | after T-1034 |
+| T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | claimed | grok-agent |
 | T-1037 | 18 | Nest tui/benchmark under dev (aliases stay) | code | free | phase-17 debt |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
@@ -367,6 +367,6 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1033 | free |
 | T-1034 | done |
 | T-1035 | done |
-| T-1036 | free |
+| T-1036 | claimed |
 | T-1037 | free |
 <!-- TASKBOARD-MIRROR-END -->
