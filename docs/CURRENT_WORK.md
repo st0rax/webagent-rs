@@ -1,11 +1,11 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1033 Diagnose-JSON (claimed) + T-1037 done
+## 2026-12-06 - Phase 18 Struktur-Bazaar abgeschlossen
 
-- **T-1037:** PR **#136** gemergt (`9c356bc`). `tui`/`benchmark` unter `dev`.
-- **T-1033:** Branch `feature/T-1033-diagnose-json-unify`, Owner `grok-agent`.
-  `diagnose --json` + gemeinsames Check-Envelope; Doctor-JSON angeglichen.
-- **Phase 18 free:** keine (nach Merge von T-1033).
+- **T-1033:** PR **#137** gemergt (`de2ae99`). Diagnose/Doctor JSON-Envelope.
+- **T-1037:** PR **#136**; **T-1032:** PR **#135**; **T-1036:** PR **#134**;
+  **T-1035:** PR **#132**; **T-1034:** PR **#130**; **T-1031:** PR **#129**.
+- **Free Phase-18-Slices:** keine.
 
 ## 2026-12-06 - T-1032 CLI shared Args (done) + T-1036 done
 
