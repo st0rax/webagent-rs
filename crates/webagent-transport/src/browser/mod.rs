@@ -24,6 +24,7 @@ use webagent_core::brain::{BrainBackend, SessionState};
 
 mod blocking;
 mod send;
+mod submission_proof;
 mod surface;
 
 #[cfg(test)]
