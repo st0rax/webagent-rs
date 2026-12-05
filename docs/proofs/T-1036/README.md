@@ -1,4 +1,4 @@
-# T-1036 proof: decompose verify.rs + shared submission_proof
+﻿# T-1036 proof: decompose verify.rs + shared submission_proof
 
 > **Referenz.** Task proof for T-1036. Behavior-preserving structure change:
 > monolith `browser/verify.rs` → `browser/verify/{mod,menus,navigation,generation,tests}.rs`

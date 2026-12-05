@@ -6,11 +6,11 @@ use std::process;
 mod cli;
 mod commands;
 use cli::{
-    AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
+    AskArgs, AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
     DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
-    MaintenanceCheckArgs, MenuArgs, ModeArgs, ModelArgs, OobeArgs, ProbeArgs, RunsReportArgs,
-    SectionArgs, SelftestArgs, ShotArgs, ShowHideArgs, SurveyArgs, ToggleArgs, VerifyArgs,
-    WatchdogArgs,
+    MaintenanceCheckArgs, MenuArgs, ModeArgs, ModelArgs, OobeArgs, ProbeArgs, RelayArgs, RunArgs,
+    RunsReportArgs, SectionArgs, SelftestArgs, ShotArgs, ShowHideArgs, SurveyArgs, ToggleArgs,
+    VerifyArgs, WatchdogArgs,
 };
 use commands::ops::*;
 use commands::research::*;
@@ -136,56 +136,44 @@ fn run() -> i32 {
 
 fn dispatch(command: Commands) -> i32 {
     match command {
-        Commands::Run {
-            brain,
+        Commands::Run(RunArgs {
+            session,
             task,
-            resume,
-            headless,
-            max_cycles,
-            no_memory,
-            complete_task,
-            proof_path,
-            acquire_task,
-            completion_receipt,
-        } => cmd_run(
-            &brain,
+            auto,
+            claim,
+        }) => cmd_run(
+            &session.brain,
             &task,
-            resume.as_deref(),
-            headless,
-            max_cycles,
-            no_memory,
-            complete_task.as_deref(),
-            proof_path.as_deref(),
-            acquire_task.as_deref(),
-            completion_receipt.as_deref(),
+            auto.resume.as_deref(),
+            session.headless,
+            auto.max_cycles,
+            auto.no_memory,
+            claim.complete_task.as_deref(),
+            claim.proof_path.as_deref(),
+            claim.acquire_task.as_deref(),
+            claim.completion_receipt.as_deref(),
         ),
 
-        Commands::Ask {
+        Commands::Ask(AskArgs {
+            session,
             task,
-            brain,
             auto,
             chat,
-            resume,
-            headless,
-            max_cycles,
-            no_memory,
-            json,
-            timeout,
-            model,
-            message_file,
-        } => cmd_ask(
+            run,
+            chat_turn,
+        }) => cmd_ask(
             &task,
-            &brain,
+            &session.brain,
             auto,
             chat,
-            resume.as_deref(),
-            headless,
-            max_cycles,
-            no_memory,
-            json,
-            timeout,
-            model.as_deref(),
-            message_file.as_deref(),
+            run.resume.as_deref(),
+            session.headless,
+            run.max_cycles,
+            run.no_memory,
+            chat_turn.json,
+            chat_turn.timeout,
+            chat_turn.model.as_deref(),
+            chat_turn.message_file.as_deref(),
         ),
 
         Commands::Login(args) => dispatch_login(args),
@@ -262,22 +250,18 @@ fn dispatch(command: Commands) -> i32 {
             tolerance,
         } => cmd_measure_limits(&brains, headless, force, start, ceiling, tolerance),
 
-        Commands::Relay {
-            brain,
+        Commands::Relay(RelayArgs {
+            session,
             message,
-            message_file,
-            headless,
-            timeout,
-            json,
-            model,
-        } => cmd_relay(
-            &brain,
+            chat_turn,
+        }) => cmd_relay(
+            &session.brain,
             &message,
-            message_file.as_deref(),
-            headless,
-            timeout,
-            json,
-            model.as_deref(),
+            chat_turn.message_file.as_deref(),
+            session.headless,
+            chat_turn.timeout,
+            chat_turn.json,
+            chat_turn.model.as_deref(),
         ),
 
         Commands::Swarm {
