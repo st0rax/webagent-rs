@@ -1396,9 +1396,9 @@ pub fn cmd_diagnose(
                                     probe_status,
                                     healthy,
                                 );
-                                payload
-                                    .as_object_mut()
-                                    .map(|o| o.insert("error".into(), serde_json::json!(e)));
+                                payload.as_object_mut().map(|o| {
+                                    o.insert("error".into(), serde_json::json!(e.to_string()))
+                                });
                                 println!("{}", serde_json::to_string(&payload).unwrap_or_default());
                             } else {
                                 println!("    send_probe:     FEHLT ({e})");
