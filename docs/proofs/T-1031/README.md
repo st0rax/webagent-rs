@@ -1,5 +1,8 @@
 # T-1031 proof: Phase 18 Struktur-Bazaar board
 
+> **Referenz.** Task proof for T-1031. Docs-only board opening for Phase 18;
+> operative truth remains `docs/TASKBOARD.json` and `docs/CURRENT_WORK.md`.
+
 **Claim.** Branch `docs/T-1031-structure-bazaar-board`, owner `grok-agent`,
 2026-12-03. Docs-only: opens Phase 18 free tasks after the code-quality review
 of `st0rax/webagent-rs` master @ `20e7d16` (v0.12.0).
