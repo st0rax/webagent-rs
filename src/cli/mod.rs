@@ -6,6 +6,9 @@
 //! im Benchmark an `main.rs` arbeitet, liest sie jedes Mal mit.
 
 use clap::{Args, Parser, Subcommand};
+
+mod ask_run_relay;
+pub use ask_run_relay::*;
 #[derive(Parser)]
 #[command(name = "webagent")]
 #[command(version = concat!(env!("CARGO_PKG_VERSION"), " (", env!("WEBAGENT_GIT_HASH"), ")"))]
@@ -32,103 +35,12 @@ pub enum Commands {
     /// Keine `run`-Gruppe: Leaf `run --task` kollidiert mit clap-Subcommands (T-1028/T-1029).
     /// Root-Hilfe ausgeblendet (T-1030); Aufruf bleibt fuer Scripts/Claims.
     #[command(hide = true)]
-    Run {
-        /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
-        #[arg(long, default_value = "auto")]
-        brain: String,
-
-        /// Benutzeraufgabe
-        #[arg(long)]
-        task: String,
-
-        /// Run-ID fortsetzen
-        #[arg(long)]
-        resume: Option<String>,
-
-        /// Headless-Browser (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-
-        /// Maximale Anzahl an Zyklen
-        #[arg(long, default_value = "100")]
-        max_cycles: u32,
-
-        /// Aufgabe ohne alte Run-Episoden und Wiki-Kontext starten
-        #[arg(long)]
-        no_memory: bool,
-
-        /// Claim nach einem erfolgreichen Run nur mit vorhandenem Beleg abschließen
-        #[arg(long, requires = "proof_path")]
-        complete_task: Option<String>,
-
-        /// Konkrete Belegdatei für --complete-task
-        #[arg(long)]
-        proof_path: Option<std::path::PathBuf>,
-
-        /// Abschluss-Receipt (JSON, Acceptance-Version 1) zur Bindung des
-        /// Belegs an Run-ID/Commit/Brain — ohne passendes Receipt kein done
-        #[arg(long, requires = "complete_task")]
-        completion_receipt: Option<std::path::PathBuf>,
-
-        /// Task offiziell claimen (nur wenn im Taskboard `free` und nicht per
-        /// claim_lock gesperrt; verhindert Doppel-Claims)
-        #[arg(long)]
-        acquire_task: Option<String>,
-    },
+    Run(RunArgs),
 
     /// Kanonische Eingabe: autonomer Run (Default) oder `--chat` Einzelturn.
     /// `run` ≈ `ask --auto` (Claim/Proof bleiben auf `run`); `relay` ≈ `ask --chat`.
     #[command(display_order = 1)]
-    Ask {
-        /// Benutzeraufgabe (bei `--chat` + `--message-file` optional/leer)
-        #[arg(long, default_value = "")]
-        task: String,
-
-        /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
-        #[arg(long, default_value = "auto")]
-        brain: String,
-
-        /// Autonome Aufgabe (explizit): Controller + Shell, bis `status=done`.
-        /// Gegenstueck zu --chat; ohne Flag gilt derselbe Auto-Pfad wie Default.
-        #[arg(long)]
-        auto: bool,
-
-        /// Reine Konversation: ein send+wait-Turn, kein Controller/Shell
-        #[arg(long, conflicts_with = "auto")]
-        chat: bool,
-
-        /// Run-ID fortsetzen (nur Auto-Pfad)
-        #[arg(long)]
-        resume: Option<String>,
-
-        /// Headless-Browser (Standard: sichtbar)
-        #[arg(long)]
-        headless: bool,
-
-        /// Maximale Anzahl an Zyklen (nur Auto-Pfad)
-        #[arg(long, default_value = "100")]
-        max_cycles: u32,
-
-        /// Aufgabe ohne alte Run-Episoden und Wiki-Kontext starten (nur Auto-Pfad)
-        #[arg(long)]
-        no_memory: bool,
-
-        /// Maschinenlesbare Ausgabe (nur --chat)
-        #[arg(long)]
-        json: bool,
-
-        /// Timeout in Sekunden fuer --chat (0 = Default); Relay-Paritaet
-        #[arg(long, default_value = "0")]
-        timeout: f64,
-
-        /// Zielmodell vor dem Chat-Turn (nur --chat); Relay-Paritaet
-        #[arg(long)]
-        model: Option<String>,
-
-        /// Nachricht aus Datei statt `--task` (nur --chat); Relay-Paritaet
-        #[arg(long)]
-        message_file: Option<String>,
-    },
+    Ask(AskArgs),
 
     /// Sichtbaren Browser oeffnen und auf manuellen Login warten (keine Zugangsdaten-Eingabe).
     /// Kanonisch: `webagent brain login` (Root-Alias hidden, T-1030).
@@ -346,36 +258,7 @@ pub enum Commands {
     /// Extra-Flags `--message`/`--message-file`/`--model`/`--timeout` auch via `ask --chat`.
     /// Root-Hilfe ausgeblendet (T-1030); Aufruf bleibt.
     #[command(hide = true)]
-    Relay {
-        /// Brain-Backend (z.B. chatgpt, claude, deepseek); `auto` waehlt je Aufgabe
-        #[arg(long, default_value = "auto")]
-        brain: String,
-        #[arg(long, default_value = "")]
-        message: String,
-        /// Nachricht aus einer Datei lesen statt aus dem Argument.
-        ///
-        /// Windows kappt die Kommandozeile bei rund 32.000 Zeichen. Ohne diese
-        /// Option laesst sich gar nicht messen, wie lange Eingaben eine
-        /// Oberflaeche annimmt — der Start scheitert vorher mit
-        /// "Der Dateiname oder die Erweiterung ist zu lang".
-        #[arg(long)]
-        message_file: Option<String>,
-        #[arg(long)]
-        headless: bool,
-        #[arg(long, default_value = "0")]
-        timeout: f64,
-        /// Maschinenlesbare JSON-Ausgabe (brain/ok/answer/latency_ms/reason)
-        #[arg(long)]
-        json: bool,
-        /// Zielmodell in derselben Sitzung umschalten, bevor die Frage rausgeht.
-        ///
-        /// Ohne diese Option gilt das Standardmodell des Brains. Mit dieser
-        /// Option bleibt der Wechsel UND die Frage in einer Sitzung — ein
-        /// Wechsel in einem separaten Browserlauf wuerde aufs Standardmodell
-        /// zurueckfallen und die Frage liefe mit dem falschen Modell.
-        #[arg(long)]
-        model: Option<String>,
-    },
+    Relay(RelayArgs),
 
     /// Multi-Brain-Swarm (Relay je Brain + Synthese). Default menschenlesbar; `--json` fuer CLI-Anbindung.
     #[command(display_order = 9)]
@@ -1614,19 +1497,12 @@ mod tests {
         ])
         .expect("ask --chat");
         match cli.command.expect("cmd") {
-            Commands::Ask {
-                chat,
-                json,
-                timeout,
-                model,
-                message_file,
-                ..
-            } => {
-                assert!(chat);
-                assert!(json);
-                assert_eq!(timeout, 12.0);
-                assert_eq!(model.as_deref(), Some("sonnet"));
-                assert_eq!(message_file.as_deref(), Some("msg.txt"));
+            Commands::Ask(args) => {
+                assert!(args.chat);
+                assert!(args.chat_turn.json);
+                assert_eq!(args.chat_turn.timeout, 12.0);
+                assert_eq!(args.chat_turn.model.as_deref(), Some("sonnet"));
+                assert_eq!(args.chat_turn.message_file.as_deref(), Some("msg.txt"));
             }
             _other => panic!("ask erwartet"),
         }
