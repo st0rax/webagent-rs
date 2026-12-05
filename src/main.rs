@@ -6,11 +6,11 @@ use std::process;
 mod cli;
 mod commands;
 use cli::{
-    AskArgs, AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
-    DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
+    AskArgs, AutoresearchSelfArgs, BenchmarkArgs, BrainCommands, BrainsHealthArgs, CheckCommands,
+    Cli, Commands, DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
     MaintenanceCheckArgs, MenuArgs, ModeArgs, ModelArgs, OobeArgs, ProbeArgs, RelayArgs, RunArgs,
     RunsReportArgs, SectionArgs, SelftestArgs, ShotArgs, ShowHideArgs, SurveyArgs, ToggleArgs,
-    VerifyArgs, WatchdogArgs,
+    TuiArgs, VerifyArgs, WatchdogArgs,
 };
 use commands::ops::*;
 use commands::research::*;
@@ -311,25 +311,7 @@ fn dispatch(command: Commands) -> i32 {
             auto_tool_choice_required,
         }),
 
-        Commands::Tui {
-            active,
-            brains,
-            poll_secs,
-            headless,
-            run_secs,
-            benchmark,
-            view,
-            force_tui,
-        } => webagent::tui::run_tui(
-            active,
-            &brains,
-            poll_secs,
-            headless,
-            run_secs,
-            benchmark.as_deref(),
-            view.as_deref(),
-            force_tui,
-        ),
+        Commands::Tui(args) => dispatch_tui(args),
 
         Commands::Oobe(args) => dispatch_oobe(args),
 
@@ -337,39 +319,7 @@ fn dispatch(command: Commands) -> i32 {
 
         Commands::AutoresearchSelf(args) => dispatch_autoresearch_self(args),
 
-        Commands::Benchmark {
-            brains,
-            rounds,
-            suggestions,
-            max_iterations,
-            no_harvest,
-            verbose,
-            parallel,
-            stall_limit,
-            max_handoffs,
-            lint_eval,
-            build_eval,
-            test_eval,
-            workdir,
-            headless,
-            loop_forever,
-        } => cmd_benchmark(
-            brains,
-            rounds,
-            suggestions,
-            max_iterations,
-            no_harvest,
-            verbose,
-            parallel,
-            stall_limit,
-            max_handoffs,
-            lint_eval,
-            build_eval,
-            test_eval,
-            workdir,
-            headless,
-            loop_forever,
-        ),
+        Commands::Benchmark(args) => dispatch_benchmark(args),
 
         Commands::DesignVote(args) => dispatch_design_vote(args),
 
@@ -422,11 +372,46 @@ fn dispatch_brain(command: BrainCommands) -> i32 {
     }
 }
 
+fn dispatch_tui(args: TuiArgs) -> i32 {
+    webagent::tui::run_tui(
+        args.active,
+        &args.brains,
+        args.poll_secs,
+        args.headless,
+        args.run_secs,
+        args.benchmark.as_deref(),
+        args.view.as_deref(),
+        args.force_tui,
+    )
+}
+
+fn dispatch_benchmark(args: BenchmarkArgs) -> i32 {
+    cmd_benchmark(
+        args.brains,
+        args.rounds,
+        args.suggestions,
+        args.max_iterations,
+        args.no_harvest,
+        args.verbose,
+        args.parallel,
+        args.stall_limit,
+        args.max_handoffs,
+        args.lint_eval,
+        args.build_eval,
+        args.test_eval,
+        args.workdir,
+        args.headless,
+        args.loop_forever,
+    )
+}
+
 fn dispatch_dev(command: DevCommands) -> i32 {
     match command {
         DevCommands::Autoresearch(args) => cmd_autoresearch(args),
         DevCommands::AutoresearchSelf(args) => dispatch_autoresearch_self(args),
         DevCommands::DesignVote(args) => dispatch_design_vote(args),
+        DevCommands::Tui(args) => dispatch_tui(args),
+        DevCommands::Benchmark(args) => dispatch_benchmark(args),
         DevCommands::Goal { command } => cmd_goal(command),
         DevCommands::Plan { command } => cmd_plan(command),
         DevCommands::Cloud { command } => cmd_cloud(command),
