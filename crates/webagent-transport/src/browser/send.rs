@@ -1177,7 +1177,8 @@ impl WebBrainBackend {
         self.ensure_composer_full(text)?;
         // T-1034 / gemini: ProseMirror laesst den Send-Button grau, wenn insertText
         // nicht griff — zweiter chunk-/char-Versuch statt eigener send_gemini-Pipeline.
-        if self.strat_flag("submit_retry_when_disabled") && self.send_button_disabled() == Some(true)
+        if self.strat_flag("submit_retry_when_disabled")
+            && self.send_button_disabled() == Some(true)
         {
             if char_by_char_fallback_for(text) {
                 let _ = self.type_text_char_by_char(text);
