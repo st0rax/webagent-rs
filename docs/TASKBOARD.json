@@ -3673,7 +3673,7 @@
       "title": "Send-Pipeline vereinheitlichen (gemini/qwen als Datenprofil)",
       "type": "refactor",
       "phase": "18",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1031"
       ],
@@ -3696,10 +3696,11 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1034/README.md",
-      "verification": "cargo test -p webagent-transport --locked; cargo test --lib --locked; fmt/clippy",
+      "verification": "cargo test -p webagent-transport --locked --no-default-features browser::send:: 12 passed; CI PR #130 green; Merge to master.",
       "owner": "grok-agent",
       "branch": "refactor/T-1034-send-pipeline-unify",
-      "claimed_at": "2026-12-05"
+      "claimed_at": "2026-12-05",
+      "done_at": "2026-12-05"
     },
     {
       "id": "T-1035",

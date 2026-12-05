@@ -365,7 +365,7 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1031 | done |
 | T-1032 | free |
 | T-1033 | free |
-| T-1034 | claimed |
+| T-1034 | done |
 | T-1035 | free |
 | T-1036 | free |
 | T-1037 | free |
