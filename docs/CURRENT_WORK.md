@@ -1,11 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1036 verify.rs decompose (in PR)
+## 2026-12-06 - T-1036 verify.rs decompose (done) + T-1032 claimed
 
-- **T-1036:** Branch `refactor/T-1036-verify-decompose`, Owner `grok-agent`.
-  `verify.rs` → `verify/{mod,menus,navigation,generation,tests}.rs`;
-  `submission_proof.rs` shared with send. Beleg `docs/proofs/T-1036/`.
-- **Danach free:** T-1032/T-1033/T-1037.
+- **T-1036:** PR **#134** gemergt (`8d0d0c8`). Owner `grok-agent`.
+  Beleg `docs/proofs/T-1036/`.
+- **T-1032:** Branch `refactor/T-1032-cli-shared-args`, Owner `grok-agent`.
+  Shared clap Args + flatten fuer Ask/Run/Relay; optional `src/cli/` Split.
+- **Danach free:** T-1033/T-1037.
 
 ## 2026-12-06 - T-1035 send.rs Module (done)
 

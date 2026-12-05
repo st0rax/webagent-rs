@@ -3613,7 +3613,7 @@
       "title": "CLI shared Args: Ask/Run/Relay flatten, Dual-Dispatch duenn",
       "type": "refactor",
       "phase": "18",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1031"
       ],
@@ -3636,7 +3636,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1032/README.md",
-      "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --all-targets -- -D warnings"
+      "verification": "cargo test --bin webagent --locked cli::; cargo fmt --all -- --check; cargo clippy --all-targets -- -D warnings",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1032-cli-shared-args",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1033",
@@ -3739,7 +3742,7 @@
       "title": "verify.rs zerlegen + gemeinsames submission_proof",
       "type": "refactor",
       "phase": "18",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1034"
       ],
@@ -3764,7 +3767,8 @@
       "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
       "owner": "grok-agent",
       "branch": "refactor/T-1036-verify-decompose",
-      "claimed_at": "2026-12-06"
+      "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1037",
