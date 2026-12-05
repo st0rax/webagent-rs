@@ -215,7 +215,7 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 |---|---|---|---|---|---|
 | T-1031 | 18 | Phase 18 board + STRUCTURE_BAZAAR instructions | docs | done | PR #129 |
 | T-1032 | 18 | CLI shared Args flatten (Ask/Run/Relay) | refactor | done | PR #135 |
-| T-1033 | 18 | Diagnose-JSON unify (phase-17 debt) | code | claimed | grok-agent |
+| T-1033 | 18 | Diagnose-JSON unify (phase-17 debt) | code | done | PR #137 |
 | T-1034 | 18 | Unify send_generic/gemini/qwen pipelines | refactor | done | PR #130 |
 | T-1035 | 18 | Split send.rs (attach/submit/diagnostics) | refactor | done | PR #132 |
 | T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | done | PR #134 |
@@ -364,7 +364,7 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1030 | done |
 | T-1031 | done |
 | T-1032 | done |
-| T-1033 | claimed |
+| T-1033 | done |
 | T-1034 | done |
 | T-1035 | done |
 | T-1036 | done |
