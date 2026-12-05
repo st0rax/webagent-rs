@@ -1,15 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-05 - T-1031 done + T-1034 Send-Pipeline unify (in PR)
+## 2026-12-05 - T-1034 Send-Pipeline unify (done) + T-1031 done
 
-- **T-1031:** PR **#129** gemergt (`c54b866`); Banner-Fix CI gruen; Board `done`.
-- **T-1034:** claimed → Implementierung auf
-  `refactor/T-1034-send-pipeline-unify` (Owner `grok-agent`).
-  `send_gemini`/`send_qwen` entfernt; `send` → nur `send_generic`;
-  gemini/qwen-Keys in Selektoren; Drift (Preflight/`user_baseline`) auf
-  gemeinsamen Pfad. Send-Tests 12/12 lokal; Proof `docs/proofs/T-1034/`.
-- **Naechste sichere Aktion:** PR T-1034 CI gruen + mergen; danach T-1035/T-1036
-  oder parallel T-1032/T-1033/T-1037.
+- **T-1031:** PR **#129** gemergt (`c54b866`); Board `done`.
+- **T-1034:** PR **#130** gemergt (`458c140`). Owner `grok-agent`.
+  `send_gemini`/`send_qwen` weg; eine Pipeline + Selektor-Keys; Drift
+  geschlossen. Beleg `docs/proofs/T-1034/`.
+- **Naechste sichere Aktion:** T-1035 (send.rs Module) oder T-1036 (verify)
+  claimen; parallel free: T-1032/T-1033/T-1037.
 
 ## 2026-12-03 - T-1031 Phase 18 Struktur-Bazaar (Board oeffnen)
 
