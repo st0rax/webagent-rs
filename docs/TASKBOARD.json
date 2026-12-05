@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-12-05",
+  "as_of": "2026-12-06",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -3707,7 +3707,7 @@
       "title": "send.rs zerlegen (attach / submit / diagnostics)",
       "type": "refactor",
       "phase": "18",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1034"
       ],
@@ -3728,7 +3728,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1035/README.md",
-      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1035-send-modules",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1036",

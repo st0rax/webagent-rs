@@ -48,7 +48,7 @@ Phase 18 macht daraus **claimbare Scheiben**, nicht einen Mega-Refactor-Branch.
 | Ask/Run/Relay Feld-Duplikate; `cli.rs` >1k | T-1032 | refactor |
 | Phase-17 Restschuld: Diagnose-JSON haerten | T-1033 | code |
 | Drei Send-Pipelines + Drift | T-1034 | refactor |
-| `send.rs` Monolith (attach/submit/diag) | T-1035 | refactor |
+| `send.rs` Monolith (attach/submit/diag) | T-1035 | refactor → `send/` |
 | `verify.rs` God-Modul + doppeltes Proof/Wait | T-1036 | refactor |
 | Phase-17 Restschuld: tui/benchmark unter `dev` | T-1037 | code |
 
