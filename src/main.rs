@@ -6,11 +6,11 @@ use std::process;
 mod cli;
 mod commands;
 use cli::{
-    AskArgs, AutoresearchSelfArgs, BrainCommands, BrainsHealthArgs, CheckCommands, Cli, Commands,
-    DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
+    AskArgs, AutoresearchSelfArgs, BenchmarkArgs, BrainCommands, BrainsHealthArgs, CheckCommands,
+    Cli, Commands, DesignVoteArgs, DevCommands, DiagnoseArgs, DoctorArgs, LoginAllArgs, LoginArgs,
     MaintenanceCheckArgs, MenuArgs, ModeArgs, ModelArgs, OobeArgs, ProbeArgs, RelayArgs, RunArgs,
     RunsReportArgs, SectionArgs, SelftestArgs, ShotArgs, ShowHideArgs, SurveyArgs, ToggleArgs,
-    VerifyArgs, WatchdogArgs,
+    TuiArgs, VerifyArgs, WatchdogArgs,
 };
 use commands::ops::*;
 use commands::research::*;
