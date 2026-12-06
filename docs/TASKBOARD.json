@@ -4040,7 +4040,7 @@
       "title": "Design: CLI run-Gruppe vs Leaf-Konflikt mit run --task",
       "type": "docs",
       "phase": "19",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1038"
       ],
@@ -4060,7 +4060,10 @@
         "docs/TASKBOARD.md"
       ],
       "proof_path": "docs/proofs/T-1045/README.md",
-      "verification": "git diff --check; CLI_GROUPS nennt Entscheidung; PR"
+      "verification": "git diff --check; CLI_GROUPS nennt Entscheidung; PR",
+      "owner": "grok-agent",
+      "branch": "docs/T-1045-run-group-design",
+      "claimed_at": "2026-12-06"
     }
   ]
 }

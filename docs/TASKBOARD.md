@@ -237,7 +237,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1042 | 19 | Split benchmark/pipeline.rs | refactor | done | PR #147 |
 | T-1043 | 19 | Split run_store.rs | refactor | done | PR #149 |
 | T-1044 | 19 | Design: further root crate split | docs | done | PR #151 |
-| T-1045 | 19 | Design: CLI run-group leaf conflict | docs | free | design only |
+| T-1045 | 19 | Design: CLI run-group leaf conflict | docs | claimed | grok-agent / docs/T-1045-run-group-design |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -394,5 +394,5 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1042 | done |
 | T-1043 | done |
 | T-1044 | done |
-| T-1045 | free |
+| T-1045 | claimed |
 <!-- TASKBOARD-MIRROR-END -->

@@ -95,13 +95,19 @@ Options:
 
 ## 4. Proposed groups
 
-Canonical groups: `brain`, `run`, `check`, `api`, `dev`. `dev` also answers to
-`advanced`. Every existing command name remains invocable at the root as a
-hidden clap alias; grouping adds a second path, never removes the first one.
+Canonical groups (T-1005 proposal): `brain`, `run`, `check`, `api`, `dev`.
+`dev` also answers to `advanced`. Every existing command name remains
+invocable at the root as a hidden clap alias; grouping adds a second path,
+never removes the first one.
+
+**T-1045 update:** do **not** ship a parent named `run` (leaf conflict with
+`run --task`). If a nest is ever added, use **`jobs`** instead — see §9.
+Status quo without that nest is an accepted permanent shape.
 
 ```text
 brain   login, login-all, show, hide, model, survey, measure-limits, oobe, sync-master
 run     ask, run, relay, repl, swarm, count, bot2bot-worker, workers, ui
+        # ↑ historical proposal name; superseded by jobs / status quo (§9)
 check   diagnose, doctor, watchdog, brains-health, maintenance-check, canary,
         runs-report, verify
 api     serve (alias of today's `api`), api
@@ -223,10 +229,73 @@ together expose all 43 commands.
   - T-1032 — shared clap-Args / flatten fuer Ask/Run/Relay (done, PR #135).
   - T-1033 — harte Diagnose-JSON-Vereinheitlichung (done, PR #137).
   - T-1037 — `tui`/`benchmark` unter `dev` nesten (done, PR #136).
-- **Phase 19:** `run`-Gruppe jetzt als Design-Task **T-1045** (Leaf-Konflikt mit
-  `run --task` klaeren; kein clap-Umbau in T-1045). God-File-Splits und
-  Root-Crate-Design: T-1039..T-1044 — siehe `STRUCTURE_BAZAAR.md`.
+- **Phase 19:** `run`-Gruppe als Design-Task **T-1045** (Entscheidung unten §9).
+  God-File-Splits und Root-Crate-Design: T-1039..T-1044 — siehe
+  `STRUCTURE_BAZAAR.md`.
 - Hidden root aliases appear only via direct invocation or group help, not in
   default `webagent --help` (kein separates `help --all` noetig).
 - No command name is removed; the legacy TUI remains a documented exception
   (`docs/arch/layer_exceptions.txt`).
+
+## 9. Decision: CLI `run` group vs leaf `run --task` (T-1045)
+
+> **Design only (2026-12-06).** No clap attribute change in T-1045. Live contract
+> remains `src/cli/mod.rs` + built `--help`. This section supersedes the
+> proposed group name `run` from §4 / alias rows that imply `run run`.
+
+### 9.1 Conflict (why T-1028 deferred the nest)
+
+Clap treats a name as either a **leaf** (`Commands::Run(RunArgs)` with
+`--task`, claim flags) or a **parent** of nested subcommands — not both on the
+same token without custom parsing. A group literally named `run` would make
+`webagent run --task "…"` stop parsing as today (scripts, agent claims,
+`RunClaimArgs`). That is the leaf conflict documented since T-1005/T-1028.
+
+Current live shape (after T-1029/T-1030):
+
+- Canonical entry: visible `ask` (`--auto` / `--chat`).
+- Leaf `run` ≈ `ask --auto`, **hidden** at root, still owns `--acquire-task` /
+  `--complete-task` / receipt flags.
+- Groups `check` / `brain` / `dev` exist; **no** `run` parent group.
+
+### 9.2 Options matrix
+
+| Opt | Approach | Breaks `run --task`? | Root help | Impl cost | Verdict |
+|---|---|---|---|---|---|
+| A | Group named `run` + nested leaves | Yes (unless custom parser) | `run run` smell | High | **Reject** |
+| B | Rename group → `jobs`; nest ask/relay/repl/swarm/count/workers/bot2bot-worker; keep root leaf `run` hidden | No (aliases stay) | Clear | Medium | **Preferred if nesting** |
+| C | Park run-family under `dev` or `brain` | No | Wrong semantics | Low–med | Reject |
+| D | Status quo: no run-family nest | No | Already short (T-1030) | None | **Acceptable permanent** |
+| E | Optional subcommand + flatten Args on token `run` | Fragile / clap-version-tied | Confusing | High | Reject |
+
+`ui` stays a root-visible command (not forced under `jobs`); claim/proof flags
+stay exclusively on the leaf alias `run` (not on `ask`).
+
+### 9.3 Recommendation
+
+1. **Never** introduce a clap parent named `run`.
+2. If a nest is wanted later: group name **`jobs`** (Option B). Nested paths are
+   additive; every old root name stays callable (hidden where already hidden).
+3. Until then: **Option D** — status quo is fine. T-1030 already shortened root
+   help; ask-centering removed the UX need for a `run` mega-group.
+4. Phase 19 closes without a code follow-up on the board.
+
+### 9.4 Compatibility note (`ensure-bridge.ps1` / `api serve`)
+
+- Spielewiese / ops bridge scripts call **`api serve`** (often `--brain auto`),
+  not `run --task`. T-1045 changes no CLI.
+- Any future `jobs` nest (Option B) **must not** rename or remove `api`,
+  `serve`, or `api serve`; `ensure-bridge.ps1` stays byte-compatible on that
+  path. Same invariant as T-1027..T-1032.
+- Leaf `webagent run --task …` and claim flags remain supported indefinitely
+  under Options B and D.
+
+### 9.5 Follow-up sketch (not claimed, not on board)
+
+| Skizze | Inhalt |
+|---|---|
+| F-jobs | Optional: clap group `Jobs` / `jobs` with nested aliases; root `run` leaf stays; tests `cli::`; proof; **no** hard-remove of names |
+
+Explicitly **deferred**: do not open a Phase-19/20 board ID until an owner
+wants the nest. T-1045 deliverable is the decision above, not an
+implementation claim.
