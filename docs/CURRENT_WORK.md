@@ -1,11 +1,11 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1044 Root-Crate Design (in progress)
+## 2026-12-06 - T-1044 Root-Crate Design (done)
 
-- **Stand:** claimed / docs ready. Branch `docs/T-1044-root-crate-split`, Owner
-  `grok-agent`. `CRATE_SPLIT.md` §10: Modul→Crate-Tabelle, Richtung, Reihenfolge,
-  Risiken, Folgetask-Skizze F1–F4. Beleg `docs/proofs/T-1044/`.
-- **Naechste sichere Aktion:** PR + CI; danach T-1045 oder mark-done.
+- **Stand:** done. Branch `docs/T-1044-root-crate-split`, Owner `grok-agent`.
+  PR **#151** gemergt (`9de9b28`). `CRATE_SPLIT.md` §10. Beleg
+  `docs/proofs/T-1044/`.
+- **Naechste sichere Aktion:** free Design T-1045 (CLI run-Gruppe) claimen.
 
 ## 2026-12-06 - T-1043 run_store Module (done)
 

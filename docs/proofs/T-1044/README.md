@@ -27,3 +27,7 @@
 - `git diff --check`
 - Document aligned with live workspace members: `webagent`, `webagent-core`,
   `webagent-transport`, `webagent-api`.
+
+## Merge
+
+- PR **#151** merged as `9de9b28` on 2026-12-06; CI green. Board status `done`.
