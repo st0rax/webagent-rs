@@ -6,7 +6,8 @@
 //! Crate-Extraktion (T-1048) haengt den Adapter im Root-/Binary-Crate ein.
 
 use crate::benchmark::pipeline::{
-    BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner, BENCH_MAX_CYCLES, BENCH_WALL_SECS,
+    BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner, BENCH_MAX_CYCLES,
+    BENCH_WALL_SECS,
 };
 use crate::benchmark::{BenchmarkConfig, BenchmarkReport};
 
