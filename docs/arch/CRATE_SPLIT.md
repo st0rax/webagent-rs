@@ -400,3 +400,109 @@ The recommendation is **yes, split — after the four trait boundaries exist and
 after a fresh owner approval**. Until then the single package is the product.
 This document records the measured cut so that the approval, when it comes, is
 about a concrete shape rather than a vague refactor.
+
+## 10. Phase 19 — further root business crates (T-1044 design)
+
+> **Stand 2026-12-06.** Der Schnitt core/transport/api ist auf `master` live
+> (`crate_violations=0`). Phase-19-God-File-Splits (T-1039..T-1043) sind
+> Modul-Splits **innerhalb** der bestehenden Crates. Dieser Abschnitt ist nur
+> Design: welche Root-Module als naechste **eigene Crates** verdienen — ohne
+> Workspace-Umbau und ohne Folgetasks zu claimen.
+
+### 10.1 Ist-Zustand Workspace
+
+```text
+webagent (root binary + apps)
+├── webagent-api
+│   └── webagent-core
+├── webagent-transport
+│   └── webagent-core
+└── webagent-core
+```
+
+Root haelt weiter: CLI (`cli`/`commands`/`startup`), `controller`, `benchmark` (+
+`bench_*`/`autoresearch`/`self_research`), TUI (`tui*`/`bin_hooks`/`chat_tui`),
+Web-UI (`web_ui`/`web_ui_api`), sowie Domain-Apps (`group_run`, `knockout`,
+`design_vote`, `bot2bot_worker`, …). `Cargo.lock` und `[profile.*]` bleiben am
+Workspace-Root.
+
+### 10.2 Modul → Crate-Vorschlag
+
+| Kandidat-Crate | Module (Root heute) | Abhaengigkeit | Prioritaet |
+|---|---|---|---|
+| `webagent-controller` | `controller` (+ eng gekoppelte Plan/Act-Helfer, falls noetig) | → core, transport (via Traits/`BackendFactory`) | mittel — nach T-1041 schon modular; Extraktion lohnt, wenn Root-Linkzeit/CI stören |
+| `webagent-benchmark` | `benchmark`, `bench_harvest`, `bench_scoring`, `autoresearch`, `self_research`, `runs_report` | → core, controller (oder Trait-Fassade), git-Helfer | hoch — groesster Root-Hotspot nach LOC; Cycle mit controller/runs_report bleibt bis Trait-Schnitt |
+| `webagent-tui` | `tui*`, `bin_hooks`, `chat_tui` (optional `brain_grid`/`brain_wall`) | → core; GUI hinter Feature | niedrig — Legacy hinter `tui`-Feature; Extraktion vor allem Feature-Hygiene |
+| `webagent-webui` | `web_ui`, `web_ui_api` | → api, core | mittel — klare HTTP/UI-Grenze; kann spaeter mit api verschmelzen oder daneben bleiben |
+| bleibt Root | `cli`, `commands`, `startup`, `repl`, `main`/`lib` Glue, Domain-Apps | → alle Libraries | — Binär-/App-Schale |
+
+**Nicht** in Phase-19-Folgetasks ziehen: erneutes Verschieben von core/transport/api-
+Inhalten; zweiter Proof-Store; Layer-Exception-Massenlöschen.
+
+### 10.3 Abhaengigkeitsrichtung
+
+Erlaubt (abwaerts):
+
+```text
+webagent (root)
+  → webagent-benchmark → webagent-controller → {webagent-transport, webagent-api} → webagent-core
+  → webagent-tui → webagent-core
+  → webagent-webui → webagent-api → webagent-core
+```
+
+Verboten: Library → Root; Library → hoehere Library (z. B. core → controller);
+Benchmark → concrete WebView-Typen (nur Traits/Factory).
+
+Blocker vor Extraktion (messen, dann Traits):
+
+1. Cycle `autoresearch,bench_harvest,bench_scoring,benchmark,controller,runs_report`
+   (grandfathered) — entweder Cycle brechen oder gemeinsam in `webagent-benchmark`
+   + schmale Controller-Fassade.
+2. Root `counting` / Factory-Orphans — bereits dokumentiert; bei Controller-Crate
+   Factory-Installation im Binary belassen.
+3. `panel_sink` / `brain_grid` — bei TUI-Extraktion Desktop-Sink im Root oder
+   kleinem `webagent-desktop`-Stub belassen (wie T-1007).
+
+### 10.4 Migrationsreihenfolge (Vorschlag)
+
+1. **Owner-Gate** — explizite Freigabe fuer Workspace-Erweiterung (wie §9).
+2. **Trait-/Cycle-Vorbereitung** — Benchmark↔Controller-Fassade; Guard gruen;
+   Exception nur schrumpfen.
+3. **`webagent-benchmark`** zuerst (groesster Nutzen, Feature `webview`/`git`
+   klar kapselbar).
+4. **`webagent-controller`** — wenn Benchmark nicht mehr den Monolithen im Root
+   braucht.
+5. **`webagent-webui`** oder **`webagent-tui`** — je nach Produktfokus; TUI nur
+   wenn Feature-Isolation Prioritaet hat.
+6. Re-exports am Root beibehalten (`pub use …::*`), bis Aufrufer migriert sind.
+7. Guard + clean build/link gegen historische Baselines neu messen; Proofs.
+
+### 10.5 Risiken
+
+| Risiko | Mitigation |
+|---|---|
+| Linkzeit/CI laenger durch mehr Crates | Inkrementell; ein Crate pro PR; `--no-default-features` weiter erzwingen |
+| Oeffentliche Pfade brechen | Root-Reexports; Semver nur bei bewusstem Break |
+| Cycle in Benchmark/Controller versteckt sich im neuen Crate | Vor Move Fassade + Exception-Ratchet |
+| Windows winres/dlltool nur am Root | `build.rs`/winres bleibt am Binary-Paket |
+| Scope Creep (gleich Traits + Move) | Getrennte Tasks: Traits/Cycle, dann Move |
+
+### 10.6 Vorgeschlagene Folgetasks (nicht angelegt)
+
+Nur Skizze — **keine** IDs in `TASKBOARD.json` in diesem Schnitt:
+
+| Skizze | Inhalt |
+|---|---|
+| F1 | Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits) |
+| F2 | Workspace-Member `webagent-benchmark` + Move (nach Owner-Gate) |
+| F3 | Workspace-Member `webagent-controller` |
+| F4 | Optional `webagent-webui` / `webagent-tui` |
+
+T-1045 (CLI `run`-Gruppe) ist orthogonal und blockiert diesen Schnitt nicht.
+
+### 10.7 Nicht-Ziele (T-1044)
+
+- Kein Cargo-Workspace-Umbau, kein Modul-Move, kein `Cargo.toml`-Edit in T-1044.
+- Keine Layer-Exception-Massenlöschung.
+- Kein Claim/Anlegen der Folgetasks F1–F4 hier.
+- Kein Semver/Release/Deploy.
