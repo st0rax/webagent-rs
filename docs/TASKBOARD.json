@@ -4177,7 +4177,7 @@
       "title": "Workspace-Member webagent-controller + Modul-Move",
       "type": "refactor",
       "phase": "20",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1046",
         "T-1047",
@@ -4203,7 +4203,10 @@
         "docs/arch/CRATE_SPLIT.md"
       ],
       "proof_path": "docs/proofs/T-1049/README.md",
-      "verification": "workspace build/test; PR"
+      "verification": "workspace build/test; PR",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1049-webagent-controller-crate",
+      "claimed_at": "2026-12-06"
     }
   ]
 }

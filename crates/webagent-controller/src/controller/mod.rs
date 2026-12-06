@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::brain::BrainBackend;
-use crate::comms::CommsStore;
-use crate::executor::ShellExecutor;
 use crate::memory::MemoryStore;
-use crate::run_store::{RunMeta, RunStore};
+use webagent_api::comms::CommsStore;
+use webagent_core::brain::BrainBackend;
+use webagent_core::executor::ShellExecutor;
+use webagent_core::run_store::{RunMeta, RunStore};
 
 mod action_engine;
 mod actions;
@@ -74,7 +74,7 @@ pub struct AgentController<B: BrainBackend, E: ShellExecutor> {
     /// Länge einer neuen Lease nach belegtem Fortschritt.
     wall_lease_secs: u64,
     /// Senke fuer „was tue ich gerade" — die mitlaufende Timer-Zeile.
-    progress: Option<crate::StageNote>,
+    progress: Option<webagent_core::StageNote>,
     /// Unterdrueckt die Schritt-fuer-Schritt-Ausgabe. Am Terminal wuerden diese
     /// Zeilen die sich selbst aktualisierende Timer-Zeile zerschiessen; der
     /// Inhalt steckt dann stattdessen IN der Timer-Zeile.
@@ -93,7 +93,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
     /// Haengt die Fortschrittsanzeige an eine mitlaufende Timer-Zeile und
     /// schaltet die einzelnen Schritt-Zeilen ab (`quiet`), damit die Anzeige
     /// nicht von fremder Ausgabe zerschnitten wird.
-    pub fn set_progress(&mut self, note: crate::StageNote, quiet: bool) {
+    pub fn set_progress(&mut self, note: webagent_core::StageNote, quiet: bool) {
         self.progress = Some(note);
         self.quiet = quiet;
     }
@@ -136,7 +136,12 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         // Memory/Wiki je nach Aufrufweg (run/bot2bot-worker vs. REPL) in
         // verschiedenen Verzeichnissen — u.a. blieb dadurch der Wiki-Kontext
         // bei `webagent run` leer, obwohl die REPL ihn sah (Fund 2026-07-20).
-        Self::with_data_dir(brain, executor, max_cycles, crate::config::data_dir())
+        Self::with_data_dir(
+            brain,
+            executor,
+            max_cycles,
+            webagent_core::config::data_dir(),
+        )
     }
 
     /// Wie `new`, aber mit explizitem Daten-Verzeichnis. Ermöglicht Test-Isolation

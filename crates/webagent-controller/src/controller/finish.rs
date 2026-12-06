@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::brain::BrainBackend;
-use crate::executor::ShellExecutor;
-use crate::run_store::RunMeta;
-use crate::transcript::Transcript;
+use webagent_core::brain::BrainBackend;
+use webagent_core::executor::ShellExecutor;
+use webagent_core::run_store::RunMeta;
+use webagent_core::transcript::Transcript;
 
 use super::{AgentController, RunOptions};
 
@@ -49,7 +49,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             "system",
             &format!(
                 "run_finished status=brain_unavailable reason={}",
-                crate::char_prefix(reason.trim(), 100)
+                webagent_core::char_prefix(reason.trim(), 100)
             ),
             HashMap::new(),
         );

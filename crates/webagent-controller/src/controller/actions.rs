@@ -3,14 +3,16 @@
 use std::collections::HashMap;
 use std::env;
 
-use crate::brain::BrainBackend;
-use crate::config::{max_observation_chars_for, LOOP_GUARD_ABORT_COUNT, LOOP_GUARD_WARN_COUNT};
-use crate::executor::ShellExecutor;
-use crate::loop_guard::{
+use webagent_core::brain::BrainBackend;
+use webagent_core::config::{
+    max_observation_chars_for, LOOP_GUARD_ABORT_COUNT, LOOP_GUARD_WARN_COUNT,
+};
+use webagent_core::executor::ShellExecutor;
+use webagent_core::loop_guard::{
     is_shell_read_action, loop_guard_message, read_budget_message, shell_read_fingerprint,
 };
-use crate::protocol::{self, Action};
-use crate::transcript::Transcript;
+use webagent_core::protocol::{self, Action};
+use webagent_core::transcript::Transcript;
 
 use super::helpers::{MAX_NO_CHANGE_NUDGES, READ_BUDGET_ACTIONS};
 use super::{action_engine, types, AgentController};
@@ -67,7 +69,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         }
         self.no_change_nudges += 1;
         if !self.quiet {
-            crate::bench_events::print_line(&format!(
+            webagent_core::bench_events::print_line(&format!(
                 "[warn] fertig gemeldet, aber kein Edit ist durchgelaufen — \
                  Anstoss {}/{MAX_NO_CHANGE_NUDGES}.",
                 self.no_change_nudges
@@ -124,10 +126,10 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
 
         format!(
             "{}\n\n[Ausgabe gekürzt: {} Zeichen ausgelassen. Vollständig gespeichert: {}]\n\n{}",
-            crate::char_prefix(observation, head_size),
+            webagent_core::char_prefix(observation, head_size),
             omitted,
             artifact.display(),
-            crate::char_suffix(observation, tail_size)
+            webagent_core::char_suffix(observation, tail_size)
         )
     }
 
@@ -228,11 +230,11 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                     let _ = transcript.append("message_part", &action.text, extra);
                     self.report_step("Ergebnis-Teil");
                     if !self.quiet {
-                        crate::bench_events::print_detailed(
+                        webagent_core::bench_events::print_detailed(
                             &format!(
                                 "[message-part:{}] {}",
                                 action.id,
-                                crate::char_prefix(&action.text, 60)
+                                webagent_core::char_prefix(&action.text, 60)
                             ),
                             Some(&action.text),
                         );
@@ -248,11 +250,11 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                     let _ = transcript.append("message", &action.text, extra);
                     self.report_step("Antwort");
                     if !self.quiet {
-                        crate::bench_events::print_detailed(
+                        webagent_core::bench_events::print_detailed(
                             &format!(
                                 "[msg:{}] {}",
                                 action.id,
-                                crate::char_prefix(&action.text, 60)
+                                webagent_core::char_prefix(&action.text, 60)
                             ),
                             Some(&action.text),
                         );
@@ -276,12 +278,12 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 protocol::ActionType::Shell => {
                     self.report_step(&format!(
                         "shell: {}",
-                        crate::char_prefix(&action.command, 70)
+                        webagent_core::char_prefix(&action.command, 70)
                     ));
                     let is_read = is_shell_read_action(&action.command);
-                    let result = match crate::shell_policy::evaluate(&action.command) {
-                        crate::shell_policy::Decision::Deny(reason) => {
-                            crate::executor::ExecutionResult {
+                    let result = match webagent_core::shell_policy::evaluate(&action.command) {
+                        webagent_core::shell_policy::Decision::Deny(reason) => {
+                            webagent_core::executor::ExecutionResult {
                                 stdout: String::new(),
                                 stderr: format!("[shell_policy] verweigert: {reason}"),
                                 exit_code: None,
@@ -289,7 +291,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                                 error: Some(format!("shell_policy_denied: {reason}")),
                             }
                         }
-                        crate::shell_policy::Decision::Allow => self
+                        webagent_core::shell_policy::Decision::Allow => self
                             .executor
                             .execute(&action.command, action.timeout_seconds),
                     };
@@ -302,7 +304,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                     );
                     let observation = self.bounded_observation(&action.id, &observation);
                     if !self.quiet {
-                        crate::bench_events::print_detailed(
+                        webagent_core::bench_events::print_detailed(
                             &format!("[shell:{}] {}", action.id, action.command),
                             Some(&observation),
                         );
@@ -394,7 +396,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                     );
                     let observation = self.bounded_observation(&action.id, &observation);
                     if !self.quiet {
-                        crate::bench_events::print_detailed(
+                        webagent_core::bench_events::print_detailed(
                             &format!("[{kind}:{}] {target}", action.id),
                             Some(&observation),
                         );

@@ -2,9 +2,24 @@ use std::env;
 
 use super::helpers::{protocol_completes_unstable_response, session_state_run_status};
 use super::*;
-use crate::run_store::CrossBrainHandoffEnvelope;
+use webagent_core::run_store::CrossBrainHandoffEnvelope;
 
 #[test]
+
+fn status_is_external_block(status: &str) -> bool {
+    let low = status.to_lowercase();
+    [
+        "brain_unavailable",
+        "blocked",
+        "login_required",
+        "loginrequired",
+        "cloudflare",
+        "rate_limit",
+    ]
+    .iter()
+    .any(|p| low.contains(p))
+}
+
 fn session_state_run_status_uses_canonical_run_store_values() {
     assert_eq!(session_state_run_status(SessionState::Ready), "running");
     assert_eq!(
@@ -49,10 +64,10 @@ fn truncated_or_other_timeout_is_not_salvaged() {
         complete
     ));
 }
-use crate::brain::{BrainResponse, SessionState};
-use crate::executor::ExecutionResult;
 use std::cell::RefCell;
 use std::rc::Rc;
+use webagent_core::brain::{BrainResponse, SessionState};
+use webagent_core::executor::ExecutionResult;
 
 /// Eindeutiges Daten-Verzeichnis pro Testaufruf — Tests laufen parallel und
 /// dürfen sich nicht dieselben runs/memory teilen (Ersatz für Python-monkeypatch).
@@ -63,7 +78,7 @@ fn unique_data_dir() -> std::path::PathBuf {
     env::temp_dir().join(format!(
         "test_controller_{}_{}_{}",
         std::process::id(),
-        crate::now_run_stamp(),
+        webagent_core::now_run_stamp(),
         id
     ))
 }
@@ -1250,7 +1265,7 @@ fn provider_daily_limit_ends_as_unavailable_without_retrying() {
 
     assert_eq!(meta.status, "brain_unavailable");
     assert!(
-        crate::benchmark::is_external_block(&meta.status),
+        status_is_external_block(&meta.status),
         "muss aus der Wertung fallen"
     );
     // Genau ein Sende-Versuch — keine sechs Wiederholungen.
@@ -1268,7 +1283,7 @@ fn fast_leere_antwort_ohne_protokoll_marker_ist_brain_unavailable() {
 
     assert_eq!(meta.status, "brain_unavailable");
     assert!(
-        crate::benchmark::is_external_block(&meta.status),
+        status_is_external_block(&meta.status),
         "muss aus der Wertung fallen"
     );
     // Genau ein Sende-Versuch — kein Repair-Prompt, kein status=done.

@@ -1,6 +1,6 @@
 //! Validierung des vom Brain gelieferten Aktionsplans.
 
-pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), String> {
+pub fn validate_action_plan(actions: &[webagent_core::protocol::Action]) -> Result<(), String> {
     if actions.is_empty() {
         return Err("Aktionsplan ist leer".to_string());
     }
@@ -11,7 +11,7 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
         }
 
         match action.action_type {
-            crate::protocol::ActionType::Shell => {
+            webagent_core::protocol::ActionType::Shell => {
                 if action.command.trim().is_empty() {
                     return Err(format!(
                         "Shell-Action '{}' hat keinen Befehl (command)",
@@ -19,7 +19,8 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
                     ));
                 }
             }
-            crate::protocol::ActionType::Message | crate::protocol::ActionType::MessagePart => {
+            webagent_core::protocol::ActionType::Message
+            | webagent_core::protocol::ActionType::MessagePart => {
                 if action.text.trim().is_empty() {
                     return Err(format!(
                         "Message-Action '{}' hat keinen Text (text)",
@@ -27,8 +28,8 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
                     ));
                 }
             }
-            crate::protocol::ActionType::Finish => {}
-            crate::protocol::ActionType::Edit => {
+            webagent_core::protocol::ActionType::Finish => {}
+            webagent_core::protocol::ActionType::Edit => {
                 if action.path.trim().is_empty() {
                     return Err(format!(
                         "Edit-Action '{}' hat keinen Pfad (path)",
@@ -36,7 +37,7 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
                     ));
                 }
             }
-            crate::protocol::ActionType::EditBatch => {
+            webagent_core::protocol::ActionType::EditBatch => {
                 if action.edits.is_empty() {
                     return Err(format!(
                         "EditBatch-Action '{}' enthält keine Edits",
@@ -44,7 +45,7 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
                     ));
                 }
             }
-            crate::protocol::ActionType::Write => {
+            webagent_core::protocol::ActionType::Write => {
                 if action.path.trim().is_empty() {
                     return Err(format!(
                         "Write-Action '{}' hat keinen Pfad (path)",
@@ -61,7 +62,7 @@ pub fn validate_action_plan(actions: &[crate::protocol::Action]) -> Result<(), S
 #[cfg(test)]
 mod validate_action_plan_tests {
     use super::*;
-    use crate::protocol::{Action, ActionType};
+    use webagent_core::protocol::{Action, ActionType};
 
     #[test]
     fn test_empty_plan_rejected() {

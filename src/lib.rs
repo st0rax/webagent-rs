@@ -16,7 +16,6 @@
 // them and is re-exported below. Existing `crate::<module>` paths stay valid.
 pub mod fakebrain;
 pub mod group_run;
-pub mod memory;
 pub mod startup;
 pub mod web_ui;
 pub mod web_ui_api;
@@ -28,10 +27,10 @@ pub mod web_ui_api;
 pub mod bin_hooks;
 
 // ── agent: Steuerung & Agent-Schleife ──
+// T-1049: controller (+ memory) live in webagent-controller (re-exported below).
 // `counting` calls WebBackendFactory::create_brain_backend; that BackendFactory
 // impl lives in webagent-transport/browser/backend.rs, so the module stays here
 // until the factory is injected as a trait object (separate task).
-pub mod controller;
 pub mod counting;
 pub mod welcome;
 
@@ -78,6 +77,7 @@ pub mod tui_widgets;
 // by webagent-transport itself (see its lib.rs).
 pub use webagent_api::*;
 pub use webagent_benchmark::*;
+pub use webagent_controller::*;
 pub use webagent_core::*;
 pub use webagent_transport::*;
 

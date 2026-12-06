@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/webagent-core", "crates/webagent-transport", "crates/webagent-api", "crates/webagent-benchmark"]
+members = [".", "crates/webagent-core", "crates/webagent-transport", "crates/webagent-api", "crates/webagent-benchmark", "crates/webagent-controller"]
 resolver = "2"
 default-members = ["."]
 
@@ -22,6 +22,7 @@ webagent-core = { path = "crates/webagent-core" }
 webagent-transport = { path = "crates/webagent-transport" }
 webagent-api = { path = "crates/webagent-api" }
 webagent-benchmark = { path = "crates/webagent-benchmark" }
+webagent-controller = { path = "crates/webagent-controller" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"

@@ -4,13 +4,13 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use crate::brain::BrainBackend;
-use crate::executor::ShellExecutor;
-use crate::prompts::{
+use webagent_core::brain::BrainBackend;
+use webagent_core::executor::ShellExecutor;
+use webagent_core::prompts::{
     resume_continue_prompt, resume_continue_prompt_with, resume_recovery_prompt,
     resume_recovery_prompt_with_instruction,
 };
-use crate::transcript::Transcript;
+use webagent_core::transcript::Transcript;
 
 use super::{AgentController, BrainTurn};
 
@@ -225,11 +225,15 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             }
         }
 
-        let ready_timeout =
-            crate::timeouts::resolve_timeout("ensure_ready", self.brain.brain_id(), "", None);
+        let ready_timeout = webagent_core::timeouts::resolve_timeout(
+            "ensure_ready",
+            self.brain.brain_id(),
+            "",
+            None,
+        );
         if restored
             && self.brain.ensure_ready(ready_timeout).ok()
-                == Some(crate::brain::SessionState::Ready)
+                == Some(webagent_core::brain::SessionState::Ready)
         {
             let _ = transcript.append(
                 "system",
