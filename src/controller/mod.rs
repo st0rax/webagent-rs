@@ -25,8 +25,6 @@ pub use plan::validate_action_plan;
 pub(crate) use resume::{incomplete_retry_backoff, is_valid_resume_conversation_ref};
 pub use types::{BrainTurn, ObservationEvent, ObservationHook, ObservationKind, RunOptions};
 
-use types::ObservationHook;
-
 pub struct AgentController<B: BrainBackend, E: ShellExecutor> {
     brain: B,
     executor: E,
