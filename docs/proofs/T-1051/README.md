@@ -12,6 +12,8 @@
   `webview` feature forwards to transport/core).
 - Moved modules: `web_ui`, `web_ui_api`, plus tightly coupled `group_run` and
   `fakebrain` (UI routes/tests; avoids library → root cycle).
+- Embedded asset `web/index.html` moved to `crates/webagent-webui/web/` so
+  `include_str!("../web/index.html")` keeps resolving inside the crate.
 - Root re-exports via `pub use webagent_webui::*`.
 - `tests/arch_layers.rs`: crate label `webui`, allowed pairs
   root/webui → core|api|transport|benchmark; scan prefix `webagent_webui::`.
