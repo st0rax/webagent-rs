@@ -1,11 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1051 webagent-webui Crate (claimed)
+## 2026-12-06 - T-1051 webagent-webui Crate (done)
 
-- **Stand:** claimed. Branch `refactor/T-1051-webagent-webui-crate`, Owner
-  `grok-agent`. Extrahiert `web_ui`/`web_ui_api` (+ gekoppelte `group_run`/
-  `fakebrain`) als Workspace-Member.
-- **Naechste sichere Aktion:** Crate-Move fertigstellen, PR, CI.
+- **Stand:** done. Branch `refactor/T-1051-webagent-webui-crate`, Owner
+  `grok-agent`. PR **#165** gemergt (`6cf42d6`). Workspace-Member
+  `webagent-webui`; `web_ui`/`web_ui_api` + `group_run`/`fakebrain`; Asset
+  unter `crates/webagent-webui/web/`; Root-Reexports; arch_layers Label.
+  Beleg `docs/proofs/T-1051/`.
+- **Naechste sichere Aktion:** free T-1052 (`webagent-tui`) claimen.
 
 ## 2026-12-06 - T-1050 Phase 21 Board (done)
 

@@ -34,4 +34,4 @@
 
 ## Merge
 
-- (pending PR merge; fill after CI green)
+- PR **#165** merged as 6cf42d6 on 2026-12-06; CI green. Board status done.
