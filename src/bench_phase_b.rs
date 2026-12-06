@@ -5,10 +5,9 @@
 //! Kante `benchmark → controller` mehr im Produktionsgraphen hat. Spaetere
 //! Crate-Extraktion (T-1048) haengt den Adapter im Root-/Binary-Crate ein.
 
-use crate::benchmark::pipeline::{
-    BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner, BENCH_MAX_CYCLES,
-    BENCH_WALL_SECS,
-};
+use crate::benchmark::pipeline::{BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner};
+#[cfg(feature = "webview")]
+use crate::benchmark::pipeline::{BENCH_MAX_CYCLES, BENCH_WALL_SECS};
 use crate::benchmark::{BenchmarkConfig, BenchmarkReport};
 
 /// Produktionsadapter: unveraenderte Semantik, reicht 1:1 an `bench_run` durch.
