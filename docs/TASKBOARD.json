@@ -3880,7 +3880,7 @@
       "title": "brain_probe.rs zerlegen (classify / collect / verdict)",
       "type": "refactor",
       "phase": "19",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1038"
       ],
@@ -3901,10 +3901,11 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1040/README.md",
-      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
+      "verification": "cargo test brain_probe:: 45 passed; clippy -D warnings; PR #143 merged a4f607d; CI green; arch ratchet updated for tests.rs skip.",
       "owner": "grok-agent",
       "branch": "refactor/T-1040-brain-probe-modules",
-      "claimed_at": "2026-12-06"
+      "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1041",
