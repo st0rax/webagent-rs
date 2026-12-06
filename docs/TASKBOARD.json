@@ -3813,7 +3813,7 @@
       "title": "Phase 19 Struktur-Bazaar: Anweisung + freie Tasks auf dem Board",
       "type": "docs",
       "phase": "19",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "docs/T-1038-phase19-board",
       "claimed_at": "2026-12-06",
@@ -3839,7 +3839,8 @@
         "docs/proofs/T-1038/README.md"
       ],
       "proof_path": "docs/proofs/T-1038/README.md",
-      "verification": "JSON parsebar; free-Tasks T-1039..T-1045 sichtbar; Spiegel enthaelt Phase 19; git diff --check; PR gegen master; CI green."
+      "verification": "JSON parsebar; free-Tasks T-1039..T-1045 sichtbar; Spiegel enthaelt Phase 19; git diff --check; PR #139 merged be16808; CI green.",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1039",

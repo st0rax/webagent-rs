@@ -2,13 +2,13 @@
 
 ## 2026-12-06 - T-1038 Phase 19 Struktur-Bazaar (Board oeffnen)
 
-- **Stand:** claimed. Branch `docs/T-1038-phase19-board`, Owner `grok-agent`.
-  Docs-only nach Phase-18-Abschluss auf master `540aeac`.
+- **Stand:** done. Branch `docs/T-1038-phase19-board`, Owner `grok-agent`.
+  PR **#139** gemergt (`be16808`). Docs-only nach Phase-18 auf `540aeac`.
 - **Inhalt:** `docs/arch/STRUCTURE_BAZAAR.md` auf Phase 19; freie Tasks
   T-1039..T-1045 (webview_runtime, brain_probe, controller, benchmark/pipeline,
   run_store, Root-Crate-Design, CLI-`run`-Gruppe-Design).
-- **Naechste sichere Aktion:** nach Merge von T-1038 einen `free`-Task claimen
-  (zuerst T-1039 oder anderer disjunkter Hotspot); ein Claim pro Contributor.
+- **Naechste sichere Aktion:** einen `free`-Task claimen (z.B. T-1039
+  webview_runtime); ein Claim pro Contributor.
 
 ## 2026-12-06 - Phase 18 Struktur-Bazaar abgeschlossen
 
