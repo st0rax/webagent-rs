@@ -1,115 +1,37 @@
-//! Benchmark-Fertigungsstrasse (Phase B + Runden-Loop): Bench-Runs ueber den
-//! Controller, Refinement der Aufgabe, die Handoff-Schleife und die
-//! Auswertung samt Erntepool. Hier steht `run_benchmark`, der Einstieg des
-//! Moduls.
-//!
-//! Die Zwischenkonsole `bench_say!` ist hier definiert und wird ueber die
-//! Modulwurzel fuer die Schwesternmodule re-exportiert.
+//! Run-Orchestrierung der Benchmark-Pipeline.
 
 use std::time::Instant;
 
 use crate::code_score::CodeEvent;
 use crate::run_store::CrossBrainHandoffEnvelope;
 
-use super::git::{
+use super::super::git::{
     build_no_change_prompt, build_repair_prompt, capture_patch, reset_repo, run_eval_detail,
     tree_changed, ChangeVerdict,
 };
-use super::handoff::HandoffQueue;
-use super::harvest::{
+use super::super::handoff::HandoffQueue;
+use super::super::harvest::{
     harvest_commit, persist_candidate, scope_compensation_count, validate_task_scope_in,
 };
-use super::report::{format_benchmark_report, print_leaderboard};
-use super::tasks::{
+use super::super::report::{format_benchmark_report, print_leaderboard};
+use super::super::tasks::{
     assign_tasks, build_refine_prompt, file_outline, misdirection_detail, parse_test_count,
     phantom_detail, proposed_fn_name, ranked_from_report, refinement_has_evidence,
     repair_focus_from_failures, suggestion_target, target_file_of, task_has_phantom_anchors,
     task_id, task_is_misdirected, task_is_redundant, task_targets_missing_file, usable_refinement,
 };
-use super::types::{BenchmarkConfig, BenchmarkReport, HarvestCandidate};
-use super::{
+use super::super::types::{BenchmarkConfig, BenchmarkReport, HarvestCandidate};
+use super::super::{
     count_build_errors, is_availability_outage, is_external_block, is_improvement,
     is_nonretryable_run_fault, is_pass, is_protocol_fault, outcome_label, pick_harvest,
     progress_after_tests, Progress,
 };
-
-/// Meldet eine Zeile gleichzeitig an Konsole und Ereignisstrom.
-///
-/// EIN Aufrufpunkt fuer beides, damit die TUI und die Konsole nicht
-/// auseinanderlaufen — frueher war die Benchmark-Ausgabe reines `println!`
-/// und fuer [`crate::tui`] unsichtbar.
-macro_rules! bench_say {
-    ($level:expr, $brain:expr, $($arg:tt)*) => {{
-        let text = format!($($arg)*);
-        crate::bench_events::print_line(&format!("[benchmark] {text}"));
-        crate::bench_events::emit($level, $brain, &text);
-    }};
-}
-pub(crate) use bench_say;
-
-/// Wall-Timeout je Brain-Run in Sekunden (ein Benchmark-Run darf nicht ewig
-/// laufen — via `AgentController::set_wall_timeout_secs`).
-///
-/// 300 s reichten nicht: kimi (Ein-Brain-Lauf, 2026-08-01) brauchte allein fürs
-/// gezielte Erkunden der Zieldatei (Gliederung, Select-String, 5 Shell-Steps)
-/// über die Deadline und kam nie zum Editieren. 900 s lassen ein komplettes
-/// Brain-Zyklus (Erkunden + Edit + cargo build + cargo test) zu.
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-const BENCH_WALL_SECS: u64 = 900;
-/// Grosszuegiger Circuit-Breaker je Brain-Run. Die eigentliche Zeitgrenze ist
-/// die Wall-Deadline; unterschiedliche sinnvolle Arbeitszyklen sollen nicht an
-/// einer starren 15-Turn-Choreografie scheitern.
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-const BENCH_MAX_CYCLES: usize = 40;
-
-/// Größe der gerankten Top-Liste in Phase A (nur Platz 1 wird zur Aufgabe).
-const VOTE_TOP_K: usize = 10;
-/// Zeichen-Cap der Projektfakten im Sammel-Prompt (wie autoresearch-self).
-const FACTS_MAX_CHARS: usize = 1200;
-/// Zwei komplette Runden ohne einen bestandenen Kandidaten sind ein
-/// Fehlermuster, kein Erkenntnisgewinn. Der Supervisor beendet dann den
-/// Benchmark statt Kontingent mit derselben Sackgasse zu verbrennen.
-const MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS: usize = 2;
-/// Wartezeit, wenn in einer ganzen Runde kein einziges Brain erreichbar war.
-/// Etwas kuerzer als das Circuit-Breaker-Fenster (900s), damit der Dauerlauf
-/// zuegig weitermacht, sobald ein Anbieter wieder aufmacht — aber lang genug,
-/// dass er nicht heiss gegen die Sperre laeuft.
-const OUTAGE_COOLDOWN_SECS: u64 = 300;
-
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(crate) enum BenchRunStart<'a> {
-    Fresh,
-    Continuation(&'a str),
-    CrossBrain(&'a CrossBrainHandoffEnvelope),
-}
-
-/// Ergebnis eines Phase-B-Brain-Laufs: `(status, cycles, run_id, file_writes_ok)`.
-pub(crate) type BenchRunOutcome = (String, u32, String, u32);
-
-/// Ausfuehrungsvertrag der Phase B.
-///
-/// Phase A war ueber `query` schon injizierbar, Phase B nicht: Der Lauf ging
-/// fest an `bench_run` und damit an WebView2. Genau deshalb konnte der
-/// vollstaendige Auftrag-Repair-Handoff-Harvest-Ablauf nie ohne Browser
-/// belegt werden — die vielen gruenen Einzeltests decken jeweils nur ein
-/// Teilstueck ab. Der Vertrag hebt nur die Brain-Ausfuehrung heraus; Gates,
-/// Git-Capture und Harvest bleiben real.
-pub(crate) struct BenchRunRequest<'a> {
-    pub(crate) brain_id: &'a str,
-    pub(crate) task: &'a str,
-    pub(crate) start: BenchRunStart<'a>,
-    pub(crate) workdir: &'a std::path::Path,
-    pub(crate) headless: bool,
-    pub(crate) note: Option<crate::StageNote>,
-    pub(crate) verbose: bool,
-}
-
-pub(crate) trait PhaseBRunner: Sync {
-    fn run(&self, request: BenchRunRequest<'_>) -> Result<BenchRunOutcome, String>;
-}
-
-/// Produktionsadapter: unveraenderte Semantik, reicht 1:1 an `bench_run` durch.
-pub(crate) struct ControllerPhaseBRunner;
+use super::scope::{ok_x, scope_for_task, yes_no};
+use super::{
+    bench_say, BenchRunOutcome, BenchRunRequest, BenchRunStart, ControllerPhaseBRunner,
+    PhaseBRunner, FACTS_MAX_CHARS, MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS, OUTAGE_COOLDOWN_SECS,
+    VOTE_TOP_K,
+};
 
 impl PhaseBRunner for ControllerPhaseBRunner {
     fn run(&self, request: BenchRunRequest<'_>) -> Result<BenchRunOutcome, String> {
@@ -147,11 +69,11 @@ fn bench_run(
     let mut controller = AgentController::with_data_dir(
         backend,
         executor,
-        BENCH_MAX_CYCLES,
+        super::BENCH_MAX_CYCLES,
         crate::config::data_dir(),
     );
     controller.set_workspace_root(workdir.to_path_buf());
-    controller.set_wall_timeout_secs(BENCH_WALL_SECS);
+    controller.set_wall_timeout_secs(super::BENCH_WALL_SECS);
     // Ohne --verbose wandern die Schritt-Zeilen IN die Timer-Zeile, statt sie
     // zu zerschneiden; mit --verbose laeuft beides nebeneinander.
     if let Some(n) = note {
@@ -435,7 +357,7 @@ where
     // Sie werden NICHT eingespielt — die Baseline kann eine andere sein —,
     // aber wer sie nicht meldet, hat die Arbeit trotzdem verworfen, nur
     // stiller. Aelteres als 14 Tage raeumt der Aufruf gleich mit weg.
-    let liegengeblieben = super::harvest::pending_candidates(14);
+    let liegengeblieben = super::super::harvest::pending_candidates(14);
     if !liegengeblieben.is_empty() {
         bench_say!(
             crate::bench_events::Level::Warn,
@@ -830,7 +752,7 @@ where
         let baseline_tests = {
             let t = crate::StageTimer::start("Baseline-Tests".to_string());
             let (ok, out) = run_eval_detail(&config.test_eval, &config.workdir);
-            match super::baseline_test_count(ok, &out) {
+            match super::super::baseline_test_count(ok, &out) {
                 Ok(n) => {
                     t.finish(&format!("Baseline: {n} Tests"));
                     n
@@ -1010,7 +932,7 @@ where
                 }
                 did_change = verdict.did_change();
                 if let Some(status) = terminal_status {
-                    if super::terminal_status_blocks_evaluation(&status, did_change) {
+                    if super::super::terminal_status_blocks_evaluation(&status, did_change) {
                         stalled = true;
                         bench_say!(
                             crate::bench_events::Level::Fail,
@@ -1669,318 +1591,4 @@ where
         wiki_slug,
         harvested,
     })
-}
-
-fn yes_no(b: bool) -> &'static str {
-    if b {
-        "ja"
-    } else {
-        "nein"
-    }
-}
-
-fn ok_x(b: bool) -> &'static str {
-    if b {
-        "ok"
-    } else {
-        "x"
-    }
-}
-
-/// Der zugesagte Datei-Scope fuer GENAU diese Aufgabe, sofern einer vorliegt.
-///
-/// Ein `WorkPackage` beschreibt eine einzelne Aufgabe. Laeuft eine Runde mit
-/// mehreren Aufgaben, darf der Scope des einen Pakets die anderen nicht
-/// einschnueren — deshalb der Abgleich ueber `objective`. Passt er nicht,
-/// bleibt es beim bisherigen Verhalten (nur generische Policy).
-fn scope_for_task<'a>(
-    config: &'a BenchmarkConfig,
-    derived: &'a std::collections::HashMap<String, crate::benchmark::work_package::WorkPackage>,
-    task: &str,
-) -> Option<&'a [String]> {
-    // Ein vom Aufrufer vorgegebenes Paket hat Vorrang: es kommt von aussen
-    // (CLI, Systemabnahme) und soll nicht von einer Brain-Ableitung
-    // ueberstimmt werden.
-    if let Some(package) = config.work_package.as_ref() {
-        if package.objective.trim() == task.trim() {
-            return Some(package.allowed_paths.as_slice());
-        }
-    }
-    // Sonst der in Phase A.5 typisierte Auftrag dieser Aufgabe.
-    derived
-        .get(task.trim())
-        .or_else(|| derived.get(task))
-        .map(|p| p.allowed_paths.as_slice())
-}
-
-#[cfg(test)]
-mod scope_wiring_tests {
-    use super::*;
-    use crate::benchmark::work_package::{AcceptanceCheck, WorkPackage};
-    use std::path::PathBuf;
-
-    fn config_with(package: Option<WorkPackage>) -> BenchmarkConfig {
-        BenchmarkConfig {
-            brains: vec![],
-            rounds: 1,
-            suggestions: 1,
-            build_eval: String::new(),
-            test_eval: String::new(),
-            workdir: PathBuf::from("."),
-            headless: true,
-            max_iterations: 1,
-            harvest: false,
-            verbose: false,
-            parallel: 1,
-            stall_limit: 1,
-            max_handoffs: 0,
-            lint_eval: String::new(),
-            vetoes: vec![],
-            loop_forever: false,
-            work_package: package,
-        }
-    }
-
-    fn empty() -> std::collections::HashMap<String, WorkPackage> {
-        std::collections::HashMap::new()
-    }
-
-    fn package(objective: &str) -> WorkPackage {
-        WorkPackage {
-            id: "wp1".into(),
-            objective: objective.into(),
-            allowed_paths: vec!["src/config.rs".into()],
-            anchors: vec![],
-            acceptance: vec![AcceptanceCheck {
-                command: "cargo test --lib".into(),
-                purpose: "Regressionen".into(),
-            }],
-        }
-    }
-
-    /// Ohne Auftrag bleibt es beim bisherigen Verhalten: kein Scope, das Tor
-    /// prueft nur die generische Policy.
-    #[test]
-    fn kein_paket_kein_scope() {
-        let cfg = config_with(None);
-        assert!(scope_for_task(&cfg, &empty(), "irgendeine Aufgabe").is_none());
-    }
-
-    /// Der Scope greift fuer die Aufgabe, die das Paket beschreibt.
-    #[test]
-    fn passendes_paket_liefert_scope() {
-        let cfg = config_with(Some(package("Baue X um")));
-        let leer = empty();
-        let scope = scope_for_task(&cfg, &leer, "Baue X um").expect("Scope erwartet");
-        assert_eq!(scope, ["src/config.rs".to_string()]);
-    }
-
-    /// Umgebender Leerraum aus der Aufgabenaufbereitung darf den Abgleich nicht
-    /// kippen — sonst faellt der Scope still weg statt zu greifen.
-    #[test]
-    fn leerraum_kippt_den_abgleich_nicht() {
-        let cfg = config_with(Some(package(
-            "  Baue X um
-",
-        )));
-        assert!(scope_for_task(&cfg, &empty(), "Baue X um").is_some());
-    }
-
-    /// Der entscheidende Fall: laeuft eine ANDERE Aufgabe, gilt der Scope des
-    /// Pakets nicht. Ohne diesen Abgleich wuerde der Scope einer Aufgabe alle
-    /// uebrigen Aufgaben der Runde faelschlich einschnueren.
-    #[test]
-    fn fremde_aufgabe_erbt_den_scope_nicht() {
-        let cfg = config_with(Some(package("Baue X um")));
-        assert!(scope_for_task(&cfg, &empty(), "Baue Y um").is_none());
-    }
-
-    /// Ohne vorgegebenes Paket zieht der in Phase A.5 typisierte Auftrag.
-    #[test]
-    fn abgeleiteter_auftrag_liefert_scope() {
-        let mut derived = empty();
-        derived.insert("Baue X um".into(), package("Baue X um"));
-        let cfg = config_with(None);
-        let scope =
-            scope_for_task(&cfg, &derived, "Baue X um").expect("abgeleiteter Scope erwartet");
-        assert_eq!(scope, ["src/config.rs".to_string()]);
-    }
-
-    /// Ein von aussen gesetztes Paket schlaegt die Brain-Ableitung. Sonst
-    /// koennte eine Runde den Scope aufweichen, den der Aufrufer vorgab.
-    #[test]
-    fn vorgegebenes_paket_schlaegt_die_ableitung() {
-        let mut abweichend = package("Baue X um");
-        abweichend.allowed_paths = vec!["src/ganz_woanders.rs".into()];
-        let mut derived = empty();
-        derived.insert("Baue X um".into(), abweichend);
-
-        let cfg = config_with(Some(package("Baue X um")));
-        let scope = scope_for_task(&cfg, &derived, "Baue X um").expect("Scope erwartet");
-        assert_eq!(scope, ["src/config.rs".to_string()]);
-    }
-}
-
-/// Systemabnahme des Scope-Tors auf ECHTEM Git: kein Mock-Patch, sondern der
-/// Diff, den `capture_patch` aus einem realen Arbeitsbaum zieht.
-///
-/// Die Unit-Tests weiter oben pruefen `scope_for_task` und `paths_within_scope`
-/// je fuer sich. Was sie NICHT belegen: dass der Pfad, den git tatsaechlich in
-/// den Diff schreibt (`b/src/...`, Vorwaerts-Schraegstriche, `--no-renames`),
-/// zu der Form passt, in der `allowed_paths` notiert ist. Genau dort waere ein
-/// stiller Fehlschlag am teuersten — das Tor wuerde jeden Patch durchlassen und
-/// sein Gruen waere wertlos.
-#[cfg(test)]
-mod scope_gate_system_tests {
-    use super::*;
-    use crate::benchmark::harvest::validate_task_scope_in;
-    use crate::benchmark::work_package::{AcceptanceCheck, WorkPackage};
-    use std::path::{Path, PathBuf};
-    use std::process::Command;
-
-    fn git(dir: &Path, args: &[&str]) {
-        let out = Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .output()
-            .expect("git startet");
-        assert!(
-            out.status.success(),
-            "git {:?} scheiterte: {}",
-            args,
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
-
-    /// Angelegtes Repo mit zwei Dateien unter `src/`, Baseline committet.
-    /// Rueckgabe ist der Repo-Pfad; der Aufrufer raeumt ihn wieder ab.
-    fn repo(stamp: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("webagent-scope-gate-{stamp}"));
-        let _ = std::fs::remove_dir_all(&root);
-        std::fs::create_dir_all(root.join("src")).expect("src anlegen");
-        std::fs::write(
-            root.join("src/config.rs"),
-            "pub fn zugesagt() -> u8 {
-    1
-}
-",
-        )
-        .expect("config.rs");
-        std::fs::write(
-            root.join("src/fremd.rs"),
-            "pub fn ausserhalb() -> u8 {
-    1
-}
-",
-        )
-        .expect("fremd.rs");
-        git(&root, &["init", "--quiet"]);
-        git(&root, &["config", "user.email", "test@example.invalid"]);
-        git(&root, &["config", "user.name", "Scope Gate Test"]);
-        git(&root, &["add", "-A"]);
-        git(&root, &["commit", "--quiet", "-m", "baseline"]);
-        root
-    }
-
-    fn package(objective: &str) -> WorkPackage {
-        WorkPackage {
-            id: "wp-system".into(),
-            objective: objective.into(),
-            allowed_paths: vec!["src/config.rs".into()],
-            anchors: vec![],
-            acceptance: vec![AcceptanceCheck {
-                command: "cargo test --lib".into(),
-                purpose: "Regressionen".into(),
-            }],
-        }
-    }
-
-    /// Ein Patch, der NUR die zugesagte Datei anfasst, passiert das Tor — mit
-    /// dem Pfad genau so, wie git ihn schreibt.
-    #[test]
-    fn echter_diff_in_scope_passiert() {
-        let root = repo("in-scope");
-        std::fs::write(
-            root.join("src/config.rs"),
-            "pub fn zugesagt() -> u8 {
-    2
-}
-",
-        )
-        .expect("aendern");
-        let patch = capture_patch(&root).expect("Diff");
-        assert!(
-            patch.contains("src/config.rs"),
-            "Vorbedingung: der Diff nennt die Datei — {patch}"
-        );
-        let (touched, deleted) = crate::benchmark::git::patch_touched_paths(&patch);
-        assert_eq!(touched, ["src/config.rs".to_string()], "Patch: {patch}");
-        assert!(
-            deleted.is_empty(),
-            "Patch darf keine Datei loeschen: {patch}"
-        );
-
-        let paths = validate_task_scope_in(
-            &patch,
-            "zugesagt anpassen",
-            Some(package("x").allowed_paths.as_slice()),
-        )
-        .expect("in-scope-Patch muss passieren");
-        assert_eq!(paths, ["src/config.rs".to_string()]);
-
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    /// Der Fall, den die Benchmark-Scheibe als Abnahme verlangt: ein technisch
-    /// sauberer Patch, der eine NICHT zugesagte Datei umbaut, wird abgelehnt.
-    #[test]
-    fn echter_diff_ausserhalb_scope_wird_abgelehnt() {
-        let root = repo("out-of-scope");
-        std::fs::write(
-            root.join("src/fremd.rs"),
-            "pub fn ausserhalb() -> u8 {
-    2
-}
-",
-        )
-        .expect("aendern");
-        let patch = capture_patch(&root).expect("Diff");
-
-        let err = validate_task_scope_in(
-            &patch,
-            "zugesagt anpassen",
-            Some(package("x").allowed_paths.as_slice()),
-        )
-        .expect_err("Patch ausserhalb des Scopes muss abgelehnt werden");
-        assert!(
-            err.contains("src/fremd.rs"),
-            "die Meldung muss die verletzende Datei nennen: {err}"
-        );
-
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    /// Ohne Scope bleibt derselbe Patch zulaessig. Das haelt fest, dass die
-    /// Ablehnung oben WIRKLICH vom Scope kommt und nicht von der generischen
-    /// Policy — sonst gruente der Test auch bei kaputtem Scope-Vergleich.
-    #[test]
-    fn ohne_scope_bleibt_derselbe_patch_zulaessig() {
-        let root = repo("no-scope");
-        std::fs::write(
-            root.join("src/fremd.rs"),
-            "pub fn ausserhalb() -> u8 {
-    2
-}
-",
-        )
-        .expect("aendern");
-        let patch = capture_patch(&root).expect("Diff");
-
-        assert!(
-            validate_task_scope_in(&patch, "zugesagt anpassen", None).is_ok(),
-            "ohne Scope greift nur die generische Policy"
-        );
-
-        let _ = std::fs::remove_dir_all(&root);
-    }
 }
