@@ -1222,7 +1222,7 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
             work_package: None,
         };
         let queries = crate::repl::PersistentQueryPool::new(&brains, headless);
-        match crate::benchmark::run_benchmark(&config, |b, p| queries.query(b, p)) {
+        match crate::bench_phase_b::run_benchmark(&config, |b, p| queries.query(b, p)) {
             Ok(_) => crate::bench_events::emit(
                 crate::bench_events::Level::Pass,
                 None,

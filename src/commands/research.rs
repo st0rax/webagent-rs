@@ -420,7 +420,7 @@ pub fn cmd_benchmark(
         work_package: None,
     };
 
-    let result = webagent::benchmark::run_benchmark(&config, |b, p| {
+    let result = webagent::bench_phase_b::run_benchmark(&config, |b, p| {
         webagent::repl::isolated_query(b, p, headless, profile_of(b))
     });
 

@@ -17,11 +17,9 @@
 //! aendert, ist nicht mehr nachvollziehbar, wenn er schiefgeht — und bei 3000
 //! Zeilen will man genau das nicht riskieren.
 
-// Bleibt vorerst in `benchmark`: parst die Zusammenfassungszeile eines
-// Testlaufs und gehoert thematisch hierher, wird dort aber noch von mehreren
-// Stellen benutzt. Ein Schnitt, der mehrere Bewegungen mischt, ist nicht mehr
-// nachvollziehbar — sie folgt im naechsten Schritt.
-use crate::benchmark::parse_test_count;
+// parse_test_count lebt in `benchmark::tasks`; nach dem Einzug unter
+// `benchmark/` reicht der Geschwister-Pfad.
+use super::parse_test_count;
 /// Wie weit eine Iteration gekommen ist — die Grundlage dafür, ob sich
 /// Weitermachen lohnt.
 ///

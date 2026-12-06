@@ -38,8 +38,9 @@
 cycle:brain_probe,browser,browser_pool
 # T-1040: ignoring sibling `tests.rs` under directory modules removed false
 # production edges from test-only files; the former six-module benchmark SCC
-# shrank (autoresearch + controller dropped out).
-cycle:bench_harvest,bench_scoring,benchmark,runs_report
+# T-1047: bench_harvest/bench_scoring under benchmark/; runs_report no longer
+# edges into benchmark for is_external_block; Controller adapter in bench_phase_b.
+# Former cycle bench_harvest,bench_scoring,benchmark,runs_report removed.
 # T-1002 keeps bin_hooks/repl/tui/tui_ansi deliberately: the TUI is a legacy
 # feature (docs/WEB_UI_API_TOOL_RESET.md) and this is not a small change.
 # Breaking it would mean moving slash-command parsing, PersistentQueryPool,

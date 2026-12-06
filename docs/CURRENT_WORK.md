@@ -1,10 +1,17 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1047 Benchmark↔Controller Fassade (claimed)
+
+- **Stand:** claimed. Branch `refactor/T-1047-benchmark-controller-facade`,
+  Owner `grok-agent`. Harvest/Scoring unter `benchmark/`; Controller-Adapter
+  in `bench_phase_b`; Cycle-Exception entfernt. Beleg `docs/proofs/T-1047/`.
+- **Naechste sichere Aktion:** PR → CI (arch_layers) → Merge → mark-done.
+
 ## 2026-12-06 - T-1046 Phase 20 Board (done)
 
 - **Stand:** done. Branch `docs/T-1046-phase20-board`, Owner `grok-agent`.
-  PR **#155** gemergt (`8898805`). STRUCTURE_BAZAAR Phase 20. Beleg
-  `docs/proofs/T-1046/`.
+  PR **#155** gemergt (`8898805`). Mark-done PR **#156** → `e7b538c`.
+  STRUCTURE_BAZAAR Phase 20. Beleg `docs/proofs/T-1046/`.
 - **Free:** T-1047 (Fassade), T-1048 (webagent-benchmark), T-1049 (webagent-controller).
 - **Naechste sichere Aktion:** free T-1047 claimen.
 

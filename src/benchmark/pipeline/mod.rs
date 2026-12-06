@@ -12,8 +12,7 @@ mod gates;
 mod run;
 mod scope;
 
-pub use run::run_benchmark;
-// Re-export for crate callers (e2e_tests); unused in non-test lib builds.
+// run_benchmark (Controller-gekoppelt) liegt im Root-Modul bench_phase_b.
 #[allow(unused_imports)]
 pub(crate) use run::run_benchmark_with;
 
@@ -21,7 +20,7 @@ pub(crate) use run::run_benchmark_with;
 ///
 /// EIN Aufrufpunkt fuer beides, damit die TUI und die Konsole nicht
 /// auseinanderlaufen — frueher war die Benchmark-Ausgabe reines `println!`
-/// und fuer [`crate::tui`] unsichtbar.
+/// und fuer die Pool-TUI unsichtbar.
 macro_rules! bench_say {
     ($level:expr, $brain:expr, $($arg:tt)*) => {{
         let text = format!($($arg)*);
@@ -39,12 +38,12 @@ pub(crate) use bench_say;
 /// über die Deadline und kam nie zum Editieren. 900 s lassen ein komplettes
 /// Brain-Zyklus (Erkunden + Edit + cargo build + cargo test) zu.
 #[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(super) const BENCH_WALL_SECS: u64 = 900;
+pub(crate) const BENCH_WALL_SECS: u64 = 900;
 /// Grosszuegiger Circuit-Breaker je Brain-Run. Die eigentliche Zeitgrenze ist
 /// die Wall-Deadline; unterschiedliche sinnvolle Arbeitszyklen sollen nicht an
 /// einer starren 15-Turn-Choreografie scheitern.
 #[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(super) const BENCH_MAX_CYCLES: usize = 40;
+pub(crate) const BENCH_MAX_CYCLES: usize = 40;
 
 /// Größe der gerankten Top-Liste in Phase A (nur Platz 1 wird zur Aufgabe).
 pub(super) const VOTE_TOP_K: usize = 10;
@@ -91,5 +90,5 @@ pub(crate) trait PhaseBRunner: Sync {
     fn run(&self, request: BenchRunRequest<'_>) -> Result<BenchRunOutcome, String>;
 }
 
-/// Produktionsadapter: unveraenderte Semantik, reicht 1:1 an `bench_run` durch.
-pub(crate) struct ControllerPhaseBRunner;
+// ControllerPhaseBRunner + bench_run leben in bench_phase_b (T-1047),
+// damit `benchmark` keine Produktionskante zum Controller hat.
