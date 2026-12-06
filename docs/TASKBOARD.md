@@ -235,7 +235,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1040 | 19 | Split brain_probe.rs | refactor | done | PR #143 |
 | T-1041 | 19 | Further split controller.rs | refactor | done | PR #145 |
 | T-1042 | 19 | Split benchmark/pipeline.rs | refactor | done | PR #147 |
-| T-1043 | 19 | Split run_store.rs | refactor | claimed | grok-agent / refactor/T-1043-run-store-modules |
+| T-1043 | 19 | Split run_store.rs | refactor | done | PR #149 |
 | T-1044 | 19 | Design: further root crate split | docs | free | design only |
 | T-1045 | 19 | Design: CLI run-group leaf conflict | docs | free | design only |
 
@@ -392,7 +392,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1040 | done |
 | T-1041 | done |
 | T-1042 | done |
-| T-1043 | claimed |
+| T-1043 | done |
 | T-1044 | free |
 | T-1045 | free |
 <!-- TASKBOARD-MIRROR-END -->

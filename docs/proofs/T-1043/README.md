@@ -41,3 +41,8 @@ All production modules under the DoD ideal of <1000 lines.
 
 - `cargo test -p webagent-core --locked run_store::` → 23 passed
 - `cargo clippy -p webagent-core --locked -- -D warnings`
+
+## Merge
+
+- PR **#149** merged as `9122d9a` on 2026-12-06; CI green.
+  Board status `done`.
