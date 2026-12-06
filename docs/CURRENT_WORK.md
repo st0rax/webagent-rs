@@ -1,13 +1,14 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1045 CLI run-Gruppe Design (claimed)
+## 2026-12-06 - T-1045 CLI run-Gruppe Design (done)
 
-- **Stand:** claimed. Branch `docs/T-1045-run-group-design`, Owner `grok-agent`.
-  Entscheidung in `CLI_GROUPS.md` §9: kein Parent `run`; optional spaeter
-  `jobs`; Status quo ok; Nest deferred; `api serve` / ensure-bridge unangetastet.
-  Beleg `docs/proofs/T-1045/`.
-- **Naechste sichere Aktion:** PR → CI → Merge → Board done. Phase-19 free
-  Queue danach leer.
+- **Stand:** done. Branch `docs/T-1045-run-group-design`, Owner `grok-agent`.
+  PR **#153** gemergt (`6f13e26`). `CLI_GROUPS.md` §9. Beleg
+  `docs/proofs/T-1045/`.
+- **Entscheidung:** kein clap-Parent `run`; optional spaeter `jobs`; Status quo
+  akzeptiert; Nest deferred; `api serve` / ensure-bridge unangetastet.
+- **Naechste sichere Aktion:** Phase-19 free Queue leer — kein weiterer Claim
+  ohne neuen Board-Schnitt.
 
 ## 2026-12-06 - T-1044 Root-Crate Design (done)
 

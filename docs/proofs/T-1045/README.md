@@ -29,4 +29,4 @@
 
 ## Merge
 
-- (filled after PR merge)
+- PR **#153** merged as 6f13e26 on 2026-12-06; CI green. Board status done.
