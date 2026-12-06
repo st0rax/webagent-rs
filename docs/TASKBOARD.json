@@ -3847,7 +3847,7 @@
       "title": "webview_runtime.rs zerlegen (PageDriver / Slot / Lifecycle)",
       "type": "refactor",
       "phase": "19",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1038"
       ],
@@ -3869,7 +3869,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1039/README.md",
-      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1039-webview-runtime-modules",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1040",

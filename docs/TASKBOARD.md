@@ -231,7 +231,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | ID | Phase | Task | Type | Status | Notes |
 |---|---|---|---|---|---|
 | T-1038 | 19 | Phase 19 board + STRUCTURE_BAZAAR instructions | docs | done | PR #139 |
-| T-1039 | 19 | Split webview_runtime.rs | refactor | free | transport |
+| T-1039 | 19 | Split webview_runtime.rs | refactor | claimed | grok-agent |
 | T-1040 | 19 | Split brain_probe.rs | refactor | free | transport |
 | T-1041 | 19 | Further split controller.rs | refactor | free | root |
 | T-1042 | 19 | Split benchmark/pipeline.rs | refactor | free | root |
@@ -388,7 +388,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1036 | done |
 | T-1037 | done |
 | T-1038 | done |
-| T-1039 | free |
+| T-1039 | claimed |
 | T-1040 | free |
 | T-1041 | free |
 | T-1042 | free |

@@ -1,7 +1,24 @@
 //! WebView2-Datei-Upload-Helfer, aus `webview_runtime.rs` ausgelagert.
 //! Reine Bewegung ohne Verhaltensaenderung; Modulpfad bleibt `webview_runtime`.
 
-use super::*;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+use tao::event_loop::EventLoop;
+
+use crate::page_driver::{PageDriverError, Result};
+#[cfg(windows)]
+use crate::upload_spa_js::{
+    b64_encode_upload, drag_drop_target_expression, spa_file_input_notify_fn, spa_filelist_hack_fn,
+};
+
+use super::{
+    call_cdp_json, call_function_on_json, click_at_trusted_cdp, pump_once,
+    resolve_backend_object_id,
+};
 
 /// After a successful `DOM.setFileInputFiles` on the FileChooserOpened node,
 /// fire SPA `input`/`change` on that same node and report its `files.length`.
@@ -214,7 +231,7 @@ fn remount_watch_set_file_input(
 /// `DataTransfer`-Zuweisung aus JS sieht für manche SPAs zwar wie ein FileList
 /// aus, wird vom Upload-Backend aber als synthetisch verworfen. `DOM.setFileInputFiles`
 /// ist derselbe native Pfad, den DevTools/Playwright verwenden.
-pub(super) fn set_file_input_files_cdp(
+pub(crate) fn set_file_input_files_cdp(
     webview: &wry::WebView,
     files: &[(String, Vec<u8>)],
     event_loop: &mut EventLoop<()>,
@@ -985,7 +1002,7 @@ fn upload_mime_for_name(name: &str) -> &'static str {
 }
 
 #[cfg(not(windows))]
-pub(super) fn set_file_input_files_cdp(
+pub(crate) fn set_file_input_files_cdp(
     _webview: &wry::WebView,
     _files: &[(String, Vec<u8>)],
     _event_loop: &mut EventLoop<()>,
