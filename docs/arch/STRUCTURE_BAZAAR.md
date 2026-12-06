@@ -37,8 +37,9 @@ Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 | `controller/` (nach T-1041) | max Modul ~666 | root (`webagent`) |
 
 Zusaetzlich: Root-Crate-Split Design = **T-1044** (`docs/arch/CRATE_SPLIT.md`
-§10). Die CLI-`run`-Gruppe blieb wegen Leaf-Konflikt mit `run --task` ohne
-Claim — Design-Slot **T-1045**.
+§10). CLI-`run`-Gruppe / Leaf-Konflikt = **T-1045** (`docs/arch/CLI_GROUPS.md`
+§9): kein Parent namens `run`; optional spaeter Gruppe `jobs`; Status quo
+ohne Nest ist akzeptiert; Implementierung deferred.
 
 ## 2. Bazaar-Regeln (zusaetzlich zum WORK_CONTRACT)
 
@@ -65,7 +66,7 @@ Claim — Design-Slot **T-1045**.
 | `benchmark/pipeline.rs` Monolith | T-1042 | refactor |
 | `run_store.rs` Monolith | T-1043 | refactor |
 | Root-Crate weitere Business-Crates | T-1044 | docs (Design) |
-| CLI `run`-Gruppe / Leaf-Konflikt | T-1045 | docs (Design) |
+| CLI `run`-Gruppe / Leaf-Konflikt | T-1045 | docs (Design; Entscheidung: kein `run`-Parent, optional `jobs`, Nest deferred) |
 
 Abhaengigkeiten: T-1039..T-1045 haengen an T-1038. Die fuenf Refactors sind
 untereinander unabhaengig (disjunkte Dateien/Crates) und koennen parallel von
