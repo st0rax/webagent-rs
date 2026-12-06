@@ -487,18 +487,19 @@ Blocker vor Extraktion (messen, dann Traits):
 | Windows winres/dlltool nur am Root | `build.rs`/winres bleibt am Binary-Paket |
 | Scope Creep (gleich Traits + Move) | Getrennte Tasks: Traits/Cycle, dann Move |
 
-### 10.6 Vorgeschlagene Folgetasks (nicht angelegt)
+### 10.6 Folgetasks
 
-Nur Skizze — **keine** IDs in `TASKBOARD.json` in diesem Schnitt:
+Phase-20-Board (T-1046) mappt F1–F3 auf claimbare IDs. F4 bleibt off-board.
 
-| Skizze | Inhalt |
-|---|---|
-| F1 | Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits) |
-| F2 | Workspace-Member `webagent-benchmark` + Move (nach Owner-Gate) |
-| F3 | Workspace-Member `webagent-controller` |
-| F4 | Optional `webagent-webui` / `webagent-tui` |
+| Skizze | Board-ID | Inhalt |
+|---|---|---|
+| F1 | **T-1047** | Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits) |
+| F2 | **T-1048** | Workspace-Member `webagent-benchmark` + Move |
+| F3 | **T-1049** | Workspace-Member `webagent-controller` |
+| F4 | — (deferred) | Optional `webagent-webui` / `webagent-tui` |
 
-T-1045 (CLI `run`-Gruppe) ist orthogonal und blockiert diesen Schnitt nicht.
+Anweisung: `docs/arch/STRUCTURE_BAZAAR.md` (Phase 20). CLI `jobs`-Nest (T-1045
+F-jobs) bleibt orthogonal und off-board.
 
 ### 10.7 Nicht-Ziele (T-1044)
 

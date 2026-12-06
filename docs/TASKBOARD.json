@@ -4065,6 +4065,136 @@
       "branch": "docs/T-1045-run-group-design",
       "claimed_at": "2026-12-06",
       "done_at": "2026-12-06"
+    },
+    {
+      "id": "T-1046",
+      "title": "Phase 20 Root-Crate Extraktion: Anweisung + freie Tasks auf dem Board",
+      "type": "docs",
+      "phase": "20",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "docs/T-1046-phase20-board",
+      "claimed_at": "2026-12-06",
+      "depends_on": [
+        "T-1045"
+      ],
+      "objective": "Nach Abschluss Phase 19 die T-1044-Folgeskizzen F1–F3 als claimbare Phase-20-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer Benchmark↔Controller-Fassade, webagent-benchmark und webagent-controller; Handover/GOALS/Spiegel konsistent. Intended branch on claim: docs/T-1046-phase20-board.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 20; T-1047..T-1049 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-20-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT §10.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "non_goals": [
+        "Keine Rust-Quellcode-Aenderungen.",
+        "Kein Claim der Code-Tasks T-1047..T-1049 in diesem Schnitt.",
+        "Kein Anlegen von F4/F-jobs als Board-IDs.",
+        "Kein Semver/Tag/Release/Deploy."
+      ],
+      "scope": [
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "GOALS.md",
+        "docs/NEWCOMER_GUIDE.md",
+        "docs/OVERVIEW.md",
+        "docs/proofs/T-1046/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1046/README.md",
+      "verification": "JSON parsebar; free-Tasks T-1047..T-1049 sichtbar; Spiegel enthaelt Phase 20; git diff --check; PR"
+    },
+    {
+      "id": "T-1047",
+      "title": "Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits)",
+      "type": "refactor",
+      "phase": "20",
+      "status": "free",
+      "depends_on": [
+        "T-1046"
+      ],
+      "objective": "Den grandfathered Cycle um benchmark/controller/runs_report/autoresearch messbar schrumpfen: Trait- oder Modul-Fassade, damit webagent-benchmark und webagent-controller spaeter ohne Root-Cycle extrahierbar sind. Verhaltenstreu. Intended branch on claim: refactor/T-1047-benchmark-controller-facade.",
+      "dod": "Fassade oder gleichwertiger Schnitt dokumentiert+implementiert; Arch-Ratchet/Exception nur geschrumpft oder begruendet gleich; cargo test/clippy relevante Pakete gruen; Beleg docs/proofs/T-1047/ mit Cycle-Messung vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein neues Workspace-Member in diesem Task.",
+        "Kein Move von benchmark/ oder controller/ in eigene Crates (T-1048/T-1049).",
+        "Kein Feature-Flag-/Semver-Umbau."
+      ],
+      "scope": [
+        "src/benchmark/",
+        "src/controller/",
+        "src/runs_report.rs",
+        "src/autoresearch.rs",
+        "docs/arch/layer_exceptions.txt",
+        "docs/proofs/T-1047/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1047/README.md",
+      "verification": "Cycle-Messung + Tests/clippy; PR"
+    },
+    {
+      "id": "T-1048",
+      "title": "Workspace-Member webagent-benchmark + Modul-Move",
+      "type": "refactor",
+      "phase": "20",
+      "status": "free",
+      "depends_on": [
+        "T-1046",
+        "T-1047"
+      ],
+      "objective": "Nach Fassade (T-1047) das Root-Benchmark-Cluster (benchmark, bench_*, autoresearch, self_research, runs_report soweit noetig) als Workspace-Crate webagent-benchmark extrahieren; Root behaelt Reexports. Ein Crate, ein PR. Intended branch on claim: refactor/T-1048-webagent-benchmark-crate.",
+      "dod": "Cargo workspace Member webagent-benchmark; Module verschoben; Root-Reexports; cargo test --locked (relevante Features) gruen; fmt/clippy; Beleg docs/proofs/T-1048/; ensure-bridge/api serve unangetastet; PR gegen master.",
+      "non_goals": [
+        "Kein webagent-controller-Move (T-1049).",
+        "Kein TUI/WebUI-Crate (F4).",
+        "Kein Semver/Tag/Release."
+      ],
+      "scope": [
+        "Cargo.toml",
+        "crates/webagent-benchmark/",
+        "src/benchmark/",
+        "src/lib.rs",
+        "docs/proofs/T-1048/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md"
+      ],
+      "proof_path": "docs/proofs/T-1048/README.md",
+      "verification": "workspace build/test; PR"
+    },
+    {
+      "id": "T-1049",
+      "title": "Workspace-Member webagent-controller + Modul-Move",
+      "type": "refactor",
+      "phase": "20",
+      "status": "free",
+      "depends_on": [
+        "T-1046",
+        "T-1047",
+        "T-1048"
+      ],
+      "objective": "Nach Benchmark-Extraktion (T-1048) controller als Workspace-Crate webagent-controller extrahieren; Binary/Factory-Installation und Root-Reexports bleiben. Ein Crate, ein PR. Intended branch on claim: refactor/T-1049-webagent-controller-crate.",
+      "dod": "Cargo workspace Member webagent-controller; Module verschoben; Root-Reexports; cargo test --locked gruen; fmt/clippy; Beleg docs/proofs/T-1049/; ensure-bridge/api serve unangetastet; PR gegen master.",
+      "non_goals": [
+        "Kein TUI/WebUI-Crate (F4).",
+        "Kein CLI jobs-Nest (F-jobs).",
+        "Kein Semver/Tag/Release."
+      ],
+      "scope": [
+        "Cargo.toml",
+        "crates/webagent-controller/",
+        "src/controller/",
+        "src/lib.rs",
+        "docs/proofs/T-1049/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md"
+      ],
+      "proof_path": "docs/proofs/T-1049/README.md",
+      "verification": "workspace build/test; PR"
     }
   ]
 }

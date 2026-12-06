@@ -1,14 +1,21 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1046 Phase 20 Board (claimed)
+
+- **Stand:** claimed. Branch `docs/T-1046-phase20-board`, Owner `grok-agent`.
+  Docs-only: STRUCTURE_BAZAAR auf Phase 20; free T-1047..T-1049 (F1–F3 aus
+  T-1044). F4/F-jobs bleiben off-board. Beleg `docs/proofs/T-1046/`.
+- **Naechste sichere Aktion:** PR → CI → Merge → mark-done; danach free T-1047
+  (Benchmark↔Controller-Fassade) claimen.
+
 ## 2026-12-06 - T-1045 CLI run-Gruppe Design (done)
 
 - **Stand:** done. Branch `docs/T-1045-run-group-design`, Owner `grok-agent`.
   PR **#153** gemergt (`6f13e26`). `CLI_GROUPS.md` §9. Beleg
-  `docs/proofs/T-1045/`.
+  `docs/proofs/T-1045/`. Mark-done PR **#154** → `60fdeb6`.
 - **Entscheidung:** kein clap-Parent `run`; optional spaeter `jobs`; Status quo
   akzeptiert; Nest deferred; `api serve` / ensure-bridge unangetastet.
-- **Naechste sichere Aktion:** Phase-19 free Queue leer — kein weiterer Claim
-  ohne neuen Board-Schnitt.
+- **Naechste sichere Aktion:** Phase-20-Board (T-1046) oeffnen.
 
 ## 2026-12-06 - T-1044 Root-Crate Design (done)
 

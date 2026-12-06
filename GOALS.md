@@ -14,7 +14,8 @@
 - ~~**Terminal-Chat #116**~~ Slices 1–3 (T-1024..T-1026): Viewport, Continuity, Streaming/Cancel, Tool-Status-Leiste. Deferred optional: AgentController-/Bridge-Tool-Events in `webagent chat`, Token-Metriken nur mit echten Backend-Werten, chat/repl/tui vereinheitlichen.
 - ~~**T-1027..T-1030 CLI-Cleanup**~~ erledigt (PRs #125–#128).
 - ~~**Phase 18 Struktur-Bazaar (T-1031..T-1037)**~~ erledigt (Send/Verify/CLI-Dual-Surface/Diagnose-JSON/tui-benchmark).
-- **Phase 19 Struktur-Bazaar (T-1038..T-1045):** Board + Anweisung `docs/arch/STRUCTURE_BAZAAR.md`. Freie Claims nach T-1038: webview_runtime (T-1039), brain_probe (T-1040), controller (T-1041), benchmark/pipeline (T-1042), run_store (T-1043), Root-Crate-Design (T-1044), CLI-`run`-Gruppe-Design (T-1045). Bazaar-Regeln unverändert: ein Task, ein Branch, DoD+Proof.
+- ~~**Phase 19 Struktur-Bazaar (T-1038..T-1045)**~~ erledigt (God-File-Module + Root-Crate-/CLI-run-Design).
+- **Phase 20 Root-Crate Extraktion (T-1046..T-1049):** Board + Anweisung `docs/arch/STRUCTURE_BAZAAR.md`. Freie Claims nach T-1046: Fassade/Cycle (T-1047), `webagent-benchmark` (T-1048), `webagent-controller` (T-1049). F4/F-jobs bleiben off-board. Bazaar-Regeln unverändert: ein Task, ein Branch, DoD+Proof.
 - **PR #69** geschlossen ohne Merge — Pi-Rerun/curl-SDK-Live-Punkte bleiben unbewiesen (nicht Blocker für diesen Bogen).
 
 ## Was wahr ist (FINISH 2026-12-02 + Board 2026-12-06)
@@ -22,6 +23,6 @@
 - **Spielewiese:** zuletzt dokumentiert unter Deploy-Einträgen in `docs/CURRENT_WORK.md` (v0.12.0-Linie); SHA/Commit dort nachmessen, nicht hier einfrieren.
 - **Tag-Drift:** historisch Cargo `0.11.10` vs Tag `v0.11.12` — mit `0.12.0` beendet; ältere Tags bleiben Geschichte.
 - **Default-Brain:** CLI/`api serve` Default bleibt `chatgpt`; Ops/Spielewiese nutzt bewusst `--brain auto` (`ensure-bridge.ps1`).
-- **Grenzen:** Fernbetrieb/Monitoring No-Go; God-File-Restschuld jetzt als Phase-19-free-Tasks; DeepSeek nur manuell.
+- **Grenzen:** Fernbetrieb/Monitoring No-Go; Root-Crate-Extraktion jetzt als Phase-20-free-Tasks; DeepSeek nur manuell.
 
-Status: **FINISH-Bogen v0.12.0 geschlossen**; **Struktur-Bazaar Phase 19 offen** für freiwillige Claims. Fernbetrieb weiter No-Go (`docs/PRODUCTION_READINESS.md`). Operative Wahrheit: `docs/CURRENT_WORK.md` + `docs/TASKBOARD.json`.
+Status: **FINISH-Bogen v0.12.0 geschlossen**; **Struktur-Bazaar Phase 20 offen** für freiwillige Claims. Fernbetrieb weiter No-Go (`docs/PRODUCTION_READINESS.md`). Operative Wahrheit: `docs/CURRENT_WORK.md` + `docs/TASKBOARD.json`.
