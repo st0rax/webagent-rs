@@ -112,6 +112,12 @@ fn collect_rs_files(dir: &Path, out: &mut Vec<PathBuf>) {
         if path.is_dir() {
             collect_rs_files(&path, out);
         } else if path.extension().is_some_and(|ext| ext == "rs") {
+            // `#[cfg(test)] mod tests;` siblings are test-only. Scanning them as
+            // production edges falsely invents upward deps (e.g. brain_probe →
+            // mock_page after a monolith split into a directory module).
+            if path.file_name().is_some_and(|n| n == "tests.rs") {
+                continue;
+            }
             out.push(path);
         }
     }
