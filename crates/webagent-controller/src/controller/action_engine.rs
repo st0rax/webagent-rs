@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::protocol::{Action, ActionType};
+use webagent_core::protocol::{Action, ActionType};
 
 pub(super) struct FileActionResult {
     pub kind: &'static str,
@@ -19,13 +19,13 @@ pub(super) fn execute_file_action(
             "edit",
             action.path.clone(),
             match workspace_root {
-                Some(root) => crate::file_actions::apply_edit_in(
+                Some(root) => webagent_core::file_actions::apply_edit_in(
                     root,
                     &action.path,
                     &action.old_string,
                     &action.new_string,
                 ),
-                None => crate::file_actions::apply_edit(
+                None => webagent_core::file_actions::apply_edit(
                     &action.path,
                     &action.old_string,
                     &action.new_string,
@@ -36,8 +36,8 @@ pub(super) fn execute_file_action(
             "edit_batch",
             format!("{} Edits", action.edits.len()),
             match workspace_root {
-                Some(root) => crate::file_actions::apply_edit_batch_in(root, &action.edits),
-                None => crate::file_actions::apply_edit_batch(&action.edits),
+                Some(root) => webagent_core::file_actions::apply_edit_batch_in(root, &action.edits),
+                None => webagent_core::file_actions::apply_edit_batch(&action.edits),
             },
         ),
         ActionType::Write => (
@@ -45,9 +45,9 @@ pub(super) fn execute_file_action(
             action.path.clone(),
             match workspace_root {
                 Some(root) => {
-                    crate::file_actions::apply_write_in(root, &action.path, &action.content)
+                    webagent_core::file_actions::apply_write_in(root, &action.path, &action.content)
                 }
-                None => crate::file_actions::apply_write(&action.path, &action.content),
+                None => webagent_core::file_actions::apply_write(&action.path, &action.content),
             },
         ),
         _ => unreachable!("execute_file_action nur für Datei-Actions aufrufen"),

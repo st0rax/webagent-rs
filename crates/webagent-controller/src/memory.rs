@@ -89,7 +89,7 @@ impl MemoryStore {
         }
 
         let importance = importance.clamp(0.0, 1.0);
-        let now = crate::now_rfc3339();
+        let now = webagent_core::now_rfc3339();
         let source = source
             .map(|s| s.to_string())
             .unwrap_or_else(|| format!("manual:{}", uuid_simple()));
@@ -359,7 +359,7 @@ mod tests {
         env::temp_dir().join(format!(
             "test_memory_{}_{}_{}",
             std::process::id(),
-            crate::now_run_stamp(),
+            webagent_core::now_run_stamp(),
             id
         ))
     }

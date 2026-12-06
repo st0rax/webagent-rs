@@ -1,6 +1,6 @@
 //! Stream-Fortschritt eines Brain-Turns (append/replace, keine Duplikate).
 
-use crate::observer::{classify_stream_delta, StreamDelta};
+use webagent_core::observer::{classify_stream_delta, StreamDelta};
 
 /// Erfasst wachsende Antwort-Snapshots eines Turns, damit der Controller
 /// denselben Ereignisstrom konsumiert wie Relay/Swarm/UI: append-Deltas bei

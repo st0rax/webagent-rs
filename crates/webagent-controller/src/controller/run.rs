@@ -3,11 +3,11 @@
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use crate::brain::BrainBackend;
-use crate::executor::ShellExecutor;
-use crate::prompts::autonomous_task_prompt;
-use crate::run_store::{CrossBrainHandoffEnvelope, RunMeta};
-use crate::transcript::Transcript;
+use webagent_core::brain::BrainBackend;
+use webagent_core::executor::ShellExecutor;
+use webagent_core::prompts::autonomous_task_prompt;
+use webagent_core::run_store::{CrossBrainHandoffEnvelope, RunMeta};
+use webagent_core::transcript::Transcript;
 
 use super::helpers::{
     is_send_failure_turn, session_state_run_status, CONTROLLER_HEARTBEAT_INTERVAL_SECONDS,
@@ -190,7 +190,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             &format!("task for brain {}", brain_id),
             None,
         ) {
-            crate::bench_events::eprint_line(&format!(
+            webagent_core::bench_events::eprint_line(&format!(
                 "[comms] run_started id={}",
                 &m.id[..8.min(m.id.len())]
             ));
@@ -199,7 +199,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         // Start Brain + Executor (persistent shell session for the whole run)
         if !opts.skip_brain_start {
             let _ = transcript.append("system", "startup_phase=brain.start begin", HashMap::new());
-            crate::bench_events::eprint_line(&format!(
+            webagent_core::bench_events::eprint_line(&format!(
                 "[controller] brain={brain_id} startup_phase=brain.start begin"
             ));
             self.brain.start(headless).inspect_err(|e| {
@@ -224,7 +224,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 );
             })?;
             let _ = transcript.append("system", "startup_phase=brain.start end", HashMap::new());
-            crate::bench_events::eprint_line(&format!(
+            webagent_core::bench_events::eprint_line(&format!(
                 "[controller] brain={brain_id} startup_phase=brain.start end"
             ));
         }
@@ -238,8 +238,8 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
 
         if self.fresh_chat {
             let _ = transcript.append("system", "startup_phase=new_chat begin", HashMap::new());
-            crate::bench_events::emit(
-                crate::bench_events::Level::Progress,
+            webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Progress,
                 Some(brain_id),
                 "Browser: frischer Chat wird erstellt",
             );
@@ -256,23 +256,27 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             let _ = transcript.append("system", "startup_phase=new_chat end", HashMap::new());
         }
 
-        let ready_timeout =
-            crate::timeouts::resolve_timeout("ensure_ready", self.brain.brain_id(), "", None);
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        let ready_timeout = webagent_core::timeouts::resolve_timeout(
+            "ensure_ready",
+            self.brain.brain_id(),
+            "",
+            None,
+        );
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(brain_id),
             "Browser: Sitzung wird geprüft",
         );
         let _ = transcript.append("system", "startup_phase=ensure_ready begin", HashMap::new());
-        crate::bench_events::eprint_line(&format!(
+        webagent_core::bench_events::eprint_line(&format!(
             "[controller] brain={brain_id} startup_phase=ensure_ready begin"
         ));
         let state = self
             .brain
             .ensure_ready(ready_timeout)
-            .unwrap_or(crate::brain::SessionState::Error);
+            .unwrap_or(webagent_core::brain::SessionState::Error);
         let _ = transcript.append("system", "startup_phase=ensure_ready end", HashMap::new());
-        crate::bench_events::eprint_line(&format!(
+        webagent_core::bench_events::eprint_line(&format!(
             "[controller] brain={brain_id} startup_phase=ensure_ready end state={state:?}"
         ));
         let _ = transcript.append(
@@ -280,17 +284,17 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             &format!("session_state={:?}", state),
             HashMap::new(),
         );
-        crate::bench_events::emit(
-            if state == crate::brain::SessionState::Ready {
-                crate::bench_events::Level::Pass
+        webagent_core::bench_events::emit(
+            if state == webagent_core::brain::SessionState::Ready {
+                webagent_core::bench_events::Level::Pass
             } else {
-                crate::bench_events::Level::Warn
+                webagent_core::bench_events::Level::Warn
             },
             Some(brain_id),
             &format!("Browser: Sitzung {state:?}"),
         );
 
-        if state != crate::brain::SessionState::Ready {
+        if state != webagent_core::brain::SessionState::Ready {
             meta.status = session_state_run_status(state).to_string();
             self.run_store.save(&meta).ok();
             let _ = transcript.append(
@@ -310,7 +314,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         let wall_started = Instant::now();
         let wall_secs = self
             .wall_secs_override
-            .unwrap_or_else(crate::config::max_run_wall_secs);
+            .unwrap_or_else(webagent_core::config::max_run_wall_secs);
         let wall_deadline = Duration::from_secs(wall_secs);
         self.wall_lease_secs = wall_secs;
         // Die erste Lease entspricht dem bisherigen Wall-Timeout. Belegter
@@ -358,8 +362,8 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
             // damit das Brain nicht jede Struktur-Frage per Shell-Roundtrip klärt.
             let mut prompt = autonomous_task_prompt(&task, &memory_context);
             let tree = match &self.workspace_root {
-                Some(root) => crate::file_actions::worktree_context_in(root, 120),
-                None => crate::file_actions::worktree_context(120),
+                Some(root) => webagent_core::file_actions::worktree_context_in(root, 120),
+                None => webagent_core::file_actions::worktree_context(120),
             };
             if !tree.is_empty() {
                 prompt.push_str("\n\n");
@@ -402,7 +406,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 self.finish_run_cleanup(opts);
                 return Ok(final_meta);
             }
-            if crate::brain::is_retryable_empty_response(&turn.text) {
+            if webagent_core::brain::is_retryable_empty_response(&turn.text) {
                 // Anbieter-Block / kein Inhalt: Wiederholen ist zwecklos (qwen
                 // war 2h gesperrt) — sofort als brain_unavailable beenden.
                 let final_meta =
@@ -628,7 +632,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 "suspect_no_file_change".to_string(),
                 serde_json::Value::Bool(true),
             );
-            crate::bench_events::print_line(&format!(
+            webagent_core::bench_events::print_line(&format!(
                 "[warn] status=false_done: {} Edit/Write-Versuch(e), aber KEINER \
                  erfolgreich — die Fertig-Meldung ist nicht gedeckt. Diff pruefen.",
                 self.file_actions_tried
@@ -655,7 +659,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 "suspect_no_actions".to_string(),
                 serde_json::Value::Bool(true),
             );
-            crate::bench_events::print_line(
+            webagent_core::bench_events::print_line(
                 "[warn] status=done ohne ausgeführte Aktionen (act_steps=0) — \
                  Antwort könnte aus einer alten Konversation stammen. Bei \
                  Arbeitsaufträgen Ergebnis-Artefakt prüfen.",

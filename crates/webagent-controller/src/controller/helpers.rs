@@ -1,7 +1,7 @@
 //! Reine Controller-Helfer und gemeinsame Konstanten.
 
-use crate::brain::SessionState;
-use crate::protocol;
+use webagent_core::brain::SessionState;
+use webagent_core::protocol;
 
 pub(super) const CONTROLLER_HEARTBEAT_INTERVAL_SECONDS: f64 = 30.0;
 

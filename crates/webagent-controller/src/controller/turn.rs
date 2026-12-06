@@ -2,10 +2,10 @@
 
 use std::collections::HashMap;
 
-use crate::brain::BrainBackend;
-use crate::executor::ShellExecutor;
-use crate::protocol;
-use crate::transcript::Transcript;
+use webagent_core::brain::BrainBackend;
+use webagent_core::executor::ShellExecutor;
+use webagent_core::protocol;
+use webagent_core::transcript::Transcript;
 
 use super::helpers::{
     is_provider_limit_response, protocol_completes_unstable_response, FAST_EMPTY_RESPONSE_CHARS,
@@ -28,8 +28,8 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         let mut stream_tracker = StreamTracker::default();
 
         let brain_id = self.brain.brain_id().to_string();
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(&brain_id),
             "Browser: Auftrag wird gesendet",
         );
@@ -42,8 +42,8 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                     extra.insert("error".to_string(), error.clone().into());
                     let _ = t.append("system", "brain_send_failed", extra);
                 }
-                crate::bench_events::emit(
-                    crate::bench_events::Level::Warn,
+                webagent_core::bench_events::emit(
+                    webagent_core::bench_events::Level::Warn,
                     Some(&brain_id),
                     &format!("Browser: Auftrag nicht gesendet: {error}"),
                 );
@@ -53,8 +53,8 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 };
             }
         };
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(&brain_id),
             "Browser: warte auf Modellantwort",
         );
@@ -62,8 +62,12 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         // Dynamisches Timeout je Brain-Geschwindigkeit und Nachrichtengröße,
         // statt eines pauschalen Werts (langsame Brains wie claude/gemini brauchen
         // mehr Zeit; hartkodierte 60s waren die Haupt-Timeout-Ursache).
-        let wait_timeout =
-            crate::timeouts::resolve_timeout("wait_response", self.brain.brain_id(), message, None);
+        let wait_timeout = webagent_core::timeouts::resolve_timeout(
+            "wait_response",
+            self.brain.brain_id(),
+            message,
+            None,
+        );
         // Nie laenger warten als bis zur Wall-Deadline: ein einzelner haengender
         // Turn darf die Gesamtfrist nicht ueberziehen (Fund 2026-07-21).
         let wait_timeout = self.cap_to_wall(wait_timeout);
@@ -193,11 +197,11 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         if effective_complete {
             self.persist_conversation_ref();
         }
-        crate::bench_events::emit(
+        webagent_core::bench_events::emit(
             if effective_complete {
-                crate::bench_events::Level::Pass
+                webagent_core::bench_events::Level::Pass
             } else {
-                crate::bench_events::Level::Warn
+                webagent_core::bench_events::Level::Warn
             },
             Some(&brain_id),
             &format!("Browser: Antwort empfangen ({})", response.backend_status),
@@ -221,12 +225,12 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         // nur „No response, Please try again later." plus einen SyntaxError der
         // Seite; der Controller wertete das als Formatfehler und wartete
         // anschliessend 2,5 Minuten auf eine Korrektur, die nicht kommen konnte.
-        if crate::brain::is_retryable_empty_response(response_text) {
+        if webagent_core::brain::is_retryable_empty_response(response_text) {
             let _ = transcript.append(
                 "system",
                 &format!(
                     "brain_unavailable: Oberflaeche lieferte keine Antwort — {}",
-                    crate::char_prefix(response_text.trim(), 120)
+                    webagent_core::char_prefix(response_text.trim(), 120)
                 ),
                 HashMap::new(),
             );
@@ -238,7 +242,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 "system",
                 &format!(
                     "provider_rate_limited: {}",
-                    crate::char_prefix(response_text.trim(), 160)
+                    webagent_core::char_prefix(response_text.trim(), 160)
                 ),
                 HashMap::new(),
             );
@@ -251,14 +255,14 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         // Real gemessen (chatgpt, brain_incomplete): kurze, inhaltslose Texte.
         // Antworten MIT Protokoll-Marker fallen bewusst NICHT hierher, selbst
         // wenn sie kurz sind — eine begonnene Antwort ist reparaturwuerdig.
-        if !crate::browser::has_protocol_payload(response_text)
+        if !webagent_core::protocol::has_protocol_payload(response_text)
             && response_text.trim().chars().count() < FAST_EMPTY_RESPONSE_CHARS
         {
             let _ = transcript.append(
                 "system",
                 &format!(
                     "brain_unavailable: fast leere Antwort ohne Protokoll-Nutzlast — {}",
-                    crate::char_prefix(response_text.trim(), 120)
+                    webagent_core::char_prefix(response_text.trim(), 120)
                 ),
                 HashMap::new(),
             );
