@@ -46,3 +46,9 @@ All new/changed production modules under the DoD ideal of <1000 lines.
 
 - Local Windows-gnu host cannot link (`dlltool`/`winres` missing); gates deferred to CI.
 - Expected: `cargo test --lib --locked controller::`; `cargo fmt`; clippy `-D warnings`.
+
+## Merge
+
+- PR **#145** merged as `c1ddcf2` on 2026-12-06; CI green after
+  `pub(super)` visibility + import fixes.
+  Board status `done`.
