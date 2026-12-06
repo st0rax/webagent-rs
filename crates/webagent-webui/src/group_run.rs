@@ -1,7 +1,7 @@
 //! Grok-Bot-Gruppenmodus (T-701): 2-6 Brains, Runden, `@Brain`, Leader-Synthese.
 //!
-//! UI-neutral: der Runner schreibt auf [`crate::session::SessionService`] /
-//! [`crate::session::EventStream`]. Antworten kommen aus einem injizierten
+//! UI-neutral: der Runner schreibt auf [`webagent_api::session::SessionService`] /
+//! [`webagent_api::session::EventStream`]. Antworten kommen aus einem injizierten
 //! Callback (echte Brains oder Fake). `@Brain`-Handoff laeuft ueber die
 //! bestehende HandoffQueue.
 
@@ -9,9 +9,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::benchmark::HandoffQueue;
-use crate::session::{SessionEvent, SessionHandle, SessionService};
 use serde::Serialize;
+use webagent_api::session::{SessionEvent, SessionHandle, SessionService};
+use webagent_benchmark::benchmark::HandoffQueue;
 
 /// Untere Grenze: eine Gruppe ist kein Einzelchat.
 pub const MIN_GROUP_BRAINS: usize = 2;
@@ -207,7 +207,11 @@ fn synthesis_prompt(leader: &str, task: &str, answers: &[(String, String)]) -> S
 
 fn next_run_id(group_id: &str) -> String {
     let seq = GROUP_RUN_SEQ.fetch_add(1, Ordering::Relaxed);
-    format!("group-{}-{}-{seq}", group_id, crate::now_run_stamp())
+    format!(
+        "group-{}-{}-{seq}",
+        group_id,
+        webagent_core::now_run_stamp()
+    )
 }
 
 /// Fuehrt die Gruppe als normale Session: ein `run_id`, ein EventStream.
@@ -304,7 +308,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::{SessionEvent, Since};
+    use webagent_api::session::{SessionEvent, Since};
 
     fn two() -> GroupSpec {
         GroupSpec::new("demo", "Demo 2er-Gruppe", vec!["A".into(), "B".into()]).unwrap()

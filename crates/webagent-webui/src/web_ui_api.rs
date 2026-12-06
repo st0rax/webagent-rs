@@ -4,16 +4,16 @@
 //! treibt ein persistentes Brain pro UI-Sitzung; Unit-Tests injizieren FakeBrain
 //! und starten keinen Browser.
 
-use crate::brain::{BrainBackend, SessionState};
-use crate::browser::WebBrainBackend;
 use crate::group_run::{run_group, stub_respond, GroupRegistry, GroupSpec};
-use crate::session::{SessionEvent, SessionHandle, SessionService, Since};
-use crate::source_scope::{parse_quelle_args, QuelleCommand, QuelleSpec};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use webagent_api::session::{SessionEvent, SessionHandle, SessionService, Since};
+use webagent_api::source_scope::{parse_quelle_args, QuelleCommand, QuelleSpec};
+use webagent_core::brain::{BrainBackend, SessionState};
+use webagent_transport::browser::WebBrainBackend;
 
 /// Factory fuer das Brain einer UI-Sitzung. Produktion: offscreen WebView (Reveal bei Bedarf).
 /// Tests: FakeBrain, nie ein echter Browser.
@@ -96,7 +96,7 @@ struct StreamDeltaIngest {
 
 impl StreamDeltaIngest {
     fn push(&mut self, raw_snapshot: &str) -> Option<String> {
-        let cleaned = crate::observer::chat_answer_text(raw_snapshot);
+        let cleaned = webagent_core::observer::chat_answer_text(raw_snapshot);
         if cleaned.is_empty() {
             return None;
         }
@@ -317,7 +317,7 @@ fn brain_visibility(state: &UiState, brain_id: &str, show: bool) -> ApiResponse 
     // 2) Shared-/gekapselter Pool (nur mit webview + offenem Tab).
     #[cfg(feature = "webview")]
     {
-        let pool_result = crate::browser_pool::BrowserPool::global()
+        let pool_result = webagent_transport::browser_pool::BrowserPool::global()
             .lock()
             .map_err(|_| "BrowserPool-Sperre verloren".to_string())
             .and_then(|mut pool| {
@@ -379,9 +379,11 @@ fn route_session(
 }
 
 fn health_brains() -> ApiResponse {
-    let brains = crate::config::brains();
-    let runs_dir = crate::config::runs_dir().to_string_lossy().to_string();
-    let report = crate::doctor::run_doctor(None, Some(&brains), &runs_dir, None, None);
+    let brains = webagent_core::config::brains();
+    let runs_dir = webagent_core::config::runs_dir()
+        .to_string_lossy()
+        .to_string();
+    let report = webagent_core::doctor::run_doctor(None, Some(&brains), &runs_dir, None, None);
     ApiResponse::json(
         200,
         json!({
@@ -395,7 +397,7 @@ fn health_brains() -> ApiResponse {
 }
 
 fn capability_all() -> ApiResponse {
-    let levels: Vec<Value> = crate::capability::levels_all()
+    let levels: Vec<Value> = webagent_core::capability::levels_all()
         .into_iter()
         .map(|lvl| {
             json!({
@@ -413,7 +415,7 @@ fn capability_one(brain: &str) -> ApiResponse {
     if brain.is_empty() {
         return ApiResponse::json(404, json!({"error": "not_found"}));
     }
-    let lvl = crate::capability::level_of(brain);
+    let lvl = webagent_core::capability::level_of(brain);
     ApiResponse::json(
         200,
         json!({
@@ -436,7 +438,7 @@ fn create_session(state: &UiState, body: &str) -> ApiResponse {
     }
     let run_id = format!(
         "ui-{}",
-        crate::now_rfc3339()
+        webagent_core::now_rfc3339()
             .chars()
             .filter(|c| c.is_ascii_alphanumeric())
             .collect::<String>()
@@ -535,7 +537,7 @@ fn drive_chat_turn(handle: &SessionHandle, chat: &SessionChat, text: &str) -> Ap
         }
     };
     let wait_timeout =
-        crate::timeouts::resolve_timeout("wait_response", &handle.brain(), text, None);
+        webagent_core::timeouts::resolve_timeout("wait_response", &handle.brain(), text, None);
     let mut ingest = StreamDeltaIngest::default();
     let mut on_update = |snapshot: &str| {
         if chat.cancel.load(Ordering::SeqCst) || handle.is_done() {
@@ -601,7 +603,8 @@ fn ensure_session_brain(live: &mut LiveBrain, brain_id: &str) -> Result<(), Stri
     // Offscreen by default (kein Mouseover-Hang). Reveal nur bei Login/Captcha
     // via BrainBackend::ensure_ready / show-API.
     live.brain.start(true)?;
-    let ready_timeout = crate::timeouts::resolve_timeout("ensure_ready", brain_id, "", None);
+    let ready_timeout =
+        webagent_core::timeouts::resolve_timeout("ensure_ready", brain_id, "", None);
     let state = live
         .brain
         .ensure_ready(ready_timeout)
@@ -732,7 +735,7 @@ fn list_sources(state: &UiState, query: &str) -> ApiResponse {
             Err(error) => ApiResponse::json(400, json!({"error": error})),
         };
     }
-    let scope = crate::source_scope::SourceScope::load_default();
+    let scope = webagent_api::source_scope::SourceScope::load_default();
     let listed = scope.list(brain.as_deref());
     ApiResponse::json(200, json!({ "sources": listed, "brain": brain }))
 }
@@ -796,7 +799,7 @@ fn slug_group_id(name: &str) -> String {
         .collect();
     let slug = slug.trim_matches('-').to_string();
     if slug.is_empty() {
-        format!("g-{}", crate::now_run_stamp())
+        format!("g-{}", webagent_core::now_run_stamp())
     } else {
         slug
     }

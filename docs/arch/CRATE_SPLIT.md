@@ -421,10 +421,11 @@ webagent (root binary + apps)
 ```
 
 Root haelt weiter: CLI (`cli`/`commands`/`startup`), TUI (`tui*`/`bin_hooks`/
-`chat_tui`), Web-UI (`web_ui`/`web_ui_api`), sowie Domain-Apps (`group_run`,
-`knockout`, `design_vote`, `bot2bot_worker`, …). Phase 20 hat `webagent-benchmark`
-und `webagent-controller` bereits als Workspace-Member ausgelagert (Root-
-Reexports). `Cargo.lock` und `[profile.*]` bleiben am Workspace-Root.
+`chat_tui`), sowie Domain-Apps (`knockout`, `design_vote`, `bot2bot_worker`, …).
+Phase 20 hat `webagent-benchmark` und `webagent-controller` ausgelagert; Phase 21
+T-1051 lagert `webagent-webui` (`web_ui`/`web_ui_api` + UI-gekoppelte
+`group_run`/`fakebrain`) aus (Root-Reexports). `Cargo.lock` und `[profile.*]`
+bleiben am Workspace-Root.
 
 ### 10.2 Modul → Crate-Vorschlag
 
@@ -447,7 +448,7 @@ Erlaubt (abwaerts):
 webagent (root)
   → webagent-benchmark → webagent-controller → {webagent-transport, webagent-api} → webagent-core
   → webagent-tui → webagent-core
-  → webagent-webui → webagent-api → webagent-core
+  → webagent-webui → {webagent-api, webagent-transport, webagent-benchmark} → webagent-core
 ```
 
 Verboten: Library → Root; Library → hoehere Library (z. B. core → controller);

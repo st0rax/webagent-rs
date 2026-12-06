@@ -31,7 +31,7 @@ pub const DEFAULT_PORT: u16 = 8788;
 pub struct UiConfig {
     pub bind: SocketAddr,
     pub open_browser: bool,
-    pub api_bridge: Option<crate::api_bridge::BridgeConfig>,
+    pub api_bridge: Option<webagent_api::api_bridge::BridgeConfig>,
 }
 
 /// Eingebettete Startseite (Compile-Zeit, keine Datei zur Laufzeit).
@@ -101,7 +101,7 @@ fn origin_is_local(origin: &str, port: u16) -> bool {
 
 /// Minimaler Gate fuer `/api/*`: lokaler Host, lokaler Origin und kein
 /// cross-site Fetch. `/v1/*` bleibt separat ueber Bearer-Token geschuetzt.
-fn is_local_ui_request(request: &crate::api_bridge::HttpRequest, local_port: u16) -> bool {
+fn is_local_ui_request(request: &webagent_api::api_bridge::HttpRequest, local_port: u16) -> bool {
     let Some(host) = request.header("host") else {
         return false;
     };
@@ -127,7 +127,7 @@ fn is_local_ui_request(request: &crate::api_bridge::HttpRequest, local_port: u16
 /// Startet den Dienst und blockiert.
 pub fn serve(config: UiConfig) -> Result<(), String> {
     if let Some(bridge) = &config.api_bridge {
-        crate::api_bridge::validate_bridge_config(bridge)?;
+        webagent_api::api_bridge::validate_bridge_config(bridge)?;
     }
     let listener = bind_listener(config.bind)?;
     let local = listener
@@ -142,7 +142,7 @@ pub fn serve(config: UiConfig) -> Result<(), String> {
         open_browser(&url);
     }
     let state = Arc::new(UiState::default());
-    let limiter = Arc::new(crate::api_bridge::ConnectionLimiter::default());
+    let limiter = Arc::new(webagent_api::api_bridge::ConnectionLimiter::default());
     let guard = Arc::new(config);
     for stream in listener.incoming() {
         match stream {
@@ -184,7 +184,7 @@ fn handle_connection(
     stream: &mut TcpStream,
     state: &UiState,
     config: &UiConfig,
-    limiter: &Arc<crate::api_bridge::ConnectionLimiter>,
+    limiter: &Arc<webagent_api::api_bridge::ConnectionLimiter>,
 ) -> Result<(), String> {
     stream
         .set_read_timeout(Some(READ_TIMEOUT))
@@ -192,13 +192,13 @@ fn handle_connection(
     stream
         .set_write_timeout(Some(READ_TIMEOUT))
         .map_err(|error| format!("Schreib-Timeout: {error}"))?;
-    let request = match crate::api_bridge::read_http_request(stream) {
+    let request = match webagent_api::api_bridge::read_http_request(stream) {
         Ok(request) => request,
         Err(error) => {
-            crate::api_bridge::write_http_response(
+            webagent_api::api_bridge::write_http_response(
                 stream,
-                crate::api_bridge::api_error(
-                    crate::api_bridge::ApiFlavor::OpenAi,
+                webagent_api::api_bridge::api_error(
+                    webagent_api::api_bridge::ApiFlavor::OpenAi,
                     400,
                     &format!("Ungueltige HTTP-Anfrage: {error}"),
                 ),
@@ -211,7 +211,10 @@ fn handle_connection(
         && (request.path == "/health" || request.path.starts_with("/v1"));
     if is_bridge_path {
         let Some(permit) = limiter.try_acquire() else {
-            crate::api_bridge::write_http_response(stream, crate::api_bridge::overload_response())?;
+            webagent_api::api_bridge::write_http_response(
+                stream,
+                webagent_api::api_bridge::overload_response(),
+            )?;
             return Ok(());
         };
         let _permit = permit;
@@ -219,7 +222,7 @@ fn handle_connection(
             .api_bridge
             .as_ref()
             .expect("is_bridge_path setzt api_bridge");
-        return crate::api_bridge::route_request(stream, &request, bridge);
+        return webagent_api::api_bridge::route_request(stream, &request, bridge);
     }
 
     let path = request.path.as_str();
@@ -317,7 +320,7 @@ mod tests {
         assert!(err.contains("Loopback"));
     }
 
-    fn test_config(api_bridge: Option<crate::api_bridge::BridgeConfig>) -> UiConfig {
+    fn test_config(api_bridge: Option<webagent_api::api_bridge::BridgeConfig>) -> UiConfig {
         UiConfig {
             bind: "127.0.0.1:0".parse().unwrap(),
             open_browser: false,
@@ -325,8 +328,8 @@ mod tests {
         }
     }
 
-    fn test_bridge_config() -> crate::api_bridge::BridgeConfig {
-        crate::api_bridge::BridgeConfig {
+    fn test_bridge_config() -> webagent_api::api_bridge::BridgeConfig {
+        webagent_api::api_bridge::BridgeConfig {
             bind: "127.0.0.1:0".parse().unwrap(),
             brain: "chatgpt".to_string(),
             timeout_secs: None,
@@ -345,7 +348,7 @@ mod tests {
             if let Ok(mut stream) = listener.accept().map(|(s, _)| s) {
                 let state = UiState::default();
                 let config = test_config(None);
-                let limiter = Arc::new(crate::api_bridge::ConnectionLimiter::default());
+                let limiter = Arc::new(webagent_api::api_bridge::ConnectionLimiter::default());
                 let _ = handle_connection(&mut stream, &state, &config, &limiter);
             }
         });
@@ -363,7 +366,7 @@ mod tests {
 
     fn one_shot_with_port<F>(
         build_request: F,
-        api_bridge: Option<crate::api_bridge::BridgeConfig>,
+        api_bridge: Option<webagent_api::api_bridge::BridgeConfig>,
     ) -> (String, u16)
     where
         F: FnOnce(u16) -> Vec<u8>,
@@ -374,7 +377,7 @@ mod tests {
             if let Ok(mut stream) = listener.accept().map(|(s, _)| s) {
                 let state = UiState::default();
                 let config = test_config(api_bridge);
-                let limiter = Arc::new(crate::api_bridge::ConnectionLimiter::default());
+                let limiter = Arc::new(webagent_api::api_bridge::ConnectionLimiter::default());
                 let _ = handle_connection(&mut stream, &state, &config, &limiter);
             }
         });
@@ -386,7 +389,10 @@ mod tests {
         (out, addr.port())
     }
 
-    fn one_shot(request: &[u8], api_bridge: Option<crate::api_bridge::BridgeConfig>) -> String {
+    fn one_shot(
+        request: &[u8],
+        api_bridge: Option<webagent_api::api_bridge::BridgeConfig>,
+    ) -> String {
         let bytes = request.to_vec();
         one_shot_with_port(|_| bytes, api_bridge).0
     }
@@ -550,7 +556,7 @@ mod tests {
         UiConfig {
             bind: "127.0.0.1:0".parse().unwrap(),
             open_browser: false,
-            api_bridge: Some(crate::api_bridge::BridgeConfig {
+            api_bridge: Some(webagent_api::api_bridge::BridgeConfig {
                 bind: "127.0.0.1:0".parse().unwrap(),
                 brain: "auto".to_string(),
                 timeout_secs: None,
