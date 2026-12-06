@@ -1,5 +1,15 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1040 brain_probe Module (claimed → PR)
+
+- **Stand:** claimed. Branch `refactor/T-1040-brain-probe-modules`, Owner
+  `grok-agent`. Monolith `brain_probe.rs` (2187) → Module unter `brain_probe/`
+  (types/rules/scripts/text/classify/collect/verdict). Beleg
+  `docs/proofs/T-1040/`. PR **#143**.
+- **Gates:** `cargo test -p webagent-transport --locked --no-default-features
+  brain_probe::` 45 passed; clippy `-D warnings` clean; fmt.
+- **Naechste Aktion:** CI → Merge → Board done.
+
 ## 2026-12-06 - T-1039 webview_runtime Module (done)
 
 - **Stand:** done. Branch `refactor/T-1039-webview-runtime-modules`, Owner
