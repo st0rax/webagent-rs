@@ -40,4 +40,4 @@
 
 ## Merge
 
-- (filled after PR merge)
+- PR **#157** merged as ed79f6d on 2026-12-06; CI green. Board status done.
