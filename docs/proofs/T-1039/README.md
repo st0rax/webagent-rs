@@ -58,3 +58,8 @@ All newly split production modules are under the DoD ideal of <1000 lines.
 - `cargo clippy -p webagent-transport --locked --features webview -- -D warnings`
   → clean
 - `cargo fmt -p webagent-transport`
+
+## Merge
+
+- PR **#141** merged as `68eef7c` on 2026-12-06; CI green (Linux WebView included).
+  Board status `done`.

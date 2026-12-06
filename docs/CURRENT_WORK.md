@@ -1,14 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1039 webview_runtime Module (claimed → PR)
+## 2026-12-06 - T-1039 webview_runtime Module (done)
 
-- **Stand:** claimed. Branch `refactor/T-1039-webview-runtime-modules`, Owner
-  `grok-agent`. Monolith `webview_runtime.rs` (2263) → Module unter
-  `webview_runtime/` (types/runtime/driver/lifecycle/window/dispatch/page_ops/
-  cdp/paste); `file_input`/`tests` bleiben. Beleg `docs/proofs/T-1039/`.
-- **Gates:** `cargo test -p webagent-transport --locked --features webview
-  webview_runtime::` 6 passed; clippy `-D warnings` clean; fmt.
-- **Naechste Aktion:** PR → CI → Merge → Board done.
+- **Stand:** done. Branch `refactor/T-1039-webview-runtime-modules`, Owner
+  `grok-agent`. PR **#141** gemergt (`68eef7c`). Monolith `webview_runtime.rs`
+  (2263) → Module unter `webview_runtime/`. Beleg `docs/proofs/T-1039/`.
+- **Gates:** webview_runtime:: 6 passed; clippy `-D warnings`; CI inkl. Linux
+  WebView gruen.
+- **Naechste sichere Aktion:** free Task claimen (T-1040 brain_probe o.a.).
 
 ## 2026-12-06 - T-1038 Phase 19 Struktur-Bazaar (Board oeffnen)
 
