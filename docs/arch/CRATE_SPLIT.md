@@ -420,11 +420,11 @@ webagent (root binary + apps)
 └── webagent-core
 ```
 
-Root haelt weiter: CLI (`cli`/`commands`/`startup`), `controller`, `benchmark` (+
-`bench_*`/`autoresearch`/`self_research`), TUI (`tui*`/`bin_hooks`/`chat_tui`),
-Web-UI (`web_ui`/`web_ui_api`), sowie Domain-Apps (`group_run`, `knockout`,
-`design_vote`, `bot2bot_worker`, …). `Cargo.lock` und `[profile.*]` bleiben am
-Workspace-Root.
+Root haelt weiter: CLI (`cli`/`commands`/`startup`), TUI (`tui*`/`bin_hooks`/
+`chat_tui`), Web-UI (`web_ui`/`web_ui_api`), sowie Domain-Apps (`group_run`,
+`knockout`, `design_vote`, `bot2bot_worker`, …). Phase 20 hat `webagent-benchmark`
+und `webagent-controller` bereits als Workspace-Member ausgelagert (Root-
+Reexports). `Cargo.lock` und `[profile.*]` bleiben am Workspace-Root.
 
 ### 10.2 Modul → Crate-Vorschlag
 
@@ -489,16 +489,18 @@ Blocker vor Extraktion (messen, dann Traits):
 
 ### 10.6 Folgetasks
 
-Phase-20-Board (T-1046) mappt F1–F3 auf claimbare IDs. F4 bleibt off-board.
+Phase 20 (T-1046..T-1049) hat F1–F3 erledigt. Phase-21-Board (T-1050) mappt
+F4 auf claimbare IDs.
 
-| Skizze | Board-ID | Inhalt |
-|---|---|---|
-| F1 | **T-1047** | Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits) |
-| F2 | **T-1048** | Workspace-Member `webagent-benchmark` + Move |
-| F3 | **T-1049** | Workspace-Member `webagent-controller` |
-| F4 | — (deferred) | Optional `webagent-webui` / `webagent-tui` |
+| Skizze | Board-ID | Inhalt | Status |
+|---|---|---|---|
+| F1 | **T-1047** | Benchmark↔Controller-Fassade / Cycle schrumpfen | done (Phase 20) |
+| F2 | **T-1048** | Workspace-Member `webagent-benchmark` + Move | done (Phase 20) |
+| F3 | **T-1049** | Workspace-Member `webagent-controller` | done (Phase 20) |
+| F4a | **T-1051** | Workspace-Member `webagent-webui` + Move | Phase 21 |
+| F4b | **T-1052** | Workspace-Member `webagent-tui` + Move | Phase 21 |
 
-Anweisung: `docs/arch/STRUCTURE_BAZAAR.md` (Phase 20). CLI `jobs`-Nest (T-1045
+Anweisung: `docs/arch/STRUCTURE_BAZAAR.md` (Phase 21). CLI `jobs`-Nest (T-1045
 F-jobs) bleibt orthogonal und off-board.
 
 ### 10.7 Nicht-Ziele (T-1044)

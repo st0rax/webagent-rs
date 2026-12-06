@@ -4208,6 +4208,105 @@
       "branch": "refactor/T-1049-webagent-controller-crate",
       "claimed_at": "2026-12-06",
       "done_at": "2026-12-06"
+    },
+    {
+      "id": "T-1050",
+      "title": "Phase 21 UI-Crate Extraktion: Anweisung + freie Tasks auf dem Board",
+      "type": "docs",
+      "phase": "21",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "docs/T-1050-phase21-board",
+      "claimed_at": "2026-12-06",
+      "depends_on": [
+        "T-1049"
+      ],
+      "objective": "Nach Abschluss Phase 20 die T-1044-Folgeskizze F4 als claimbare Phase-21-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer webagent-webui und webagent-tui; Handover/GOALS/Spiegel konsistent. Intended branch on claim: docs/T-1050-phase21-board.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 21; T-1051..T-1052 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-21-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT §10.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "non_goals": [
+        "Keine Rust-Quellcode-Aenderungen.",
+        "Kein Claim der Code-Tasks T-1051..T-1052 in diesem Schnitt.",
+        "Kein Anlegen von F-jobs als Board-IDs.",
+        "Kein Semver/Tag/Release/Deploy."
+      ],
+      "scope": [
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "GOALS.md",
+        "docs/NEWCOMER_GUIDE.md",
+        "docs/OVERVIEW.md",
+        "docs/proofs/T-1050/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1050/README.md",
+      "verification": "JSON parsebar; free T-1051..T-1052; PR gegen master; CI green."
+    },
+    {
+      "id": "T-1051",
+      "title": "Workspace-Member webagent-webui + Modul-Move",
+      "type": "refactor",
+      "phase": "21",
+      "status": "free",
+      "depends_on": [
+        "T-1050"
+      ],
+      "objective": "web_ui und web_ui_api als Workspace-Crate webagent-webui extrahieren; Root behaelt Reexports. Ein Crate, ein PR. Intended branch on claim: refactor/T-1051-webagent-webui-crate.",
+      "dod": "Cargo workspace Member webagent-webui; Module verschoben; Root-Reexports; cargo test --locked (relevante Features) gruen; fmt/clippy; Beleg docs/proofs/T-1051/; ensure-bridge/api serve unangetastet; PR gegen master.",
+      "non_goals": [
+        "Kein webagent-tui-Move (T-1052).",
+        "Kein CLI jobs-Nest (F-jobs).",
+        "Kein Semver/Tag/Release."
+      ],
+      "scope": [
+        "Cargo.toml",
+        "crates/webagent-webui/",
+        "src/web_ui.rs",
+        "src/web_ui_api.rs",
+        "src/lib.rs",
+        "docs/proofs/T-1051/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md"
+      ],
+      "proof_path": "docs/proofs/T-1051/README.md",
+      "verification": "Workspace member + Root-Reexports; cargo test/clippy/fmt; PR gegen master; CI green."
+    },
+    {
+      "id": "T-1052",
+      "title": "Workspace-Member webagent-tui + Modul-Move",
+      "type": "refactor",
+      "phase": "21",
+      "status": "free",
+      "depends_on": [
+        "T-1050"
+      ],
+      "objective": "TUI-Cluster (tui*, bin_hooks, chat_tui; optional brain_grid/brain_wall) als Workspace-Crate webagent-tui extrahieren; Feature-Hygiene; Root-Reexports. Ein Crate, ein PR. Intended branch on claim: refactor/T-1052-webagent-tui-crate.",
+      "dod": "Cargo workspace Member webagent-tui; Module verschoben; Feature tui klar gekapselt; Root-Reexports; cargo test --locked gruen; fmt/clippy; Beleg docs/proofs/T-1052/; panel_sink/Desktop-Sink laut CRATE_SPLIT §10.3 belassen; PR gegen master.",
+      "non_goals": [
+        "Kein webagent-webui-Move (T-1051).",
+        "Kein CLI jobs-Nest (F-jobs).",
+        "Kein Semver/Tag/Release."
+      ],
+      "scope": [
+        "Cargo.toml",
+        "crates/webagent-tui/",
+        "src/tui*.rs",
+        "src/bin_hooks.rs",
+        "src/chat_tui.rs",
+        "src/lib.rs",
+        "docs/proofs/T-1052/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/arch/CRATE_SPLIT.md"
+      ],
+      "proof_path": "docs/proofs/T-1052/README.md",
+      "verification": "Workspace member + Feature-Hygiene + Root-Reexports; cargo test/clippy/fmt; PR gegen master; CI green."
     }
   ]
 }

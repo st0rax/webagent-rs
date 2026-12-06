@@ -15,7 +15,8 @@
 - ~~**T-1027..T-1030 CLI-Cleanup**~~ erledigt (PRs #125–#128).
 - ~~**Phase 18 Struktur-Bazaar (T-1031..T-1037)**~~ erledigt (Send/Verify/CLI-Dual-Surface/Diagnose-JSON/tui-benchmark).
 - ~~**Phase 19 Struktur-Bazaar (T-1038..T-1045)**~~ erledigt (God-File-Module + Root-Crate-/CLI-run-Design).
-- **Phase 20 Root-Crate Extraktion (T-1046..T-1049):** Board + Anweisung `docs/arch/STRUCTURE_BAZAAR.md`. Freie Claims nach T-1046: Fassade/Cycle (T-1047), `webagent-benchmark` (T-1048), `webagent-controller` (T-1049). F4/F-jobs bleiben off-board. Bazaar-Regeln unverändert: ein Task, ein Branch, DoD+Proof.
+- ~~**Phase 20 Root-Crate Extraktion (T-1046..T-1049)**~~ erledigt (Fassade, `webagent-benchmark`, `webagent-controller`).
+- **Phase 21 UI-Crate Extraktion (T-1050..T-1052):** Board + Anweisung `docs/arch/STRUCTURE_BAZAAR.md`. Freie Claims nach T-1050: `webagent-webui` (T-1051), `webagent-tui` (T-1052). F-jobs bleibt off-board. Bazaar-Regeln unverändert: ein Task, ein Branch, DoD+Proof.
 - **PR #69** geschlossen ohne Merge — Pi-Rerun/curl-SDK-Live-Punkte bleiben unbewiesen (nicht Blocker für diesen Bogen).
 
 ## Was wahr ist (FINISH 2026-12-02 + Board 2026-12-06)
@@ -23,6 +24,6 @@
 - **Spielewiese:** zuletzt dokumentiert unter Deploy-Einträgen in `docs/CURRENT_WORK.md` (v0.12.0-Linie); SHA/Commit dort nachmessen, nicht hier einfrieren.
 - **Tag-Drift:** historisch Cargo `0.11.10` vs Tag `v0.11.12` — mit `0.12.0` beendet; ältere Tags bleiben Geschichte.
 - **Default-Brain:** CLI/`api serve` Default bleibt `chatgpt`; Ops/Spielewiese nutzt bewusst `--brain auto` (`ensure-bridge.ps1`).
-- **Grenzen:** Fernbetrieb/Monitoring No-Go; Root-Crate-Extraktion jetzt als Phase-20-free-Tasks; DeepSeek nur manuell.
+- **Grenzen:** Fernbetrieb/Monitoring No-Go; UI-Crate-Extraktion jetzt als Phase-21-free-Tasks; DeepSeek nur manuell.
 
-Status: **FINISH-Bogen v0.12.0 geschlossen**; **Struktur-Bazaar Phase 20 offen** für freiwillige Claims. Fernbetrieb weiter No-Go (`docs/PRODUCTION_READINESS.md`). Operative Wahrheit: `docs/CURRENT_WORK.md` + `docs/TASKBOARD.json`.
+Status: **FINISH-Bogen v0.12.0 geschlossen**; **Struktur-Bazaar Phase 21 offen** für freiwillige Claims. Fernbetrieb weiter No-Go (`docs/PRODUCTION_READINESS.md`). Operative Wahrheit: `docs/CURRENT_WORK.md` + `docs/TASKBOARD.json`.
