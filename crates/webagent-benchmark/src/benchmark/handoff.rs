@@ -38,6 +38,11 @@ impl HandoffQueue {
 
     /// Naechster Auftrag. Ausgefallene Aufgaben werden hier verworfen, damit
     /// sie keinen weiteren Brain-Run kosten.
+    ///
+    /// Kein `Iterator`: die Warteschlange filtert Drops und Reservierungen
+    /// beim Poppen; der Name bleibt absichtlich `next` (Aufrufer in Pipeline
+    /// und `group_run`).
+    #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> Option<(String, String, Option<CrossBrainHandoffEnvelope>)> {
         while let Some((brain, effective, handoff)) = self.queue.pop_front() {
             if self.dropped.contains(&effective) {
