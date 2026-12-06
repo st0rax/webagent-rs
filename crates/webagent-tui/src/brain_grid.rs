@@ -1,6 +1,6 @@
 //! Brain-Kachelansicht — Desktop-Anbindung.
 //!
-//! Die Brain-Fenster existieren bereits: [`crate::webview_runtime`] oeffnet pro
+//! Die Brain-Fenster existieren bereits: [`webagent_transport::webview_runtime`] oeffnet pro
 //! Tab ein echtes Fenster und parkt es nur auf `OFFSCREEN_POS`, damit es
 //! sichtbar (gerendert) bleibt — ein `with_visible(false)`-Fenster laesst die
 //! Seite nicht laufen, dann geht `press_enter` ins Leere. Die Kachelansicht holt
@@ -12,12 +12,12 @@
 //! Fokus bekommt eine Kachel nur auf ausdrueckliche Anforderung (Alt+Nummer),
 //! Esc gibt ihn ans Terminalfenster zurueck.
 //!
-//! Die reine Geometrie und der `PanelSink` liegen in [`crate::panel_sink`].
+//! Die reine Geometrie und der `PanelSink` liegen in [`webagent_transport::panel_sink`].
 //! Dieses Modul liefert die Desktop-Fakten, dockt das Terminal und installiert
 //! den Sink fuer die Transport-Schicht. Die alten Pfade (`brain_grid::Rect`,
 //! `brain_grid::grid_layout`, …) bleiben als Re-Exporte erhalten.
 
-pub use crate::panel_sink::{
+pub use webagent_transport::panel_sink::{
     fitting_tile_count, grid_dimensions, grid_layout, split_areas, Rect, MIN_TILE_HEIGHT,
     MIN_TILE_WIDTH,
 };
@@ -29,7 +29,7 @@ pub use crate::panel_sink::{
 #[derive(Debug, Default, Clone, Copy)]
 pub struct DesktopPanelSink;
 
-impl crate::panel_sink::PanelSink for DesktopPanelSink {
+impl webagent_transport::panel_sink::PanelSink for DesktopPanelSink {
     fn work_area(&self) -> Option<Rect> {
         primary_work_area()
     }

@@ -3,7 +3,7 @@
 //! Ein Fenster zaehlt, wenn sein Titel `webagent · <brain>` ist und seine PID
 //! im Prozessbaum der TUI liegt (TUI selbst oder ein Kind). Ob der Tab im
 //! TUI-Prozess oder in einem Worker lebt, ist fuer das Raster egal.
-//! Geometrie: [`crate::brain_grid`] (oben 70 % Wall, unten 30 % Terminal).
+//! Geometrie: [`webagent_core::brain_grid`] (oben 70 % Wall, unten 30 % Terminal).
 //!
 //! Sichtbare Kacheln liegen `HWND_TOPMOST` ohne Fokus. `SWP_NOZORDER` wuerde
 //! `HWND_TOP` ignorieren — dann bleibt das Raster hinter einem Vollbild
@@ -14,7 +14,7 @@
 
 use std::collections::HashSet;
 
-use crate::brain_grid::{self, Rect};
+use webagent_core::brain_grid::{self, Rect};
 
 /// Off-Screen-Parkplatz — dieselbe Signatur wie `webview_runtime::OFFSCREEN_POS`.
 pub const PARK_X: i32 = -32000;

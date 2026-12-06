@@ -86,7 +86,7 @@ pub struct App {
     /// ob sie sofort oder erst beim naechsten Lauf wirkt.
     pub cfg_status: String,
     /// Session-TUI: Turns aus dem Transcript.
-    pub session_turns: Vec<crate::transcript::SessionTurn>,
+    pub session_turns: Vec<webagent_core::transcript::SessionTurn>,
     pub session_status: String,
     pub session_brain: String,
     pub session_selected: usize,
@@ -174,7 +174,7 @@ impl CapRow {
 /// Nicht fahrbare Faehigkeiten werden bewusst ANGEZEIGT statt versteckt: sie
 /// sind die Landkarte dessen, was ein Brain koennte und webagent noch nicht
 /// kann. Ein Panel, das nur das Erreichte zeigt, sieht immer fertig aus.
-pub fn capability_rows(levels: &[crate::capability::BrainLevel]) -> Vec<CapRow> {
+pub fn capability_rows(levels: &[webagent_core::capability::BrainLevel]) -> Vec<CapRow> {
     let mut rows = Vec::new();
     for lvl in levels {
         let head = match lvl.max_level() {
@@ -243,7 +243,7 @@ pub struct BenchLine {
     /// Hat der Knoten ueberhaupt ein Detail (zeigt der Renderer ▸/▾ an)?
     pub has_children: bool,
     pub ts: String,
-    pub level: crate::bench_events::Level,
+    pub level: webagent_core::bench_events::Level,
     pub brain: Option<String>,
     pub text: String,
 }
@@ -253,7 +253,7 @@ pub struct BenchLine {
 /// Knoten, deren ID in `expanded` steht, bekommen ihre Detailzeilen als
 /// eingerueckte Kinder. Ohne Aufklappen ist die Liste 1:1 der Strom.
 pub fn fold_bench_events(
-    events: &[crate::bench_events::BenchEvent],
+    events: &[webagent_core::bench_events::BenchEvent],
     expanded: &std::collections::HashSet<u64>,
 ) -> Vec<BenchLine> {
     let mut out = Vec::with_capacity(events.len());
@@ -511,7 +511,7 @@ impl App {
 
     /// Benchmark-Baum: alle Knoten mit Detail aufklappen (`e`).
     pub fn bench_expand_all(&mut self) {
-        for ev in crate::bench_events::snapshot() {
+        for ev in webagent_core::bench_events::snapshot() {
             if ev.detail.is_some() {
                 self.bench_expanded.insert(ev.id);
             }
@@ -525,7 +525,7 @@ impl App {
 
     /// Benchmark-Baum: ist mindestens ein Knoten mit Detail noch zugeklappt?
     pub fn bench_any_collapsed(&self) -> bool {
-        crate::bench_events::snapshot()
+        webagent_core::bench_events::snapshot()
             .iter()
             .any(|ev| ev.detail.is_some() && !self.bench_expanded.contains(&ev.id))
     }
@@ -586,7 +586,7 @@ mod tests {
 
     #[test]
     fn faehigkeiten_zeigen_auch_die_luecken() {
-        use crate::capability::{BrainLevel, Quest, QuestBlocker};
+        use webagent_core::capability::{BrainLevel, Quest, QuestBlocker};
 
         let level = BrainLevel {
             brain_id: "qwen".to_string(),
@@ -624,7 +624,7 @@ mod tests {
 
     #[test]
     fn verfallener_beleg_ist_in_der_zeile_sichtbar() {
-        use crate::capability::{BrainLevel, Quest, QuestBlocker};
+        use webagent_core::capability::{BrainLevel, Quest, QuestBlocker};
 
         // Ein Beleg, der mal lief und verfiel, ist etwas anderes als eine nie
         // verifizierte Faehigkeit: „nochmal verifizieren", nicht „neu lernen".
@@ -656,7 +656,7 @@ mod tests {
 
     #[test]
     fn unvermessenes_brain_behauptet_kein_maximum() {
-        use crate::capability::BrainLevel;
+        use webagent_core::capability::BrainLevel;
         // gemini stand am 02.08.2026 auf 0/0 ohne eine einzige katalogisierte
         // Option. „0/0" laese sich als „fertig" missverstehen.
         let level = BrainLevel {
@@ -942,7 +942,7 @@ mod tests {
 
     #[test]
     fn fold_bench_events_klappt_details_als_kinder_ein() {
-        use crate::bench_events::{BenchEvent, Level};
+        use webagent_core::bench_events::{BenchEvent, Level};
         let kopf = BenchEvent {
             id: 1,
             ts: "10:00:00".into(),
@@ -1012,13 +1012,13 @@ mod tests {
 
     #[test]
     fn eine_taste_togglet_den_ganzen_baum_auf_und_zu() {
-        use crate::bench_events::Level;
-        let _guard = crate::bench_events::test_bus_mutex().lock();
-        crate::bench_events::clear();
-        crate::bench_events::emit_detailed(Level::Info, None, "knoten-a", Some("detail a"));
-        crate::bench_events::emit_detailed(Level::Info, None, "knoten-b", Some("detail b"));
-        crate::bench_events::emit(Level::Info, None, "flach");
-        let events = crate::bench_events::snapshot();
+        use webagent_core::bench_events::Level;
+        let _guard = webagent_core::bench_events::test_bus_mutex().lock();
+        webagent_core::bench_events::clear();
+        webagent_core::bench_events::emit_detailed(Level::Info, None, "knoten-a", Some("detail a"));
+        webagent_core::bench_events::emit_detailed(Level::Info, None, "knoten-b", Some("detail b"));
+        webagent_core::bench_events::emit(Level::Info, None, "flach");
+        let events = webagent_core::bench_events::snapshot();
         assert_eq!(events.len(), 3);
 
         let mut app = app_with(vec![]);

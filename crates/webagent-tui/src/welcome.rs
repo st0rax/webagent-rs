@@ -15,7 +15,7 @@
 
 use std::sync::mpsc;
 
-use crate::capability::level_of;
+use webagent_core::capability::level_of;
 
 /// Zustand eines Brains zum Startzeitpunkt.
 #[derive(Debug, Clone)]
@@ -84,7 +84,7 @@ pub fn probe_anonymous(brain_id: &str) -> bool {
     if std::fs::create_dir_all(&tmp).is_err() {
         return false;
     }
-    let result = crate::browser::WebBrainBackend::from_config(brain_id)
+    let result = webagent_transport::browser::WebBrainBackend::from_config(brain_id)
         .map(|b| b.with_profile_override(tmp.clone()))
         .and_then(|mut b| b.live_diagnose(true))
         .map(|d| d.composer_found && !d.login_button_visible && !d.cloudflare)
@@ -116,7 +116,7 @@ fn probe_with_shot(
         max_level: lvl.max_level(),
         note: String::new(),
     };
-    let mut backend = match crate::browser::WebBrainBackend::from_config(brain_id) {
+    let mut backend = match webagent_transport::browser::WebBrainBackend::from_config(brain_id) {
         Ok(b) => b,
         Err(e) => {
             st.note = format!("Konfiguration: {e}");
@@ -233,7 +233,8 @@ pub fn login_if_nothing_usable(
     );
     println!("  Fenster bleibt offen, bis die Anmeldung erkannt wird oder du es schließt.");
 
-    let mut backend = crate::browser::WebBrainBackend::from_config(&ziel.brain_id).ok()?;
+    let mut backend =
+        webagent_transport::browser::WebBrainBackend::from_config(&ziel.brain_id).ok()?;
     match backend.interactive_login(max_wait) {
         Ok(true) => println!("  '{}' angemeldet.", ziel.brain_id),
         Ok(false) => println!(

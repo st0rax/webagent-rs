@@ -1,14 +1,16 @@
 //! Produktions-Adapter: Phase-B-Benchmark-Runs ueber den echten Controller.
 //!
 //! T-1047: bewusst **ausserhalb** von `benchmark/`, damit das Benchmark-Modul
-//! nur den Trait [`crate::benchmark::pipeline::PhaseBRunner`] kennt und keine
+//! nur den Trait [`webagent_benchmark::benchmark::pipeline::PhaseBRunner`] kennt und keine
 //! Kante `benchmark → controller` mehr im Produktionsgraphen hat. Spaetere
 //! Crate-Extraktion (T-1048) haengt den Adapter im Root-/Binary-Crate ein.
 
-use crate::benchmark::pipeline::{BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner};
+use webagent_benchmark::benchmark::pipeline::{
+    BenchRunOutcome, BenchRunRequest, BenchRunStart, PhaseBRunner,
+};
 #[cfg(feature = "webview")]
-use crate::benchmark::pipeline::{BENCH_MAX_CYCLES, BENCH_WALL_SECS};
-use crate::benchmark::{BenchmarkConfig, BenchmarkReport};
+use webagent_benchmark::benchmark::pipeline::{BENCH_MAX_CYCLES, BENCH_WALL_SECS};
+use webagent_benchmark::benchmark::{BenchmarkConfig, BenchmarkReport};
 
 /// Produktionsadapter: unveraenderte Semantik, reicht 1:1 an `bench_run` durch.
 pub struct ControllerPhaseBRunner;
@@ -34,7 +36,11 @@ pub fn run_benchmark<Q>(config: &BenchmarkConfig, query: Q) -> Result<BenchmarkR
 where
     Q: Fn(&str, &str) -> Result<String, String> + Sync,
 {
-    crate::benchmark::pipeline::run_benchmark_with(config, query, &ControllerPhaseBRunner)
+    webagent_benchmark::benchmark::pipeline::run_benchmark_with(
+        config,
+        query,
+        &ControllerPhaseBRunner,
+    )
 }
 
 /// Ein Brain baut die Aufgabe ueber den normalen Controller-Pfad (mit Wall-Timeout
@@ -47,12 +53,12 @@ fn bench_run(
     start: BenchRunStart<'_>,
     workdir: &std::path::Path,
     headless: bool,
-    note: Option<crate::StageNote>,
+    note: Option<webagent_core::StageNote>,
     verbose: bool,
 ) -> Result<(String, u32, String, u32), String> {
-    use crate::browser::WebBrainBackend;
-    use crate::controller::{AgentController, RunOptions};
-    use crate::executor::PlatformShellExecutor;
+    use webagent_controller::controller::{AgentController, RunOptions};
+    use webagent_core::executor::PlatformShellExecutor;
+    use webagent_transport::browser::WebBrainBackend;
 
     let backend = WebBrainBackend::from_config(brain_id)?;
     let executor = PlatformShellExecutor::new_in(workdir);
@@ -60,7 +66,7 @@ fn bench_run(
         backend,
         executor,
         BENCH_MAX_CYCLES,
-        crate::config::data_dir(),
+        webagent_core::config::data_dir(),
     );
     controller.set_workspace_root(workdir.to_path_buf());
     controller.set_wall_timeout_secs(BENCH_WALL_SECS);
@@ -99,7 +105,7 @@ fn bench_run(
     _start: BenchRunStart<'_>,
     _workdir: &std::path::Path,
     _headless: bool,
-    _note: Option<crate::StageNote>,
+    _note: Option<webagent_core::StageNote>,
     _verbose: bool,
 ) -> Result<(String, u32, String, u32), String> {
     Err("webview-Feature nicht aktiv — kein Brain-Backend verfügbar".to_string())

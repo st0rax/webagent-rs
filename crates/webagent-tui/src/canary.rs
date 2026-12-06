@@ -11,7 +11,7 @@
 use std::path::Path;
 use std::time::Instant;
 
-use crate::config::{available_brain_ids, brains};
+use webagent_core::config::{available_brain_ids, brains};
 
 /// Ein Canary-Ergebnis pro Brain.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,7 +49,7 @@ pub fn default_probe(brain_id: &str) -> Result<(), String> {
 /// Canary auf einer deployten exe ohne Quellbaum sieben falsche Fehlschläge,
 /// obwohl `load_selectors` die eingebetteten Selektoren korrekt lädt.
 fn selectors_available(brain_id: &str, sel: &str) -> bool {
-    Path::new(sel).is_file() || crate::config::embedded_selector(brain_id).is_some()
+    Path::new(sel).is_file() || webagent_core::config::embedded_selector(brain_id).is_some()
 }
 
 /// Alle bekannten Brains mit injizierbarer Probe pruefen.

@@ -7,10 +7,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
 
-use crate::brain::{BrainBackend, RelayBackend, SessionState};
-use crate::browser::WebBrainBackend;
-use crate::observer::{chat_answer_text, classify_stream_delta, StreamDelta};
-use crate::timeouts::resolve_timeout;
+use webagent_core::brain::{BrainBackend, RelayBackend, SessionState};
+use webagent_core::observer::{chat_answer_text, classify_stream_delta, StreamDelta};
+use webagent_core::timeouts::resolve_timeout;
+use webagent_transport::browser::WebBrainBackend;
 
 use super::ReplSession;
 
@@ -31,19 +31,19 @@ pub fn isolated_query(
 ) -> Result<String, String> {
     // T-970: Swarm/Self-Research rufen dies in parallelen Threads auf. Der
     // thread-lokale Scope haelt die Turn-Beobachtungen dieses Laufs getrennt.
-    let _scope = crate::brain_score::PendingScope::new();
+    let _scope = webagent_core::brain_score::PendingScope::new();
     // Wiederholt blockierte/fehlgeschlagene Brains werden fuer eine Cooldown-
     // Zeit uebersprungen statt bei jedem Aufruf erneut den vollen Timeout zu
     // kosten (siehe circuit_breaker.rs).
-    if let Some(remaining) = crate::circuit_breaker::check(brain_id) {
+    if let Some(remaining) = webagent_core::circuit_breaker::check(brain_id) {
         return Err(format!(
             "circuit_open: uebersprungen, noch {remaining}s Cooldown"
         ));
     }
     let started = std::time::Instant::now();
     let prompt_chars = prompt.chars().count();
-    crate::bench_events::emit(
-        crate::bench_events::Level::Progress,
+    webagent_core::bench_events::emit(
+        webagent_core::bench_events::Level::Progress,
         Some(brain_id),
         "Browser wird gestartet und Sitzung geprüft…",
     );
@@ -62,8 +62,8 @@ pub fn isolated_query(
         let error = out
             .as_ref()
             .expect_err("a not-ready session must remain an error after stop");
-        crate::circuit_breaker::record_failure(brain_id, error);
-        crate::brain_score::record_event(
+        webagent_core::circuit_breaker::record_failure(brain_id, error);
+        webagent_core::brain_score::record_event(
             brain_id,
             false,
             Some(error),
@@ -72,8 +72,8 @@ pub fn isolated_query(
         );
         return out;
     }
-    crate::bench_events::emit(
-        crate::bench_events::Level::Progress,
+    webagent_core::bench_events::emit(
+        webagent_core::bench_events::Level::Progress,
         Some(brain_id),
         "Sitzung bereit; Eingabe wird gesendet…",
     );
@@ -83,8 +83,8 @@ pub fn isolated_query(
         Err(error) => return result_after_stop(Err(error), backend.stop()),
     };
     let wait_to = resolve_timeout("wait_response", brain_id, prompt, None);
-    crate::bench_events::emit(
-        crate::bench_events::Level::Progress,
+    webagent_core::bench_events::emit(
+        webagent_core::bench_events::Level::Progress,
         Some(brain_id),
         "Antwort wird abgewartet…",
     );
@@ -103,12 +103,24 @@ pub fn isolated_query(
     let latency_ms = started.elapsed().as_millis() as u64;
     match &out {
         Ok(_) => {
-            crate::circuit_breaker::record_success(brain_id);
-            crate::brain_score::record_event(brain_id, true, None, latency_ms, prompt_chars);
+            webagent_core::circuit_breaker::record_success(brain_id);
+            webagent_core::brain_score::record_event(
+                brain_id,
+                true,
+                None,
+                latency_ms,
+                prompt_chars,
+            );
         }
         Err(e) => {
-            crate::circuit_breaker::record_failure(brain_id, e);
-            crate::brain_score::record_event(brain_id, false, Some(e), latency_ms, prompt_chars);
+            webagent_core::circuit_breaker::record_failure(brain_id, e);
+            webagent_core::brain_score::record_event(
+                brain_id,
+                false,
+                Some(e),
+                latency_ms,
+                prompt_chars,
+            );
         }
     }
     out
@@ -179,7 +191,7 @@ impl PersistentQueryPool {
                     }
                 }
                 if let Err(error) = session.shutdown() {
-                    crate::bench_events::eprint_line(&format!(
+                    webagent_core::bench_events::eprint_line(&format!(
                         "[pool] Persistentes Brain {brain_id} konnte nicht gestoppt werden: {error}"
                     ));
                 }
@@ -321,19 +333,19 @@ impl PersistentBrain {
     ) -> Result<String, String> {
         // T-970: jeder Pool-Thread laeuft seinen eigenen Turn; ohne Scope koennte
         // ein abgebrochener Lauf Beobachtungen im naechsten hinterlassen.
-        let _scope = crate::brain_score::PendingScope::new();
+        let _scope = webagent_core::brain_score::PendingScope::new();
         if cancel_requested(cancel.as_deref()) {
             return Err(TURN_CANCELLED.to_string());
         }
-        if let Some(remaining) = crate::circuit_breaker::check(&self.brain_id) {
+        if let Some(remaining) = webagent_core::circuit_breaker::check(&self.brain_id) {
             return Err(format!(
                 "circuit_open: uebersprungen, noch {remaining}s Cooldown"
             ));
         }
         let started_at = std::time::Instant::now();
         let prompt_chars = prompt.chars().count();
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(&self.brain_id),
             if self.started {
                 "Bestehende Browser-Sitzung wird wiederverwendet…"
@@ -360,8 +372,8 @@ impl PersistentBrain {
                 Ok(()) => label,
                 Err(stop_error) => format!("{label}; Stop fehlgeschlagen: {stop_error}"),
             };
-            crate::circuit_breaker::record_failure(&self.brain_id, &error);
-            crate::brain_score::record_event(
+            webagent_core::circuit_breaker::record_failure(&self.brain_id, &error);
+            webagent_core::brain_score::record_event(
                 &self.brain_id,
                 false,
                 Some(&error),
@@ -370,8 +382,8 @@ impl PersistentBrain {
             );
             return Err(error);
         }
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(&self.brain_id),
             "Sitzung bereit; Eingabe wird gesendet…",
         );
@@ -383,20 +395,20 @@ impl PersistentBrain {
         }
         let baseline = self.backend()?.send(prompt)?;
         let wait_to = resolve_timeout("wait_response", &self.brain_id, prompt, None);
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some(&self.brain_id),
             "Antwort wird abgewartet…",
         );
         let out = self.wait_answer(baseline, wait_to, partials, cancel.as_deref());
         let latency_ms = started_at.elapsed().as_millis() as u64;
         match &out {
-            Ok(_) => crate::circuit_breaker::record_success(&self.brain_id),
+            Ok(_) => webagent_core::circuit_breaker::record_success(&self.brain_id),
             // Soft-Cancel ist kein Circuit-Failure.
             Err(error) if error == TURN_CANCELLED => {}
-            Err(error) => crate::circuit_breaker::record_failure(&self.brain_id, error),
+            Err(error) => webagent_core::circuit_breaker::record_failure(&self.brain_id, error),
         }
-        crate::brain_score::record_event(
+        webagent_core::brain_score::record_event(
             &self.brain_id,
             out.is_ok(),
             out.as_ref().err().map(String::as_str),

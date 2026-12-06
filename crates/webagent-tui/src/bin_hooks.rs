@@ -1,6 +1,10 @@
 //! Verdrahtung Binary → Lib: `/brute` und `webagent probe` sind dieselbe Funktion.
+//!
+//! Phase-B-Benchmark bleibt im Root (`bench_phase_b`), damit Benchmark nicht
+//! wieder auf den Controller zeigt; die TUI ruft ihn nur über den Hook.
 
 use std::sync::Mutex;
+use webagent_benchmark::benchmark::{BenchmarkConfig, BenchmarkReport};
 
 /// Signatur von [`crate`]-externem `cmd_probe` (src/commands/ui.rs).
 #[allow(clippy::too_many_arguments)]
@@ -23,6 +27,34 @@ static PROBE: Mutex<Option<ProbeFn>> = Mutex::new(None);
 /// Setzt den Probe-Einstieg. `main` übergibt `cmd_probe`.
 pub fn set_probe_fn(f: ProbeFn) {
     *PROBE.lock().expect("probe hook") = Some(f);
+}
+
+/// Root installiert den Controller-Adapter (`bench_phase_b::run_benchmark`).
+pub type PhaseBRunnerFn = fn(
+    &BenchmarkConfig,
+    &(dyn Fn(&str, &str) -> Result<String, String> + Sync),
+) -> Result<BenchmarkReport, String>;
+
+static PHASE_B: Mutex<Option<PhaseBRunnerFn>> = Mutex::new(None);
+
+/// Setzt den Phase-B-Benchmark-Einstieg (Root/`main`).
+pub fn set_phase_b_runner(f: PhaseBRunnerFn) {
+    *PHASE_B.lock().expect("phase-b hook") = Some(f);
+}
+
+/// Ruft den installierten Phase-B-Runner auf (TUI `/evolve`).
+pub fn run_phase_b_benchmark<Q>(
+    config: &BenchmarkConfig,
+    query: Q,
+) -> Result<BenchmarkReport, String>
+where
+    Q: Fn(&str, &str) -> Result<String, String> + Sync,
+{
+    let hook = PHASE_B.lock().expect("phase-b hook");
+    match *hook {
+        Some(f) => f(config, &query),
+        None => Err("Phase-B-Benchmark nicht verdrahtet (kein Root-Adapter)".into()),
+    }
 }
 
 /// Eine Swarm-Phase-1-Abfrage: `(brain, prompt) -> Antworttext`.
@@ -56,7 +88,7 @@ pub fn swarm_answers(prompt: &str) -> Vec<(String, String)> {
         .lock()
         .expect("swarm brains")
         .clone()
-        .unwrap_or_else(crate::config::available_brain_ids);
+        .unwrap_or_else(webagent_core::config::available_brain_ids);
     let mut out = Vec::new();
     for brain in brains {
         if let Ok(text) = query(&brain, prompt) {
@@ -69,9 +101,9 @@ pub fn swarm_answers(prompt: &str) -> Vec<(String, String)> {
 }
 
 /// Session-Karten aus einem echten Swarm-Lauf (Hook oder isolated_query).
-pub fn session_swarm_cards(prompt: &str) -> Vec<crate::transcript::SessionTurn> {
+pub fn session_swarm_cards(prompt: &str) -> Vec<webagent_core::transcript::SessionTurn> {
     let answers = swarm_answers(prompt);
-    crate::transcript::session_turns_from_swarm(prompt, &answers)
+    webagent_core::transcript::session_turns_from_swarm(prompt, &answers)
 }
 
 /// `/brute <url>`: derselbe Pfad wie `webagent probe --url <url> --write`.
@@ -179,10 +211,19 @@ mod tests {
         set_swarm_query_fn(fake);
         let cards = session_swarm_cards("fasst zusammen");
         assert_eq!(cards.len(), 3, "{cards:?}");
-        assert_eq!(cards[0].kind, crate::transcript::SessionTurnKind::User);
+        assert_eq!(
+            cards[0].kind,
+            webagent_core::transcript::SessionTurnKind::User
+        );
         assert_eq!(cards[0].body, "fasst zusammen");
-        assert_eq!(cards[1].kind, crate::transcript::SessionTurnKind::Brain);
-        assert_eq!(cards[2].kind, crate::transcript::SessionTurnKind::Brain);
+        assert_eq!(
+            cards[1].kind,
+            webagent_core::transcript::SessionTurnKind::Brain
+        );
+        assert_eq!(
+            cards[2].kind,
+            webagent_core::transcript::SessionTurnKind::Brain
+        );
         assert_eq!(cards[1].body, "claude: fasst zusammen von claude");
         assert_eq!(cards[2].body, "chatgpt: fasst zusammen von chatgpt");
     }

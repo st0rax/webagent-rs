@@ -1,0 +1,26 @@
+[package]
+name = "webagent-tui"
+version = "0.12.0"
+edition = "2021"
+license = "MIT"
+description = "Terminal UI, REPL, chat TUI and related desktop helpers"
+
+[lib]
+name = "webagent_tui"
+path = "src/lib.rs"
+
+[dependencies]
+webagent-core = { path = "../webagent-core" }
+webagent-api = { path = "../webagent-api" }
+webagent-transport = { path = "../webagent-transport" }
+webagent-benchmark = { path = "../webagent-benchmark" }
+webagent-controller = { path = "../webagent-controller" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ratatui = { version = "0.29", optional = true }
+crossterm = { version = "0.28", optional = true }
+
+[features]
+default = []
+tui = ["webagent-core/tui", "dep:ratatui", "dep:crossterm"]
+webview = ["webagent-core/webview", "webagent-transport/webview"]

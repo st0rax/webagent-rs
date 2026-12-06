@@ -151,7 +151,7 @@ pub(crate) fn render_footer(f: &mut Frame, app: &App, area: Rect) {
     // wie ein laufender — die TUI zeigte unveraendert den letzten Stand.
     // Ereignisse anzuzeigen genuegt nicht; das AUSBLEIBEN von Ereignissen ist
     // hier die Nachricht.
-    if let Some(idle) = crate::bench_events::seconds_since_last_event() {
+    if let Some(idle) = webagent_core::bench_events::seconds_since_last_event() {
         let (label, style) = match idle {
             0..=STALL_WARN_SECONDS => (
                 format!("│ letztes Ereignis vor {idle}s"),

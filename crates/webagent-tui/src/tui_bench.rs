@@ -14,9 +14,9 @@ use ratatui::{
     Frame,
 };
 
-use crate::bench_events::Level;
 use crate::tui_state::App;
 use crate::tui_widgets::{titled_block, ACCENT, MUTED};
+use webagent_core::bench_events::Level;
 
 /// Was die Kopfzeile ueber den Benchmark sagt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -116,7 +116,7 @@ fn level_color(level: Level) -> Color {
     }
 }
 
-/// Arbeits-/Benchmark-Ansicht: der Ereignisstrom aus [`crate::bench_events`].
+/// Arbeits-/Benchmark-Ansicht: der Ereignisstrom aus [`webagent_core::bench_events`].
 ///
 /// Gerendert als ausklappbarer Baum: Jedes Ereignis ist ein Knoten, dessen
 /// Detailblock (Terminal-Ausgabe, Edit-Ergebnis, Antworttext, Log-Payload) per
@@ -128,7 +128,7 @@ pub(crate) fn render_bench(f: &mut Frame, app: &App, area: Rect) {
     let inner = block.inner(area);
     f.render_widget(block, area);
 
-    let events = crate::bench_events::snapshot();
+    let events = webagent_core::bench_events::snapshot();
     if events.is_empty() {
         let hint = Paragraph::new(vec![
             Line::from(""),

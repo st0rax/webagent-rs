@@ -131,7 +131,7 @@ pub const SETTINGS: &[Setting] = &[
 
 /// Datei mit den gespeicherten Einstellungen.
 pub fn settings_path() -> PathBuf {
-    crate::config::data_dir().join("settings.json")
+    webagent_core::config::data_dir().join("settings.json")
 }
 
 /// Liest die gespeicherten Einstellungen. Fehlt oder bricht die Datei, gilt
@@ -192,7 +192,7 @@ pub fn effective(setting: &Setting, stored: &BTreeMap<String, String>) -> (Strin
 }
 
 /// Deutet einen Wert als Schalterstellung — gleiche Regel wie
-/// [`crate::config::use_shared_browser`].
+/// [`webagent_core::config::use_shared_browser`].
 pub fn is_on(value: &str) -> bool {
     matches!(value.trim().to_lowercase().as_str(), "1" | "true" | "yes")
 }

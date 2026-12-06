@@ -108,8 +108,10 @@ pub struct AutoResearchReport {
 /// aktives Brain) und echtem Eval-Befehl. Logs unter
 /// `data/autoresearch/<run_id>/` (log.md + iterations.jsonl).
 pub fn run(config: AutoResearchConfig) -> Result<AutoResearchReport, String> {
-    let run_id = crate::now_run_stamp();
-    let log_dir = crate::config::data_dir().join("autoresearch").join(&run_id);
+    let run_id = webagent_core::now_run_stamp();
+    let log_dir = webagent_core::config::data_dir()
+        .join("autoresearch")
+        .join(&run_id);
     println!("[autoresearch] log: {}", log_dir.display());
     let cfg = config;
     let mut modify = |prompt: &str| controller_modify(&cfg, prompt);
@@ -144,7 +146,7 @@ fn run_core(
         Err(e) => return Err(format!("eval_failed_at_start: {e}")),
     };
 
-    let branch = format!("autoresearch/{}", crate::now_run_stamp());
+    let branch = format!("autoresearch/{}", webagent_core::now_run_stamp());
     git_create_branch(&config.workdir, &branch)?;
     println!("[autoresearch] branch={branch} baseline={baseline}");
 
@@ -183,7 +185,7 @@ fn run_core(
                 kept: true,
                 commit_sha: Some(sha),
                 brain_summary,
-                ts: crate::now_rfc3339(),
+                ts: webagent_core::now_rfc3339(),
             };
             baseline = new_metric;
             no_improve_streak = 0;
@@ -202,7 +204,7 @@ fn run_core(
                 kept: false,
                 commit_sha: None,
                 brain_summary,
-                ts: crate::now_rfc3339(),
+                ts: webagent_core::now_rfc3339(),
             }
         };
 
@@ -260,9 +262,9 @@ fn improves(new: f64, baseline: f64, direction: Direction) -> bool {
 /// `shell_policy::evaluate` für jeden Brain-Shell-Befehl wie sonst auch.
 #[cfg(feature = "webview")]
 fn controller_modify(config: &AutoResearchConfig, prompt: &str) -> Result<String, String> {
-    use crate::browser::WebBrainBackend;
-    use crate::controller::AgentController;
-    use crate::executor::PlatformShellExecutor;
+    use webagent_controller::controller::AgentController;
+    use webagent_core::executor::PlatformShellExecutor;
+    use webagent_transport::browser::WebBrainBackend;
 
     let backend = WebBrainBackend::from_config(&config.brain_id)?;
     let executor = PlatformShellExecutor::new();
@@ -270,7 +272,7 @@ fn controller_modify(config: &AutoResearchConfig, prompt: &str) -> Result<String
         backend,
         executor,
         MODIFY_MAX_CYCLES,
-        crate::config::data_dir(),
+        webagent_core::config::data_dir(),
     );
     let meta = controller.run(prompt, &config.brain_id, None, config.headless)?;
     Ok(summarize_run(&meta.status, &meta.completed_actions))
@@ -294,7 +296,7 @@ fn summarize_run(status: &str, completed_actions: &HashMap<String, String>) -> S
     match message {
         Some(text) => format!(
             "status={status}; {}",
-            crate::char_prefix(text.trim(), SUMMARY_PREVIEW_CHARS)
+            webagent_core::char_prefix(text.trim(), SUMMARY_PREVIEW_CHARS)
         ),
         None => format!("status={status}"),
     }
@@ -328,7 +330,7 @@ fn build_modify_prompt(
                 "- Iteration {}: {} — {}\n",
                 entry.n,
                 if entry.kept { "behalten" } else { "verworfen" },
-                crate::char_prefix(&entry.brain_summary, SUMMARY_PREVIEW_CHARS)
+                webagent_core::char_prefix(&entry.brain_summary, SUMMARY_PREVIEW_CHARS)
             ));
         }
     }
@@ -540,7 +542,7 @@ pub fn guard_clean_tree(workdir: &Path) -> Result<(), String> {
         return Ok(());
     }
     if std::env::var("WEBAGENT_ALLOW_DIRTY").ok().as_deref() == Some("1") {
-        crate::bench_events::eprint_line(&format!(
+        webagent_core::bench_events::eprint_line(&format!(
             "[guard] WARN: Working Tree in {} ist nicht sauber, aber WEBAGENT_ALLOW_DIRTY=1 — weiter mit uncommittetem Stand.",
             workdir.display()
         ));
@@ -725,7 +727,7 @@ fn append_log_md(path: &Path, entry: &IterationLog) -> Result<(), String> {
         entry.metric_before,
         after,
         verdict,
-        crate::char_prefix(&entry.brain_summary, SUMMARY_PREVIEW_CHARS)
+        webagent_core::char_prefix(&entry.brain_summary, SUMMARY_PREVIEW_CHARS)
     );
     append_to_file(path, &block)
 }
@@ -740,17 +742,17 @@ fn append_iterations_jsonl(path: &Path, entry: &IterationLog) -> Result<(), Stri
     // Storax-Vorgabe (2026-08-01): die Selbstoptimierungs-Iterationen in den
     // TUI-Baum spiegeln (maximale Tiefe — was, wann, womit probiert wurde).
     // Nur im Spiegelmodus (`--verbose`-Benchmark).
-    if crate::bench_events::echo_bus_enabled() {
+    if webagent_core::bench_events::echo_bus_enabled() {
         let after = entry
             .metric_after
             .map(|m| m.to_string())
             .unwrap_or_else(|| "eval-fehlgeschlagen".to_string());
         let level = if entry.kept {
-            crate::bench_events::Level::Pass
+            webagent_core::bench_events::Level::Pass
         } else {
-            crate::bench_events::Level::Fail
+            webagent_core::bench_events::Level::Fail
         };
-        crate::bench_events::emit_detailed(
+        webagent_core::bench_events::emit_detailed(
             level,
             None,
             &format!(
@@ -849,7 +851,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!(
             "test_autoresearch_{tag}_{}_{}_{}",
             std::process::id(),
-            crate::now_run_stamp(),
+            webagent_core::now_run_stamp(),
             id
         ));
         std::fs::create_dir_all(&dir).unwrap();
@@ -1055,7 +1057,7 @@ mod tests {
                 kept: n % 2 == 0,
                 commit_sha: None,
                 brain_summary: format!("versuch-{n}"),
-                ts: crate::now_rfc3339(),
+                ts: webagent_core::now_rfc3339(),
             })
             .collect();
         let p = build_modify_prompt(
@@ -1110,7 +1112,7 @@ mod tests {
             kept: true,
             commit_sha: Some("abc123".to_string()),
             brain_summary: "test".to_string(),
-            ts: crate::now_rfc3339(),
+            ts: webagent_core::now_rfc3339(),
         };
         let md = dir.join("log.md");
         let jsonl = dir.join("iterations.jsonl");
@@ -1354,7 +1356,7 @@ mod tests {
         // Negativ: ohne Spiegelmodus legt append_iterations_jsonl nichts in den
         // Bus. Positiv: im Spiegelmodus erscheint die Iteration mit
         // Metrik-Entwicklung und Voll-JSON als Detail.
-        let _guard = crate::bench_events::test_bus_mutex().lock();
+        let _guard = webagent_core::bench_events::test_bus_mutex().lock();
 
         let entry = IterationLog {
             n: 3,
@@ -1366,22 +1368,22 @@ mod tests {
             ts: "2026-08-01T12:00:00Z".to_string(),
         };
 
-        crate::bench_events::set_echo_bus(false);
-        crate::bench_events::clear();
+        webagent_core::bench_events::set_echo_bus(false);
+        webagent_core::bench_events::clear();
         let dir = unique_dir("iter");
         let path = dir.join("iterations.jsonl");
         append_iterations_jsonl(&path, &entry).unwrap();
         assert!(
-            !crate::bench_events::snapshot()
+            !webagent_core::bench_events::snapshot()
                 .iter()
                 .any(|e| e.text.starts_with("[iter:3]")),
             "ohne Spiegelmodus duerfen keine Iterationen in den Bus"
         );
 
-        crate::bench_events::set_echo_bus(true);
-        crate::bench_events::clear();
+        webagent_core::bench_events::set_echo_bus(true);
+        webagent_core::bench_events::clear();
         append_iterations_jsonl(&path, &entry).unwrap();
-        let events = crate::bench_events::snapshot();
+        let events = webagent_core::bench_events::snapshot();
         assert!(
             events.iter().any(|e| {
                 e.text.starts_with("[iter:3] 0.42 -> 0.61")
@@ -1392,7 +1394,7 @@ mod tests {
             "im Spiegelmodus muss die Iteration mit Voll-JSON in den Bus"
         );
 
-        crate::bench_events::set_echo_bus(false);
+        webagent_core::bench_events::set_echo_bus(false);
         std::fs::remove_dir_all(&dir).ok();
     }
 }
