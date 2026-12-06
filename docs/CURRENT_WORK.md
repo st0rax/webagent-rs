@@ -1,13 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1041 controller Module (in progress)
+## 2026-12-06 - T-1041 controller Module (done)
 
-- **Stand:** claimed / code ready. Branch `refactor/T-1041-controller-modules`,
-  Owner `grok-agent`. Monolith `controller.rs` (1950) → Module unter
-  `controller/` (mod/helpers/stream/finish/actions/turn/run); alle
-  Produktionsdateien <1000. Beleg `docs/proofs/T-1041/`.
-- **Naechste sichere Aktion:** PR + CI (`controller::` tests / clippy); lokal
-  kein dlltool/winres.
+- **Stand:** done. Branch `refactor/T-1041-controller-modules`, Owner
+  `grok-agent`. PR **#145** gemergt (`c1ddcf2`). Monolith `controller.rs`
+  (1950) → Module unter `controller/`. Beleg `docs/proofs/T-1041/`.
+- **Gates:** CI gruen inkl. Linux WebView / Windows Features.
+- **Naechste sichere Aktion:** free Task claimen (T-1042 benchmark/pipeline o.a.).
 
 ## 2026-12-06 - T-1040 brain_probe Module (done)
 
