@@ -1,18 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1052 webagent-tui Crate (claimed)
+## 2026-12-06 - T-1052 webagent-tui Crate (done)
 
-- **Stand:** claimed. Branch `refactor/T-1052-webagent-tui-crate`, Owner
-  `grok-agent`. Extrahiert TUI-Cluster (+ `repl`/`brain_grid`/`brain_wall`
-  gegen Root-Zyklen) als Workspace-Member.
-- **Naechste sichere Aktion:** Crate-Move fertigstellen, PR, CI.
+- **Stand:** done. Branch `refactor/T-1052-webagent-tui-crate`, Owner
+  `grok-agent`. PR **#167** gemergt (`948fa7e`). Workspace-Member
+  `webagent-tui`; TUI-Cluster + `repl`/`brain_grid`/`brain_wall`; Phase-B
+  via Hook. Beleg `docs/proofs/T-1052/`. Phase 21 T-1050..T-1052 closed.
+- **Naechste sichere Aktion:** Board leer; F-jobs bleibt off-board — Pause
+  oder naechste Phase klaeren.
 
 ## 2026-12-06 - T-1051 webagent-webui Crate (done)
 
 - **Stand:** done. Branch `refactor/T-1051-webagent-webui-crate`, Owner
   `grok-agent`. PR **#165** gemergt (`6cf42d6`). Mark-done PR **#166** →
   `2362f68`. Workspace-Member `webagent-webui`. Beleg `docs/proofs/T-1051/`.
-- **Naechste sichere Aktion:** T-1052 fertigstellen.
+- **Naechste sichere Aktion:** (erledigt via T-1052).
 
 ## 2026-12-06 - T-1050 Phase 21 Board (done)
 

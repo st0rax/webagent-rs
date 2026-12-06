@@ -31,4 +31,5 @@
 
 ## Merge
 
-- (pending PR merge; fill after CI green)
+- PR **#167** merged as 948fa7e on 2026-12-06; CI green (incl. Windows volle
+  Features). Board status done.
