@@ -3807,6 +3807,235 @@
       "branch": "feature/T-1037-dev-tui-benchmark-nest",
       "claimed_at": "2026-12-06",
       "done_at": "2026-12-06"
+    },
+    {
+      "id": "T-1038",
+      "title": "Phase 19 Struktur-Bazaar: Anweisung + freie Tasks auf dem Board",
+      "type": "docs",
+      "phase": "19",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "docs/T-1038-phase19-board",
+      "claimed_at": "2026-12-06",
+      "depends_on": [
+        "T-1037"
+      ],
+      "objective": "Nach Abschluss Phase 18 die God-File-Restschuld als claimbare Phase-19-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer webview_runtime/brain_probe/controller/benchmark-pipeline/run_store sowie Design-Slots fuer Root-Crate-Split und CLI-run-Gruppe; Handover/GOALS/Spiegel konsistent.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 19; T-1039..T-1045 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-19-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CLI_GROUPS Restschuld zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "non_goals": [
+        "Keine Rust-Quellcode-Aenderungen.",
+        "Kein Claim der Code-/Design-Tasks T-1039..T-1045 in diesem Schnitt.",
+        "Kein Semver/Tag/Release/Deploy."
+      ],
+      "scope": [
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "GOALS.md",
+        "docs/arch/CLI_GROUPS.md",
+        "docs/NEWCOMER_GUIDE.md",
+        "docs/OVERVIEW.md",
+        "docs/proofs/T-1038/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1038/README.md",
+      "verification": "JSON parsebar; free-Tasks T-1039..T-1045 sichtbar; Spiegel enthaelt Phase 19; git diff --check; PR gegen master; CI green."
+    },
+    {
+      "id": "T-1039",
+      "title": "webview_runtime.rs zerlegen (PageDriver / Slot / Lifecycle)",
+      "type": "refactor",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "crates/webagent-transport/src/webview_runtime.rs (~2260 LOC) verhaltenstreu in fokussierte Module splitten (z.B. page driver, slot/lifecycle, navigation/input); bestehende file_input-Untermodul-Grenze respektieren. Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1039-webview-runtime-modules.",
+      "dod": "Module unter webview_runtime/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-transport --locked (--no-default-features auf Windows-gnu ok) gruen; fmt/clippy; Beleg docs/proofs/T-1039/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an PageDriver.",
+        "Kein brain_probe- oder controller-Split (eigene Tasks).",
+        "Kein Feature-Flag-/Platform-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/webview_runtime.rs",
+        "crates/webagent-transport/src/webview_runtime/",
+        "crates/webagent-transport/src/lib.rs",
+        "docs/proofs/T-1039/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1039/README.md",
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1040",
+      "title": "brain_probe.rs zerlegen (classify / collect / verdict)",
+      "type": "refactor",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "crates/webagent-transport/src/brain_probe.rs (~2190 LOC) entflechten: Klassifikation, DOM-Collect, Verdict/Measurement und Tests trennen; WebBrain-Probe-Pfad unveraendert. Intended branch on claim: refactor/T-1040-brain-probe-modules.",
+      "dod": "Fokussierte Module; Tests nicht >40% in der Hauptdatei; transport-Tests gruen; Beleg docs/proofs/T-1040/; PR; Zeilen vorher/nachher.",
+      "non_goals": [
+        "Keine neuen Probe-Semantiken oder Capability-Level-Aenderungen.",
+        "Kein zweiter Proof-Store.",
+        "Kein webview_runtime-Split (T-1039)."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/brain_probe.rs",
+        "crates/webagent-transport/src/brain_probe/",
+        "docs/proofs/T-1040/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1040/README.md",
+      "verification": "cargo test -p webagent-transport --locked; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1041",
+      "title": "controller.rs weiter zerlegen (run loop / finish / stream)",
+      "type": "refactor",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "src/controller.rs (~1950 LOC) trotz bestehender Untermodule (action_engine/plan/resume/types) weiter aufteilen: Run-Loop, Finish-Pfade, StreamTracker/Progress klar trennen; AgentController-Verhalten unveraendert. Intended branch on claim: refactor/T-1041-controller-modules.",
+      "dod": "Weitere Module unter src/controller/ oder gleichwertig; bestehende controller-Tests gruen; Beleg docs/proofs/T-1041/; PR; LOC vorher/nachher; Produktionskern ideal <1000.",
+      "non_goals": [
+        "Kein neues Agent-Protokoll.",
+        "Kein benchmark/pipeline-Split (T-1042).",
+        "Kein API-Bridge-Verhalten aendern."
+      ],
+      "scope": [
+        "src/controller.rs",
+        "src/controller/",
+        "docs/proofs/T-1041/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1041/README.md",
+      "verification": "cargo test --lib --locked controller::; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1042",
+      "title": "benchmark/pipeline.rs zerlegen (run / scope / gates)",
+      "type": "refactor",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "src/benchmark/pipeline.rs (~1990 LOC) in Run-Orchestrierung, Scope-Wiring und Gate/System-Tests splitten; Benchmark-Semantik unveraendert. Intended branch on claim: refactor/T-1042-benchmark-pipeline-modules.",
+      "dod": "Module unter src/benchmark/; Tests mitgezogen; relevante cargo test --locked benchmark:: gruen; Beleg docs/proofs/T-1042/; PR; LOC vorher/nachher.",
+      "non_goals": [
+        "Keine neuen Benchmark-Metriken oder Scoring-Aenderungen.",
+        "Kein controller-Split (T-1041).",
+        "Kein Live-Benchmark-Lauf als DoD."
+      ],
+      "scope": [
+        "src/benchmark/pipeline.rs",
+        "src/benchmark/",
+        "docs/proofs/T-1042/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1042/README.md",
+      "verification": "cargo test --locked benchmark::; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1043",
+      "title": "run_store.rs zerlegen (meta / handoff / persistence)",
+      "type": "refactor",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "crates/webagent-core/src/run_store.rs (~2000 LOC) entflechten: RunMeta, CrossBrain-Handoff, Persistenz/Status-Transitionen und Tests trennen; Store-Vertrag unveraendert. Intended branch on claim: refactor/T-1043-run-store-modules.",
+      "dod": "Module unter run_store/ oder gleichwertig; cargo test -p webagent-core --locked gruen; Beleg docs/proofs/T-1043/; PR; LOC vorher/nachher; Produktionskern ideal <1000.",
+      "non_goals": [
+        "Kein neues Handoff-Format.",
+        "Kein zweiter Run-Store.",
+        "Kein Root-Crate-Move (T-1044)."
+      ],
+      "scope": [
+        "crates/webagent-core/src/run_store.rs",
+        "crates/webagent-core/src/run_store/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1043/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1043/README.md",
+      "verification": "cargo test -p webagent-core --locked; fmt/clippy; line counts in proof"
+    },
+    {
+      "id": "T-1044",
+      "title": "Design: Root-Crate weitere Business-Crates (nach core/transport/api)",
+      "type": "docs",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "Nach dem bestehenden core/transport/api-Split entscheiden, welche Root-Module (controller, benchmark, tui, …) eigene Crates brauchen: Zielgrenzen, Abhaengigkeitsrichtung, Migrationsreihenfolge, Risiken. Nur Design — kein Code-Move. Intended branch on claim: docs/T-1044-root-crate-split.",
+      "dod": "docs/arch/CRATE_SPLIT.md (oder Nachfolger) ergaenzt um Phase-19-Vorschlag mit Modul→Crate-Tabelle, depends_on-Vorschlag fuer Folgetasks, Nicht-Ziele; Beleg docs/proofs/T-1044/; PR; keine Rust-Moves.",
+      "non_goals": [
+        "Kein Cargo-Workspace-Umbau in diesem Task.",
+        "Keine Layer-Exception-Massenloeschung.",
+        "Kein Claim der spaeteren Extraktions-Tasks hier."
+      ],
+      "scope": [
+        "docs/arch/CRATE_SPLIT.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/proofs/T-1044/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1044/README.md",
+      "verification": "git diff --check; Dokument gegen aktuelle Workspace-Mitglieder abgleichen; PR"
+    },
+    {
+      "id": "T-1045",
+      "title": "Design: CLI run-Gruppe vs Leaf-Konflikt mit run --task",
+      "type": "docs",
+      "phase": "19",
+      "status": "free",
+      "depends_on": [
+        "T-1038"
+      ],
+      "objective": "Den seit T-1005/T-1028 bewusst offenen Leaf-Konflikt loesen: Optionen dokumentieren (Gruppe umbenennen, run nur als Alias belassen, Nested-Subcommands ohne Breaking, …), Empfehlung + Folgetask-Skizze. Kein clap-Umbau in diesem Schnitt. Intended branch on claim: docs/T-1045-run-group-design.",
+      "dod": "docs/arch/CLI_GROUPS.md Abschnitt mit Entscheidungsmatrix und Empfehlung; Folgetask-ID-Vorschlag oder explizit deferred; ensure-bridge.ps1 / api serve Kompatibilitaetsnotiz; Beleg docs/proofs/T-1045/; PR; kein Rust.",
+      "non_goals": [
+        "Kein clap-Attribute-Change in diesem Task.",
+        "Kein Hard-Remove bestehender Alias-Namen.",
+        "Kein tui/benchmark-Nest (bereits T-1037)."
+      ],
+      "scope": [
+        "docs/arch/CLI_GROUPS.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/proofs/T-1045/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1045/README.md",
+      "verification": "git diff --check; CLI_GROUPS nennt Entscheidung; PR"
     }
   ]
 }

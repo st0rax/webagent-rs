@@ -1,77 +1,95 @@
-# Phase 18 — Struktur-Bazaar (Code Quality)
+# Phase 19 — Struktur-Bazaar (God-File Restschuld)
 
-> **Referenz / Arbeitsanweisung.** Quelle fuer die freien Tasks T-1031..T-1037.
+> **Referenz / Arbeitsanweisung.** Quelle fuer die freien Tasks T-1038..T-1045.
 > Kein Soll-Zustand fuer Laufzeitverhalten. Verhalten bleibt; Struktur wird
 > einfacher. Operative Wahrheit: `docs/TASKBOARD.json` + `docs/CURRENT_WORK.md`.
 
-**Stand:** 2026-12-03. Ausloeser: strenge Code-Quality-Review von
-`st0rax/webagent-rs` (`master` @ `20e7d16` / v0.12.0) plus Vertiefung Send/Verify.
+**Stand:** 2026-12-06. Ausloeser: Phase 18 (T-1031..T-1037) abgeschlossen auf
+`master` @ `540aeac`; Restschuld aus dem Code-Quality-Review bleibt in den
+grossen Produktionsdateien.
 
-## 1. Warum dieser Bogen
+## 0. Phase 18 — abgeschlossen
 
-G-001 (funktionierender Bazaar) und Phase 16/17 (Crates, CLI-Gruppen) sind
-erledigt. Die **Innenstruktur** ist trotzdem noch Bazaar-unfreundlich:
+Phase 18 hat Send/Verify/CLI-Dual-Surface und Phase-17-Restschuld (Diagnose-JSON,
+tui/benchmark unter `dev`) als claimbare Scheiben erledigt. Kurz:
 
-- 28 Rust-Dateien >1000 Zeilen; Spitzen `verify.rs` / `webview_runtime.rs` /
-  `brain_probe.rs` / `send.rs` >2000 Zeilen.
-- CLI-Cleanup T-1027..T-1030 hat die **Hilfe** verkuerzt, `src/cli.rs` aber von
-  ~1037 auf ~1510 Zeilen wachsen lassen (Dual-Surface: Nest + flache Aliasse
-  ohne shared `*Args` fuer Ask/Run/Relay).
-- Attach-Pfad ist selektorgetrieben (`strat_flag`); Text-Send hat noch drei
-  Pipelines (`send_generic` / `send_gemini` / `send_qwen`) mit **Drift**
-  (Preflight, `user_baseline`, Submit-Flags nur im Generic).
+| Task | Ergebnis |
+|---|---|
+| T-1031 | Board + diese Anweisung (P18) |
+| T-1032 | Shared Ask/Run/Relay Args + `src/cli/` |
+| T-1033 | Diagnose/Doctor JSON-Envelope |
+| T-1034 | Eine Send-Pipeline (kein gemini/qwen-Fork) |
+| T-1035 | `browser/send/{attach,submit,diagnostics}` |
+| T-1036 | `browser/verify/*` + `submission_proof` |
+| T-1037 | `tui`/`benchmark` unter `DevCommands` |
 
-Phase 18 macht daraus **claimbare Scheiben**, nicht einen Mega-Refactor-Branch.
+## 1. Warum Phase 19
 
-## 2. Bazaar-Regeln fuer diesen Bogen (zusaetzlich zum WORK_CONTRACT)
+Send/Verify und CLI-Hilfe sind duenner; die **naechsten God-Files** sind noch
+Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 
-1. **Ein Task, ein Branch, ein Scope.** Kein „gleich noch schnell verify mit“.
+| Datei | ~LOC | Crate |
+|---|---:|---|
+| `webview_runtime.rs` | ~2260 | webagent-transport |
+| `brain_probe.rs` | ~2190 | webagent-transport |
+| `run_store.rs` | ~2000 | webagent-core |
+| `benchmark/pipeline.rs` | ~1990 | root (`webagent`) |
+| `controller.rs` | ~1950 | root (`webagent`) |
+
+Zusaetzlich: Root-Crate-Split braucht einen **Design-Task** (bewusst out of
+scope in Phase 18). Die CLI-`run`-Gruppe blieb wegen Leaf-Konflikt mit
+`run --task` ohne Claim — Phase 19 oeffnet dafuer einen Design-Slot.
+
+## 2. Bazaar-Regeln (zusaetzlich zum WORK_CONTRACT)
+
+1. **Ein Task, ein Branch, ein Scope.** Kein „gleich noch schnell controller mit“.
 2. **Verhalten unveraendert**, solange der Task nicht explizit Bugfix heisst.
-   Gates: bestehende Tests gruen; neue Tests fuer extrahierte reine Logik.
-3. **Komplexitaet loeschen, nicht verschieben.** Ziel ist weniger Konzepte
-   (weniger Forks, weniger Feld-Duplikate), nicht nur neue Ordner.
-4. **Attach-Muster ist Vorbild** fuer Send: JSON-Semantik (`submit_mode`,
-   `preflight`, …), kein `send_strategy: ["gemini"]` das auf Rust-Symbole zeigt.
-5. **Dateigroesse:** eine Produktionsdatei soll durch den Task nicht weiter ueber
-   1000 Zeilen wachsen. Ideal: unter die Grenze oder klar in Module splitten.
-6. **Restschuld aus Phase 17** (`run`-Gruppe, Diagnose-JSON, tui/benchmark unter
-   `dev`) bleibt claimbar — parallel zu Struktur-Tasks, solange `depends_on`
-   erfuellt ist.
-7. **Kein Semver/Tag/Release** noetig fuer reine Struktur-Scheiben; Spielewiese-
-   Deploy nur nach gruener CI und Owner-Absprache.
+   Gates: bestehende Tests gruen; neue Tests nur fuer extrahierte reine Logik.
+3. **Komplexitaet loeschen, nicht verschieben.** Ziel: klarere Module und weniger
+   God-Datei, nicht nur Ordner ohne Schnitt.
+4. **Dateigroesse:** eine Produktionsdatei soll durch den Task nicht weiter ueber
+   1000 Zeilen wachsen. Ideal: Kern unter ~1000 oder klar in Geschwistermodule.
+5. **Parallele Claims ok zwischen disjunkten Dateien** (verschiedene Hotspots),
+   aber **ein Contributor = ein Claim**; kein zweiter Hotspot im selben Worktree.
+6. **Kein Semver/Tag/Release** fuer reine Struktur-Scheiben; Spielewiese-Deploy
+   nur nach gruener CI und Owner-Absprache.
 
 ## 3. Befunde → Tasks (Landkarte)
 
 | Befund | Task | Art |
 |---|---|---|
-| Board + Anweisung oeffnen | T-1031 | docs (dieser Schnitt) |
-| Ask/Run/Relay Feld-Duplikate; `cli.rs` >1k | T-1032 | refactor |
-| Phase-17 Restschuld: Diagnose-JSON haerten | T-1033 | code (last free) |
-| Drei Send-Pipelines + Drift | T-1034 | refactor done |
-| `send.rs` Monolith (attach/submit/diag) | T-1035 | refactor → `send/` done |
-| `verify.rs` God-Modul + doppeltes Proof/Wait | T-1036 | refactor → `verify/` done |
-| Phase-17 Restschuld: tui/benchmark unter `dev` | T-1037 | code done |
+| Board + Anweisung oeffnen | T-1038 | docs (dieser Schnitt) |
+| `webview_runtime.rs` Monolith | T-1039 | refactor |
+| `brain_probe.rs` Monolith | T-1040 | refactor |
+| `controller.rs` weiter zerlegen | T-1041 | refactor |
+| `benchmark/pipeline.rs` Monolith | T-1042 | refactor |
+| `run_store.rs` Monolith | T-1043 | refactor |
+| Root-Crate weitere Business-Crates | T-1044 | docs (Design) |
+| CLI `run`-Gruppe / Leaf-Konflikt | T-1045 | docs (Design) |
 
-Abhaengigkeiten: T-1035 und T-1036 bauen auf T-1034 (erst Pipeline
-vereinheitlichen, dann zerlegen). T-1032/T-1033/T-1037 sind unabhaengig von
-Send/Verify und koennen parallel gelaufen werden.
+Abhaengigkeiten: T-1039..T-1045 haengen an T-1038. Die fuenf Refactors sind
+untereinander unabhaengig (disjunkte Dateien/Crates) und koennen parallel von
+verschiedenen Contributors gelaufen werden. Design-Tasks T-1044/T-1045 erzeugen
+ggf. Folgetasks — nicht in diesem Schnitt vorclaimen.
 
-## 4. Explizit Out of Scope (Phase 18)
+## 4. Explizit Out of Scope (Phase 19)
 
 - Fernbetrieb / Monitoring (weiter No-Go laut `PRODUCTION_READINESS.md`).
 - Neue Provider-Features, Play-Mode T-978..T-996, Chat-Tool-Loop-Live.
-- Root-Crate in weitere Business-Crates splitten (braucht eigenen Design-Task).
-- Layer-Exceptions massenhaft loeschen ohne eigenen Claim.
+- Massenhaftes Loeschen von `layer_exceptions.txt` ohne eigenen Claim.
 - Hard-Remove von CLI-Alias-Namen.
+- Implementierung des Root-Crate-Splits oder der `run`-Gruppe **vor** dem
+  jeweiligen Design-Task (T-1044 / T-1045).
 
 ## 5. Abnahme-Hinweis fuer Reviewer
 
 Bei Struktur-PRs zusaetzlich zur normalen Checkliste pruefen:
 
-- Sind Provider-Forks wirklich weg bzw. nur noch Datenprofile?
-- Ist die Dual-CLI-Flaeche duenner geworden (shared Args), nicht nur `hide`?
-- Bleibt `ensure-bridge.ps1` / `api serve` Aufruf kompatibel?
-- Wurde eine Datei ohne Zerlegung weiter aufgeblasen?
+- Bleibt oeffentliche API / Trait-Oberflaeche verhaltenstreu (nur `pub(crate)`-
+  Sichtbarkeit wo noetig)?
+- Sind Tests mitgezogen, nicht stillschweigend geloescht?
+- Zeilen vorher/nachher im Proof; Produktionsdatei nicht weiter aufgeblasen?
+- Bleibt `ensure-bridge.ps1` / `api serve` Aufruf kompatibel (falls CLI/Root)?
 
 ## 6. Verwandte Dokumente
 

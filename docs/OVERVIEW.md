@@ -212,13 +212,14 @@ als Daten behandelt und in Prompts markiert.
 
 ## Priorisierte Roadmap
 
-### Struktur-Bazaar (Phase 18, offen)
+### Struktur-Bazaar (Phase 19, offen)
 
-Nach v0.12.0 / CLI-Gruppen: freiwillige Scheiben gegen God-Files und Dual-CLI,
-ohne Laufzeitverhalten zu aendern. Anweisung und Claim-Queue:
-[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks T-1031..T-1037 in
-`docs/TASKBOARD.json`. Naechste sichere Aktion: einen `free`-Task claimen
-(siehe `docs/CURRENT_WORK.md`).
+Phase 18 (Send/Verify/CLI) ist erledigt. Phase 19 setzt die freiwilligen
+Scheiben gegen die verbliebenen God-Files fort, ohne Laufzeitverhalten zu
+aendern. Anweisung und Claim-Queue:
+[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks T-1038..T-1045 in
+`docs/TASKBOARD.json`. Naechste sichere Aktion: nach T-1038 einen `free`-Task
+claimen (siehe `docs/CURRENT_WORK.md`).
 
 ### 0. Erledigter Meilenstein: lokale Provider-Bridge
 

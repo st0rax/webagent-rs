@@ -62,7 +62,7 @@ The implementation may evolve. Before introducing abstractions, inspect existing
 - **Harness:** The surrounding code that provides sessions, tools, context, events, and execution boundaries.
 - **API bridge:** A local OpenAI-compatible HTTP interface to the Brain/inference function. Claim compatibility for a particular endpoint or parameter only when code or tests support it.
 - **Capability proof:** A measurement for a specific capability. A selector, configuration entry, or successful build alone does not prove working live behavior.
-- **Bazaar / taskboard:** The coordinated development workflow: one task per contributor, defined scope, a dedicated branch, reproducible checks, and a pull request. When the board has `free` tasks (e.g. Phase 18 structure work in `docs/arch/STRUCTURE_BAZAAR.md`), claim exactly one with unmet `depends_on` cleared; do not open a parallel mega-refactor.
+- **Bazaar / taskboard:** The coordinated development workflow: one task per contributor, defined scope, a dedicated branch, reproducible checks, and a pull request. When the board has `free` tasks (e.g. Phase 19 structure work in `docs/arch/STRUCTURE_BAZAAR.md`), claim exactly one with unmet `depends_on` cleared; do not open a parallel mega-refactor.
 
 ## Safe onboarding for developers and agents
 
