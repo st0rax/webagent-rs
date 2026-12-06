@@ -1,7 +1,8 @@
 //! Architecture ratchet for the top-level module graph.
 //!
 //! The graph is derived from production code only: `crate::<module>` plus
-//! explicit `webagent_core::` / `webagent_transport::` / `webagent_api::` paths
+//! explicit `webagent_core::` / `webagent_transport::` / `webagent_api::` /
+//! `webagent_benchmark::` paths
 //! in every workspace member are edges. Top-level modules are discovered from
 //! all `src/lib.rs` files, so moving a module into a member crate does not hide
 //! it from the ratchet. Comments, doc comments, string literals and
@@ -69,6 +70,7 @@ fn crate_label(root: &Path, workspace: &Path) -> String {
         Some("webagent-core") => "core".to_string(),
         Some("webagent-transport") => "transport".to_string(),
         Some("webagent-api") => "api".to_string(),
+        Some("webagent-benchmark") => "benchmark".to_string(),
         other => panic!("unexpected workspace member: {other:?}"),
     }
 }
@@ -296,15 +298,17 @@ fn strip_cfg_test(source: &str) -> String {
 }
 
 /// `crate::` is resolved inside the module's own crate; explicit
-/// `webagent_core::` / `webagent_transport::` / `webagent_api::` paths are
-/// canonicalized to the same module name. Re-exports in the root `lib.rs` are
-/// intentionally not scanned: they are declarations, not production calls.
+/// `webagent_core::` / `webagent_transport::` / `webagent_api::` /
+/// `webagent_benchmark::` paths are canonicalized to the same module name.
+/// Re-exports in the root `lib.rs` are intentionally not scanned: they are
+/// declarations, not production calls.
 fn module_edges(input: &GraphInput) -> BTreeMap<String, BTreeSet<String>> {
-    let prefixes: [&[u8]; 4] = [
+    let prefixes: [&[u8]; 5] = [
         b"crate::",
         b"webagent_core::",
         b"webagent_transport::",
         b"webagent_api::",
+        b"webagent_benchmark::",
     ];
     let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for name in &input.modules {
@@ -629,21 +633,25 @@ fn check_ratchet(
 }
 
 /// Allowed crate pairs. `core` has no library outgoing edges, `transport` and
-/// `api` are siblings and may only reach `core`, and the root binary may reach
-/// all three. Anything else (notably api -> transport) is a wrong-direction
-/// crate edge even when the conceptual module ranks look downward.
+/// `api` are siblings and may only reach `core`, `benchmark` may reach `core`,
+/// and the root binary may reach all libraries. Anything else (notably api ->
+/// transport) is a wrong-direction crate edge even when the conceptual module
+/// ranks look downward.
 fn allowed_crate_pair(from: &str, to: &str) -> bool {
     matches!(
         (from, to),
         ("core", "core")
             | ("transport", "transport")
             | ("api", "api")
+            | ("benchmark", "benchmark")
             | ("root", "root")
             | ("root", "core")
             | ("root", "transport")
             | ("root", "api")
+            | ("root", "benchmark")
             | ("transport", "core")
             | ("api", "core")
+            | ("benchmark", "core")
     )
 }
 
