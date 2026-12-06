@@ -248,9 +248,9 @@ mod refine_tests {
 mod tests {
     use super::git::{patch_touched_paths, tree_changed};
     use super::handoff::HandoffQueue;
-    use webagent_core::code_score::CodeStats;
     use crate::self_research::SelfResearchReport;
     use std::path::PathBuf;
+    use webagent_core::code_score::CodeStats;
 
     #[test]
     fn harvest_rejects_dead_code_and_test_deletions() {
@@ -703,7 +703,8 @@ mod tests {
         // Belegt den Groessenunterschied, um den es geht: die Gliederung von
         // protocol.rs ist ein Bruchteil der Datei. Am 30.07.2026 verbrauchte
         // zai alle 15 Zyklen einer Runde mit Lesen und kam nie zum Editieren.
-        let datei = webagent_core::config::root_dir().join("crates/webagent-core/src/protocol/mod.rs");
+        let datei =
+            webagent_core::config::root_dir().join("crates/webagent-core/src/protocol/mod.rs");
         if !datei.is_file() {
             return; // im Zweifel nicht raten: Datei kann umbenannt worden sein
         }

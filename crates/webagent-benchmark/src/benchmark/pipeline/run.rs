@@ -444,7 +444,11 @@ where
             continue;
         };
         attempted_candidates.insert(winner.clone());
-        bench_say!(webagent_core::bench_events::Level::Pass, None, "Sieger: {winner}");
+        bench_say!(
+            webagent_core::bench_events::Level::Pass,
+            None,
+            "Sieger: {winner}"
+        );
 
         let existing_api = crate::self_research::collect_public_api(&config.workdir.join("src"));
         let src_files: Vec<String> =
@@ -583,8 +587,9 @@ where
                     // Auch ein einzelnes Brain muss seinen Entwurf als lokal
                     // belegtes Work-Package konkretisieren. Der fruehere
                     // Shortcut liess erfundene APIs direkt in den Baulauf.
-                    let t =
-                        webagent_core::StageTimer::start(format!("verfeinern fuer {brain} via {refiner}"));
+                    let t = webagent_core::StageTimer::start(format!(
+                        "verfeinern fuer {brain} via {refiner}"
+                    ));
                     let refined = refine_one(
                         &consensus_plan,
                         &round_facts,
@@ -911,7 +916,8 @@ where
                     attempt_task = build_no_change_prompt(&task);
                     continue;
                 }
-                let tb = webagent_core::StageTimer::start(format!("{brain}: {}", config.build_eval));
+                let tb =
+                    webagent_core::StageTimer::start(format!("{brain}: {}", config.build_eval));
                 let (b_ok, b_out) = run_eval_detail(&config.build_eval, &config.workdir);
                 tb.finish(if b_ok { "Build ok" } else { "Build ROT" });
                 compiled = b_ok;
@@ -984,7 +990,8 @@ where
                     // Ernte-Nachkontrolle durch das Lint-Tor durch — die einzige
                     // Messung, die Lint je ansah, und der Erntekandidat ging
                     // verloren, obwohl claude/kimi dasselbe gebaut hatten.
-                    let tl = webagent_core::StageTimer::start(format!("{brain}: {}", config.lint_eval));
+                    let tl =
+                        webagent_core::StageTimer::start(format!("{brain}: {}", config.lint_eval));
                     let (l_ok, l_out) = run_eval_detail(&config.lint_eval, &config.workdir);
                     tl.finish(if l_ok { "Lint ok" } else { "Lint ROT" });
                     lint_ok = l_ok;
@@ -1471,7 +1478,9 @@ where
     // Ergebnis als Wiki-Seite ablegen (nachvollziehbar, WAS gebaut werden sollte).
     let wiki_slug = {
         let wiki = webagent_core::wiki_memory::WikiMemory::new(
-            webagent_core::config::data_dir().join("memory").join("wiki"),
+            webagent_core::config::data_dir()
+                .join("memory")
+                .join("wiki"),
         );
         let title = format!("code-benchmark-{}", webagent_core::now_run_stamp());
         let body = format_benchmark_report(&winners, &board);

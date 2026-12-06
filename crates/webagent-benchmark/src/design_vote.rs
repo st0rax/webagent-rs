@@ -277,7 +277,8 @@ where
         crate::round_tally::note_started();
         match response {
             Ok(text)
-                if !text.trim().is_empty() && !webagent_core::brain::is_retryable_empty_response(&text) =>
+                if !text.trim().is_empty()
+                    && !webagent_core::brain::is_retryable_empty_response(&text) =>
             {
                 crate::round_tally::note_outcome(crate::round_tally::Outcome::Answered);
                 on_round(&format!(

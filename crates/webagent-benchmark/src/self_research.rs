@@ -573,7 +573,9 @@ where
     let mut pool: Vec<String> = Vec::new();
     let mut answered: Vec<String> = Vec::new();
     {
-        let t = webagent_core::StageTimer::start(format!("sammeln — {total} Brains, {parallel} parallel"));
+        let t = webagent_core::StageTimer::start(format!(
+            "sammeln — {total} Brains, {parallel} parallel"
+        ));
         let note = t.note_handle();
         let results = query_parallel(
             brains,
@@ -623,14 +625,16 @@ where
                         pool.extend(items);
                     }
                 }
-                Err(e) => {
-                    webagent_core::bench_events::info_line(&format!("[self-research] sammeln — {b}: — {e}"))
-                }
+                Err(e) => webagent_core::bench_events::info_line(&format!(
+                    "[self-research] sammeln — {b}: — {e}"
+                )),
             }
         }
     }
     if pool.is_empty() {
-        webagent_core::bench_events::info_line("[self-research] keine Vorschläge gesammelt — Abbruch.");
+        webagent_core::bench_events::info_line(
+            "[self-research] keine Vorschläge gesammelt — Abbruch.",
+        );
         return SelfResearchReport {
             catalog: Vec::new(),
             ranked: Vec::new(),
@@ -744,8 +748,9 @@ where
     let mut ballots: Vec<Vec<usize>> = Vec::new();
     let mut voters = 0usize;
     {
-        let t =
-            webagent_core::StageTimer::start(format!("abstimmen — {total} Brains, {parallel} parallel"));
+        let t = webagent_core::StageTimer::start(format!(
+            "abstimmen — {total} Brains, {parallel} parallel"
+        ));
         let note = t.note_handle();
         let results = query_parallel(
             brains,

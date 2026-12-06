@@ -3,8 +3,8 @@
 //! Die Bewertung lebt in `bench_scoring`, die Erntepruefung in `bench_harvest`;
 //! hier liegen nur die Datentypen, die alle Phasen verbinden.
 
-use webagent_core::code_score::CodeStats;
 use std::path::PathBuf;
+use webagent_core::code_score::CodeStats;
 
 /// Konfiguration eines Benchmark-Laufs.
 #[derive(Debug, Clone)]

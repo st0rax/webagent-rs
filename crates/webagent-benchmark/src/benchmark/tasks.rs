@@ -578,7 +578,11 @@ pub fn file_outline(path: &Path, max_entries: usize) -> Option<String> {
         }
         // Nur der Kopf, nicht der Rumpf: alles ab `{` faellt weg.
         let kopf = t.split('{').next().unwrap_or(t).trim_end();
-        zeilen.push(format!("{:>5}  {}", i + 1, webagent_core::char_prefix(kopf, 110)));
+        zeilen.push(format!(
+            "{:>5}  {}",
+            i + 1,
+            webagent_core::char_prefix(kopf, 110)
+        ));
         if zeilen.len() >= max_entries {
             zeilen.push("      … (gekuerzt)".to_string());
             break;

@@ -44,7 +44,11 @@ pub fn format_benchmark_report(winners: &[(usize, String)], board: &[CodeStats])
 
 /// Druckt die Code-Rangliste auf stdout und Ereignisstrom (Live-Ausgabe am Ende, Spec §4).
 pub(crate) fn print_leaderboard(board: &[CodeStats]) {
-    bench_say!(webagent_core::bench_events::Level::Info, None, "Code-Rangliste:");
+    bench_say!(
+        webagent_core::bench_events::Level::Info,
+        None,
+        "Code-Rangliste:"
+    );
     bench_say!(
         webagent_core::bench_events::Level::Info,
         None,
