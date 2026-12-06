@@ -51,3 +51,9 @@ All production modules under the DoD ideal of <1000 lines.
 - `cargo clippy -p webagent-transport --locked --no-default-features -- -D warnings`
   → clean
 - `cargo fmt -p webagent-transport`
+
+## Merge
+
+- PR **#143** merged as `a4f607d` on 2026-12-06; CI green.
+- Arch ratchet: skip module-local `tests.rs`; shrink benchmark cycle exception.
+  Board status `done`.
