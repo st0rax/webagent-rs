@@ -20,7 +20,7 @@ pub fn task_id(winner: &str) -> String {
 
 /// Baut den Aufgaben-Prompt aus dem gevoteten Sieger (Spec §2, Phase A).
 pub fn build_task_prompt(winner: &str) -> String {
-    build_task_prompt_in(winner, &crate::config::root_dir())
+    build_task_prompt_in(winner, &webagent_core::config::root_dir())
 }
 
 /// Wie [`build_task_prompt`], aber mit explizitem Projektwurzel-Pfad, damit die
@@ -41,7 +41,7 @@ pub fn build_task_prompt_for_brain_in(
     brain_id: &str,
     handoff_context: Option<&str>,
 ) -> String {
-    let accepted = crate::brain_limits::accepted_chars(brain_id).unwrap_or(40_000);
+    let accepted = webagent_core::brain_limits::accepted_chars(brain_id).unwrap_or(40_000);
     // Systemprompt, Aufgabe, Baum und spaetere Observations brauchen ebenfalls
     // Platz. Die Haelfte der belegten Kapazitaet bleibt die konservative Grenze.
     // Auch ein noch nicht vermessenes Brain bekommt kleine Zieldateien komplett.
@@ -230,7 +230,7 @@ pub fn build_refine_prompt(winner: &str, facts: &str, files: &[String]) -> Strin
          - KEINE Architektur-Umbauten, keine neuen Module, kein Refactoring\n\n\
          Antworte AUSSCHLIESSLICH mit der Aufgabenbeschreibung als Fliesstext \
          (kein JSON, keine Einleitung, kein Nachwort).",
-        facts = crate::char_prefix(facts, 900),
+        facts = webagent_core::char_prefix(facts, 900),
         winner = winner.trim(),
         files = if files.is_empty() {
             "src/protocol.rs, src/shell_policy.rs, src/file_actions.rs".to_string()
@@ -328,7 +328,7 @@ fn funktion_als_bestehend_markiert(text: &str, name: &str) -> bool {
 /// implementiert").
 /// Historische Sieger-Namen, deren Arbeit unter einem anderen `pub fn`
 /// schon liegt. Ohne das baut die Refine-Strecke `contains_chained_shell_metachar`
-/// neu, obwohl [`crate::shell_policy::split_statements`] dasselbe tut.
+/// neu, obwohl [`webagent_core::shell_policy::split_statements`] dasselbe tut.
 const REDUNDANT_ALIASES: &[(&str, &str)] = &[
     ("contains_chained_shell_metachar", "split_statements"),
     ("block_dangerous_cmd", "evaluate"),
@@ -578,7 +578,11 @@ pub fn file_outline(path: &Path, max_entries: usize) -> Option<String> {
         }
         // Nur der Kopf, nicht der Rumpf: alles ab `{` faellt weg.
         let kopf = t.split('{').next().unwrap_or(t).trim_end();
-        zeilen.push(format!("{:>5}  {}", i + 1, crate::char_prefix(kopf, 110)));
+        zeilen.push(format!(
+            "{:>5}  {}",
+            i + 1,
+            webagent_core::char_prefix(kopf, 110)
+        ));
         if zeilen.len() >= max_entries {
             zeilen.push("      … (gekuerzt)".to_string());
             break;
@@ -651,7 +655,7 @@ pub fn relevant_target_context(path: &Path, task: &str, radius: usize) -> Option
 pub fn repair_focus_from_failures(failures: &[String]) -> Option<String> {
     let mut unique = Vec::<String>::new();
     for failure in failures {
-        let compact = crate::char_prefix(failure.trim(), 700).to_string();
+        let compact = webagent_core::char_prefix(failure.trim(), 700).to_string();
         if !compact.is_empty() && !unique.iter().any(|seen| seen == &compact) {
             unique.push(compact);
         }

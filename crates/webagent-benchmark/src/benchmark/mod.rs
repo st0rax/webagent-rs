@@ -11,7 +11,7 @@
 //!   (mit Wall-Timeout + Cycle-Circuit-Breaker) DENSELBEN Abstimmungssieger bauen
 //!   lassen, dann objektiv evaluieren (`did_change` →
 //!   `cargo build --lib` → `cargo test --lib`), das
-//!   ``CodeEvent``(crate::code_score::CodeEvent) speichern und den Tree hart auf
+//!   ``CodeEvent``(webagent_core::code_score::CodeEvent) speichern und den Tree hart auf
 //!   die Baseline zurücksetzen (`git reset --hard` + `git clean -fd`). Jedes
 //!   Brain startet identisch.
 //! - **Phase C (Ernten):** der beste Diff eines BESTANDENEN Brains wird vor dem
@@ -36,13 +36,13 @@ mod feasibility;
 mod git;
 mod handoff;
 mod harvest;
-pub(crate) mod pipeline;
+pub mod pipeline;
 mod report;
 mod tasks;
 mod types;
 mod work_package;
 
-pub(crate) use handoff::HandoffQueue;
+pub use handoff::HandoffQueue;
 pub(crate) use pipeline::bench_say;
 
 // Bewertung/Ernte bleiben eigene Dateien, jetzt unter `benchmark/` (T-1047),
@@ -85,13 +85,13 @@ pub(crate) fn baseline_test_count(ok: bool, output: &str) -> Result<u32, String>
     if !ok {
         return Err(format!(
             "Baseline-Testkommando ist bereits vor dem Brain rot:\n{}",
-            crate::char_prefix(output.trim(), 2000)
+            webagent_core::char_prefix(output.trim(), 2000)
         ));
     }
     parse_test_count(output).ok_or_else(|| {
         format!(
             "Baseline-Testkommando war gruen, lieferte aber keine parsebare Testzahl:\n{}",
-            crate::char_prefix(output.trim(), 2000)
+            webagent_core::char_prefix(output.trim(), 2000)
         )
     })
 }
@@ -248,9 +248,9 @@ mod refine_tests {
 mod tests {
     use super::git::{patch_touched_paths, tree_changed};
     use super::handoff::HandoffQueue;
-    use crate::code_score::CodeStats;
     use crate::self_research::SelfResearchReport;
     use std::path::PathBuf;
+    use webagent_core::code_score::CodeStats;
 
     #[test]
     fn harvest_rejects_dead_code_and_test_deletions() {
@@ -627,7 +627,7 @@ mod tests {
         assert!(p.contains("cargo test --lib"));
         assert!(p.contains("Rohformat"));
         assert!(p.contains("AUSSCHLIESSLICH in diesem Workspace"));
-        assert!(p.contains(&crate::config::root_dir().display().to_string()));
+        assert!(p.contains(&webagent_core::config::root_dir().display().to_string()));
     }
 
     #[test]
@@ -703,7 +703,8 @@ mod tests {
         // Belegt den Groessenunterschied, um den es geht: die Gliederung von
         // protocol.rs ist ein Bruchteil der Datei. Am 30.07.2026 verbrauchte
         // zai alle 15 Zyklen einer Runde mit Lesen und kam nie zum Editieren.
-        let datei = crate::config::root_dir().join("crates/webagent-core/src/protocol/mod.rs");
+        let datei =
+            webagent_core::config::root_dir().join("crates/webagent-core/src/protocol/mod.rs");
         if !datei.is_file() {
             return; // im Zweifel nicht raten: Datei kann umbenannt worden sein
         }
@@ -721,7 +722,7 @@ mod tests {
         let ziel = "crates/webagent-core/src/protocol/mod.rs";
         let plan = format!("Zieldatei: {ziel}. Implementiere dort eine Funktion.");
         assert_eq!(target_file_of(&plan).as_deref(), Some(ziel));
-        let prompt = build_task_prompt_in(&plan, &crate::config::root_dir());
+        let prompt = build_task_prompt_in(&plan, &webagent_core::config::root_dir());
         assert!(prompt.contains("GLIEDERUNG"), "Gliederung fehlt im Prompt");
 
         // Ohne Zieldatei bleibt der Prompt unveraendert kurz.

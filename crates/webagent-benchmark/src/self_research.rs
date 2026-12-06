@@ -224,7 +224,7 @@ pub fn build_facts(
         out.push('\n');
     }
     let out = out.trim_end().to_string();
-    crate::char_prefix(&out, max_chars).to_string()
+    webagent_core::char_prefix(&out, max_chars).to_string()
 }
 
 /// Erster `## `-Abschnitt der PROGRESS.md (der neueste — die Datei wird oben
@@ -396,7 +396,7 @@ pub fn gather_facts(root: &Path, max_chars: usize) -> String {
         facts.push_str(
             "\n\nBEREITS VORHANDENE oeffentliche Funktionen (NICHT erneut vorschlagen): ",
         );
-        facts.push_str(crate::char_prefix(&api.join(", "), 900));
+        facts.push_str(webagent_core::char_prefix(&api.join(", "), 900));
     }
     facts
 }
@@ -443,7 +443,7 @@ fn number_list(items: &[String]) -> String {
 /// Orchestrator-Auswahl per Reliability unter den Antwortenden (wie `run_swarm`);
 /// unbekannte Brains gelten als 0.5, Fallback ist das erste antwortende Brain.
 fn pick_orchestrator(answered: &[String]) -> String {
-    let board = crate::brain_score::leaderboard();
+    let board = webagent_core::brain_score::leaderboard();
     let score = |id: &str| -> f64 {
         board
             .iter()
@@ -543,7 +543,7 @@ where
     let total = brains.len();
 
     // ---- Phase 1: Sammeln ----
-    crate::bench_events::info_line(&format!(
+    webagent_core::bench_events::info_line(&format!(
         "[self-research] Phase 1/4 — {total} Brains sammeln je {n} Vorschläge…"
     ));
     // Zuschnitt der Vorschläge: klein genug, um sie auch zu BAUEN.
@@ -573,7 +573,9 @@ where
     let mut pool: Vec<String> = Vec::new();
     let mut answered: Vec<String> = Vec::new();
     {
-        let t = crate::StageTimer::start(format!("sammeln — {total} Brains, {parallel} parallel"));
+        let t = webagent_core::StageTimer::start(format!(
+            "sammeln — {total} Brains, {parallel} parallel"
+        ));
         let note = t.note_handle();
         let results = query_parallel(
             brains,
@@ -598,23 +600,23 @@ where
                     // wirkt die Abweichung nur leicht, bleibt aber dauerhaft
                     // nachvollziehbar und kann technische Qualität nicht
                     // überstimmen.
-                    crate::brain_score::record_event(
+                    webagent_core::brain_score::record_event(
                         &b,
                         count_ok,
                         Some(&format!("self_research: {compliance}")),
                         0,
                         resp.len(),
                     );
-                    crate::bench_events::emit(
+                    webagent_core::bench_events::emit(
                         if count_ok {
-                            crate::bench_events::Level::Pass
+                            webagent_core::bench_events::Level::Pass
                         } else {
-                            crate::bench_events::Level::Warn
+                            webagent_core::bench_events::Level::Warn
                         },
                         Some(&b),
                         &compliance,
                     );
-                    crate::bench_events::info_line(&format!(
+                    webagent_core::bench_events::info_line(&format!(
                         "[self-research] sammeln — {b}: {} Vorschläge",
                         items.len()
                     ));
@@ -623,14 +625,16 @@ where
                         pool.extend(items);
                     }
                 }
-                Err(e) => {
-                    crate::bench_events::info_line(&format!("[self-research] sammeln — {b}: — {e}"))
-                }
+                Err(e) => webagent_core::bench_events::info_line(&format!(
+                    "[self-research] sammeln — {b}: — {e}"
+                )),
             }
         }
     }
     if pool.is_empty() {
-        crate::bench_events::info_line("[self-research] keine Vorschläge gesammelt — Abbruch.");
+        webagent_core::bench_events::info_line(
+            "[self-research] keine Vorschläge gesammelt — Abbruch.",
+        );
         return SelfResearchReport {
             catalog: Vec::new(),
             ranked: Vec::new(),
@@ -661,12 +665,12 @@ where
                     approvals: 1,
                 })
                 .collect();
-            crate::bench_events::info_line(&format!(
+            webagent_core::bench_events::info_line(&format!(
                 "[self-research] Ein-Brain-Spur: Konsolidieren+Abstimmen übersprungen — {} Vorschläge direkt als Rangliste.",
                 catalog.len()
             ));
             for (rank, r) in ranked.iter().enumerate() {
-                crate::bench_events::info_line(&format!(
+                webagent_core::bench_events::info_line(&format!(
                     "   {}. {} Pkt · {} Stimmen — {}",
                     rank + 1,
                     r.points,
@@ -693,19 +697,19 @@ where
          formulierter Vorschläge (1. … pro Zeile). Keine Einleitung, kein Nachwort.",
         pool = number_list(&pool)
     );
-    let _tc = crate::StageTimer::start(format!("konsolidieren via {orch}"));
+    let _tc = webagent_core::StageTimer::start(format!("konsolidieren via {orch}"));
     let __rc = query(&orch, &consolidate_prompt);
     _tc.finish("Antwort da");
     let (catalog, consolidated_by) = match __rc {
         Ok(resp) => {
             let cat = parse_suggestions(&resp);
             if cat.is_empty() {
-                crate::bench_events::info_line(&format!(
+                webagent_core::bench_events::info_line(&format!(
                     "[self-research] Konsolidierung via {orch} leer → roher Pool (dedupe)."
                 ));
                 (dedupe_pool(&pool), None)
             } else {
-                crate::bench_events::info_line(&format!(
+                webagent_core::bench_events::info_line(&format!(
                     "[self-research] konsolidieren via {orch} … {} distinkte Vorschläge",
                     cat.len()
                 ));
@@ -713,7 +717,7 @@ where
             }
         }
         Err(e) => {
-            crate::bench_events::info_line(&format!(
+            webagent_core::bench_events::info_line(&format!(
                 "[self-research] Konsolidierung via {orch} fehlgeschlagen ({e}) → roher Pool (dedupe)."
             ));
             (dedupe_pool(&pool), None)
@@ -731,7 +735,7 @@ where
     }
 
     // ---- Phase 3: Abstimmen ----
-    crate::bench_events::info_line(&format!(
+    webagent_core::bench_events::info_line(&format!(
         "[self-research] Phase 3/4 — {total} Brains stimmen ab (Katalog: {} Einträge)…",
         catalog.len()
     ));
@@ -744,8 +748,9 @@ where
     let mut ballots: Vec<Vec<usize>> = Vec::new();
     let mut voters = 0usize;
     {
-        let t =
-            crate::StageTimer::start(format!("abstimmen — {total} Brains, {parallel} parallel"));
+        let t = webagent_core::StageTimer::start(format!(
+            "abstimmen — {total} Brains, {parallel} parallel"
+        ));
         let note = t.note_handle();
         let results = query_parallel(
             brains,
@@ -762,13 +767,13 @@ where
                     if !ballot.is_empty() {
                         voters += 1;
                     }
-                    crate::bench_events::info_line(&format!(
+                    webagent_core::bench_events::info_line(&format!(
                         "[self-research] abstimmen — {b}: {} Stimmen",
                         ballot.len()
                     ));
                     ballots.push(ballot);
                 }
-                Err(e) => crate::bench_events::info_line(&format!(
+                Err(e) => webagent_core::bench_events::info_line(&format!(
                     "[self-research] abstimmen — {b}: — {e}"
                 )),
             }
@@ -786,12 +791,12 @@ where
             approvals: appr,
         })
         .collect();
-    crate::bench_events::info_line(&format!(
+    webagent_core::bench_events::info_line(&format!(
         "[self-research] Phase 4/4 — Rangliste (Top {}):",
         ranked.len()
     ));
     for (rank, r) in ranked.iter().enumerate() {
-        crate::bench_events::info_line(&format!(
+        webagent_core::bench_events::info_line(&format!(
             "   {}. {} Pkt · {} Stimmen — {}",
             rank + 1,
             r.points,

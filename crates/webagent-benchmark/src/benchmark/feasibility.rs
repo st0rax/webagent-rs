@@ -92,8 +92,8 @@ pub fn evaluate_work_package(package: &WorkPackage, root: &Path) -> Feasibility 
             issues.push(FeasibilityIssue::InvalidAcceptance(check.command.clone()));
             continue;
         }
-        if let crate::shell_policy::Decision::Deny(reason) =
-            crate::shell_policy::evaluate(&check.command)
+        if let webagent_core::shell_policy::Decision::Deny(reason) =
+            webagent_core::shell_policy::evaluate(&check.command)
         {
             issues.push(FeasibilityIssue::DeniedAcceptance {
                 command: check.command.clone(),

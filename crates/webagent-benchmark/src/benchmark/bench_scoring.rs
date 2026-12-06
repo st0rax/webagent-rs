@@ -185,7 +185,7 @@ pub fn outcome_label(did_change: bool, compiled: bool, tests_passed: bool) -> &'
 
 #[cfg(test)]
 mod wilson_tests {
-    use crate::scoring::wilson_lower_bound;
+    use webagent_core::scoring::wilson_lower_bound;
 
     #[test]
     fn wilson_no_data_is_uncertain_not_zero() {

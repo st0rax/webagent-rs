@@ -1,12 +1,20 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1048 webagent-benchmark Crate (claimed)
+
+- **Stand:** claimed. Branch `refactor/T-1048-webagent-benchmark-crate`, Owner
+  `grok-agent`. Nach T-1047-Fassade: Workspace-Member + Modul-Move fuer
+  Benchmark-Cluster. Beleg `docs/proofs/T-1048/` (folgt).
+- **Naechste sichere Aktion:** Crate anlegen, Module verschieben, Root-Reexports,
+  arch_layers crate-label; PR → CI.
+
 ## 2026-12-06 - T-1047 Benchmark↔Controller Fassade (done)
 
 - **Stand:** done. Branch `refactor/T-1047-benchmark-controller-facade`, Owner
-  `grok-agent`. PR **#157** gemergt (`ed79f6d`). Harvest/Scoring unter
-  `benchmark/`; Adapter `bench_phase_b`; Cycle-Exception entfernt. Beleg
-  `docs/proofs/T-1047/`.
-- **Naechste sichere Aktion:** free T-1048 (`webagent-benchmark` Crate) claimen.
+  `grok-agent`. PR **#157** gemergt (`ed79f6d`). Mark-done PR **#158** →
+  `59dec43`. Harvest/Scoring unter `benchmark/`; Adapter `bench_phase_b`.
+  Beleg `docs/proofs/T-1047/`.
+- **Naechste sichere Aktion:** free T-1048 claimen.
 
 ## 2026-12-06 - T-1046 Phase 20 Board (done)
 

@@ -1,0 +1,17 @@
+[package]
+name = "webagent-benchmark"
+version = "0.12.0"
+edition = "2021"
+license = "MIT"
+description = "Benchmark, autoresearch helpers and related measurement modules"
+
+[lib]
+name = "webagent_benchmark"
+path = "src/lib.rs"
+
+[dependencies]
+webagent-core = { path = "../webagent-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex = "1"
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "std", "local-offset", "macros"] }

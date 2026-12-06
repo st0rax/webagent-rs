@@ -66,7 +66,7 @@ const PFLICHT_LOCK_MARKERS: &[&str] = &[
 ];
 
 fn patch_entfernt_pflicht_befehl(patch: &str) -> Option<&'static str> {
-    crate::shell_policy::PFLICHT_DENY
+    webagent_core::shell_policy::PFLICHT_DENY
         .iter()
         .copied()
         .find(|cmd| {
@@ -199,7 +199,7 @@ pub(crate) fn persist_candidate(
     task: &str,
     patch: &str,
 ) -> Result<std::path::PathBuf, String> {
-    let dir = crate::config::data_dir()
+    let dir = webagent_core::config::data_dir()
         .join("benchmark")
         .join("harvest_pending");
     std::fs::create_dir_all(&dir).map_err(|e| format!("harvest_pending: {e}"))?;
@@ -228,7 +228,7 @@ pub(crate) fn persist_candidate(
 ///
 /// Liefert die Pfade der noch frischen `.patch`-Dateien, aelteste zuerst.
 pub(crate) fn pending_candidates(max_age_days: u64) -> Vec<std::path::PathBuf> {
-    let dir = crate::config::data_dir()
+    let dir = webagent_core::config::data_dir()
         .join("benchmark")
         .join("harvest_pending");
     let Ok(eintraege) = std::fs::read_dir(&dir) else {
@@ -279,7 +279,7 @@ pub(crate) fn harvest_commit(
     winner: &str,
     config: &BenchmarkConfig,
 ) -> Result<(), String> {
-    let patch_path = crate::config::data_dir()
+    let patch_path = webagent_core::config::data_dir()
         .join("benchmark")
         .join(format!("harvest_{}.patch", cand.brain));
     if let Some(parent) = patch_path.parent() {
@@ -332,7 +332,7 @@ pub(crate) fn harvest_commit(
          {iters} Iteration(en). Nach dem Wiedereinspielen erneut verifiziert: \
          `{build}` und `{test}` gruen.\n\n\
          Authored-by: {brain} (webagent benchmark harvest)\n",
-        headline = crate::char_prefix(winner.trim(), 72),
+        headline = webagent_core::char_prefix(winner.trim(), 72),
         brain = cand.brain,
         iters = cand.iterations,
         build = config.build_eval,

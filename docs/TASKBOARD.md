@@ -248,7 +248,7 @@ One free task per contributor; facade before crate moves. F4/F-jobs stay off-boa
 |---|---|---|---|---|---|
 | T-1046 | 20 | Phase 20 board + STRUCTURE_BAZAAR instructions | docs | done | PR #155 |
 | T-1047 | 20 | Benchmark↔Controller facade / cycle shrink | refactor | done | PR #157 |
-| T-1048 | 20 | Workspace member webagent-benchmark | refactor | free | F2; after T-1047 |
+| T-1048 | 20 | Workspace member webagent-benchmark | refactor | claimed | grok-agent / refactor/T-1048-webagent-benchmark-crate |
 | T-1049 | 20 | Workspace member webagent-controller | refactor | free | F3; after T-1048 |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
@@ -409,6 +409,6 @@ One free task per contributor; facade before crate moves. F4/F-jobs stay off-boa
 | T-1045 | done |
 | T-1046 | done |
 | T-1047 | done |
-| T-1048 | free |
+| T-1048 | claimed |
 | T-1049 | free |
 <!-- TASKBOARD-MIRROR-END -->
