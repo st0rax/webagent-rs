@@ -3976,7 +3976,7 @@
       "title": "run_store.rs zerlegen (meta / handoff / persistence)",
       "type": "refactor",
       "phase": "19",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1038"
       ],
@@ -3998,7 +3998,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1043/README.md",
-      "verification": "cargo test -p webagent-core --locked; fmt/clippy; line counts in proof"
+      "verification": "cargo test -p webagent-core --locked; fmt/clippy; line counts in proof",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1043-run-store-modules",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1044",
