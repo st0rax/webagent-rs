@@ -4214,7 +4214,7 @@
       "title": "Phase 21 UI-Crate Extraktion: Anweisung + freie Tasks auf dem Board",
       "type": "docs",
       "phase": "21",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "docs/T-1050-phase21-board",
       "claimed_at": "2026-12-06",
@@ -4241,7 +4241,8 @@
         "docs/proofs/T-1050/README.md"
       ],
       "proof_path": "docs/proofs/T-1050/README.md",
-      "verification": "JSON parsebar; free T-1051..T-1052; PR gegen master; CI green."
+      "verification": "JSON parsebar; free T-1051..T-1052; PR #163 merged f708c11; CI green.",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1051",
