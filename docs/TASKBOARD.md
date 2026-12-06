@@ -251,6 +251,17 @@ One free task per contributor; facade before crate moves. F4/F-jobs stay off-boa
 | T-1048 | 20 | Workspace member webagent-benchmark | refactor | done | PR #159 |
 | T-1049 | 20 | Workspace member webagent-controller | refactor | done | PR #161 |
 
+## Phase 21 - UI crate extraction (T-1050..T-1052)
+
+Source: Phase-20 complete on master @ 800e0e7; T-1044 follow-up F4.
+One free task per contributor; prefer webui before tui. F-jobs stays off-board.
+
+| ID | Phase | Task | Type | Status | Notes |
+|---|---|---|---|---|---|
+| T-1050 | 21 | Phase 21 board + STRUCTURE_BAZAAR instructions | docs | claimed | this PR |
+| T-1051 | 21 | Workspace member webagent-webui | refactor | free | after T-1050 |
+| T-1052 | 21 | Workspace member webagent-tui | refactor | free | after T-1050 |
+
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
 <!-- TASKBOARD-MIRROR-BEGIN -->
@@ -411,4 +422,7 @@ One free task per contributor; facade before crate moves. F4/F-jobs stay off-boa
 | T-1047 | done |
 | T-1048 | done |
 | T-1049 | done |
+| T-1050 | claimed |
+| T-1051 | free |
+| T-1052 | free |
 <!-- TASKBOARD-MIRROR-END -->

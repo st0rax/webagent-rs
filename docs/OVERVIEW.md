@@ -212,14 +212,14 @@ als Daten behandelt und in Prompts markiert.
 
 ## Priorisierte Roadmap
 
-### Struktur-Bazaar (Phase 20, offen)
+### Struktur-Bazaar (Phase 21, offen)
 
-Phase 19 (God-File-Module + Design-Slots) ist erledigt. Phase 20 setzt die
-Root-Crate-Extraktion aus T-1044 fort (Fassade, dann `webagent-benchmark`,
-dann `webagent-controller`), ohne Laufzeitverhalten zu aendern. Anweisung und
-Claim-Queue: [`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks
-T-1046..T-1049 in `docs/TASKBOARD.json`. Naechste sichere Aktion: nach T-1046
-einen `free`-Task claimen (siehe `docs/CURRENT_WORK.md`).
+Phase 20 (Root-Crate Extraktion F1–F3) ist erledigt. Phase 21 setzt F4 aus
+T-1044 fort (`webagent-webui`, dann `webagent-tui`), ohne Laufzeitverhalten zu
+aendern. Anweisung und Claim-Queue:
+[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks T-1050..T-1052 in
+`docs/TASKBOARD.json`. Naechste sichere Aktion: nach T-1050 einen `free`-Task
+claimen (bevorzugt T-1051; siehe `docs/CURRENT_WORK.md`).
 
 ### 0. Erledigter Meilenstein: lokale Provider-Bridge
 
