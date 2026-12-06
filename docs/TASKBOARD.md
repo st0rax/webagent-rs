@@ -221,6 +221,24 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1036 | 18 | Split verify.rs + shared submission_proof | refactor | done | PR #134 |
 | T-1037 | 18 | Nest tui/benchmark under dev (aliases stay) | code | done | PR #136 |
 
+
+## Phase 19 - structure bazaar (T-1038..T-1045)
+
+Source: Phase-18 complete on master @ 540aeac; remaining god-file Restschuld in
+docs/arch/STRUCTURE_BAZAAR.md. One free task per contributor; behavior-preserving
+refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
+
+| ID | Phase | Task | Type | Status | Notes |
+|---|---|---|---|---|---|
+| T-1038 | 19 | Phase 19 board + STRUCTURE_BAZAAR instructions | docs | claimed | this PR |
+| T-1039 | 19 | Split webview_runtime.rs | refactor | free | transport |
+| T-1040 | 19 | Split brain_probe.rs | refactor | free | transport |
+| T-1041 | 19 | Further split controller.rs | refactor | free | root |
+| T-1042 | 19 | Split benchmark/pipeline.rs | refactor | free | root |
+| T-1043 | 19 | Split run_store.rs | refactor | free | core |
+| T-1044 | 19 | Design: further root crate split | docs | free | design only |
+| T-1045 | 19 | Design: CLI run-group leaf conflict | docs | free | design only |
+
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
 <!-- TASKBOARD-MIRROR-BEGIN -->
@@ -369,4 +387,12 @@ Bazaar continues: one free task per contributor; behavior-preserving refactors p
 | T-1035 | done |
 | T-1036 | done |
 | T-1037 | done |
+| T-1038 | claimed |
+| T-1039 | free |
+| T-1040 | free |
+| T-1041 | free |
+| T-1042 | free |
+| T-1043 | free |
+| T-1044 | free |
+| T-1045 | free |
 <!-- TASKBOARD-MIRROR-END -->
