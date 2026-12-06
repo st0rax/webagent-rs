@@ -1,5 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1042 benchmark/pipeline Module (claimed)
+
+- **Stand:** claimed. Branch `refactor/T-1042-benchmark-pipeline-modules`,
+  Owner `grok-agent`. Ziel: `src/benchmark/pipeline.rs` (~1990 LOC) in
+  Run/Scope/Gates-Module; Semantik unveraendert.
+- **Naechste sichere Aktion:** Split + Gates + Beleg `docs/proofs/T-1042/`.
+
 ## 2026-12-06 - T-1041 controller Module (done)
 
 - **Stand:** done. Branch `refactor/T-1041-controller-modules`, Owner
