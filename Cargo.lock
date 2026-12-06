@@ -3422,6 +3422,7 @@ dependencies = [
  "ratatui",
  "serde",
  "serde_json",
+ "time",
  "webagent-api",
  "webagent-benchmark",
  "webagent-controller",

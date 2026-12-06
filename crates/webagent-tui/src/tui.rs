@@ -420,11 +420,10 @@ fn run_tui_ratatui(
     // Brain-Kachelansicht: Worker-Fenster leben in Kindprozessen und stehen
     // oft off-screen. Beim normalen TUI-Start dockt die Wall automatisch an
     // (Terminal unten, Brains oben); `w` schaltet Arrange/Park.
-    let mut wall = webagent_core::brain_wall::WallState::start_on();
-    let _wall_cleanup = webagent_core::brain_wall::WallCleanupGuard;
-    let (wall_tx, wall_rx) = std::sync::mpsc::channel::<
-        Result<(webagent_core::brain_wall::WindowSignature, String), String>,
-    >();
+    let mut wall = crate::brain_wall::WallState::start_on();
+    let _wall_cleanup = crate::brain_wall::WallCleanupGuard;
+    let (wall_tx, wall_rx) =
+        std::sync::mpsc::channel::<Result<(crate::brain_wall::WindowSignature, String), String>>();
     let mut wall_apply_pending = false;
     let mut wall_apply_thread: Option<std::thread::JoinHandle<()>> = None;
     let mut wall_retry_after = std::time::Instant::now();
@@ -502,15 +501,14 @@ fn run_tui_ratatui(
                     // gebunden und passiert nie von selbst.
                     KeyCode::Char(c)
                         if key.modifiers.contains(KeyModifiers::ALT)
-                            && webagent_core::brain_grid::brain_index_for_digit(c).is_some() =>
+                            && crate::brain_grid::brain_index_for_digit(c).is_some() =>
                     {
-                        let index =
-                            webagent_core::brain_grid::brain_index_for_digit(c).unwrap_or(0);
-                        app.grid_status = webagent_core::brain_wall::focus_tile(index);
+                        let index = crate::brain_grid::brain_index_for_digit(c).unwrap_or(0);
+                        app.grid_status = crate::brain_wall::focus_tile(index);
                     }
                     // Esc springt aus einer Kachel zurueck ins Terminal.
                     KeyCode::Esc => {
-                        app.grid_status = webagent_core::brain_wall::release_focus();
+                        app.grid_status = crate::brain_wall::release_focus();
                     }
                     // Pfeile tun dasselbe wie j/k. Die Fusszeile bewirbt
                     // zwar j/k, aber niemand liest eine Legende, bevor er
@@ -587,9 +585,9 @@ fn run_tui_ratatui(
                             let _ = wall_rx.try_recv();
                         }
                         wall.toggle();
-                        let discovered = webagent_core::brain_wall::discover_owned();
-                        let signature = webagent_core::brain_wall::window_signature(&discovered);
-                        match webagent_core::brain_wall::apply_wall_checked(wall.on) {
+                        let discovered = crate::brain_wall::discover_owned();
+                        let signature = crate::brain_wall::window_signature(&discovered);
+                        match crate::brain_wall::apply_wall_checked(wall.on) {
                             Ok(status) => {
                                 app.grid_status = status;
                                 if wall.on {
@@ -997,13 +995,13 @@ fn run_tui_ratatui(
             && frame_count.is_multiple_of(wall_discovery_ticks)
             && std::time::Instant::now() >= wall_retry_after
         {
-            let host_iconic = webagent_core::brain_grid::host_window_is_iconic();
+            let host_iconic = crate::brain_grid::host_window_is_iconic();
             if host_iconic {
                 if !wall_hidden_for_host_minimize {
                     if let Some(thread) = wall_apply_thread.take() {
                         let _ = thread.join();
                     }
-                    let _ = webagent_core::brain_wall::park_owned();
+                    let _ = crate::brain_wall::park_owned();
                     wall.mark_parked();
                     wall_hidden_for_host_minimize = true;
                     app.grid_status = "Kacheln geparkt — TUI minimiert".to_string();
@@ -1011,14 +1009,14 @@ fn run_tui_ratatui(
             } else if wall_hidden_for_host_minimize {
                 wall_hidden_for_host_minimize = false;
             }
-            let discovered = webagent_core::brain_wall::discover_owned();
-            let signature = webagent_core::brain_wall::window_signature(&discovered);
-            let iconic = webagent_core::brain_wall::any_iconic(&discovered);
+            let discovered = crate::brain_wall::discover_owned();
+            let signature = crate::brain_wall::window_signature(&discovered);
+            let iconic = crate::brain_wall::any_iconic(&discovered);
             if !host_iconic && wall.needs_relayout(&signature, iconic) {
                 wall_apply_pending = true;
                 let tx = wall_tx.clone();
                 wall_apply_thread = Some(std::thread::spawn(move || {
-                    let result = webagent_core::brain_wall::apply_wall_checked(true)
+                    let result = crate::brain_wall::apply_wall_checked(true)
                         .map(|status| (signature, status));
                     let _ = tx.send(result);
                 }));
@@ -1039,7 +1037,7 @@ fn run_tui_ratatui(
     if let Some(thread) = wall_apply_thread.take() {
         let _ = thread.join();
     }
-    let _ = webagent_core::brain_wall::apply_wall_checked(false);
+    let _ = crate::brain_wall::apply_wall_checked(false);
     wall.mark_parked();
     write_control(
         &control_path,
@@ -1361,7 +1359,7 @@ pub fn run_tui(
         if force_tui || std::io::stdout().is_terminal() {
             // --force-tui: Kacheln auf gesamtem Bildschirm (kein Terminal-Andocken)
             if force_tui {
-                webagent_core::brain_grid::set_force_tui(true);
+                crate::brain_grid::set_force_tui(true);
             }
             return run_tui_ratatui(
                 active,
