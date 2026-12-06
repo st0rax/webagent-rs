@@ -3912,7 +3912,7 @@
       "title": "controller.rs weiter zerlegen (run loop / finish / stream)",
       "type": "refactor",
       "phase": "19",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1038"
       ],
@@ -3933,7 +3933,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1041/README.md",
-      "verification": "cargo test --lib --locked controller::; fmt/clippy; line counts in proof"
+      "verification": "cargo test --lib --locked controller::; fmt/clippy; line counts in proof",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1041-controller-modules",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1042",

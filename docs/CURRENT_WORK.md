@@ -1,5 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1041 controller Module (claimed)
+
+- **Stand:** claimed. Branch `refactor/T-1041-controller-modules`, Owner
+  `grok-agent`. Ziel: `src/controller.rs` (~1950 LOC) weiter in Module
+  (run loop / finish / stream) unter `src/controller/`; Verhalten unveraendert.
+- **Naechste sichere Aktion:** Split + Gates + Beleg `docs/proofs/T-1041/`.
+
 ## 2026-12-06 - T-1040 brain_probe Module (done)
 
 - **Stand:** done. Branch `refactor/T-1040-brain-probe-modules`, Owner
