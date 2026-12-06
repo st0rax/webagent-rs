@@ -33,4 +33,4 @@
 
 ## Merge
 
-- (filled after PR merge)
+- PR **#155** merged as 8898805 on 2026-12-06; CI green. Board status done.
