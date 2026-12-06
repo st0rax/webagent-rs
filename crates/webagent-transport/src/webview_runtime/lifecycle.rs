@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver};
 use std::sync::{Arc, Mutex};
 
+#[cfg(windows)]
 use serde_json::Value;
 
 use tao::dpi::LogicalSize;
