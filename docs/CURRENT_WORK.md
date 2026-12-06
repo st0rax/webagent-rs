@@ -1,5 +1,15 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-06 - T-1039 webview_runtime Module (claimed → PR)
+
+- **Stand:** claimed. Branch `refactor/T-1039-webview-runtime-modules`, Owner
+  `grok-agent`. Monolith `webview_runtime.rs` (2263) → Module unter
+  `webview_runtime/` (types/runtime/driver/lifecycle/window/dispatch/page_ops/
+  cdp/paste); `file_input`/`tests` bleiben. Beleg `docs/proofs/T-1039/`.
+- **Gates:** `cargo test -p webagent-transport --locked --features webview
+  webview_runtime::` 6 passed; clippy `-D warnings` clean; fmt.
+- **Naechste Aktion:** PR → CI → Merge → Board done.
+
 ## 2026-12-06 - T-1038 Phase 19 Struktur-Bazaar (Board oeffnen)
 
 - **Stand:** done. Branch `docs/T-1038-phase19-board`, Owner `grok-agent`.
