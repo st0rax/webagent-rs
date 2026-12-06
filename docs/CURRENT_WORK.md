@@ -1,12 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1043 run_store Module (in progress)
+## 2026-12-06 - T-1043 run_store Module (done)
 
-- **Stand:** claimed / code ready. Branch `refactor/T-1043-run-store-modules`,
-  Owner `grok-agent`. Monolith `run_store.rs` (1997) →
-  `run_store/{mod,handoff,meta,store,tests}.rs`. Beleg `docs/proofs/T-1043/`.
-- **Gates:** `cargo test -p webagent-core --locked run_store::` 23 passed.
-- **Naechste sichere Aktion:** PR + CI.
+- **Stand:** done. Branch `refactor/T-1043-run-store-modules`, Owner
+  `grok-agent`. PR **#149** gemergt (`9122d9a`). Monolith `run_store.rs`
+  (1997) → `run_store/{mod,handoff,meta,store,tests}.rs`. Beleg
+  `docs/proofs/T-1043/`.
+- **Gates:** 23 Tests lokal; CI gruen.
+- **Naechste sichere Aktion:** free Design-Tasks claimen (T-1044/T-1045).
 
 ## 2026-12-06 - T-1042 benchmark/pipeline Module (done)
 
