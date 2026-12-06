@@ -36,7 +36,10 @@
 # L3 so their remaining downward edges stay legal; api_bridge/browser_inference/
 # relay are no longer part of this strongly connected component.
 cycle:brain_probe,browser,browser_pool
-cycle:autoresearch,bench_harvest,bench_scoring,benchmark,controller,runs_report
+# T-1040: ignoring sibling `tests.rs` under directory modules removed false
+# production edges from test-only files; the former six-module benchmark SCC
+# shrank (autoresearch + controller dropped out).
+cycle:bench_harvest,bench_scoring,benchmark,runs_report
 # T-1002 keeps bin_hooks/repl/tui/tui_ansi deliberately: the TUI is a legacy
 # feature (docs/WEB_UI_API_TOOL_RESET.md) and this is not a small change.
 # Breaking it would mean moving slash-command parsing, PersistentQueryPool,
