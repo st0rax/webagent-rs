@@ -210,7 +210,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
     }
 
     /// Verarbeitet Brain-Response: Parse, Execute, Feedback-Loop.
-    fn handle_response(
+    pub(super) fn handle_response(
         &mut self,
         response_text: &str,
         transcript: &mut Transcript,

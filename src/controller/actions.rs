@@ -132,7 +132,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
     }
 
     /// Führt Actions strikt seriell aus.
-    fn execute_actions_serial(
+    pub(super) fn execute_actions_serial(
         &mut self,
         actions: &[Action],
         transcript: &mut Transcript,

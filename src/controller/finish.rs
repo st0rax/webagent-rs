@@ -11,7 +11,7 @@ use crate::transcript::Transcript;
 use super::{AgentController, RunOptions};
 
 impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
-    fn finish_brain_incomplete(
+    pub(super) fn finish_brain_incomplete(
         &mut self,
         meta: &mut RunMeta,
         transcript: &mut Transcript,
@@ -37,7 +37,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
     /// Fängt qwens Tageslimit ab: ohne diesen Zweig wiederholte der Controller
     /// sechsmal gegen ein Brain, das für zwei Stunden gesperrt war
     /// (Lauf 20260721_225309).
-    fn finish_brain_unavailable(
+    pub(super) fn finish_brain_unavailable(
         &mut self,
         meta: &mut RunMeta,
         transcript: &mut Transcript,
@@ -59,7 +59,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
     /// Beendet Run mit wall_timeout Status (Gesamt-Deadline überschritten).
     /// Spiegelt die im Loop akkumulierten Felder aus self.meta ins finale meta,
     /// damit der Abbruch keine Fortschrittsdaten (completed_actions, extra) verliert.
-    fn finish_wall_timeout(
+    pub(super) fn finish_wall_timeout(
         &mut self,
         meta: &mut RunMeta,
         transcript: &mut Transcript,
@@ -99,7 +99,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         );
         meta.clone()
     }
-    fn finish_run_cleanup(&mut self, opts: RunOptions) {
+    pub(super) fn finish_run_cleanup(&mut self, opts: RunOptions) {
         self.wall_deadline_at = None;
         self.wall_hard_deadline_at = None;
         self.wall_lease_secs = 0;
