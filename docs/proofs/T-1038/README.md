@@ -29,3 +29,7 @@
 - `docs/TASKBOARD.json` parses as JSON schema_version 1.
 - Free tasks omit `owner` / `branch` / `claimed_at`.
 - Mirror IDs/statuses match JSON (enforced by `taskboard_invarianten_halten`).
+
+## Merge
+
+- PR **#139** merged as `be16808` on 2026-12-06; CI green. Board status `done`.
