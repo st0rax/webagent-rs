@@ -32,7 +32,7 @@ Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 |---|---:|---|
 | `webview_runtime.rs` | ~2260 | webagent-transport |
 | `brain_probe.rs` | ~2190 | webagent-transport |
-| `run_store.rs` | ~2000 | webagent-core |
+| `run_store/` (nach T-1043) | max Modul ~969 (`store`) | webagent-core |
 | `benchmark/pipeline/` (nach T-1042) | max Modul ~1543 (`run`) | root (`webagent`) |
 | `controller/` (nach T-1041) | max Modul ~666 | root (`webagent`) |
 
