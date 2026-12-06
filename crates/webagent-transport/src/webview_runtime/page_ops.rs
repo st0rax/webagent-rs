@@ -160,6 +160,21 @@ pub(crate) fn capture_png(
     }
 }
 
+/// Screenshot ueber die WebView2-eigene CapturePreview-Schnittstelle. Unter
+/// WebKitGTK gibt es keine Entsprechung, die ohne sichtbares Fenster
+/// auskaeme — `shot` bleibt dort unverfuegbar, statt ein leeres PNG zu
+/// liefern und Erfolg zu behaupten.
+#[cfg(not(windows))]
+pub(crate) fn capture_png(
+    _webview: &wry::WebView,
+    _event_loop: &mut EventLoop<()>,
+) -> Result<Vec<u8>> {
+    Err(PageDriverError::NotAvailable(
+        "Screenshot: unter Linux nicht verfuegbar (WebView2-CapturePreview fehlt in WebKitGTK)"
+            .into(),
+    ))
+}
+
 /// Verpackt einen JS-Ausdruck fuer `evaluate_script_with_callback`.
 ///
 /// Zwei Fallen, beide gemessen (siehe Tests unten):

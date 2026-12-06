@@ -1,11 +1,16 @@
 //! WebView2-Datei-Upload-Helfer, aus `webview_runtime.rs` ausgelagert.
 //! Reine Bewegung ohne Verhaltensaenderung; Modulpfad bleibt `webview_runtime`.
 
+#[cfg(windows)]
 use std::fs;
+#[cfg(windows)]
 use std::path::{Path, PathBuf};
+#[cfg(windows)]
 use std::thread;
+#[cfg(windows)]
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
 use serde_json::Value;
 use tao::event_loop::EventLoop;
 
@@ -15,6 +20,7 @@ use crate::upload_spa_js::{
     b64_encode_upload, drag_drop_target_expression, spa_file_input_notify_fn, spa_filelist_hack_fn,
 };
 
+#[cfg(windows)]
 use super::{
     call_cdp_json, call_function_on_json, click_at_trusted_cdp, pump_once,
     resolve_backend_object_id,

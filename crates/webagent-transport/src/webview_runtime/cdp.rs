@@ -1,6 +1,8 @@
 //! Chromium DevTools Protocol helpers (WebView2 in-process CDP).
 
+#[cfg(windows)]
 use std::thread;
+#[cfg(windows)]
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -8,6 +10,7 @@ use tao::event_loop::EventLoop;
 
 use crate::page_driver::{PageDriverError, Result};
 
+#[cfg(windows)]
 use super::page_ops::pump_once;
 
 #[cfg(windows)]

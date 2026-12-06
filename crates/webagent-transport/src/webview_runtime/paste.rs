@@ -1,14 +1,19 @@
 //! Clipboard image paste into a WebView tab (Windows SendInput / CF_DIB).
 
+#[cfg(windows)]
 use std::fs;
+#[cfg(windows)]
 use std::thread;
+#[cfg(windows)]
 use std::time::Duration;
 
 use tao::event_loop::EventLoop;
 
 use crate::page_driver::{PageDriverError, Result};
 
+#[cfg(windows)]
 use super::page_ops::{eval_js, pump_once};
+#[cfg(windows)]
 use super::window::set_no_activate;
 
 /// Setzt ein Bild in die echte Windows-Zwischenablage und loest danach eine
