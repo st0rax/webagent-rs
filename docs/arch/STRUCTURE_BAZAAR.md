@@ -33,7 +33,7 @@ Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 | `webview_runtime.rs` | ~2260 | webagent-transport |
 | `brain_probe.rs` | ~2190 | webagent-transport |
 | `run_store.rs` | ~2000 | webagent-core |
-| `benchmark/pipeline.rs` | ~1990 | root (`webagent`) |
+| `benchmark/pipeline/` (nach T-1042) | max Modul ~1543 (`run`) | root (`webagent`) |
 | `controller/` (nach T-1041) | max Modul ~666 | root (`webagent`) |
 
 Zusaetzlich: Root-Crate-Split braucht einen **Design-Task** (bewusst out of

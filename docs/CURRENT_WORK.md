@@ -1,11 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1042 benchmark/pipeline Module (claimed)
+## 2026-12-06 - T-1042 benchmark/pipeline Module (in progress)
 
-- **Stand:** claimed. Branch `refactor/T-1042-benchmark-pipeline-modules`,
-  Owner `grok-agent`. Ziel: `src/benchmark/pipeline.rs` (~1990 LOC) in
-  Run/Scope/Gates-Module; Semantik unveraendert.
-- **Naechste sichere Aktion:** Split + Gates + Beleg `docs/proofs/T-1042/`.
+- **Stand:** claimed / code ready. Branch
+  `refactor/T-1042-benchmark-pipeline-modules`, Owner `grok-agent`. Monolith
+  `pipeline.rs` (1986) → `pipeline/{mod,run,scope,gates}.rs`. Beleg
+  `docs/proofs/T-1042/`.
+- **Naechste sichere Aktion:** PR + CI (`benchmark::`); lokal kein dlltool/winres.
 
 ## 2026-12-06 - T-1041 controller Module (done)
 
