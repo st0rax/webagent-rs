@@ -4071,7 +4071,7 @@
       "title": "Phase 20 Root-Crate Extraktion: Anweisung + freie Tasks auf dem Board",
       "type": "docs",
       "phase": "20",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "docs/T-1046-phase20-board",
       "claimed_at": "2026-12-06",
@@ -4098,7 +4098,8 @@
         "docs/proofs/T-1046/README.md"
       ],
       "proof_path": "docs/proofs/T-1046/README.md",
-      "verification": "JSON parsebar; free-Tasks T-1047..T-1049 sichtbar; Spiegel enthaelt Phase 20; git diff --check; PR"
+      "verification": "JSON parsebar; free T-1047..T-1049; PR #155 merged 8898805; CI green.",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1047",

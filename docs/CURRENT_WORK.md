@@ -1,12 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1046 Phase 20 Board (claimed)
+## 2026-12-06 - T-1046 Phase 20 Board (done)
 
-- **Stand:** claimed. Branch `docs/T-1046-phase20-board`, Owner `grok-agent`.
-  Docs-only: STRUCTURE_BAZAAR auf Phase 20; free T-1047..T-1049 (F1–F3 aus
-  T-1044). F4/F-jobs bleiben off-board. Beleg `docs/proofs/T-1046/`.
-- **Naechste sichere Aktion:** PR → CI → Merge → mark-done; danach free T-1047
-  (Benchmark↔Controller-Fassade) claimen.
+- **Stand:** done. Branch `docs/T-1046-phase20-board`, Owner `grok-agent`.
+  PR **#155** gemergt (`8898805`). STRUCTURE_BAZAAR Phase 20. Beleg
+  `docs/proofs/T-1046/`.
+- **Free:** T-1047 (Fassade), T-1048 (webagent-benchmark), T-1049 (webagent-controller).
+- **Naechste sichere Aktion:** free T-1047 claimen.
 
 ## 2026-12-06 - T-1045 CLI run-Gruppe Design (done)
 
