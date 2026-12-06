@@ -36,9 +36,9 @@ Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 | `benchmark/pipeline/` (nach T-1042) | max Modul ~1543 (`run`) | root (`webagent`) |
 | `controller/` (nach T-1041) | max Modul ~666 | root (`webagent`) |
 
-Zusaetzlich: Root-Crate-Split braucht einen **Design-Task** (bewusst out of
-scope in Phase 18). Die CLI-`run`-Gruppe blieb wegen Leaf-Konflikt mit
-`run --task` ohne Claim — Phase 19 oeffnet dafuer einen Design-Slot.
+Zusaetzlich: Root-Crate-Split Design = **T-1044** (`docs/arch/CRATE_SPLIT.md`
+§10). Die CLI-`run`-Gruppe blieb wegen Leaf-Konflikt mit `run --task` ohne
+Claim — Design-Slot **T-1045**.
 
 ## 2. Bazaar-Regeln (zusaetzlich zum WORK_CONTRACT)
 

@@ -4009,7 +4009,7 @@
       "title": "Design: Root-Crate weitere Business-Crates (nach core/transport/api)",
       "type": "docs",
       "phase": "19",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1038"
       ],
@@ -4029,7 +4029,10 @@
         "docs/TASKBOARD.md"
       ],
       "proof_path": "docs/proofs/T-1044/README.md",
-      "verification": "git diff --check; Dokument gegen aktuelle Workspace-Mitglieder abgleichen; PR"
+      "verification": "git diff --check; Dokument gegen aktuelle Workspace-Mitglieder abgleichen; PR",
+      "owner": "grok-agent",
+      "branch": "docs/T-1044-root-crate-split",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1045",
