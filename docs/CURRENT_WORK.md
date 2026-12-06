@@ -1,12 +1,13 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1049 webagent-controller Crate (claimed)
+## 2026-12-06 - T-1049 webagent-controller Crate (done)
 
-- **Stand:** claimed / Extraktion lokal. Branch
-  `refactor/T-1049-webagent-controller-crate`, Owner `grok-agent`. Workspace-
-  Member `webagent-controller`; `controller/` + `memory` verschoben; Root-
-  Reexports; arch_layers Label/Paare. Beleg `docs/proofs/T-1049/`.
-- **Naechste sichere Aktion:** PR → CI (fmt/clippy/arch_layers/lock).
+- **Stand:** done. Branch `refactor/T-1049-webagent-controller-crate`, Owner
+  `grok-agent`. PR **#161** gemergt (`cd128c7`). Workspace-Member
+  `webagent-controller`; `controller/` + `memory`; Root-Reexports; arch_layers
+  Label. Beleg `docs/proofs/T-1049/`.
+- **Naechste sichere Aktion:** Phase 20 Board leer (F1–F3 done); F4/F-jobs
+  bleiben off-board.
 
 ## 2026-12-06 - T-1048 webagent-benchmark Crate (done)
 - **Stand:** done. Branch `refactor/T-1048-webagent-benchmark-crate`, Owner
