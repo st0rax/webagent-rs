@@ -3428,6 +3428,7 @@ dependencies = [
  "webagent-controller",
  "webagent-core",
  "webagent-transport",
+ "windows",
 ]
 
 [[package]]
