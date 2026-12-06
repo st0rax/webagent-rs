@@ -33,7 +33,6 @@ pub mod bin_hooks;
 // until the factory is injected as a trait object (separate task).
 pub mod controller;
 pub mod counting;
-pub mod knockout;
 pub mod welcome;
 
 // Autoresearch: Canary-Tests für Brain-Erreichbarkeit
@@ -41,19 +40,11 @@ pub mod canary;
 pub mod chat_tui;
 
 // ── bench: Messung & Selbst-Verbesserung ──
+// T-1048: benchmark cluster lives in webagent-benchmark (re-exported below).
 pub mod autoresearch;
 pub mod bench_phase_b;
-pub mod benchmark;
 pub use bench_phase_b::run_benchmark;
 pub mod brains_health;
-pub mod design_vote;
-pub mod round_tally;
-pub mod runs_report;
-pub mod self_research;
-
-/// Kompatibilitaets-Aliasse (frueher Top-Level-Module; T-1047 unter `benchmark/`).
-pub use benchmark::bench_harvest;
-pub use benchmark::bench_scoring;
 
 // ── workers: Parallelität & Gesundheit ──
 pub mod bot2bot_worker;
@@ -62,7 +53,6 @@ pub mod bot2bot_worker;
 pub mod brain_grid;
 pub mod brain_wall;
 pub mod repl;
-pub mod target_check;
 pub mod tui;
 pub mod tui_ansi;
 #[cfg(feature = "tui")]
@@ -87,5 +77,10 @@ pub mod tui_widgets;
 // crate::<module> paths. The concrete WebBackendFactory marker is re-exported
 // by webagent-transport itself (see its lib.rs).
 pub use webagent_api::*;
+pub use webagent_benchmark::*;
 pub use webagent_core::*;
 pub use webagent_transport::*;
+
+/// Kompatibilitaets-Aliasse (T-1047 unter `benchmark/`, T-1048 im Member-Crate).
+pub use benchmark::bench_harvest;
+pub use benchmark::bench_scoring;

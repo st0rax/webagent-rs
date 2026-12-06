@@ -1,7 +1,7 @@
 //! Handoff-Warteschlange der Phase B samt Fehlversuchs-Buchhaltung.
 
 use super::bench_say;
-use crate::run_store::CrossBrainHandoffEnvelope;
+use webagent_core::run_store::CrossBrainHandoffEnvelope;
 
 /// Arbeitsschlange der Phase B samt Handoff-Buchhaltung.
 ///
@@ -42,7 +42,7 @@ impl HandoffQueue {
         while let Some((brain, effective, handoff)) = self.queue.pop_front() {
             if self.dropped.contains(&effective) {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     Some(brain.as_str()),
                     "{effective} bereits ausgefallen — ueberspringe Eintrag fuer {brain}."
                 );
@@ -54,7 +54,7 @@ impl HandoffQueue {
                 let tried = self.tried.entry(effective.clone()).or_default();
                 if tried.contains(&brain) {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain.as_str()),
                         "{brain}: bereits für diese Aufgabe reserviert — Doppelstart übersprungen."
                     );

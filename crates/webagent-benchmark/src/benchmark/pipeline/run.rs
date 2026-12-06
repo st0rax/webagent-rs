@@ -2,8 +2,8 @@
 
 use std::time::Instant;
 
-use crate::code_score::CodeEvent;
-use crate::run_store::CrossBrainHandoffEnvelope;
+use webagent_core::code_score::CodeEvent;
+use webagent_core::run_store::CrossBrainHandoffEnvelope;
 
 use super::super::git::{
     build_no_change_prompt, build_repair_prompt, capture_patch, reset_repo, run_eval_detail,
@@ -91,7 +91,7 @@ where
         Ok(t) => t,
         Err(e) => {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "Auftrags-Typisierung: {refiner} nicht erreichbar ({e}) — Lauf ohne Datei-Scope."
             );
@@ -102,7 +102,7 @@ where
         Ok(p) => p,
         Err(e) => {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "Auftrags-Typisierung verworfen ({e}) — Lauf ohne Datei-Scope."
             );
@@ -115,7 +115,7 @@ where
     match crate::benchmark::feasibility::evaluate_work_package(&package, root) {
         f if f.is_ready() => {
             bench_say!(
-                crate::bench_events::Level::Pass,
+                webagent_core::bench_events::Level::Pass,
                 None,
                 "Auftrag typisiert: Scope = {}",
                 package.allowed_paths.join(", ")
@@ -124,7 +124,7 @@ where
         }
         f => {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "Auftrag nicht belegbar ({f:?}) — Lauf ohne Datei-Scope."
             );
@@ -181,51 +181,51 @@ WICHTIG: Dein vorheriger Vorschlag wurde abgelehnt — er verlangte etwas, das e
             Ok(text) => match usable_refinement(&text) {
                 Some(t) if task_is_redundant(&t, existing_api) => {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         "  verworfen: verlangt bereits vorhandene Funktion ({:?}) — {}",
                         proposed_fn_name(&t).unwrap_or_default(),
-                        crate::char_prefix(&t, 160)
+                        webagent_core::char_prefix(&t, 160)
                     );
                     continue;
                 }
                 Some(t) if task_targets_missing_file(&t, src_files) => {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         "  verworfen: Zieldatei {:?} ist nicht in der erlaubten Modulliste — {}",
                         target_file_of(&t).unwrap_or_default(),
-                        crate::char_prefix(&t, 160)
+                        webagent_core::char_prefix(&t, 160)
                     );
                     continue;
                 }
                 Some(t) if task_is_misdirected(&t, root) => {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         "  verworfen: vorhandenes Symbol steht nicht in Zieldatei {:?} [{}] — {}",
                         target_file_of(&t).unwrap_or_default(),
                         misdirection_detail(&t, root),
-                        crate::char_prefix(&t, 160)
+                        webagent_core::char_prefix(&t, 160)
                     );
                     continue;
                 }
                 Some(t) if task_has_phantom_anchors(&t, root) => {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         "  verworfen: Lokale Belege nennen Phantom-Symbole [{}] — {}",
                         phantom_detail(&t, root),
-                        crate::char_prefix(&t, 160)
+                        webagent_core::char_prefix(&t, 160)
                     );
                     continue;
                 }
                 Some(t) if !refinement_has_evidence(&t) => {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         "  verworfen: keine lokalen Belege oder kein automatisierbarer Abschluss — {}",
-                        crate::char_prefix(&t, 160)
+                        webagent_core::char_prefix(&t, 160)
                     );
                     continue;
                 }
@@ -234,7 +234,7 @@ WICHTIG: Dein vorheriger Vorschlag wurde abgelehnt — er verlangte etwas, das e
             },
             Err(e) => {
                 bench_say!(
-                    crate::bench_events::Level::Fail,
+                    webagent_core::bench_events::Level::Fail,
                     None,
                     "  Verfeinerung fehlgeschlagen ({e})."
                 );
@@ -259,7 +259,7 @@ where
     R: PhaseBRunner + ?Sized,
 {
     // Sicherheitsmodell §5: nur auf sauberem Git-Tree starten.
-    crate::autoresearch::guard_clean_tree(&config.workdir)?;
+    crate::git_ops::guard_clean_tree(&config.workdir)?;
 
     // Liegengebliebene Kandidaten eines abgebrochenen Laufs sichtbar machen.
     // Sie werden NICHT eingespielt — die Baseline kann eine andere sein —,
@@ -268,14 +268,14 @@ where
     let liegengeblieben = super::super::harvest::pending_candidates(14);
     if !liegengeblieben.is_empty() {
         bench_say!(
-            crate::bench_events::Level::Warn,
+            webagent_core::bench_events::Level::Warn,
             None,
             "{} Erntekandidat(en) aus abgebrochenen Laeufen liegen noch da — pruefen oder loeschen:",
             liegengeblieben.len()
         );
         for pfad in liegengeblieben.iter().take(5) {
             bench_say!(
-                crate::bench_events::Level::Info,
+                webagent_core::bench_events::Level::Info,
                 None,
                 "  {}",
                 pfad.display()
@@ -286,7 +286,7 @@ where
     // Mit `--verbose` spiegeln die Schritt-Zeilen des Controllers
     // (shell/edit/write/message) in den Ereignisbus — in der TUI wird der
     // "Ereignisstrom" sonst von den unterdrueckten stdout-Zeilen nichts sehen.
-    crate::bench_events::set_echo_bus(config.verbose);
+    webagent_core::bench_events::set_echo_bus(config.verbose);
 
     let rounds = config.rounds.max(1);
     let mut repair_focus: Option<String> = None;
@@ -334,7 +334,7 @@ where
                 config.brains.len()
             };
             for b in config.brains.iter().take(team_size) {
-                match crate::circuit_breaker::check(b) {
+                match webagent_core::circuit_breaker::check(b) {
                     Some(rest) => blockiert.push((b.clone(), rest)),
                     None => aktiv.push(b.clone()),
                 }
@@ -348,7 +348,7 @@ where
                 .collect::<Vec<_>>()
                 .join(", ");
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "runde {round}: {} von {} Brains gesperrt und ausgeklammert: {liste}",
                 gesperrt.len(),
@@ -357,7 +357,7 @@ where
         }
         if round_brains.is_empty() {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "runde {round}: alle Brains gesperrt — warte {OUTAGE_COOLDOWN_SECS}s."
             );
@@ -371,7 +371,7 @@ where
         let field_size = round_brains.len();
 
         bench_say!(
-            crate::bench_events::Level::Info,
+            webagent_core::bench_events::Level::Info,
             None,
             "runde {round}/{total} — abstimmen… ({field_size} von {} Brains im Feld)",
             config.brains.len()
@@ -393,7 +393,7 @@ where
         } + &veto_context;
         if repair_focus.is_some() {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "runde {round}: Reparaturfokus aus gescheiterten Gates wird priorisiert."
             );
@@ -422,14 +422,14 @@ where
                 candidate_backlog.push_back(candidate);
             }
             bench_say!(
-                crate::bench_events::Level::Info,
+                webagent_core::bench_events::Level::Info,
                 None,
                 "Arbeitsvorrat aktualisiert: {} offene Vorschläge.",
                 candidate_backlog.len()
             );
         } else {
             bench_say!(
-                crate::bench_events::Level::Info,
+                webagent_core::bench_events::Level::Info,
                 None,
                 "Arbeitsvorrat: {} offene Vorschläge — keine neue Sammlung nötig.",
                 candidate_backlog.len()
@@ -437,14 +437,14 @@ where
         }
         let Some(winner) = candidate_backlog.pop_front() else {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "runde {round}: Arbeitsvorrat leer — keine verwertbaren Vorschläge."
             );
             continue;
         };
         attempted_candidates.insert(winner.clone());
-        bench_say!(crate::bench_events::Level::Pass, None, "Sieger: {winner}");
+        bench_say!(webagent_core::bench_events::Level::Pass, None, "Sieger: {winner}");
 
         let existing_api = crate::self_research::collect_public_api(&config.workdir.join("src"));
         let src_files: Vec<String> =
@@ -474,7 +474,7 @@ where
             );
             if preflight.is_empty() {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "Sieger ohne belegtes Work-Package verworfen (Phantom-Anker oder Redundanz) — naechster Kandidat aus dem Vorrat."
                 );
@@ -491,10 +491,10 @@ where
         // hier ein unnötiger, unbeobachteter Engpass.
         let plan_context = format!(
             "Projektfakten:\n{}\n\nErlaubte Zieldateien: {}\n\nBestehende öffentliche APIs: {}\n\nDer Plan muss genau eine kleine Änderung beschreiben.",
-            crate::char_prefix(&round_facts, 1200), src_files.join(", "), existing_api.join(", ")
+            webagent_core::char_prefix(&round_facts, 1200), src_files.join(", "), existing_api.join(", ")
         );
         bench_say!(
-            crate::bench_events::Level::Info,
+            webagent_core::bench_events::Level::Info,
             None,
             "Sieger wird gemeinschaftlich geplant…"
         );
@@ -512,7 +512,7 @@ where
             // Lebenszeichen da und sah wie ein Haenger aus.
             &|msg| {
                 bench_say!(
-                    crate::bench_events::Level::Progress,
+                    webagent_core::bench_events::Level::Progress,
                     None,
                     "Plan-Konsens: {msg}"
                 )
@@ -525,7 +525,7 @@ where
         // wie jede andere — kein Grund, den Dauerlauf zu beenden.
         let Some(consensus_plan) = plan_vote.approved_text().map(str::to_owned) else {
             bench_say!(
-                crate::bench_events::Level::Warn,
+                webagent_core::bench_events::Level::Warn,
                 None,
                 "runde {round}: kein einziger Planentwurf — kein Brain erreichbar. \
                  Warte {}s und versuche es erneut.",
@@ -535,10 +535,10 @@ where
             continue;
         };
         bench_say!(
-            crate::bench_events::Level::Pass,
+            webagent_core::bench_events::Level::Pass,
             None,
             "Plan-Konsens: {}",
-            crate::char_prefix(&consensus_plan, 140)
+            webagent_core::char_prefix(&consensus_plan, 140)
         );
 
         // Treueprobe: Der Konsensplan muss den Zieldatei-Anker des Siegers nennen.
@@ -551,7 +551,7 @@ where
             let base = target.rsplit('/').next().unwrap_or(target).to_string();
             if !consensus_plan.contains(target) && !consensus_plan.contains(&base) {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "Plan-Konsens nennt den Sieger-Anker '{target}' nicht — der Plan \
                      driftete ab. Runde verworfen, naechster Kandidat aus dem Vorrat."
@@ -584,7 +584,7 @@ where
                     // belegtes Work-Package konkretisieren. Der fruehere
                     // Shortcut liess erfundene APIs direkt in den Baulauf.
                     let t =
-                        crate::StageTimer::start(format!("verfeinern fuer {brain} via {refiner}"));
+                        webagent_core::StageTimer::start(format!("verfeinern fuer {brain} via {refiner}"));
                     let refined = refine_one(
                         &consensus_plan,
                         &round_facts,
@@ -596,7 +596,7 @@ where
                     );
                     let refined = if refined.is_empty() && !preflight_spec.is_empty() {
                         bench_say!(
-                            crate::bench_events::Level::Info,
+                            webagent_core::bench_events::Level::Info,
                             None,
                             "Plan-Refinement leer — validierte Pre-Flight-Spezifikation des Siegers als Auftrag uebernommen."
                         );
@@ -604,7 +604,7 @@ where
                     } else {
                         refined
                     };
-                    t.finish(crate::char_prefix(&refined, 90));
+                    t.finish(webagent_core::char_prefix(&refined, 90));
                     refined_cache.insert(raw.clone(), refined.clone());
                     if !refined.trim().is_empty() {
                         if let Some(package) = derive_work_package(
@@ -622,7 +622,7 @@ where
             };
             if eff.is_empty() {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     Some(brain),
                     "{brain}: Vorschlag ohne belegtes Work-Package verworfen"
                 );
@@ -638,7 +638,7 @@ where
             ) {
                 if !crate::benchmark::tasks::same_target(wt, &et) {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: verfeinerter Auftrag driftete auf {et} statt {wt} ab — uebersprungen"
                     );
@@ -646,10 +646,10 @@ where
                 }
             }
             bench_say!(
-                crate::bench_events::Level::Info,
+                webagent_core::bench_events::Level::Info,
                 Some(brain),
                 "{brain} -> {}",
-                crate::char_prefix(&eff, 120)
+                webagent_core::char_prefix(&eff, 120)
             );
             plan.push((brain.clone(), eff));
         }
@@ -658,7 +658,7 @@ where
         // ERHOEHEN, sonst zaehlt eine verwaiste (nicht eingebundene) Datei als
         // Erfolg — real beobachtet 2026-07-21.
         let baseline_tests = {
-            let t = crate::StageTimer::start("Baseline-Tests".to_string());
+            let t = webagent_core::StageTimer::start("Baseline-Tests".to_string());
             let (ok, out) = run_eval_detail(&config.test_eval, &config.workdir);
             match super::super::baseline_test_count(ok, &out) {
                 Ok(n) => {
@@ -690,7 +690,7 @@ where
 
             if let Some(envelope) = &handoff {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     Some(brain),
                     "{brain} uebernimmt die Aufgabe von {} ({} v{}, Quell-Run {}, Versuch {}).",
                     envelope.source_brain_id(),
@@ -700,8 +700,8 @@ where
                     envelope.attempt()
                 );
                 if let Ok(detail) = serde_json::to_string(envelope) {
-                    crate::bench_events::emit_detailed(
-                        crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::emit_detailed(
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "Cross-Brain-Handoff-Provenienz",
                         Some(&detail),
@@ -715,9 +715,9 @@ where
                 handoff_context,
             );
             let tid = task_id(effective);
-            crate::autoresearch::guard_clean_tree(&config.workdir)
+            crate::git_ops::guard_clean_tree(&config.workdir)
                 .map_err(|e| format!("{e} (vor dem Run von {brain})"))?;
-            let baseline = crate::autoresearch::git_head_sha(&config.workdir)?;
+            let baseline = crate::git_ops::git_head_sha(&config.workdir)?;
             let started = Instant::now();
 
             // Repair-Loop: schlägt Build/Test fehl, geht die echte Fehlerausgabe
@@ -748,7 +748,7 @@ where
 
             for iter in 1..=max_iter {
                 iterations = iter;
-                let t = crate::StageTimer::start(format!(
+                let t = webagent_core::StageTimer::start(format!(
                     "{brain} Iteration {iter}/{max_iter}: Brain baut"
                 ));
                 let mut terminal_status: Option<String> = None;
@@ -792,7 +792,7 @@ where
                         last_gate_failure = Some(format!("Runner-Fehler bei {brain}: {e}"));
                         t.finish("Brain-Run fehlgeschlagen");
                         bench_say!(
-                            crate::bench_events::Level::Fail,
+                            webagent_core::bench_events::Level::Fail,
                             Some(brain),
                             "{brain}: run fehlgeschlagen — {e}"
                         );
@@ -810,24 +810,24 @@ where
                         Ok(patch) if !patch.trim().is_empty() => {
                             verdict = ChangeVerdict::TreeDirty;
                             bench_say!(
-                                crate::bench_events::Level::Warn,
+                                webagent_core::bench_events::Level::Warn,
                                 Some(brain),
                                 "{brain}: {writes_ok} Edit(s) belegt, porcelain war leer — Diff nach `git add -A` gefunden."
                             );
                         }
                         Ok(_) | Err(_) => {
                             bench_say!(
-                                crate::bench_events::Level::Fail,
+                                webagent_core::bench_events::Level::Fail,
                                 Some(brain),
                                 "{brain}: MESSFEHLER — {writes_ok} erfolgreiche Edit/Write, Tree leer \
                                  (workdir={}, HEAD={}, baseline={}). Kein Nichtstun, keine Ernte.",
                                 config.workdir.display(),
-                                crate::char_prefix(
-                                    &crate::autoresearch::git_head_sha(&config.workdir)
+                                webagent_core::char_prefix(
+                                    &crate::git_ops::git_head_sha(&config.workdir)
                                         .unwrap_or_else(|e| format!("<unlesbar: {e}>")),
                                     12
                                 ),
-                                crate::char_prefix(&baseline, 12)
+                                webagent_core::char_prefix(&baseline, 12)
                             );
                             last_gate_failure = Some(format!(
                                 "Messfehler bei {brain}: {writes_ok} Edit(s) ohne Tree-Diff."
@@ -843,14 +843,14 @@ where
                     if super::super::terminal_status_blocks_evaluation(&status, did_change) {
                         stalled = true;
                         bench_say!(
-                            crate::bench_events::Level::Fail,
+                            webagent_core::bench_events::Level::Fail,
                             Some(brain),
                             "{brain}: terminaler Run-Status `{status}` ohne Diff — keine weiteren Retries für diese Aufgabe."
                         );
                         break;
                     }
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Run endete mit `{status}`, hat aber Code geaendert — Diff wird trotzdem gebaut und getestet."
                     );
@@ -873,15 +873,15 @@ where
                     // ob zwischendurch zurueckgesetzt wurde oder ob die
                     // Aenderung nie ankam. Drei Werte, einmal pro Fall — das
                     // macht die naechste Wiederholung diagnostizierbar.
-                    let head_jetzt = crate::autoresearch::git_head_sha(&config.workdir)
+                    let head_jetzt = crate::git_ops::git_head_sha(&config.workdir)
                         .unwrap_or_else(|e| format!("<unlesbar: {e}>"));
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: keine Aenderung messbar — workdir={}, HEAD={}, baseline={}{}",
                         config.workdir.display(),
-                        crate::char_prefix(&head_jetzt, 12),
-                        crate::char_prefix(&baseline, 12),
+                        webagent_core::char_prefix(&head_jetzt, 12),
+                        webagent_core::char_prefix(&baseline, 12),
                         if head_jetzt.trim() == baseline.trim() {
                             ""
                         } else {
@@ -900,7 +900,7 @@ where
                         "Kein-Edit-Gate bei {brain}: Aufgabe wurde nach Iteration {iter} nicht verändert."
                     ));
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Iteration {iter}/{max_iter} — keine Änderung, Anstoss ({stalls}/{stall_limit})"
                     );
@@ -911,14 +911,14 @@ where
                     attempt_task = build_no_change_prompt(&task);
                     continue;
                 }
-                let tb = crate::StageTimer::start(format!("{brain}: {}", config.build_eval));
+                let tb = webagent_core::StageTimer::start(format!("{brain}: {}", config.build_eval));
                 let (b_ok, b_out) = run_eval_detail(&config.build_eval, &config.workdir);
                 tb.finish(if b_ok { "Build ok" } else { "Build ROT" });
                 compiled = b_ok;
                 if !compiled {
                     last_gate_failure = Some(format!(
                         "Build-Gate bei {brain}: {}",
-                        crate::char_prefix(&b_out, 700)
+                        webagent_core::char_prefix(&b_out, 700)
                     ));
                     let now = Progress {
                         stage: 1,
@@ -926,7 +926,7 @@ where
                     };
                     if is_improvement(best, now) {
                         bench_say!(
-                            crate::bench_events::Level::Progress,
+                            webagent_core::bench_events::Level::Progress,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — Build rot, aber naeher dran ({} Fehler)",
                             now.errors
@@ -936,7 +936,7 @@ where
                     } else {
                         stalls += 1;
                         bench_say!(
-                            crate::bench_events::Level::Warn,
+                            webagent_core::bench_events::Level::Warn,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — Build rot, kein Fortschritt ({}/{stall_limit})",
                             stalls
@@ -952,7 +952,7 @@ where
                     }
                     break;
                 }
-                let tt = crate::StageTimer::start(format!("{brain}: {}", config.test_eval));
+                let tt = webagent_core::StageTimer::start(format!("{brain}: {}", config.test_eval));
                 let (t_ok, t_out) = run_eval_detail(&config.test_eval, &config.workdir);
                 let after = parse_test_count(&t_out).unwrap_or(0);
                 tt.finish(&format!(
@@ -965,7 +965,7 @@ where
                 tests_passed = t_ok;
                 if t_ok && after <= baseline_tests {
                     bench_say!(
-                        crate::bench_events::Level::Info,
+                        webagent_core::bench_events::Level::Info,
                         None,
                         "  Tests gruen; Testzahl unveraendert ({after} <= {baseline_tests})"
                     );
@@ -973,7 +973,7 @@ where
                 if tests_passed {
                     if config.lint_eval.trim().is_empty() {
                         bench_say!(
-                            crate::bench_events::Level::Pass,
+                            webagent_core::bench_events::Level::Pass,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — grün"
                         );
@@ -984,13 +984,13 @@ where
                     // Ernte-Nachkontrolle durch das Lint-Tor durch — die einzige
                     // Messung, die Lint je ansah, und der Erntekandidat ging
                     // verloren, obwohl claude/kimi dasselbe gebaut hatten.
-                    let tl = crate::StageTimer::start(format!("{brain}: {}", config.lint_eval));
+                    let tl = webagent_core::StageTimer::start(format!("{brain}: {}", config.lint_eval));
                     let (l_ok, l_out) = run_eval_detail(&config.lint_eval, &config.workdir);
                     tl.finish(if l_ok { "Lint ok" } else { "Lint ROT" });
                     lint_ok = l_ok;
                     if l_ok {
                         bench_say!(
-                            crate::bench_events::Level::Pass,
+                            webagent_core::bench_events::Level::Pass,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — grün (Build, Tests, Lint)"
                         );
@@ -998,10 +998,10 @@ where
                     }
                     last_gate_failure = Some(format!(
                         "Lint-Gate bei {brain}: {}",
-                        crate::char_prefix(&l_out, 700)
+                        webagent_core::char_prefix(&l_out, 700)
                     ));
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Iteration {iter}/{max_iter} — Tests grün, aber Lint rot"
                     );
@@ -1011,7 +1011,7 @@ where
                     };
                     if is_improvement(best, now) {
                         bench_say!(
-                            crate::bench_events::Level::Progress,
+                            webagent_core::bench_events::Level::Progress,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — Lint rot, aber naeher dran ({} Fehler)",
                             now.errors
@@ -1021,7 +1021,7 @@ where
                     } else {
                         stalls += 1;
                         bench_say!(
-                            crate::bench_events::Level::Warn,
+                            webagent_core::bench_events::Level::Warn,
                             Some(brain),
                             "{brain}: Iteration {iter}/{max_iter} — Lint rot, kein Fortschritt ({stalls}/{stall_limit})"
                         );
@@ -1038,12 +1038,12 @@ where
                 }
                 last_gate_failure = Some(format!(
                     "Test-Gate bei {brain}: {}",
-                    crate::char_prefix(&t_out, 700)
+                    webagent_core::char_prefix(&t_out, 700)
                 ));
                 let now = progress_after_tests(&t_out);
                 if is_improvement(best, now) {
                     bench_say!(
-                        crate::bench_events::Level::Progress,
+                        webagent_core::bench_events::Level::Progress,
                         Some(brain),
                         "{brain}: Iteration {iter}/{max_iter} — Tests rot, aber naeher dran ({} rot)",
                         now.errors
@@ -1053,7 +1053,7 @@ where
                 } else {
                     stalls += 1;
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Iteration {iter}/{max_iter} — Tests rot, kein Fortschritt ({stalls}/{stall_limit})"
                     );
@@ -1072,7 +1072,7 @@ where
                 // Kandidaten doppelt starten; deshalb nur protokollieren und
                 // den nächsten regulär geplanten Kandidaten abwarten.
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     Some(brain),
                     "{brain}: {} — nächster regulärer Kandidat übernimmt einmalig.",
                     if protocol_fault {
@@ -1093,7 +1093,7 @@ where
                 // Brain. Wuerde es als Fehlschlag zaehlen, saenke der Score mit
                 // der Anbieter-Auslastung statt mit der Faehigkeit.
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     Some(brain),
                     "{brain}: extern blockiert — nicht gewertet (kein Messpunkt)."
                 );
@@ -1155,9 +1155,9 @@ where
                 handoff_from: handoff_from.clone(),
                 stalled,
                 field_size,
-                ts: crate::now_rfc3339(),
+                ts: webagent_core::now_rfc3339(),
             };
-            crate::code_score::record(&event);
+            webagent_core::code_score::record(&event);
             if let Some(error) = &scope_error {
                 // Erst der Malus: Scope-Verstöße sind ein Risikosignal und
                 // dürfen nicht in der normalen technischen Messung verschwinden.
@@ -1166,22 +1166,22 @@ where
                 policy_event.did_change = false;
                 policy_event.compiled = false;
                 policy_event.tests_passed = false;
-                crate::code_score::record(&policy_event);
+                webagent_core::code_score::record(&policy_event);
                 let compensation = scope_compensation_count(passed, scope_lint_ok);
                 for n in 0..compensation {
                     let mut benefit_event = event.clone();
                     benefit_event.task_id = format!("{}:scope-benefit-{}", tid, n + 1);
-                    crate::code_score::record(&benefit_event);
+                    webagent_core::code_score::record(&benefit_event);
                 }
                 if compensation > 0 {
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Scope-Verstoss mit {compensation}x Qualitätsausgleich bewertet — {error}"
                     );
                 } else {
                     bench_say!(
-                        crate::bench_events::Level::Fail,
+                        webagent_core::bench_events::Level::Fail,
                         Some(brain),
                         "{brain}: Scope-Verstoss mit Malus bewertet (kein nachgewiesener Qualitätsausgleich) — {error}"
                     );
@@ -1190,7 +1190,7 @@ where
             if passed {
                 if let Some(prev) = &handoff_from {
                     bench_say!(
-                        crate::bench_events::Level::Pass,
+                        webagent_core::bench_events::Level::Pass,
                         Some(brain),
                         "RETTUNG: {brain} loest, woran {prev} gescheitert ist."
                     );
@@ -1199,9 +1199,9 @@ where
 
             bench_say!(
                 if passed {
-                    crate::bench_events::Level::Pass
+                    webagent_core::bench_events::Level::Pass
                 } else {
-                    crate::bench_events::Level::Fail
+                    webagent_core::bench_events::Level::Fail
                 },
                 Some(brain),
                 "{brain}: {iterations} Iteration(en), did_change={} build={} test={} lint={} -> {}",
@@ -1224,12 +1224,12 @@ where
                 })?;
                 match hq.on_stall(brain, effective, source_run_id, &context)? {
                     Some(next_brain) => bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: Aufgabe an {next_brain} weitergereicht."
                     ),
                     None => bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "{brain}: keine weiteren Brains für diese Aufgabe verfügbar."
                     ),
@@ -1249,7 +1249,7 @@ where
                         ) {
                             Ok(paths) => {
                                 bench_say!(
-                                crate::bench_events::Level::Pass,
+                                webagent_core::bench_events::Level::Pass,
                                 Some(brain),
                                 "  {brain}: Patch gesichert ({} Dateien, {} Zeilen) — Kandidat für die Ernte",
                                 paths.len(), patch.lines().count()
@@ -1259,13 +1259,13 @@ where
                                 // nicht verwirft (real beobachtet 2026-08-14 Runde 5).
                                 match persist_candidate(brain, effective, &patch) {
                                     Ok(path) => bench_say!(
-                                        crate::bench_events::Level::Info,
+                                        webagent_core::bench_events::Level::Info,
                                         Some(brain),
                                         "  {brain}: Patch crash-sicher unter {} abgelegt",
                                         path.display()
                                     ),
                                     Err(e) => bench_say!(
-                                        crate::bench_events::Level::Warn,
+                                        webagent_core::bench_events::Level::Warn,
                                         Some(brain),
                                         "  {brain}: Patch-Persistenz fehlgeschlagen: {e}"
                                     ),
@@ -1279,7 +1279,7 @@ where
                                 });
                             }
                             Err(e) => bench_say!(
-                                crate::bench_events::Level::Fail,
+                                webagent_core::bench_events::Level::Fail,
                                 Some(brain),
                                 "  {brain}: Patch ausserhalb des sicheren Rahmens — verworfen: {e}"
                             ),
@@ -1289,24 +1289,24 @@ where
                         if !super::super::bench_harvest::has_substantive_change(&patch) =>
                     {
                         bench_say!(
-                            crate::bench_events::Level::Warn,
+                            webagent_core::bench_events::Level::Warn,
                             Some(brain),
                             "  {brain}: leerer Patch — nichts zu ernten"
                         )
                     }
                     Some((_patch, None)) => bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "  {brain}: Patch konnte nicht validiert werden — nichts zu ernten"
                     ),
                     None => bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(brain),
                         "  {brain}: kein Patch — nichts zu ernten"
                     ),
                     Some((_patch, Some(e))) => {
                         bench_say!(
-                            crate::bench_events::Level::Fail,
+                            webagent_core::bench_events::Level::Fail,
                             Some(brain),
                             "  {brain}: Patch-Sicherung fehlgeschlagen — {e}"
                         )
@@ -1325,7 +1325,7 @@ where
         if config.harvest {
             if harvest_pool.is_empty() {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "Nichts zu ernten — kein Brain hat bestanden."
                 );
@@ -1338,7 +1338,7 @@ where
                     let grund = super::super::bench_harvest::harvest_rejection(&cand.patch)
                         .unwrap_or_else(|| "ohne inhaltliche Aenderung".to_string());
                     bench_say!(
-                        crate::bench_events::Level::Warn,
+                        webagent_core::bench_events::Level::Warn,
                         Some(&cand.brain),
                         "  {}: bestanden, aber nicht erntbar — {grund}",
                         cand.brain
@@ -1346,7 +1346,7 @@ where
                 }
             }
             if let Some(cand) = pick_harvest(&harvest_pool) {
-                let t = crate::StageTimer::start(format!(
+                let t = webagent_core::StageTimer::start(format!(
                     "Ernte: {} einspielen + nachpruefen",
                     cand.brain
                 ));
@@ -1354,7 +1354,7 @@ where
                     Ok(()) => {
                         t.finish("geerntet und committet");
                         bench_say!(
-                            crate::bench_events::Level::Pass,
+                            webagent_core::bench_events::Level::Pass,
                             Some(&cand.brain),
                             "GEERNTET: {} ({} Iteration(en)) — Code bleibt im Repo.",
                             cand.brain,
@@ -1365,12 +1365,12 @@ where
                     Err(e) => {
                         t.finish("Ernte fehlgeschlagen");
                         bench_say!(
-                            crate::bench_events::Level::Fail,
+                            webagent_core::bench_events::Level::Fail,
                             Some(&cand.brain),
                             "Ernte verworfen ({}): {e}",
                             cand.brain
                         );
-                        let head = crate::autoresearch::git_head_sha(&config.workdir)?;
+                        let head = crate::git_ops::git_head_sha(&config.workdir)?;
                         reset_repo(&config.workdir, &head)?;
                     }
                 }
@@ -1385,7 +1385,7 @@ where
         // Leck von 145 verworfenen Brain-Turns (29 % aller Turns) einen ganzen
         // Tag unbemerkt. Eine Messung, die niemand sieht, ist keine Messung.
         {
-            let runs_dir = crate::config::data_dir().join("runs");
+            let runs_dir = webagent_core::config::data_dir().join("runs");
             let letzte = crate::runs_report::recent_runs(&runs_dir, config.brains.len());
             let harness = letzte
                 .iter()
@@ -1402,14 +1402,14 @@ where
             // Harness nichts zu tun hatten.
             if harness > 0 {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "runde {round}: {p_err} verworfene Brain-Antwort(en), davon {harness} \
                      mit erkennbarem Format — DAS ist der Harness, nicht das Brain."
                 );
             } else if p_err > 0 {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "runde {round}: {p_err} verworfene Brain-Antwort(en), keine davon mit \
                      erkennbarem Format — der Harness ist hier nicht die Ursache."
@@ -1426,10 +1426,10 @@ where
             repair_focus = repair_focus_from_failures(&round_failures);
             if let Some(focus) = &repair_focus {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "Kein Harvest — Folgerunde wird als gezielter Reparaturauftrag geplant: {}",
-                    crate::char_prefix(focus, 160)
+                    webagent_core::char_prefix(focus, 160)
                 );
             }
             // Eine Runde, in der KEIN Brain zum Messen kam, ist eine
@@ -1446,7 +1446,7 @@ where
             // schlechtes Brain.
             if is_availability_outage(round_attempted, &round_failures) {
                 bench_say!(
-                    crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::Level::Warn,
                     None,
                     "runde {round}: kein Brain war erreichbar — Verfuegbarkeitsstoerung, \
                      zaehlt nicht als unproduktiv. Warte {}s auf Entsperrung.",
@@ -1465,20 +1465,20 @@ where
         }
     }
 
-    let board = crate::code_score::leaderboard();
+    let board = webagent_core::code_score::leaderboard();
     print_leaderboard(&board);
 
     // Ergebnis als Wiki-Seite ablegen (nachvollziehbar, WAS gebaut werden sollte).
     let wiki_slug = {
-        let wiki = crate::wiki_memory::WikiMemory::new(
-            crate::config::data_dir().join("memory").join("wiki"),
+        let wiki = webagent_core::wiki_memory::WikiMemory::new(
+            webagent_core::config::data_dir().join("memory").join("wiki"),
         );
-        let title = format!("code-benchmark-{}", crate::now_run_stamp());
+        let title = format!("code-benchmark-{}", webagent_core::now_run_stamp());
         let body = format_benchmark_report(&winners, &board);
         match wiki.write_page(&title, &body) {
             Ok(slug) => {
                 bench_say!(
-                    crate::bench_events::Level::Info,
+                    webagent_core::bench_events::Level::Info,
                     None,
                     "Ergebnis abgelegt als [[{slug}]]."
                 );
@@ -1486,7 +1486,7 @@ where
             }
             Err(e) => {
                 bench_say!(
-                    crate::bench_events::Level::Fail,
+                    webagent_core::bench_events::Level::Fail,
                     None,
                     "Wiki-Ablage fehlgeschlagen: {e}"
                 );

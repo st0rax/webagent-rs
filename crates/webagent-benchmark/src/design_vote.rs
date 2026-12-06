@@ -100,7 +100,7 @@ pub fn build_kick_prompt(topic: &str, alive: &[(usize, &str)]) -> String {
         list.push_str(&format!(
             "{}. {}\n\n",
             display_nr + 1,
-            crate::char_prefix(text, 600)
+            webagent_core::char_prefix(text, 600)
         ));
     }
     format!(
@@ -118,7 +118,7 @@ pub fn build_plan_kick_prompt(topic: &str, alive: &[(usize, &str)]) -> String {
         list.push_str(&format!(
             "{}. {}\n\n",
             display_nr + 1,
-            crate::char_prefix(text, 600)
+            webagent_core::char_prefix(text, 600)
         ));
     }
     format!(
@@ -137,7 +137,7 @@ fn build_plan_rank_prompt(topic: &str, alive: &[(usize, &str)]) -> String {
         list.push_str(&format!(
             "{}. {}\n\n",
             display_nr + 1,
-            crate::char_prefix(text, 600)
+            webagent_core::char_prefix(text, 600)
         ));
     }
     format!(
@@ -177,7 +177,7 @@ fn build_revision_prompt(
 ) -> String {
     let wishes = amendments
         .iter()
-        .map(|(brain, wish)| format!("- {brain}: {}", crate::char_prefix(wish, 300)))
+        .map(|(brain, wish)| format!("- {brain}: {}", webagent_core::char_prefix(wish, 300)))
         .collect::<Vec<_>>()
         .join("\n");
     format!(
@@ -195,7 +195,7 @@ fn build_leader_decision_prompt(
 ) -> String {
     let wishes = remaining_amendments
         .iter()
-        .map(|(brain, wish)| format!("- {brain}: {}", crate::char_prefix(wish, 300)))
+        .map(|(brain, wish)| format!("- {brain}: {}", webagent_core::char_prefix(wish, 300)))
         .collect::<Vec<_>>()
         .join("\n");
     format!(
@@ -210,7 +210,7 @@ fn build_leader_decision_prompt(
 
 /// Führender, aktuell teilnehmender Brain nach objektivem Code-Score.
 fn scoreboard_leader(brains: &[String]) -> Option<String> {
-    crate::code_score::leaderboard()
+    webagent_core::code_score::leaderboard()
         .into_iter()
         .find(|stats| brains.iter().any(|brain| brain == &stats.brain_id))
         .map(|stats| stats.brain_id)
@@ -277,7 +277,7 @@ where
         crate::round_tally::note_started();
         match response {
             Ok(text)
-                if !text.trim().is_empty() && !crate::brain::is_retryable_empty_response(&text) =>
+                if !text.trim().is_empty() && !webagent_core::brain::is_retryable_empty_response(&text) =>
             {
                 crate::round_tally::note_outcome(crate::round_tally::Outcome::Answered);
                 on_round(&format!(
@@ -519,7 +519,7 @@ where
                 Ok(text) if is_yes(&text) => None,
                 Ok(text)
                     if !text.trim().is_empty()
-                        && !crate::brain::is_retryable_empty_response(&text) =>
+                        && !webagent_core::brain::is_retryable_empty_response(&text) =>
                 {
                     Some((brain, text.trim().to_string()))
                 }

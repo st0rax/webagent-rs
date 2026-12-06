@@ -132,6 +132,7 @@ modules = [
   "autoresearch",
   "bench_phase_b",
   "benchmark",
+  "git_ops",
   "runs_report",
   "self_research",
   "brain_grid",

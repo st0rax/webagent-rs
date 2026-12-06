@@ -1,7 +1,7 @@
 //! Ausgabe-Formatierung des Benchmarks: Markdown-Body fuer die Wiki-Ablage,
 //! Konsolen-Rangliste und das maschinenlesbare Ergebnisformat.
 
-use crate::code_score::CodeStats;
+use webagent_core::code_score::CodeStats;
 
 use super::bench_say;
 
@@ -44,15 +44,15 @@ pub fn format_benchmark_report(winners: &[(usize, String)], board: &[CodeStats])
 
 /// Druckt die Code-Rangliste auf stdout und Ereignisstrom (Live-Ausgabe am Ende, Spec §4).
 pub(crate) fn print_leaderboard(board: &[CodeStats]) {
-    bench_say!(crate::bench_events::Level::Info, None, "Code-Rangliste:");
+    bench_say!(webagent_core::bench_events::Level::Info, None, "Code-Rangliste:");
     bench_say!(
-        crate::bench_events::Level::Info,
+        webagent_core::bench_events::Level::Info,
         None,
         "  brain            attempts  change%  compile%  pass%   wilson_pass  schwer  rettung  aufgegeben  feld  aussagekraft"
     );
     for s in board {
         bench_say!(
-            crate::bench_events::Level::Info,
+            webagent_core::bench_events::Level::Info,
             Some(&s.brain_id),
             "  {:<15}  {:>8}  {:>6.0}%  {:>7.0}%  {:>5.0}%   {:>11.3}  {:>6}  {:>7}  {:>10}  {:>4.1}  {:>11.0}%",
             s.brain_id,
@@ -71,7 +71,7 @@ pub(crate) fn print_leaderboard(board: &[CodeStats]) {
     let rescues: usize = board.iter().map(|s| s.rescues).sum();
     if rescues > 0 {
         bench_say!(
-            crate::bench_events::Level::Info,
+            webagent_core::bench_events::Level::Info,
             None,
             "  ({rescues} Rettung(en): bestanden an Aufgaben, die ein anderes Brain aufgegeben hatte)"
         );

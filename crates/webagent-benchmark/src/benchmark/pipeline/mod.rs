@@ -6,7 +6,7 @@
 //! Die Zwischenkonsole `bench_say!` ist hier definiert und wird ueber die
 //! Modulwurzel fuer die Schwesternmodule re-exportiert.
 
-use crate::run_store::CrossBrainHandoffEnvelope;
+use webagent_core::run_store::CrossBrainHandoffEnvelope;
 
 mod gates;
 mod run;
@@ -24,8 +24,8 @@ pub(crate) use run::run_benchmark_with;
 macro_rules! bench_say {
     ($level:expr, $brain:expr, $($arg:tt)*) => {{
         let text = format!($($arg)*);
-        crate::bench_events::print_line(&format!("[benchmark] {text}"));
-        crate::bench_events::emit($level, $brain, &text);
+        webagent_core::bench_events::print_line(&format!("[benchmark] {text}"));
+        webagent_core::bench_events::emit($level, $brain, &text);
     }};
 }
 pub(crate) use bench_say;
@@ -82,7 +82,7 @@ pub(crate) struct BenchRunRequest<'a> {
     pub(crate) start: BenchRunStart<'a>,
     pub(crate) workdir: &'a std::path::Path,
     pub(crate) headless: bool,
-    pub(crate) note: Option<crate::StageNote>,
+    pub(crate) note: Option<webagent_core::StageNote>,
     pub(crate) verbose: bool,
 }
 

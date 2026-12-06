@@ -1,10 +1,13 @@
 //! WebAgent benchmark / measurement library (T-1048).
 //!
-//! Workspace member skeleton. Module moves land in follow-up commits on this
-//! branch; the root crate will re-export them so `crate::<module>` paths keep
-//! working.
+//! Extracted from the root crate. Root re-exports these modules so existing
+//! `crate::<module>` paths keep working.
 
-/// Sentinel so the empty member links in CI before modules move.
-pub fn workspace_member_present() -> bool {
-    true
-}
+pub mod benchmark;
+pub mod design_vote;
+pub mod git_ops;
+pub mod knockout;
+pub mod round_tally;
+pub mod runs_report;
+pub mod self_research;
+pub mod target_check;

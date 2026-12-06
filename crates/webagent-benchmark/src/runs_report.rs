@@ -158,7 +158,7 @@ pub fn classify_run(facts: &RunFacts) -> FailureClass {
     if facts
         .brain_texts
         .iter()
-        .any(|t| crate::brain::is_retryable_empty_response(t))
+        .any(|t| webagent_core::brain::is_retryable_empty_response(t))
         || status_looks_external_block(&facts.status)
     {
         return FailureClass::ExternalBlock;
@@ -263,7 +263,7 @@ pub fn format_report(runs: &[(PathBuf, RunFacts)]) -> String {
         out.push_str(&format!(
             "{:<10} {:<18} {:>6} {:>7}  {}\n",
             f.brain,
-            crate::char_prefix(&f.status, 18),
+            webagent_core::char_prefix(&f.status, 18),
             f.cycles,
             f.protocol_errors,
             c.label()

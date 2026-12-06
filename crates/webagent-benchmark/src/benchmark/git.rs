@@ -72,7 +72,7 @@ pub(crate) fn tree_changed(workdir: &Path) -> bool {
             Ok(out) => {
                 let err = String::from_utf8_lossy(&out.stderr).trim().to_string();
                 if versuch == 2 {
-                    crate::bench_events::eprint_line(&format!(
+                    webagent_core::bench_events::eprint_line(&format!(
                         "[benchmark] WARNUNG: `git status` in {} scheiterte ({err}) — \
                          Aenderung wird vorsichtshalber als vorhanden gewertet",
                         workdir.display()
@@ -82,7 +82,7 @@ pub(crate) fn tree_changed(workdir: &Path) -> bool {
             }
             Err(e) => {
                 if versuch == 2 {
-                    crate::bench_events::eprint_line(&format!(
+                    webagent_core::bench_events::eprint_line(&format!(
                         "[benchmark] WARNUNG: `git` nicht ausfuehrbar in {} ({e}) — \
                          Aenderung wird vorsichtshalber als vorhanden gewertet",
                         workdir.display()
@@ -101,7 +101,7 @@ pub(crate) fn tree_changed(workdir: &Path) -> bool {
 /// Führt ein Eval-Kommando aus: `(exit==0, Ausgabe)`. Die Ausgabe geht als
 /// Kontext in den Repair-Versuch (Compiler-/Testfehler zurück ans Brain).
 pub(crate) fn run_eval_detail(cmd: &str, workdir: &Path) -> (bool, String) {
-    match crate::autoresearch::run_eval_with_timeout(cmd, workdir, EVAL_TIMEOUT_SECS) {
+    match crate::git_ops::run_eval_with_timeout(cmd, workdir, EVAL_TIMEOUT_SECS) {
         Ok((code, out)) => (code == Some(0), out),
         Err(e) => (false, e),
     }
@@ -141,7 +141,7 @@ pub fn build_repair_prompt(task: &str, stage: &str, output: &str) -> String {
          Fehlerausgabe (gekürzt):\n{out}",
         task = task.trim(),
         stage = stage,
-        out = crate::char_prefix(output.trim(), 2500)
+        out = webagent_core::char_prefix(output.trim(), 2500)
     )
 }
 
@@ -175,7 +175,7 @@ pub(crate) fn reset_repo(workdir: &Path, baseline: &str) -> Result<(), String> {
     // `git add -A` davor, damit auch neu angelegte (untracked) Dateien vom
     // Full-Reset erfasst werden; `git clean -fd` fegt den Rest weg.
     git_checked(workdir, &["add", "-A"])?;
-    crate::autoresearch::git_reset_hard(workdir, baseline)?;
+    crate::git_ops::git_reset_hard(workdir, baseline)?;
     git_checked(workdir, &["clean", "-fd"])?;
     Ok(())
 }
