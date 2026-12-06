@@ -32,4 +32,4 @@
 
 ## Merge
 
-- (filled after PR merge)
+- PR **#161** merged as cd128c7 on 2026-12-06; CI green. Board status done.
