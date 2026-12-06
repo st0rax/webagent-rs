@@ -32,4 +32,4 @@
 
 ## Merge
 
-- (filled after PR merge)
+- PR **#159** merged as 959d05d on 2026-12-06; CI green. Board status done.
