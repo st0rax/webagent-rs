@@ -1,12 +1,12 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1050 Phase 21 Board (claimed)
+## 2026-12-06 - T-1050 Phase 21 Board (done)
 
-- **Stand:** claimed. Branch `docs/T-1050-phase21-board`, Owner `grok-agent`.
-  STRUCTURE_BAZAAR Phase 21; free T-1051 (`webagent-webui`), T-1052
-  (`webagent-tui`). Beleg `docs/proofs/T-1050/`.
-- **Naechste sichere Aktion:** diesen Docs-PR mergen, T-1050 mark-done, dann
-  free T-1051 claimen (WebUI vor TUI).
+- **Stand:** done. Branch `docs/T-1050-phase21-board`, Owner `grok-agent`.
+  PR **#163** gemergt (`f708c11`). STRUCTURE_BAZAAR Phase 21. Beleg
+  `docs/proofs/T-1050/`.
+- **Free:** T-1051 (`webagent-webui`), T-1052 (`webagent-tui`).
+- **Naechste sichere Aktion:** free T-1051 claimen (WebUI vor TUI).
 
 ## 2026-12-06 - T-1049 webagent-controller Crate (done)
 

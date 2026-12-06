@@ -258,7 +258,7 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 
 | ID | Phase | Task | Type | Status | Notes |
 |---|---|---|---|---|---|
-| T-1050 | 21 | Phase 21 board + STRUCTURE_BAZAAR instructions | docs | claimed | this PR |
+| T-1050 | 21 | Phase 21 board + STRUCTURE_BAZAAR instructions | docs | done | PR #163 |
 | T-1051 | 21 | Workspace member webagent-webui | refactor | free | after T-1050 |
 | T-1052 | 21 | Workspace member webagent-tui | refactor | free | after T-1050 |
 
@@ -422,7 +422,7 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1047 | done |
 | T-1048 | done |
 | T-1049 | done |
-| T-1050 | claimed |
+| T-1050 | done |
 | T-1051 | free |
 | T-1052 | free |
 <!-- TASKBOARD-MIRROR-END -->

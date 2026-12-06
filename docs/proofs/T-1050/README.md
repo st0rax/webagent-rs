@@ -34,4 +34,4 @@
 
 ## Merge
 
-- (pending PR merge; fill after CI green)
+- PR **#163** merged as f708c11 on 2026-12-06; CI green. Board status done.
