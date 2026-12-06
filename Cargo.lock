@@ -3327,6 +3327,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "webagent-api",
+ "webagent-benchmark",
  "webagent-core",
  "webagent-transport",
  "webpki-roots 0.26.11",
@@ -3349,6 +3350,17 @@ dependencies = [
  "tokio-rustls",
  "webagent-core",
  "webpki-roots 0.26.11",
+]
+
+[[package]]
+name = "webagent-benchmark"
+version = "0.12.0"
+dependencies = [
+ "regex",
+ "serde",
+ "serde_json",
+ "time",
+ "webagent-core",
 ]
 
 [[package]]
