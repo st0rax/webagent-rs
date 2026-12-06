@@ -39,3 +39,8 @@ scope/gates are separated as requested.
 
 - Local Windows-gnu host cannot link (`dlltool`/`winres` missing); gates deferred to CI.
 - Expected: `cargo test --locked benchmark::`; fmt; clippy `-D warnings`.
+
+## Merge
+
+- PR **#147** merged as `91f4f12` on 2026-12-06; CI green after path/re-export
+  fixes. Board status `done`.
