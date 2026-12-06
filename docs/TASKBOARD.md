@@ -239,6 +239,18 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1044 | 19 | Design: further root crate split | docs | done | PR #151 |
 | T-1045 | 19 | Design: CLI run-group leaf conflict | docs | done | PR #153 |
 
+## Phase 20 - root crate extraction (T-1046..T-1049)
+
+Source: Phase-19 complete on master @ 60fdeb6; T-1044 follow-ups F1–F3.
+One free task per contributor; facade before crate moves. F4/F-jobs stay off-board.
+
+| ID | Phase | Task | Type | Status | Notes |
+|---|---|---|---|---|---|
+| T-1046 | 20 | Phase 20 board + STRUCTURE_BAZAAR instructions | docs | claimed | grok-agent / docs/T-1046-phase20-board |
+| T-1047 | 20 | Benchmark↔Controller facade / cycle shrink | refactor | free | F1; after T-1046 |
+| T-1048 | 20 | Workspace member webagent-benchmark | refactor | free | F2; after T-1047 |
+| T-1049 | 20 | Workspace member webagent-controller | refactor | free | F3; after T-1048 |
+
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
 <!-- TASKBOARD-MIRROR-BEGIN -->
@@ -344,6 +356,8 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-973 | done |
 | T-974 | done |
 | T-975 | done |
+| T-976 | done |
+| T-977 | done |
 | T-997 | done |
 | T-998 | done |
 | T-999 | done |
@@ -361,8 +375,6 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1011 | done |
 | T-1012 | done |
 | T-1013 | done |
-| T-976 | done |
-| T-977 | done |
 | T-1014 | done |
 | T-1015 | done |
 | T-1016 | done |
@@ -395,4 +407,8 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1043 | done |
 | T-1044 | done |
 | T-1045 | done |
+| T-1046 | claimed |
+| T-1047 | free |
+| T-1048 | free |
+| T-1049 | free |
 <!-- TASKBOARD-MIRROR-END -->
