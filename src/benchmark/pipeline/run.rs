@@ -29,8 +29,8 @@ use super::super::{
 use super::scope::{ok_x, scope_for_task, yes_no};
 use super::{
     bench_say, BenchRunOutcome, BenchRunRequest, BenchRunStart, ControllerPhaseBRunner,
-    PhaseBRunner, BENCH_MAX_CYCLES, BENCH_WALL_SECS, FACTS_MAX_CHARS,
-    MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS, OUTAGE_COOLDOWN_SECS, VOTE_TOP_K,
+    PhaseBRunner, FACTS_MAX_CHARS, MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS, OUTAGE_COOLDOWN_SECS,
+    VOTE_TOP_K,
 };
 
 impl PhaseBRunner for ControllerPhaseBRunner {
@@ -69,11 +69,11 @@ fn bench_run(
     let mut controller = AgentController::with_data_dir(
         backend,
         executor,
-        BENCH_MAX_CYCLES,
+        super::BENCH_MAX_CYCLES,
         crate::config::data_dir(),
     );
     controller.set_workspace_root(workdir.to_path_buf());
-    controller.set_wall_timeout_secs(BENCH_WALL_SECS);
+    controller.set_wall_timeout_secs(super::BENCH_WALL_SECS);
     // Ohne --verbose wandern die Schritt-Zeilen IN die Timer-Zeile, statt sie
     // zu zerschneiden; mit --verbose laeuft beides nebeneinander.
     if let Some(n) = note {

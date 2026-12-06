@@ -13,6 +13,8 @@ mod run;
 mod scope;
 
 pub use run::run_benchmark;
+// Re-export for crate callers (e2e_tests); unused in non-test lib builds.
+#[allow(unused_imports)]
 pub(crate) use run::run_benchmark_with;
 
 /// Meldet eine Zeile gleichzeitig an Konsole und Ereignisstrom.
