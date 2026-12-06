@@ -3944,7 +3944,7 @@
       "title": "benchmark/pipeline.rs zerlegen (run / scope / gates)",
       "type": "refactor",
       "phase": "19",
-      "status": "claimed",
+      "status": "done",
       "depends_on": [
         "T-1038"
       ],
@@ -3965,10 +3965,11 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1042/README.md",
-      "verification": "cargo test --locked benchmark::; fmt/clippy; line counts in proof",
+      "verification": "PR #147 merged as 91f4f12; pipeline modules; CI green",
       "owner": "grok-agent",
       "branch": "refactor/T-1042-benchmark-pipeline-modules",
-      "claimed_at": "2026-12-06"
+      "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06"
     },
     {
       "id": "T-1043",
