@@ -357,7 +357,7 @@ where
     // Sie werden NICHT eingespielt — die Baseline kann eine andere sein —,
     // aber wer sie nicht meldet, hat die Arbeit trotzdem verworfen, nur
     // stiller. Aelteres als 14 Tage raeumt der Aufruf gleich mit weg.
-    let liegengeblieben = super::harvest::pending_candidates(14);
+    let liegengeblieben = super::super::harvest::pending_candidates(14);
     if !liegengeblieben.is_empty() {
         bench_say!(
             crate::bench_events::Level::Warn,
@@ -752,7 +752,7 @@ where
         let baseline_tests = {
             let t = crate::StageTimer::start("Baseline-Tests".to_string());
             let (ok, out) = run_eval_detail(&config.test_eval, &config.workdir);
-            match super::baseline_test_count(ok, &out) {
+            match super::super::baseline_test_count(ok, &out) {
                 Ok(n) => {
                     t.finish(&format!("Baseline: {n} Tests"));
                     n
@@ -932,7 +932,7 @@ where
                 }
                 did_change = verdict.did_change();
                 if let Some(status) = terminal_status {
-                    if super::terminal_status_blocks_evaluation(&status, did_change) {
+                    if super::super::terminal_status_blocks_evaluation(&status, did_change) {
                         stalled = true;
                         bench_say!(
                             crate::bench_events::Level::Fail,

@@ -12,7 +12,8 @@ mod gates;
 mod run;
 mod scope;
 
-pub use run::{run_benchmark, run_benchmark_with};
+pub use run::run_benchmark;
+pub(crate) use run::run_benchmark_with;
 
 /// Meldet eine Zeile gleichzeitig an Konsole und Ereignisstrom.
 ///
