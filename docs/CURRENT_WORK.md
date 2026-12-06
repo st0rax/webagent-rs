@@ -1,12 +1,11 @@
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
-## 2026-12-06 - T-1048 webagent-benchmark Crate (claimed)
-
-- **Stand:** claimed. Branch `refactor/T-1048-webagent-benchmark-crate`, Owner
-  `grok-agent`. Nach T-1047-Fassade: Workspace-Member + Modul-Move fuer
-  Benchmark-Cluster. Beleg `docs/proofs/T-1048/` (folgt).
-- **Naechste sichere Aktion:** Crate anlegen, Module verschieben, Root-Reexports,
-  arch_layers crate-label; PR → CI.
+## 2026-12-06 - T-1048 webagent-benchmark Crate (done)
+- **Stand:** done. Branch `refactor/T-1048-webagent-benchmark-crate`, Owner
+  `grok-agent`. PR **#159** gemergt (`959d05d`). Workspace-Member
+  `webagent-benchmark`; Module + `git_ops`; Root-Reexports; arch_layers Label.
+  Beleg `docs/proofs/T-1048/`.
+- **Naechste sichere Aktion:** free T-1049 (`webagent-controller` Crate) claimen.
 
 ## 2026-12-06 - T-1047 Benchmark↔Controller Fassade (done)
 
