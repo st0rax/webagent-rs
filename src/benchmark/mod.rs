@@ -28,13 +28,15 @@
 //! der Live-Teil (echtes Brain + `cargo` + Git) wird vom Orchestrator end-to-end
 //! geprüft, nicht im Unit-Test.
 
+pub mod bench_harvest;
+pub mod bench_scoring;
 #[cfg(test)]
 mod e2e_tests;
 mod feasibility;
 mod git;
 mod handoff;
 mod harvest;
-mod pipeline;
+pub(crate) mod pipeline;
 mod report;
 mod tasks;
 mod types;
@@ -43,10 +45,10 @@ mod work_package;
 pub(crate) use handoff::HandoffQueue;
 pub(crate) use pipeline::bench_say;
 
-// Bewertung ausgelagert nach `bench_scoring`, Ernte nach `bench_harvest`
-// (Modul-Split). Hier re-exportiert, damit kein Aufrufer angefasst wird.
-pub use crate::bench_harvest::{added_public_fns, harvest_rejection, pick_harvest};
-pub use crate::bench_scoring::{
+// Bewertung/Ernte bleiben eigene Dateien, jetzt unter `benchmark/` (T-1047),
+// damit der Top-Level-Cycle bench_*↔benchmark↔runs_report verschwindet.
+pub use bench_harvest::{added_public_fns, harvest_rejection, pick_harvest};
+pub use bench_scoring::{
     count_build_errors, count_failed_tests, is_availability_outage, is_external_block,
     is_improvement, is_nonretryable_run_fault, is_pass, is_protocol_fault, outcome_label,
     progress_after_tests, Progress,
@@ -59,7 +61,7 @@ pub use harvest::{
     paths_within_scope, scope_compensation_count, validate_harvest_patch, validate_task_scope,
     validate_task_scope_in,
 };
-pub use pipeline::run_benchmark;
+// run_benchmark: siehe Root-Modul bench_phase_b (Controller-Adapter, T-1047).
 pub use report::{format_benchmark_report, format_benchmark_result};
 pub use tasks::{
     assign_tasks, build_refine_prompt, build_task_prompt, build_task_prompt_for_brain_in,

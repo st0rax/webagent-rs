@@ -4106,7 +4106,7 @@
       "title": "Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits)",
       "type": "refactor",
       "phase": "20",
-      "status": "free",
+      "status": "claimed",
       "depends_on": [
         "T-1046"
       ],
@@ -4130,7 +4130,10 @@
         "docs/arch/STRUCTURE_BAZAAR.md"
       ],
       "proof_path": "docs/proofs/T-1047/README.md",
-      "verification": "Cycle-Messung + Tests/clippy; PR"
+      "verification": "Cycle-Messung + Tests/clippy; PR",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1047-benchmark-controller-facade",
+      "claimed_at": "2026-12-06"
     },
     {
       "id": "T-1048",

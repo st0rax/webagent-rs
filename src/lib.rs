@@ -42,14 +42,18 @@ pub mod chat_tui;
 
 // ── bench: Messung & Selbst-Verbesserung ──
 pub mod autoresearch;
-pub mod bench_harvest;
-pub mod bench_scoring;
+pub mod bench_phase_b;
 pub mod benchmark;
+pub use bench_phase_b::run_benchmark;
 pub mod brains_health;
 pub mod design_vote;
 pub mod round_tally;
 pub mod runs_report;
 pub mod self_research;
+
+/// Kompatibilitaets-Aliasse (frueher Top-Level-Module; T-1047 unter `benchmark/`).
+pub use benchmark::bench_harvest;
+pub use benchmark::bench_scoring;
 
 // ── workers: Parallelität & Gesundheit ──
 pub mod bot2bot_worker;

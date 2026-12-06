@@ -131,6 +131,22 @@ pub fn looks_like_protocol_json(text: &str) -> bool {
     })
 }
 
+/// Externe Blockade-Status (gleiche Heuristik wie `benchmark::is_external_block`,
+/// absichtlich lokal — T-1047: kein Kanten-Cycle `runs_report`↔`benchmark`).
+fn status_looks_external_block(status: &str) -> bool {
+    let low = status.to_lowercase();
+    [
+        "brain_unavailable",
+        "blocked",
+        "login_required",
+        "loginrequired",
+        "cloudflare",
+        "rate_limit",
+    ]
+    .iter()
+    .any(|p| low.contains(p))
+}
+
 /// Ordnet einem Lauf seine Fehlerursache zu.
 ///
 /// Der springende Punkt ist die Reihenfolge: eine externe Blockade schlägt
@@ -143,7 +159,7 @@ pub fn classify_run(facts: &RunFacts) -> FailureClass {
         .brain_texts
         .iter()
         .any(|t| crate::brain::is_retryable_empty_response(t))
-        || crate::benchmark::is_external_block(&facts.status)
+        || status_looks_external_block(&facts.status)
     {
         return FailureClass::ExternalBlock;
     }

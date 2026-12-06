@@ -28,92 +28,9 @@ use super::super::{
 };
 use super::scope::{ok_x, scope_for_task, yes_no};
 use super::{
-    bench_say, BenchRunOutcome, BenchRunRequest, BenchRunStart, ControllerPhaseBRunner,
-    PhaseBRunner, FACTS_MAX_CHARS, MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS, OUTAGE_COOLDOWN_SECS,
-    VOTE_TOP_K,
+    bench_say, BenchRunRequest, BenchRunStart, PhaseBRunner, FACTS_MAX_CHARS,
+    MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS, OUTAGE_COOLDOWN_SECS, VOTE_TOP_K,
 };
-
-impl PhaseBRunner for ControllerPhaseBRunner {
-    fn run(&self, request: BenchRunRequest<'_>) -> Result<BenchRunOutcome, String> {
-        bench_run(
-            request.brain_id,
-            request.task,
-            request.start,
-            request.workdir,
-            request.headless,
-            request.note,
-            request.verbose,
-        )
-    }
-}
-
-/// Ein Brain baut die Aufgabe über den normalen Controller-Pfad (mit Wall-Timeout
-/// und grosszuegigem Cycle-Circuit-Breaker). Liefert
-/// `(status, cycles, run_id, file_writes_ok)`.
-#[cfg(feature = "webview")]
-fn bench_run(
-    brain_id: &str,
-    task: &str,
-    start: BenchRunStart<'_>,
-    workdir: &std::path::Path,
-    headless: bool,
-    note: Option<crate::StageNote>,
-    verbose: bool,
-) -> Result<(String, u32, String, u32), String> {
-    use crate::browser::WebBrainBackend;
-    use crate::controller::{AgentController, RunOptions};
-    use crate::executor::PlatformShellExecutor;
-
-    let backend = WebBrainBackend::from_config(brain_id)?;
-    let executor = PlatformShellExecutor::new_in(workdir);
-    let mut controller = AgentController::with_data_dir(
-        backend,
-        executor,
-        super::BENCH_MAX_CYCLES,
-        crate::config::data_dir(),
-    );
-    controller.set_workspace_root(workdir.to_path_buf());
-    controller.set_wall_timeout_secs(super::BENCH_WALL_SECS);
-    // Ohne --verbose wandern die Schritt-Zeilen IN die Timer-Zeile, statt sie
-    // zu zerschneiden; mit --verbose laeuft beides nebeneinander.
-    if let Some(n) = note {
-        controller.set_progress(n, !verbose);
-    }
-    let options = RunOptions {
-        suppress_memory_context: true,
-        ..RunOptions::default()
-    };
-    let meta = match start {
-        BenchRunStart::Continuation(run_id) => {
-            controller.continue_run(run_id, task, brain_id, headless, options)?
-        }
-        BenchRunStart::CrossBrain(handoff) => {
-            controller.run_cross_brain_handoff(task, brain_id, handoff, headless, options)?
-        }
-        BenchRunStart::Fresh => {
-            controller.run_with_options(task, brain_id, None, headless, options)?
-        }
-    };
-    let writes_ok = meta
-        .extra
-        .get("file_writes_ok")
-        .and_then(|v| v.as_u64())
-        .unwrap_or(0) as u32;
-    Ok((meta.status, meta.cycles, meta.run_id, writes_ok))
-}
-
-#[cfg(not(feature = "webview"))]
-fn bench_run(
-    _brain_id: &str,
-    _task: &str,
-    _start: BenchRunStart<'_>,
-    _workdir: &std::path::Path,
-    _headless: bool,
-    _note: Option<crate::StageNote>,
-    _verbose: bool,
-) -> Result<(String, u32, String, u32), String> {
-    Err("webview-Feature nicht aktiv — kein Brain-Backend verfügbar".to_string())
-}
 
 /// Übersetzt EINEN gevoteten Vorschlag in eine konkrete, bounded Coding-Aufgabe
 /// (Phase A.5). Zwei Versuche: verlangt die Aufgabe etwas bereits Vorhandenes,
@@ -328,19 +245,10 @@ WICHTIG: Dein vorheriger Vorschlag wurde abgelehnt — er verlangte etwas, das e
     String::new()
 }
 
-/// Fährt den vollen Benchmark: `query` speist Phase A (Swarm-Abstimmung, in
-/// CLI/REPL `repl::isolated_query`). Der Live-Teil (Phase B) läuft über den
-/// Controller; getestet wird er e2e vom Orchestrator, nicht im Unit-Test.
-pub fn run_benchmark<Q>(config: &BenchmarkConfig, query: Q) -> Result<BenchmarkReport, String>
-where
-    Q: Fn(&str, &str) -> Result<String, String> + Sync,
-{
-    run_benchmark_with(config, query, &ControllerPhaseBRunner)
-}
-
 /// Gleiche Pipeline mit explizitem Phase-B-Runner. Der Produktionspfad ruft sie
-/// mit [`ControllerPhaseBRunner`] auf; Systemtests setzen einen eigenen Runner
-/// ein und lassen Gates, Git-Capture und Harvest echt laufen.
+/// aus dem Root-Adapter `bench_phase_b` mit `ControllerPhaseBRunner` auf;
+/// Systemtests setzen einen eigenen Runner ein und lassen Gates, Git-Capture
+/// und Harvest echt laufen.
 pub(crate) fn run_benchmark_with<Q, R>(
     config: &BenchmarkConfig,
     query: Q,
@@ -1331,7 +1239,9 @@ where
             // Bestandene Arbeit sichern, BEVOR der Reset sie verwirft.
             if config.harvest && passed {
                 match patch_scope {
-                    Some((patch, None)) if crate::bench_harvest::has_substantive_change(&patch) => {
+                    Some((patch, None))
+                        if super::super::bench_harvest::has_substantive_change(&patch) =>
+                    {
                         match validate_task_scope_in(
                             &patch,
                             effective,
@@ -1376,7 +1286,7 @@ where
                         }
                     }
                     Some((patch, None))
-                        if !crate::bench_harvest::has_substantive_change(&patch) =>
+                        if !super::super::bench_harvest::has_substantive_change(&patch) =>
                     {
                         bench_say!(
                             crate::bench_events::Level::Warn,
@@ -1425,7 +1335,7 @@ where
             // ununterscheidbar von "es gab nichts zu ernten".
             if !harvest_pool.is_empty() && pick_harvest(&harvest_pool).is_none() {
                 for cand in &harvest_pool {
-                    let grund = crate::bench_harvest::harvest_rejection(&cand.patch)
+                    let grund = super::super::bench_harvest::harvest_rejection(&cand.patch)
                         .unwrap_or_else(|| "ohne inhaltliche Aenderung".to_string());
                     bench_say!(
                         crate::bench_events::Level::Warn,
