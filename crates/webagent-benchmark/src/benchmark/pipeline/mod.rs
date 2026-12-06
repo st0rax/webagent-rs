@@ -13,8 +13,7 @@ mod run;
 mod scope;
 
 // run_benchmark (Controller-gekoppelt) liegt im Root-Modul bench_phase_b.
-#[allow(unused_imports)]
-pub(crate) use run::run_benchmark_with;
+pub use run::run_benchmark_with;
 
 /// Meldet eine Zeile gleichzeitig an Konsole und Ereignisstrom.
 ///
@@ -37,13 +36,11 @@ pub(crate) use bench_say;
 /// gezielte Erkunden der Zieldatei (Gliederung, Select-String, 5 Shell-Steps)
 /// über die Deadline und kam nie zum Editieren. 900 s lassen ein komplettes
 /// Brain-Zyklus (Erkunden + Edit + cargo build + cargo test) zu.
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(crate) const BENCH_WALL_SECS: u64 = 900;
+pub const BENCH_WALL_SECS: u64 = 900;
 /// Grosszuegiger Circuit-Breaker je Brain-Run. Die eigentliche Zeitgrenze ist
 /// die Wall-Deadline; unterschiedliche sinnvolle Arbeitszyklen sollen nicht an
 /// einer starren 15-Turn-Choreografie scheitern.
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(crate) const BENCH_MAX_CYCLES: usize = 40;
+pub const BENCH_MAX_CYCLES: usize = 40;
 
 /// Größe der gerankten Top-Liste in Phase A (nur Platz 1 wird zur Aufgabe).
 pub(super) const VOTE_TOP_K: usize = 10;
@@ -58,15 +55,14 @@ pub(super) const MAX_CONSECUTIVE_UNPRODUCTIVE_ROUNDS: usize = 2;
 /// zuegig weitermacht, sobald ein Anbieter wieder aufmacht — aber lang genug,
 /// dass er nicht heiss gegen die Sperre laeuft.
 pub(super) const OUTAGE_COOLDOWN_SECS: u64 = 300;
-#[cfg_attr(not(feature = "webview"), allow(dead_code))]
-pub(crate) enum BenchRunStart<'a> {
+pub enum BenchRunStart<'a> {
     Fresh,
     Continuation(&'a str),
     CrossBrain(&'a CrossBrainHandoffEnvelope),
 }
 
 /// Ergebnis eines Phase-B-Brain-Laufs: `(status, cycles, run_id, file_writes_ok)`.
-pub(crate) type BenchRunOutcome = (String, u32, String, u32);
+pub type BenchRunOutcome = (String, u32, String, u32);
 
 /// Ausfuehrungsvertrag der Phase B.
 ///
@@ -76,17 +72,17 @@ pub(crate) type BenchRunOutcome = (String, u32, String, u32);
 /// belegt werden — die vielen gruenen Einzeltests decken jeweils nur ein
 /// Teilstueck ab. Der Vertrag hebt nur die Brain-Ausfuehrung heraus; Gates,
 /// Git-Capture und Harvest bleiben real.
-pub(crate) struct BenchRunRequest<'a> {
-    pub(crate) brain_id: &'a str,
-    pub(crate) task: &'a str,
-    pub(crate) start: BenchRunStart<'a>,
-    pub(crate) workdir: &'a std::path::Path,
-    pub(crate) headless: bool,
-    pub(crate) note: Option<webagent_core::StageNote>,
-    pub(crate) verbose: bool,
+pub struct BenchRunRequest<'a> {
+    pub brain_id: &'a str,
+    pub task: &'a str,
+    pub start: BenchRunStart<'a>,
+    pub workdir: &'a std::path::Path,
+    pub headless: bool,
+    pub note: Option<webagent_core::StageNote>,
+    pub verbose: bool,
 }
 
-pub(crate) trait PhaseBRunner: Sync {
+pub trait PhaseBRunner: Sync {
     fn run(&self, request: BenchRunRequest<'_>) -> Result<BenchRunOutcome, String>;
 }
 

@@ -36,13 +36,13 @@ mod feasibility;
 mod git;
 mod handoff;
 mod harvest;
-pub(crate) mod pipeline;
+pub mod pipeline;
 mod report;
 mod tasks;
 mod types;
 mod work_package;
 
-pub(crate) use handoff::HandoffQueue;
+pub use handoff::HandoffQueue;
 pub(crate) use pipeline::bench_say;
 
 // Bewertung/Ernte bleiben eigene Dateien, jetzt unter `benchmark/` (T-1047),

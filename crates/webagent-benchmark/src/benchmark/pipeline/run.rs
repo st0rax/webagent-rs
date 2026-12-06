@@ -249,7 +249,7 @@ WICHTIG: Dein vorheriger Vorschlag wurde abgelehnt — er verlangte etwas, das e
 /// aus dem Root-Adapter `bench_phase_b` mit `ControllerPhaseBRunner` auf;
 /// Systemtests setzen einen eigenen Runner ein und lassen Gates, Git-Capture
 /// und Harvest echt laufen.
-pub(crate) fn run_benchmark_with<Q, R>(
+pub fn run_benchmark_with<Q, R>(
     config: &BenchmarkConfig,
     query: Q,
     runner: &R,

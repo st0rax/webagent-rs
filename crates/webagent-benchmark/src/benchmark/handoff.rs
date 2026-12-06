@@ -11,7 +11,7 @@ use webagent_core::run_store::CrossBrainHandoffEnvelope;
 /// eben diesem Text gekeyt. Ohne Kill-Flag lief eine laengst ausgefallene
 /// Aufgabe fuer jeden weiteren Eintrag erneut durch einen vollen Brain-Run.
 /// Als reine Datenstruktur ist das ohne Netzwerk und ohne Brains testbar.
-pub(crate) struct HandoffQueue {
+pub struct HandoffQueue {
     /// (Brain, Aufgabentext, validierter Handoff — None = frischer Plan-Eintrag)
     queue: std::collections::VecDeque<(String, String, Option<CrossBrainHandoffEnvelope>)>,
     tried: std::collections::HashMap<String, Vec<String>>,
@@ -23,7 +23,7 @@ pub(crate) struct HandoffQueue {
 }
 
 impl HandoffQueue {
-    pub(crate) fn new(plan: &[(String, String)], brains: &[String], max_handoffs: usize) -> Self {
+    pub fn new(plan: &[(String, String)], brains: &[String], max_handoffs: usize) -> Self {
         Self {
             queue: plan
                 .iter()
@@ -38,7 +38,7 @@ impl HandoffQueue {
 
     /// Naechster Auftrag. Ausgefallene Aufgaben werden hier verworfen, damit
     /// sie keinen weiteren Brain-Run kosten.
-    pub(crate) fn next(&mut self) -> Option<(String, String, Option<CrossBrainHandoffEnvelope>)> {
+    pub fn next(&mut self) -> Option<(String, String, Option<CrossBrainHandoffEnvelope>)> {
         while let Some((brain, effective, handoff)) = self.queue.pop_front() {
             if self.dropped.contains(&effective) {
                 bench_say!(
@@ -118,7 +118,7 @@ impl HandoffQueue {
     /// Setzt einen noch wartenden Sprecher an den Anfang der Runde
     /// (T-701: `@Brain`-Handoff). `false`, wenn das Brain in dieser Runde
     /// nicht mehr in der Schlange steht.
-    pub(crate) fn target_next_speaker(&mut self, brain: &str) -> bool {
+    pub fn target_next_speaker(&mut self, brain: &str) -> bool {
         let pos = self
             .queue
             .iter()
