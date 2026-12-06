@@ -14,11 +14,9 @@
 // T-1013: api_bridge, browser_inference, comms, free_cloud_chat, https_client,
 // oobe, session and source_scope now live in webagent-api; `relay` moved with
 // them and is re-exported below. Existing `crate::<module>` paths stay valid.
-pub mod fakebrain;
-pub mod group_run;
+// T-1051: web_ui / web_ui_api (+ group_run / fakebrain) live in webagent-webui
+// and are re-exported below.
 pub mod startup;
-pub mod web_ui;
-pub mod web_ui_api;
 
 // ── brain: Gehirn-Abstraktion + Browser-Anbindung ──
 // T-1012: the browser/page/panel modules live in webagent-transport and are
@@ -80,6 +78,7 @@ pub use webagent_benchmark::*;
 pub use webagent_controller::*;
 pub use webagent_core::*;
 pub use webagent_transport::*;
+pub use webagent_webui::*;
 
 /// Kompatibilitaets-Aliasse (T-1047 unter `benchmark/`, T-1048 im Member-Crate).
 pub use benchmark::bench_harvest;

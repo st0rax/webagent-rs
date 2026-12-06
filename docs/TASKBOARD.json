@@ -4249,7 +4249,10 @@
       "title": "Workspace-Member webagent-webui + Modul-Move",
       "type": "refactor",
       "phase": "21",
-      "status": "free",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1051-webagent-webui-crate",
+      "claimed_at": "2026-12-06",
       "depends_on": [
         "T-1050"
       ],
@@ -4262,10 +4265,14 @@
       ],
       "scope": [
         "Cargo.toml",
+        "Cargo.lock",
         "crates/webagent-webui/",
         "src/web_ui.rs",
         "src/web_ui_api.rs",
+        "src/group_run.rs",
+        "src/fakebrain.rs",
         "src/lib.rs",
+        "tests/arch_layers.rs",
         "docs/proofs/T-1051/README.md",
         "docs/CURRENT_WORK.md",
         "docs/TASKBOARD.json",

@@ -2,7 +2,7 @@
 //!
 //! The graph is derived from production code only: `crate::<module>` plus
 //! explicit `webagent_core::` / `webagent_transport::` / `webagent_api::` /
-//! `webagent_benchmark::` / `webagent_controller::` paths
+//! `webagent_benchmark::` / `webagent_controller::` / `webagent_webui::` paths
 //! in every workspace member are edges. Top-level modules are discovered from
 //! all `src/lib.rs` files, so moving a module into a member crate does not hide
 //! it from the ratchet. Comments, doc comments, string literals and
@@ -72,6 +72,7 @@ fn crate_label(root: &Path, workspace: &Path) -> String {
         Some("webagent-api") => "api".to_string(),
         Some("webagent-benchmark") => "benchmark".to_string(),
         Some("webagent-controller") => "controller".to_string(),
+        Some("webagent-webui") => "webui".to_string(),
         other => panic!("unexpected workspace member: {other:?}"),
     }
 }
@@ -300,18 +301,19 @@ fn strip_cfg_test(source: &str) -> String {
 
 /// `crate::` is resolved inside the module's own crate; explicit
 /// `webagent_core::` / `webagent_transport::` / `webagent_api::` /
-/// `webagent_benchmark::` / `webagent_controller::` paths are canonicalized
-/// to the same module name.
+/// `webagent_benchmark::` / `webagent_controller::` / `webagent_webui::`
+/// paths are canonicalized to the same module name.
 /// Re-exports in the root `lib.rs` are intentionally not scanned: they are
 /// declarations, not production calls.
 fn module_edges(input: &GraphInput) -> BTreeMap<String, BTreeSet<String>> {
-    let prefixes: [&[u8]; 6] = [
+    let prefixes: [&[u8]; 7] = [
         b"crate::",
         b"webagent_core::",
         b"webagent_transport::",
         b"webagent_api::",
         b"webagent_benchmark::",
         b"webagent_controller::",
+        b"webagent_webui::",
     ];
     let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for name in &input.modules {
@@ -648,17 +650,23 @@ fn allowed_crate_pair(from: &str, to: &str) -> bool {
             | ("api", "api")
             | ("benchmark", "benchmark")
             | ("controller", "controller")
+            | ("webui", "webui")
             | ("root", "root")
             | ("root", "core")
             | ("root", "transport")
             | ("root", "api")
             | ("root", "benchmark")
             | ("root", "controller")
+            | ("root", "webui")
             | ("transport", "core")
             | ("api", "core")
             | ("benchmark", "core")
             | ("controller", "core")
             | ("controller", "api")
+            | ("webui", "core")
+            | ("webui", "api")
+            | ("webui", "transport")
+            | ("webui", "benchmark")
     )
 }
 

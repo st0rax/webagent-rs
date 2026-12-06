@@ -53,7 +53,7 @@ T-1045 / `CLI_GROUPS.md` §9).
 | Befund | Task | Art |
 |---|---|---|
 | Board + Anweisung oeffnen | T-1050 | docs (dieser Schnitt) |
-| Workspace-Member `webagent-webui` | T-1051 | refactor (F4a) |
+| Workspace-Member `webagent-webui` (+ UI-gekoppelte `group_run`/`fakebrain`) | T-1051 | refactor (F4a) |
 | Workspace-Member `webagent-tui` | T-1052 | refactor (F4b) |
 
 Abhaengigkeiten: T-1051 und T-1052 haengen an T-1050. Keine harte Kante

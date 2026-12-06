@@ -1,12 +1,12 @@
 //! fakebrain — deterministisches Fake-Brain fuer Tests.
 //!
-//! Implementiert [`crate::brain::BrainBackend`] ohne echten Browser und liefert
+//! Implementiert [`webagent_core::brain::BrainBackend`] ohne echten Browser und liefert
 //! vorprogrammierbare Antwort-/Fehler-Szenarien. Damit lassen sich die
 //! Steuerungs-Pfade deterministisch testen, die ohne echtes LLM nicht
 //! reproduzierbar sind: Textdelta (inkrementelle Antwort), Tool-Loop,
 //! Abort, Retry und Exactly-once.
 
-use crate::brain::{BrainBackend, BrainResponse, SessionState};
+use webagent_core::brain::{BrainBackend, BrainResponse, SessionState};
 use std::time::Duration;
 
 /// Ein vorprogrammiertes Antwort-Szenario.
@@ -325,8 +325,8 @@ impl BrainBackend for FakeBrain {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::controller::AgentController;
-    use crate::executor::{ExecutionResult, ShellExecutor};
+    use webagent_controller::controller::AgentController;
+    use webagent_core::executor::{ExecutionResult, ShellExecutor};
     use std::cell::RefCell;
     use std::rc::Rc;
 

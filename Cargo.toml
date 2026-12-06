@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/webagent-core", "crates/webagent-transport", "crates/webagent-api", "crates/webagent-benchmark", "crates/webagent-controller"]
+members = [".", "crates/webagent-core", "crates/webagent-transport", "crates/webagent-api", "crates/webagent-benchmark", "crates/webagent-controller", "crates/webagent-webui"]
 resolver = "2"
 default-members = ["."]
 
@@ -23,6 +23,7 @@ webagent-transport = { path = "crates/webagent-transport" }
 webagent-api = { path = "crates/webagent-api" }
 webagent-benchmark = { path = "crates/webagent-benchmark" }
 webagent-controller = { path = "crates/webagent-controller" }
+webagent-webui = { path = "crates/webagent-webui" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
@@ -53,7 +54,7 @@ default = ["webview"]
 # `--no-default-features` auch auf Windows keine GUI-Crates linkt. Derselbe
 # Featurename gilt auf Linux (WebKitGTK ueber wry) und auf Windows (WebView2),
 # ohne dass Linux an windows-only Crates scheitert.
-webview = ["webagent-core/webview", "webagent-transport/webview", "dep:wry", "dep:tao", "dep:webview2-com", "dep:windows", "dep:arboard", "dep:clipboard-win", "dep:image"]
+webview = ["webagent-core/webview", "webagent-transport/webview", "webagent-webui/webview", "dep:wry", "dep:tao", "dep:webview2-com", "dep:windows", "dep:arboard", "dep:clipboard-win", "dep:image"]
 # TUI bleibt hinter ihrem Feature als Legacy-Subcommand baubar
 # (docs/WEB_UI_API_TOOL_RESET.md, Phase 0 + 2), ist aber nicht mehr der
 # Defaultstart. Angelegter Stand: archive/tui-ui + tui-ui-preservation-2026-09-01.
