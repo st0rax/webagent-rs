@@ -233,7 +233,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1038 | 19 | Phase 19 board + STRUCTURE_BAZAAR instructions | docs | done | PR #139 |
 | T-1039 | 19 | Split webview_runtime.rs | refactor | done | PR #141 |
 | T-1040 | 19 | Split brain_probe.rs | refactor | done | PR #143 |
-| T-1041 | 19 | Further split controller.rs | refactor | free | root |
+| T-1041 | 19 | Further split controller.rs | refactor | claimed | grok-agent / refactor/T-1041-controller-modules |
 | T-1042 | 19 | Split benchmark/pipeline.rs | refactor | free | root |
 | T-1043 | 19 | Split run_store.rs | refactor | free | core |
 | T-1044 | 19 | Design: further root crate split | docs | free | design only |
@@ -390,7 +390,7 @@ refactors preferred. Design slots T-1044/T-1045 produce follow-up claims later.
 | T-1038 | done |
 | T-1039 | done |
 | T-1040 | done |
-| T-1041 | free |
+| T-1041 | claimed |
 | T-1042 | free |
 | T-1043 | free |
 | T-1044 | free |

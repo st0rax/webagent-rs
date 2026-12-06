@@ -34,7 +34,7 @@ Bazaar-unfreundlich (Messung 2026-12-06, Zeilen inkl. Tests):
 | `brain_probe.rs` | ~2190 | webagent-transport |
 | `run_store.rs` | ~2000 | webagent-core |
 | `benchmark/pipeline.rs` | ~1990 | root (`webagent`) |
-| `controller.rs` | ~1950 | root (`webagent`) |
+| `controller/` (nach T-1041) | max Modul ~666 | root (`webagent`) |
 
 Zusaetzlich: Root-Crate-Split braucht einen **Design-Task** (bewusst out of
 scope in Phase 18). Die CLI-`run`-Gruppe blieb wegen Leaf-Konflikt mit
