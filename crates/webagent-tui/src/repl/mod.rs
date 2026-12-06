@@ -17,13 +17,13 @@ use text::{boxed, display_chat_text, fmt_duration, fmt_est_tokens, get_facts_str
 
 use std::io::{self, BufRead, Write};
 
-use crate::brain::{BrainBackend, SessionState};
-use crate::browser::WebBrainBackend;
-use crate::config::{available_brain_ids, data_dir};
-use crate::controller::AgentController;
-use crate::executor::PlatformShellExecutor;
-use crate::memory::MemoryStore;
-use crate::timeouts::resolve_timeout;
+use webagent_controller::controller::AgentController;
+use webagent_controller::memory::MemoryStore;
+use webagent_core::brain::{BrainBackend, SessionState};
+use webagent_core::config::{available_brain_ids, data_dir};
+use webagent_core::executor::PlatformShellExecutor;
+use webagent_core::timeouts::resolve_timeout;
+use webagent_transport::browser::WebBrainBackend;
 
 /// Zähler für die Abschluss-Zusammenfassung (qwen-code-Vorbild). Web-Chats
 /// liefern keine echten Token-Zahlen, daher Schätzung über Zeichen/4.
@@ -58,7 +58,7 @@ struct ReplSession {
     /// Zähler für die Abschluss-Zusammenfassung beim Beenden.
     stats: SessionStats,
     /// Manuelle Quellenwahl (T-602), Session-Scope.
-    source_scope: crate::source_scope::SourceScope,
+    source_scope: webagent_api::source_scope::SourceScope,
 }
 
 impl ReplSession {
@@ -76,7 +76,7 @@ impl ReplSession {
             brain_open: false,
             goal: None,
             stats: SessionStats::default(),
-            source_scope: crate::source_scope::SourceScope::load_default(),
+            source_scope: webagent_api::source_scope::SourceScope::load_default(),
         })
     }
 
@@ -149,7 +149,10 @@ impl ReplSession {
             None => Self::state_label(state).to_string(),
         };
         let goal_line = match &self.goal {
-            Some(g) => format!("\x1b[2mZiel:\x1b[0m    {}", crate::char_prefix(g, 52)),
+            Some(g) => format!(
+                "\x1b[2mZiel:\x1b[0m    {}",
+                webagent_core::char_prefix(g, 52)
+            ),
             None => "\x1b[2mZiel:\x1b[0m    \x1b[2m—\x1b[0m".to_string(),
         };
 
@@ -236,7 +239,7 @@ impl ReplSession {
     /// Ereignisse (noch nie ueber /swarm oder relay befragt) fehlen schlicht,
     /// statt mit einer erfundenen 0 zu erscheinen.
     fn print_score(&self) {
-        let board = crate::brain_score::leaderboard();
+        let board = webagent_core::brain_score::leaderboard();
         if board.is_empty() {
             println!("[score] Noch keine Daten -- /swarm oder relay muessen erst laufen.");
             return;
@@ -316,7 +319,7 @@ impl ReplSession {
                         .collect::<Vec<_>>()
                         .join(" ");
                     let preview = if preview.chars().count() > 180 {
-                        format!("{}...", crate::char_prefix(&preview, 177))
+                        format!("{}...", webagent_core::char_prefix(&preview, 177))
                     } else {
                         preview
                     };
@@ -422,8 +425,11 @@ impl ReplSession {
                 } else {
                     println!("[login-all] Sequentielles Login für alle Brains (profiles/<brain>)…");
                 }
-                let results =
-                    crate::login::login_all(std::time::Duration::from_secs(300), p, false);
+                let results = webagent_transport::login::login_all(
+                    std::time::Duration::from_secs(300),
+                    p,
+                    false,
+                );
                 let ok = results.iter().filter(|r| r.ok).count();
                 let skip = results.iter().filter(|r| r.skipped).count();
                 for r in &results {
@@ -541,22 +547,21 @@ impl ReplSession {
                         // Revision. Gepufferte Endantworten liefert das Backend
                         // trotzdem als finalen Snapshot.
                         let mut last: String = String::new();
-                        let on_update =
-                            &mut |snapshot: &str| match crate::observer::classify_stream_delta(
-                                &last, snapshot,
-                            ) {
-                                crate::observer::StreamDelta::Identical => {}
-                                crate::observer::StreamDelta::AppendDelta { addition } => {
+                        let on_update = &mut |snapshot: &str| {
+                            match webagent_core::observer::classify_stream_delta(&last, snapshot) {
+                                webagent_core::observer::StreamDelta::Identical => {}
+                                webagent_core::observer::StreamDelta::AppendDelta { addition } => {
                                     print!("{addition}");
                                     let _ = io::stdout().flush();
                                     last = snapshot.to_string();
                                 }
-                                crate::observer::StreamDelta::Replace { .. } => {
+                                webagent_core::observer::StreamDelta::Replace { .. } => {
                                     print!("\n[brain:revision] ");
                                     let _ = io::stdout().flush();
                                     last = snapshot.to_string();
                                 }
-                            };
+                            }
+                        };
                         match self
                             .brain_mut()
                             .wait_response_streaming(baseline, timeout, on_update)
@@ -602,7 +607,7 @@ impl ReplSession {
             }
             SlashCommand::Evolve { args } => {
                 println!("[evolve] starte Benchmark (dieselbe Pipeline wie /benchmark).");
-                let candidates = crate::config::available_brain_ids();
+                let candidates = webagent_core::config::available_brain_ids();
                 crate::tui::run_evolve(&args, &candidates);
                 ReplAction::Continue
             }
@@ -622,14 +627,14 @@ impl ReplSession {
                 ReplAction::Continue
             }
             SlashCommand::Compact => {
-                match crate::transcript::compact_latest_run() {
+                match webagent_core::transcript::compact_latest_run() {
                     Ok(summary) => println!("[compact]\n{summary}"),
                     Err(e) => println!("[compact] {e}"),
                 }
                 ReplAction::Continue
             }
             SlashCommand::Quelle { rest } => {
-                match crate::source_scope::parse_quelle_args(&rest) {
+                match webagent_api::source_scope::parse_quelle_args(&rest) {
                     Ok(cmd) => match self.source_scope.apply(&cmd) {
                         Ok(report) => println!("{}", report.text),
                         Err(e) => println!("[quelle] {e}"),
@@ -648,7 +653,8 @@ impl ReplSession {
     /// `/wiki` — Index anzeigen, `/wiki <suchbegriff>` — Suche,
     /// `/wiki lint` — mechanischer Lint-Report. Rein lokal, braucht kein Brain.
     fn handle_wiki(&self, arg: Option<&str>) {
-        let wiki = crate::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
+        let wiki =
+            webagent_core::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
         match arg.map(str::trim).filter(|s| !s.is_empty()) {
             None => match wiki.context_block(usize::MAX) {
                 Ok(index) if index.trim().is_empty() => {
@@ -778,16 +784,16 @@ fn show_welcome() {
     {
         return;
     }
-    let brains = crate::config::available_brain_ids();
+    let brains = webagent_core::config::available_brain_ids();
     if brains.is_empty() {
         return;
     }
     println!("\n  webagent — prüfe {} Brains live…", brains.len());
-    let shots = crate::config::data_dir().join("shots");
+    let shots = webagent_core::config::data_dir().join("shots");
     let statuses = crate::welcome::probe_all_with_shots(&brains, true, 4, Some(&shots));
     print!(
         "{}",
-        crate::welcome::render(&statuses, &crate::now_rfc3339())
+        crate::welcome::render(&statuses, &webagent_core::now_rfc3339())
     );
     // Failover zuerst: nur wenn KEIN Brain benutzbar ist, wird angemeldet.
     // Solange eins laeuft, arbeitet der Pool damit weiter und niemand wird
@@ -803,7 +809,7 @@ fn show_welcome() {
 
 pub fn run_repl(brain_id: &str, headless: bool) -> i32 {
     let brain_id = if brain_id == "auto" {
-        match crate::api_bridge::select_auto_brain_for_cli("") {
+        match webagent_api::api_bridge::select_auto_brain_for_cli("") {
             Ok(b) => b,
             Err(e) => {
                 eprintln!("[repl] {e}");

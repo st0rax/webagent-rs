@@ -26,10 +26,10 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 
 #[cfg(feature = "tui")]
-use crate::config::{available_brain_ids, bot2bot_root};
-use crate::worker_pool::{atomic_write, PoolControl};
+use webagent_core::config::{available_brain_ids, bot2bot_root};
+use webagent_core::worker_pool::{atomic_write, PoolControl};
 #[cfg(feature = "tui")]
-use crate::worker_pool::{candidates_with_profile, WorkerPool};
+use webagent_core::worker_pool::{candidates_with_profile, WorkerPool};
 
 use crate::tui_ansi::run_tui_ansi;
 
@@ -40,7 +40,7 @@ use std::path::PathBuf;
 
 #[cfg(feature = "tui")]
 fn apply_session_resume(app: &mut App, id: Option<&str>) {
-    let runs = crate::config::data_dir().join("runs");
+    let runs = webagent_core::config::data_dir().join("runs");
     let dir = match id {
         Some(name) if !name.is_empty() => Some(runs.join(name)),
         _ => latest_run_dir(&runs),
@@ -50,8 +50,8 @@ fn apply_session_resume(app: &mut App, id: Option<&str>) {
         return;
     };
     let text = std::fs::read_to_string(dir.join("transcript.jsonl")).unwrap_or_default();
-    app.session_turns = crate::transcript::session_turns_from_jsonl(&text);
-    crate::transcript::sync_session_folds(&app.session_turns, &mut app.session_folded);
+    app.session_turns = webagent_core::transcript::session_turns_from_jsonl(&text);
+    webagent_core::transcript::sync_session_folds(&app.session_turns, &mut app.session_folded);
     app.session_follow_disk = false;
     app.session_transcript = Some(dir.join("transcript.jsonl"));
     let name = dir
@@ -66,18 +66,18 @@ fn refresh_session_from_disk(app: &mut App) {
     if !app.session_follow_disk && app.session_transcript.is_none() {
         return;
     }
-    let runs = crate::config::data_dir().join("runs");
+    let runs = webagent_core::config::data_dir().join("runs");
     let path = app.session_transcript.clone().or_else(|| {
-        crate::transcript::latest_session_run_dir(&runs).map(|d| d.join("transcript.jsonl"))
+        webagent_core::transcript::latest_session_run_dir(&runs).map(|d| d.join("transcript.jsonl"))
     });
     let Some(path) = path else {
         return;
     };
     let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let turns = crate::transcript::session_turns_from_jsonl(&text);
+    let turns = webagent_core::transcript::session_turns_from_jsonl(&text);
     if turns != app.session_turns {
         app.session_turns = turns;
-        crate::transcript::sync_session_folds(&app.session_turns, &mut app.session_folded);
+        webagent_core::transcript::sync_session_folds(&app.session_turns, &mut app.session_folded);
     }
 }
 
@@ -123,12 +123,12 @@ pub(crate) fn write_control(path: &Path, control: &PoolControl) {
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))
         .and_then(|json| atomic_write(path, &json));
     if let Err(e) = result {
-        crate::bench_events::emit(
-            crate::bench_events::Level::Fail,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Fail,
             None,
             &format!("Pool-Steuerung konnte nicht gespeichert werden: {e}"),
         );
-        crate::bench_events::eprint_line(&format!(
+        webagent_core::bench_events::eprint_line(&format!(
             "[tui] Pool-Steuerung konnte nicht gespeichert werden: {e}"
         ));
     }
@@ -137,7 +137,7 @@ pub(crate) fn write_control(path: &Path, control: &PoolControl) {
 pub(crate) fn discard_stale_control(path: &Path) {
     match PoolControl::take(path) {
         Ok(Some(_)) | Ok(None) => {}
-        Err(e) => crate::bench_events::eprint_line(&format!(
+        Err(e) => webagent_core::bench_events::eprint_line(&format!(
             "[tui] Stale Control-Datei konnte nicht verworfen werden: {e}"
         )),
     }
@@ -254,11 +254,11 @@ fn run_tui_ratatui(
             return 1;
         }
     };
-    crate::bench_events::set_console_output(false);
+    webagent_core::bench_events::set_console_output(false);
     // Panics aus Hintergrund-Threads sichtbar machen. Ohne das beendet ein
     // Panic nur seinen Thread und verschwindet — am 02.08.2026 starb so die
     // Benchmark-Schleife, waehrend die TUI drei Stunden weiterlief.
-    crate::bench_events::install_panic_hook();
+    webagent_core::bench_events::install_panic_hook();
 
     // --force-tui: Terminal-Fenster wird extern via PowerShell-Helfer
     // positioniert (opencode-Kontext erlaubt kein FindWindowW).
@@ -332,7 +332,7 @@ fn run_tui_ratatui(
     /// Gefaltete Baum-Zeilenliste der Benchmark-Ansicht — dieselbe, die der
     /// Renderer zeichnet, damit Navigation und Darstellung konsistent bleiben.
     fn bench_lines(app: &App) -> Vec<crate::tui_state::BenchLine> {
-        let events = crate::bench_events::snapshot();
+        let events = webagent_core::bench_events::snapshot();
         crate::tui_state::fold_bench_events(&events, &app.bench_expanded)
     }
 
@@ -545,7 +545,7 @@ fn run_tui_ratatui(
                         app.session_help = !app.session_help;
                     }
                     KeyCode::Char('y') if app.view == View::Session => {
-                        match crate::transcript::copy_last_brain_reply(&app.session_turns) {
+                        match webagent_core::transcript::copy_last_brain_reply(&app.session_turns) {
                             Ok(copied) => {
                                 app.session_status =
                                     format!("copy {}c", copied.text.chars().count());
@@ -556,11 +556,11 @@ fn run_tui_ratatui(
                         }
                     }
                     KeyCode::Char('f') if app.view == View::Session => {
-                        crate::transcript::sync_session_folds(
+                        webagent_core::transcript::sync_session_folds(
                             &app.session_turns,
                             &mut app.session_folded,
                         );
-                        crate::transcript::toggle_session_fold(
+                        webagent_core::transcript::toggle_session_fold(
                             &mut app.session_folded,
                             app.session_selected,
                         );
@@ -645,8 +645,9 @@ fn run_tui_ratatui(
                         app.cfg_selected = app.cfg_selected.saturating_sub(1);
                     }
                     KeyCode::Char('t') if app.view == View::Capabilities => {
-                        let rows =
-                            crate::tui_state::capability_rows(&crate::capability::levels_all());
+                        let rows = crate::tui_state::capability_rows(
+                            &webagent_core::capability::levels_all(),
+                        );
                         match rows.get(app.cap_selected) {
                             Some(row) if row.is_actionable() => {
                                 let brain = row.brain.clone();
@@ -654,8 +655,8 @@ fn run_tui_ratatui(
                                 app.cap_status = format!("{brain}/{key}: wird geschaltet …");
                                 std::thread::spawn(move || {
                                     let line = drive_capability(&brain, &key);
-                                    crate::bench_events::emit(
-                                        crate::bench_events::Level::Info,
+                                    webagent_core::bench_events::emit(
+                                        webagent_core::bench_events::Level::Info,
                                         Some(&brain),
                                         &line,
                                     );
@@ -798,14 +799,14 @@ fn run_tui_ratatui(
                                 && candidates.iter().any(|c| c == brain)
                             {
                                 match send_task(&root, brain, "tui", text) {
-                                    Ok(()) => crate::bench_events::emit(
-                                        crate::bench_events::Level::Pass,
+                                    Ok(()) => webagent_core::bench_events::emit(
+                                        webagent_core::bench_events::Level::Pass,
                                         Some(brain),
                                         "Aufgabe in die Inbox gestellt.",
                                     ),
                                     Err(e) => {
-                                        crate::bench_events::emit(
-                                            crate::bench_events::Level::Fail,
+                                        webagent_core::bench_events::emit(
+                                            webagent_core::bench_events::Level::Fail,
                                             Some(brain),
                                             &format!("Inbox-Fehler: {e}"),
                                         );
@@ -878,22 +879,22 @@ fn run_tui_ratatui(
                                         .as_ref()
                                         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
                                         .or_else(|| {
-                                            crate::transcript::latest_session_run_dir(
-                                                &crate::config::data_dir().join("runs"),
+                                            webagent_core::transcript::latest_session_run_dir(
+                                                &webagent_core::config::data_dir().join("runs"),
                                             )
                                         })
-                                        .map(|d| crate::transcript::compact_run_dir(&d));
+                                        .map(|d| webagent_core::transcript::compact_run_dir(&d));
                                     match summary {
                                         Some(Ok(text)) => {
                                             app.session_status =
                                                 format!("compact {}c", text.chars().count());
                                             app.session_turns.push(
-                                                crate::transcript::SessionTurn {
-                                                    kind: crate::transcript::SessionTurnKind::Tool,
+                                                webagent_core::transcript::SessionTurn {
+                                                    kind: webagent_core::transcript::SessionTurnKind::Tool,
                                                     body: text,
                                                 },
                                             );
-                                            crate::transcript::sync_session_folds(
+                                            webagent_core::transcript::sync_session_folds(
                                                 &app.session_turns,
                                                 &mut app.session_folded,
                                             );
@@ -909,7 +910,7 @@ fn run_tui_ratatui(
                                 SessionSlashEffect::Swarm { prompt, .. } => {
                                     let cards = crate::bin_hooks::session_swarm_cards(&prompt);
                                     app.session_turns.extend(cards);
-                                    crate::transcript::sync_session_folds(
+                                    webagent_core::transcript::sync_session_folds(
                                         &app.session_turns,
                                         &mut app.session_folded,
                                     );
@@ -972,8 +973,8 @@ fn run_tui_ratatui(
             match result {
                 Ok((signature, status)) => {
                     wall.mark_arranged(signature);
-                    crate::bench_events::emit(
-                        crate::bench_events::Level::Info,
+                    webagent_core::bench_events::emit(
+                        webagent_core::bench_events::Level::Info,
                         None,
                         &format!("Auto-Wall: {status}"),
                     );
@@ -981,8 +982,8 @@ fn run_tui_ratatui(
                 Err(status) => {
                     wall_retry_after =
                         std::time::Instant::now() + std::time::Duration::from_secs(1);
-                    crate::bench_events::emit(
-                        crate::bench_events::Level::Warn,
+                    webagent_core::bench_events::emit(
+                        webagent_core::bench_events::Level::Warn,
                         None,
                         &format!("Auto-Wall: {status}; neuer Versuch folgt"),
                     );
@@ -1053,7 +1054,7 @@ fn run_tui_ratatui(
     // der naechste Start klont wieder den alten Login-Stand.
     // Der Benchmark-Thread laeuft detached weiter; seine naechste
     // Pool-Operation wartet kurz auf der Sperre, waehrend wir hier beenden.
-    match crate::browser_pool::BrowserPool::global().lock() {
+    match webagent_transport::browser_pool::BrowserPool::global().lock() {
         Ok(mut pool) => {
             if let Err(error) = pool.shutdown_with_result() {
                 eprintln!(
@@ -1076,7 +1077,7 @@ fn run_tui_ratatui(
     }
     let _ = terminal::disable_raw_mode();
     let _ = io::stdout().execute(LeaveAlternateScreen);
-    crate::bench_events::set_console_output(true);
+    webagent_core::bench_events::set_console_output(true);
     exit_code
 }
 
@@ -1159,7 +1160,7 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
             // nichts — genau so lief der Dauerlauf am 30.07.2026 eine Runde
             // statt endlos.
             unbekannt if unbekannt.starts_with("--") => {
-                crate::bench_events::eprint_line(&format!(
+                webagent_core::bench_events::eprint_line(&format!(
                     "[tui] unbekanntes Benchmark-Flag ignoriert: {unbekannt}"
                 ));
             }
@@ -1180,8 +1181,8 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
     let workdir = match crate::autoresearch::resolve_project_root() {
         Ok(p) => p,
         Err(e) => {
-            crate::bench_events::emit(
-                crate::bench_events::Level::Fail,
+            webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Fail,
                 None,
                 &format!("Benchmark nicht startbar: {e}"),
             );
@@ -1189,8 +1190,8 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
         }
     };
 
-    crate::bench_events::emit(
-        crate::bench_events::Level::Info,
+    webagent_core::bench_events::emit(
+        webagent_core::bench_events::Level::Info,
         None,
         &format!(
             "Benchmark startet: {} Brain(s), {rounds} Runde(n), loop={loop_forever}",
@@ -1199,7 +1200,7 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
     );
 
     std::thread::spawn(move || {
-        let config = crate::benchmark::BenchmarkConfig {
+        let config = webagent_benchmark::benchmark::BenchmarkConfig {
             brains: brains.clone(),
             rounds,
             suggestions,
@@ -1222,14 +1223,14 @@ pub(crate) fn spawn_benchmark_from_tui(cmd: &str, candidates: &[String]) {
             work_package: None,
         };
         let queries = crate::repl::PersistentQueryPool::new(&brains, headless);
-        match crate::bench_phase_b::run_benchmark(&config, |b, p| queries.query(b, p)) {
-            Ok(_) => crate::bench_events::emit(
-                crate::bench_events::Level::Pass,
+        match crate::bin_hooks::run_phase_b_benchmark(&config, |b, p| queries.query(b, p)) {
+            Ok(_) => webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Pass,
                 None,
                 "Durchlauf abgeschlossen.",
             ),
-            Err(e) => crate::bench_events::emit(
-                crate::bench_events::Level::Fail,
+            Err(e) => webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Fail,
                 None,
                 &format!("Fehler: {e}"),
             ),
@@ -1269,7 +1270,7 @@ fn enable_vt_processing() {}
 #[cfg_attr(not(feature = "tui"), allow(dead_code))]
 #[cfg(feature = "webview")]
 fn drive_capability(brain: &str, key: &str) -> String {
-    use crate::browser::WebBrainBackend;
+    use webagent_transport::browser::WebBrainBackend;
 
     let mut backend = match WebBrainBackend::from_config(brain) {
         Ok(b) => b,
@@ -1298,7 +1299,7 @@ fn drive_capability(brain: &str, key: &str) -> String {
 #[cfg(feature = "webview")]
 #[allow(dead_code)]
 fn focus_brain_tile(index: usize) -> String {
-    let pool = match crate::browser_pool::BrowserPool::global().lock() {
+    let pool = match webagent_transport::browser_pool::BrowserPool::global().lock() {
         Ok(pool) => pool,
         Err(_) => return "Fokus: Browser-Pool nicht erreichbar".to_string(),
     };
@@ -1318,7 +1319,7 @@ fn focus_brain_tile(_index: usize) -> String {
 #[cfg(feature = "webview")]
 #[allow(dead_code)]
 fn release_brain_focus() -> String {
-    let pool = match crate::browser_pool::BrowserPool::global().lock() {
+    let pool = match webagent_transport::browser_pool::BrowserPool::global().lock() {
         Ok(pool) => pool,
         Err(_) => return "Fokus: Browser-Pool nicht erreichbar".to_string(),
     };
@@ -1394,7 +1395,7 @@ mod tests {
         std::env::temp_dir().join(format!(
             "webagent_tui_{}_{}_{}",
             std::process::id(),
-            crate::now_run_stamp(),
+            webagent_core::now_run_stamp(),
             seq
         ))
     }

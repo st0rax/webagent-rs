@@ -73,6 +73,7 @@ fn crate_label(root: &Path, workspace: &Path) -> String {
         Some("webagent-benchmark") => "benchmark".to_string(),
         Some("webagent-controller") => "controller".to_string(),
         Some("webagent-webui") => "webui".to_string(),
+        Some("webagent-tui") => "tui".to_string(),
         other => panic!("unexpected workspace member: {other:?}"),
     }
 }
@@ -306,7 +307,7 @@ fn strip_cfg_test(source: &str) -> String {
 /// Re-exports in the root `lib.rs` are intentionally not scanned: they are
 /// declarations, not production calls.
 fn module_edges(input: &GraphInput) -> BTreeMap<String, BTreeSet<String>> {
-    let prefixes: [&[u8]; 7] = [
+    let prefixes: [&[u8]; 8] = [
         b"crate::",
         b"webagent_core::",
         b"webagent_transport::",
@@ -314,6 +315,7 @@ fn module_edges(input: &GraphInput) -> BTreeMap<String, BTreeSet<String>> {
         b"webagent_benchmark::",
         b"webagent_controller::",
         b"webagent_webui::",
+        b"webagent_tui::",
     ];
     let mut edges: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for name in &input.modules {
@@ -651,6 +653,7 @@ fn allowed_crate_pair(from: &str, to: &str) -> bool {
             | ("benchmark", "benchmark")
             | ("controller", "controller")
             | ("webui", "webui")
+            | ("tui", "tui")
             | ("root", "root")
             | ("root", "core")
             | ("root", "transport")
@@ -658,6 +661,7 @@ fn allowed_crate_pair(from: &str, to: &str) -> bool {
             | ("root", "benchmark")
             | ("root", "controller")
             | ("root", "webui")
+            | ("root", "tui")
             | ("transport", "core")
             | ("api", "core")
             | ("benchmark", "core")
@@ -667,6 +671,11 @@ fn allowed_crate_pair(from: &str, to: &str) -> bool {
             | ("webui", "api")
             | ("webui", "transport")
             | ("webui", "benchmark")
+            | ("tui", "core")
+            | ("tui", "api")
+            | ("tui", "transport")
+            | ("tui", "benchmark")
+            | ("tui", "controller")
     )
 }
 

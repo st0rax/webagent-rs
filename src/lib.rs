@@ -16,13 +16,9 @@
 // them and is re-exported below. Existing `crate::<module>` paths stay valid.
 // T-1051: web_ui / web_ui_api (+ group_run / fakebrain) live in webagent-webui
 // and are re-exported below.
+// T-1052: TUI/REPL/chat_tui/bin_hooks/brain_grid/wall/welcome/canary/autoresearch
+// live in webagent-tui and are re-exported below.
 pub mod startup;
-
-// ── brain: Gehirn-Abstraktion + Browser-Anbindung ──
-// T-1012: the browser/page/panel modules live in webagent-transport and are
-// re-exported below, so `crate::<module>` paths in the binary and tests keep
-// resolving exactly as before.
-pub mod bin_hooks;
 
 // ── agent: Steuerung & Agent-Schleife ──
 // T-1049: controller (+ memory) live in webagent-controller (re-exported below).
@@ -30,15 +26,10 @@ pub mod bin_hooks;
 // impl lives in webagent-transport/browser/backend.rs, so the module stays here
 // until the factory is injected as a trait object (separate task).
 pub mod counting;
-pub mod welcome;
-
-// Autoresearch: Canary-Tests für Brain-Erreichbarkeit
-pub mod canary;
-pub mod chat_tui;
 
 // ── bench: Messung & Selbst-Verbesserung ──
 // T-1048: benchmark cluster lives in webagent-benchmark (re-exported below).
-pub mod autoresearch;
+// Controller-Adapter bleibt am Root (kein benchmark→controller Cycle).
 pub mod bench_phase_b;
 pub use bench_phase_b::run_benchmark;
 pub mod brains_health;
@@ -46,38 +37,14 @@ pub mod brains_health;
 // ── workers: Parallelität & Gesundheit ──
 pub mod bot2bot_worker;
 
-// ── ui: TUI, REPL ──
-pub mod brain_grid;
-pub mod brain_wall;
-pub mod repl;
-pub mod tui;
-pub mod tui_ansi;
-#[cfg(feature = "tui")]
-pub mod tui_bench;
-pub mod tui_config;
-#[cfg(feature = "tui")]
-pub mod tui_footer;
-#[cfg(feature = "tui")]
-pub mod tui_keys;
-pub mod tui_load;
-#[cfg(feature = "tui")]
-pub mod tui_mouse;
-#[cfg(feature = "tui")]
-pub mod tui_render;
-pub mod tui_state;
-#[cfg(feature = "tui")]
-pub mod tui_widgets;
-
-// T-1011/T-1012/T-1013: platform-neutral modules live in webagent-core,
-// browser/page modules in webagent-transport, api/relay modules in webagent-api.
-// Re-export all three so the root crate keeps its public API and
-// crate::<module> paths. The concrete WebBackendFactory marker is re-exported
-// by webagent-transport itself (see its lib.rs).
+// T-1011/T-1012/T-1013/T-1051/T-1052: library crates re-exported so the root
+// keeps its public API and `crate::<module>` / `webagent::<module>` paths.
 pub use webagent_api::*;
 pub use webagent_benchmark::*;
 pub use webagent_controller::*;
 pub use webagent_core::*;
 pub use webagent_transport::*;
+pub use webagent_tui::*;
 pub use webagent_webui::*;
 
 /// Kompatibilitaets-Aliasse (T-1047 unter `benchmark/`, T-1048 im Member-Crate).

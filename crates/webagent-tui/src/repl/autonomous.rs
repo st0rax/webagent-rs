@@ -6,8 +6,8 @@
 //! Elternmoduls als Kindmodul (gleiche Technik wie `pool.rs`).
 
 use super::{isolated_query, ReplSession};
-use crate::config::{available_brain_ids, data_dir};
-use crate::controller::RunOptions;
+use webagent_controller::controller::RunOptions;
+use webagent_core::config::{available_brain_ids, data_dir};
 
 impl ReplSession {
     /// Ein voller Frage-Zyklus gegen ein frisches Brain-Backend: start → ensure_ready
@@ -62,10 +62,10 @@ impl ReplSession {
             return;
         }
 
-        let run_id = crate::now_run_stamp();
+        let run_id = webagent_core::now_run_stamp();
         let mut profiles = Vec::with_capacity(targets.len());
         for brain in &targets {
-            match crate::config::prepare_swarm_profile(&run_id, brain) {
+            match webagent_core::config::prepare_swarm_profile(&run_id, brain) {
                 Ok(lease) => profiles.push(lease),
                 Err(error) => {
                     eprintln!(
@@ -112,9 +112,9 @@ impl ReplSession {
                 Err(e) => println!("[swarm {}/{}] {tb}: — {e}", i + 1, targets.len()),
             }
         }
-        let cards = crate::transcript::session_turns_from_swarm(&framed_prompt, &answers);
+        let cards = webagent_core::transcript::session_turns_from_swarm(&framed_prompt, &answers);
         for turn in &cards {
-            if turn.kind == crate::transcript::SessionTurnKind::Brain {
+            if turn.kind == webagent_core::transcript::SessionTurnKind::Brain {
                 println!("[swarm-karte] {}", turn.body);
             }
         }
@@ -196,7 +196,7 @@ impl ReplSession {
             }
             None => {
                 // Default: Reliability unter den Antwortenden — kein extra Browser-Round.
-                let board = crate::brain_score::leaderboard();
+                let board = webagent_core::brain_score::leaderboard();
                 let score_of = |id: &str| -> f64 {
                     board
                         .iter()
@@ -327,10 +327,10 @@ impl ReplSession {
             return;
         }
 
-        let run_id = crate::now_run_stamp();
+        let run_id = webagent_core::now_run_stamp();
         let mut profiles = Vec::with_capacity(targets.len());
         for brain in &targets {
-            match crate::config::prepare_swarm_profile(&run_id, brain) {
+            match webagent_core::config::prepare_swarm_profile(&run_id, brain) {
                 Ok(lease) => profiles.push(lease),
                 Err(error) => {
                     eprintln!(
@@ -351,18 +351,24 @@ impl ReplSession {
         // Projektfakten aus dem Repo-Root (Fallback: aktuelles Verzeichnis).
         let cwd = std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir());
         let root = crate::autoresearch::git_repo_root(&cwd).unwrap_or(cwd);
-        let facts = crate::self_research::gather_facts(&root, 1200);
+        let facts = webagent_benchmark::self_research::gather_facts(&root, 1200);
         let headless = self.headless;
 
-        let report = crate::self_research::run_self_research(&targets, &facts, n, k, 4, |b, p| {
-            isolated_query(b, p, headless, profile_of(b))
-        });
+        let report = webagent_benchmark::self_research::run_self_research(
+            &targets,
+            &facts,
+            n,
+            k,
+            4,
+            |b, p| isolated_query(b, p, headless, profile_of(b)),
+        );
 
         // Ergebnis als Wiki-Seite ablegen (Dogfooding der Wiki-Memory).
         if !report.catalog.is_empty() {
-            let wiki = crate::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
+            let wiki =
+                webagent_core::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
             let title = format!("self-research-{run_id}");
-            let body = crate::self_research::format_report(&report);
+            let body = webagent_benchmark::self_research::format_report(&report);
             match wiki.write_page(&title, &body) {
                 Ok(slug) => println!("[self-research] Ergebnis abgelegt als [[{slug}]]."),
                 Err(e) => eprintln!("[self-research] Wiki-Ablage fehlgeschlagen: {e}"),

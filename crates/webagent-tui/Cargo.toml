@@ -1,0 +1,31 @@
+[package]
+name = "webagent-tui"
+version = "0.12.0"
+edition = "2021"
+license = "MIT"
+description = "Terminal UI, REPL, chat TUI and related desktop helpers"
+
+[lib]
+name = "webagent_tui"
+path = "src/lib.rs"
+
+[dependencies]
+webagent-core = { path = "../webagent-core" }
+webagent-api = { path = "../webagent-api" }
+webagent-transport = { path = "../webagent-transport" }
+webagent-benchmark = { path = "../webagent-benchmark" }
+webagent-controller = { path = "../webagent-controller" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+time = { version = "0.3", features = ["formatting", "std"] }
+ratatui = { version = "0.29", optional = true }
+crossterm = { version = "0.28", optional = true }
+
+[features]
+default = []
+tui = ["webagent-core/tui", "dep:ratatui", "dep:crossterm"]
+# brain_grid/wall need Win32; same optional gate as root/transport.
+webview = ["webagent-core/webview", "webagent-transport/webview", "dep:windows"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging"], optional = true }

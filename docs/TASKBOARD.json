@@ -4289,7 +4289,10 @@
       "title": "Workspace-Member webagent-tui + Modul-Move",
       "type": "refactor",
       "phase": "21",
-      "status": "free",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "refactor/T-1052-webagent-tui-crate",
+      "claimed_at": "2026-12-06",
       "depends_on": [
         "T-1050"
       ],

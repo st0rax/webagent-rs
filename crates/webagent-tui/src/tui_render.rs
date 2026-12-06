@@ -10,7 +10,6 @@ use ratatui::{
     Frame,
 };
 
-use crate::bench_events::Level;
 use crate::tui_bench::{bench_status, render_bench, BenchStatus};
 use crate::tui_footer::render_footer;
 use crate::tui_state::{App, CapState, View};
@@ -18,6 +17,7 @@ use crate::tui_widgets::{
     bar_spans, heartbeat_color, heartbeat_pip, kv_line, status_color, status_glyph, titled_block,
     titled_block_focus, wrap_text, ACCENT, BAR_WIDTH, HEARTBEAT_TIMEOUT_SEC, LABEL_WIDTH, MUTED,
 };
+use webagent_core::bench_events::Level;
 
 /// Render-Top-Level: 3-Pane Layout.
 pub fn ui(f: &mut Frame, app: &App) {
@@ -90,7 +90,7 @@ pub fn ui(f: &mut Frame, app: &App) {
 }
 
 fn render_session(f: &mut Frame, app: &App, area: Rect) {
-    use crate::transcript::SessionTurnKind;
+    use webagent_core::transcript::SessionTurnKind;
     let items: Vec<ListItem> = app
         .session_turns
         .iter()
@@ -103,9 +103,9 @@ fn render_session(f: &mut Frame, app: &App, area: Rect) {
                 SessionTurnKind::Tool => ("tool", Color::Yellow),
             };
             let body = if folded {
-                crate::char_prefix(t.body.lines().next().unwrap_or(""), 80)
+                webagent_core::char_prefix(t.body.lines().next().unwrap_or(""), 80)
             } else {
-                crate::char_prefix(&t.body, 200)
+                webagent_core::char_prefix(&t.body, 200)
             };
             let mark = if i == app.session_selected { ">" } else { " " };
             let fold = if t.kind == SessionTurnKind::Tool {
@@ -127,7 +127,10 @@ fn render_session(f: &mut Frame, app: &App, area: Rect) {
     let title = if app.session_status.is_empty() {
         "session".to_string()
     } else {
-        format!("session · {}", crate::char_prefix(&app.session_status, 40))
+        format!(
+            "session · {}",
+            webagent_core::char_prefix(&app.session_status, 40)
+        )
     };
     let list = List::new(items).block(titled_block(&title));
     f.render_widget(list, area);
@@ -247,7 +250,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             // Gesamtstand ueber alle Brains: erreicht / erreichbar. Der Nenner
             // ist die Summe der ANGEBOTENEN Optionen, nicht ein Wunschwert —
             // ein Maximum, das niemand erreichen kann, ist kein Massstab.
-            let levels = crate::capability::levels_all();
+            let levels = webagent_core::capability::levels_all();
             let have: usize = levels.iter().map(|l| l.level()).sum();
             let max: usize = levels.iter().filter_map(|l| l.max_level()).sum();
             let unsurveyed = levels.iter().filter(|l| l.max_level().is_none()).count();
@@ -320,7 +323,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
             // Kennzahlen aus dem Ereignisstrom ableiten statt nur die Zahl der
             // Meldungen zu zeigen. Die Zeile "Benchmark" entfaellt — sie
             // wiederholte nur den Rahmentitel.
-            let evs = crate::bench_events::snapshot();
+            let evs = webagent_core::bench_events::snapshot();
             let n = evs.len();
             let phase = evs
                 .iter()
@@ -368,7 +371,7 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
                     // eine Runde, in der 5 von 6 Antworten wegen Formatfehlern
                     // weggeworfen wurden, genauso aus wie eine gesunde.
                     {
-                        let tally = crate::round_tally::snapshot();
+                        let tally = webagent_benchmark::round_tally::snapshot();
                         Span::styled(
                             tally.label(),
                             if tally.is_alarming() {
@@ -400,8 +403,11 @@ fn render_header(f: &mut Frame, app: &App, area: Rect) {
                     Span::raw("   "),
                     {
                         let last = evs.last().map(|e| e.text.as_str()).unwrap_or("");
-                        let status =
-                            bench_status(n, crate::bench_events::seconds_since_last_event(), last);
+                        let status = bench_status(
+                            n,
+                            webagent_core::bench_events::seconds_since_last_event(),
+                            last,
+                        );
                         Span::styled(
                             status.label(),
                             match status {
@@ -544,7 +550,7 @@ fn render_agent_list(f: &mut Frame, app: &App, area: Rect) {
                 Span::styled(arrow.to_string(), Style::default().fg(Color::DarkGray)),
                 Span::styled(format!("{marker} "), Style::default().fg(color)),
                 Span::styled(
-                    format!("{:<9}", crate::char_prefix(&a.brain, 9)),
+                    format!("{:<9}", webagent_core::char_prefix(&a.brain, 9)),
                     Style::default().fg(color).add_modifier(Modifier::BOLD),
                 ),
                 Span::styled(
@@ -554,7 +560,7 @@ fn render_agent_list(f: &mut Frame, app: &App, area: Rect) {
             ];
             spans.extend(bar_mini);
             spans.push(Span::styled(
-                format!(" {}", crate::char_prefix(activity, 22)),
+                format!(" {}", webagent_core::char_prefix(activity, 22)),
                 Style::default().fg(Color::DarkGray),
             ));
             spans
@@ -883,7 +889,7 @@ fn render_capabilities(f: &mut Frame, app: &App, area: Rect) {
     let inner = block.inner(area);
     f.render_widget(block, area);
 
-    let rows = crate::tui_state::capability_rows(&crate::capability::levels_all());
+    let rows = crate::tui_state::capability_rows(&webagent_core::capability::levels_all());
     if rows.is_empty() {
         f.render_widget(
             Paragraph::new("Keine Brains registriert.").style(Style::default().fg(MUTED)),

@@ -3331,6 +3331,7 @@ dependencies = [
  "webagent-controller",
  "webagent-core",
  "webagent-transport",
+ "webagent-tui",
  "webagent-webui",
  "webpki-roots 0.26.11",
  "webview2-com",
@@ -3411,6 +3412,23 @@ dependencies = [
  "webview2-com",
  "windows",
  "wry",
+]
+
+[[package]]
+name = "webagent-tui"
+version = "0.12.0"
+dependencies = [
+ "crossterm",
+ "ratatui",
+ "serde",
+ "serde_json",
+ "time",
+ "webagent-api",
+ "webagent-benchmark",
+ "webagent-controller",
+ "webagent-core",
+ "webagent-transport",
+ "windows",
 ]
 
 [[package]]

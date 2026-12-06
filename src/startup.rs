@@ -68,7 +68,7 @@ mod tests {
         for path in [
             "src/startup.rs",
             "crates/webagent-core/src/transcript.rs",
-            "src/repl/commands.rs",
+            "crates/webagent-tui/src/repl/commands.rs",
         ] {
             let full = root.join(path);
             let raw = std::fs::read_to_string(&full)
@@ -195,7 +195,8 @@ mod tests {
 
     #[test]
     fn tui_ruft_nicht_den_zweiten_kachel_pfad() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tui.rs");
+        let path =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/webagent-tui/src/tui.rs");
         let raw = std::fs::read_to_string(&path).unwrap();
         let cut = raw.find("#[cfg(test)]").unwrap_or(raw.len());
         let text = &raw[..cut];

@@ -79,6 +79,9 @@ fn run() -> i32 {
     // eine Attrappe.
     webagent::tui_config::apply_persisted();
     webagent::bin_hooks::set_probe_fn(cmd_probe);
+    webagent::bin_hooks::set_phase_b_runner(|config, query| {
+        webagent::bench_phase_b::run_benchmark(config, query)
+    });
     // Kein Subcommand -> Web-UI (T-201). REPL bleibt `webagent repl`,
     // Pool/Wand bleibt `webagent tui`.
     let command = cli.command.unwrap_or_else(|| Commands::Ui {

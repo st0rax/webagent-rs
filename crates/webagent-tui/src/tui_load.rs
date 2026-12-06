@@ -8,9 +8,9 @@
 use std::path::Path;
 use std::time::SystemTime;
 
-use crate::config::bot2bot_root;
 use crate::tui_state::AgentView;
-use crate::worker_pool::PoolState;
+use webagent_core::config::bot2bot_root;
+use webagent_core::worker_pool::PoolState;
 
 /// Wie viele Verlaufseintraege der Ausklapp-Blick hoechstens laedt.
 const DETAIL_HISTORY: usize = 12;
@@ -80,7 +80,7 @@ fn seconds_of_day(hhmmss: &str) -> Option<u64> {
 /// Die Ereignisse tragen kein Datum — daher der Tagesumbruch.
 fn age_of_stamp(hhmmss: &str) -> Option<u64> {
     let then = seconds_of_day(hhmmss)?;
-    let now = seconds_of_day(&crate::timestamp())?;
+    let now = seconds_of_day(&webagent_core::timestamp())?;
     Some(if now >= then {
         now - then
     } else {
@@ -98,7 +98,7 @@ fn age_of_stamp(hhmmss: &str) -> Option<u64> {
 /// unbekannt, weil der Ereignisstrom keine Prozesse kennt.
 fn overlay_bench_activity(agents: &mut Vec<AgentView>) {
     use std::collections::HashMap;
-    let events = crate::bench_events::snapshot();
+    let events = webagent_core::bench_events::snapshot();
     if events.is_empty() {
         return;
     }
@@ -117,7 +117,7 @@ fn overlay_bench_activity(agents: &mut Vec<AgentView>) {
         if let Some(age) = age_of_stamp(&ev.ts) {
             last.insert(brain.to_string(), (ev.text.clone(), age));
         }
-        if ev.level == crate::bench_events::Level::Pass {
+        if ev.level == webagent_core::bench_events::Level::Pass {
             *passes.entry(brain.to_string()).or_default() += 1;
         }
         let d = detail.entry(brain.to_string()).or_default();
@@ -253,8 +253,8 @@ mod tests {
     fn benchmark_aktivitaet_erreicht_das_worker_dashboard() {
         // Seriell gegen andere Tests am globalen Event-Bus (clear/emit sind
         // lockfrei): sonst raeumt ein paralleler Test unsere Ereignisse weg.
-        let _guard = crate::bench_events::test_bus_mutex().lock();
-        crate::bench_events::clear();
+        let _guard = webagent_core::bench_events::test_bus_mutex().lock();
+        webagent_core::bench_events::clear();
         let mut agents = vec![AgentView {
             brain: "deepseek".to_string(),
             status: "cooldown".to_string(),
@@ -265,13 +265,13 @@ mod tests {
             last_log_line: None,
             detail: Vec::new(),
         }];
-        crate::bench_events::emit(
-            crate::bench_events::Level::Pass,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Pass,
             Some("deepseek"),
             "deepseek: Tests gruen",
         );
-        crate::bench_events::emit(
-            crate::bench_events::Level::Progress,
+        webagent_core::bench_events::emit(
+            webagent_core::bench_events::Level::Progress,
             Some("zai"),
             "zai: Iteration 1",
         );
@@ -290,7 +290,7 @@ mod tests {
         );
 
         // Gegenprobe: ohne Ereignisse bleibt der Pool-Zustand unangetastet.
-        crate::bench_events::clear();
+        webagent_core::bench_events::clear();
         let mut u = vec![AgentView {
             brain: "kimi".to_string(),
             status: "cooldown".to_string(),
@@ -305,13 +305,13 @@ mod tests {
         assert_eq!(u[0].status, "cooldown");
         assert_eq!(u[0].tasks_done, 7);
         assert_eq!(u.len(), 1);
-        crate::bench_events::clear();
+        webagent_core::bench_events::clear();
     }
 
     #[test]
     fn stempel_alter_ueberlebt_den_tageswechsel() {
         assert_eq!(seconds_of_day("01:02:03"), Some(3723));
         assert!(seconds_of_day("kaputt").is_none());
-        assert!(age_of_stamp(&crate::timestamp()).unwrap() < 5);
+        assert!(age_of_stamp(&webagent_core::timestamp()).unwrap() < 5);
     }
 }

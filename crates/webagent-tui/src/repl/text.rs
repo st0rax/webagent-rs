@@ -26,7 +26,7 @@ pub(crate) fn get_facts_string() -> String {
             }
         }
     }
-    crate::self_research::build_facts(&readme, &progress, &modules, 2000)
+    webagent_benchmark::self_research::build_facts(&readme, &progress, &modules, 2000)
 }
 
 /// Antworttext für die `/chat`-Anzeige aufbereiten: steckt das Brain nach einer
@@ -34,13 +34,14 @@ pub(crate) fn get_facts_string() -> String {
 /// als JSON-Envelope zurück. Dann den Klartext der message-Actions zeigen statt
 /// des rohen JSON; alles andere unverändert durchreichen.
 pub(crate) fn display_chat_text(raw: &str) -> String {
-    let parsed = crate::protocol::parse(raw);
+    let parsed = webagent_core::protocol::parse(raw);
     if parsed.valid {
         let texts: Vec<&str> = parsed
             .actions
             .iter()
             .filter(|a| {
-                a.action_type == crate::protocol::ActionType::Message && !a.text.trim().is_empty()
+                a.action_type == webagent_core::protocol::ActionType::Message
+                    && !a.text.trim().is_empty()
             })
             .map(|a| a.text.trim())
             .collect();

@@ -13,9 +13,9 @@ use std::io::{BufRead, Write};
 use std::path::Path;
 use std::thread;
 
-use crate::config::{available_brain_ids, bot2bot_root};
 use crate::tui::{discard_stale_control, send_task, spawn_benchmark_from_tui, write_control};
-use crate::worker_pool::{
+use webagent_core::config::{available_brain_ids, bot2bot_root};
+use webagent_core::worker_pool::{
     candidates_with_profile, PoolControl, PoolState, WorkerPool, STATUS_ACTIVE,
 };
 
@@ -405,7 +405,7 @@ pub(crate) fn run_tui_ansi(
     // der naechste Start klont wieder den alten Login-Stand.
     // Der Benchmark-Thread laeuft detached weiter; seine naechste
     // Pool-Operation wartet kurz auf der Sperre, waehrend wir hier beenden.
-    match crate::browser_pool::BrowserPool::global().lock() {
+    match webagent_transport::browser_pool::BrowserPool::global().lock() {
         Ok(mut pool) => {
             if let Err(error) = pool.shutdown_with_result() {
                 eprintln!(
