@@ -4289,10 +4289,11 @@
       "title": "Workspace-Member webagent-tui + Modul-Move",
       "type": "refactor",
       "phase": "21",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "refactor/T-1052-webagent-tui-crate",
       "claimed_at": "2026-12-06",
+      "done_at": "2026-12-06",
       "depends_on": [
         "T-1050"
       ],
@@ -4318,7 +4319,7 @@
         "docs/arch/CRATE_SPLIT.md"
       ],
       "proof_path": "docs/proofs/T-1052/README.md",
-      "verification": "Workspace member + Feature-Hygiene + Root-Reexports; cargo test/clippy/fmt; PR gegen master; CI green."
+      "verification": "PR #167 merged 948fa7e; CI green (fmt/clippy/lock/arch_layers/Windows volle Features)."
     }
   ]
 }
