@@ -6,8 +6,8 @@
 //! reproduzierbar sind: Textdelta (inkrementelle Antwort), Tool-Loop,
 //! Abort, Retry und Exactly-once.
 
-use webagent_core::brain::{BrainBackend, BrainResponse, SessionState};
 use std::time::Duration;
+use webagent_core::brain::{BrainBackend, BrainResponse, SessionState};
 
 /// Ein vorprogrammiertes Antwort-Szenario.
 #[derive(Debug, Clone)]
@@ -325,10 +325,10 @@ impl BrainBackend for FakeBrain {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use webagent_controller::controller::AgentController;
-    use webagent_core::executor::{ExecutionResult, ShellExecutor};
     use std::cell::RefCell;
     use std::rc::Rc;
+    use webagent_controller::controller::AgentController;
+    use webagent_core::executor::{ExecutionResult, ShellExecutor};
 
     struct RecordingExecutor {
         commands: Rc<RefCell<Vec<String>>>,

@@ -9,9 +9,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use webagent_benchmark::benchmark::HandoffQueue;
-use webagent_api::session::{SessionEvent, SessionHandle, SessionService};
 use serde::Serialize;
+use webagent_api::session::{SessionEvent, SessionHandle, SessionService};
+use webagent_benchmark::benchmark::HandoffQueue;
 
 /// Untere Grenze: eine Gruppe ist kein Einzelchat.
 pub const MIN_GROUP_BRAINS: usize = 2;
@@ -207,7 +207,11 @@ fn synthesis_prompt(leader: &str, task: &str, answers: &[(String, String)]) -> S
 
 fn next_run_id(group_id: &str) -> String {
     let seq = GROUP_RUN_SEQ.fetch_add(1, Ordering::Relaxed);
-    format!("group-{}-{}-{seq}", group_id, webagent_core::now_run_stamp())
+    format!(
+        "group-{}-{}-{seq}",
+        group_id,
+        webagent_core::now_run_stamp()
+    )
 }
 
 /// Fuehrt die Gruppe als normale Session: ein `run_id`, ein EventStream.

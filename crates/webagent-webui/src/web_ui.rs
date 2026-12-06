@@ -211,7 +211,10 @@ fn handle_connection(
         && (request.path == "/health" || request.path.starts_with("/v1"));
     if is_bridge_path {
         let Some(permit) = limiter.try_acquire() else {
-            webagent_api::api_bridge::write_http_response(stream, webagent_api::api_bridge::overload_response())?;
+            webagent_api::api_bridge::write_http_response(
+                stream,
+                webagent_api::api_bridge::overload_response(),
+            )?;
             return Ok(());
         };
         let _permit = permit;
@@ -386,7 +389,10 @@ mod tests {
         (out, addr.port())
     }
 
-    fn one_shot(request: &[u8], api_bridge: Option<webagent_api::api_bridge::BridgeConfig>) -> String {
+    fn one_shot(
+        request: &[u8],
+        api_bridge: Option<webagent_api::api_bridge::BridgeConfig>,
+    ) -> String {
         let bytes = request.to_vec();
         one_shot_with_port(|_| bytes, api_bridge).0
     }

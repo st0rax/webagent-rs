@@ -4,16 +4,16 @@
 //! treibt ein persistentes Brain pro UI-Sitzung; Unit-Tests injizieren FakeBrain
 //! und starten keinen Browser.
 
-use webagent_core::brain::{BrainBackend, SessionState};
-use webagent_transport::browser::WebBrainBackend;
 use crate::group_run::{run_group, stub_respond, GroupRegistry, GroupSpec};
-use webagent_api::session::{SessionEvent, SessionHandle, SessionService, Since};
-use webagent_api::source_scope::{parse_quelle_args, QuelleCommand, QuelleSpec};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use webagent_api::session::{SessionEvent, SessionHandle, SessionService, Since};
+use webagent_api::source_scope::{parse_quelle_args, QuelleCommand, QuelleSpec};
+use webagent_core::brain::{BrainBackend, SessionState};
+use webagent_transport::browser::WebBrainBackend;
 
 /// Factory fuer das Brain einer UI-Sitzung. Produktion: offscreen WebView (Reveal bei Bedarf).
 /// Tests: FakeBrain, nie ein echter Browser.
@@ -380,7 +380,9 @@ fn route_session(
 
 fn health_brains() -> ApiResponse {
     let brains = webagent_core::config::brains();
-    let runs_dir = webagent_core::config::runs_dir().to_string_lossy().to_string();
+    let runs_dir = webagent_core::config::runs_dir()
+        .to_string_lossy()
+        .to_string();
     let report = webagent_core::doctor::run_doctor(None, Some(&brains), &runs_dir, None, None);
     ApiResponse::json(
         200,
@@ -601,7 +603,8 @@ fn ensure_session_brain(live: &mut LiveBrain, brain_id: &str) -> Result<(), Stri
     // Offscreen by default (kein Mouseover-Hang). Reveal nur bei Login/Captcha
     // via BrainBackend::ensure_ready / show-API.
     live.brain.start(true)?;
-    let ready_timeout = webagent_core::timeouts::resolve_timeout("ensure_ready", brain_id, "", None);
+    let ready_timeout =
+        webagent_core::timeouts::resolve_timeout("ensure_ready", brain_id, "", None);
     let state = live
         .brain
         .ensure_ready(ready_timeout)
