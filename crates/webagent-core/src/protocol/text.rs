@@ -2,10 +2,11 @@ use serde_json::Value;
 
 use super::parser::{
     edit_batch_envelope_regex, edit_envelope_regex, message_envelope_regex, script_envelope_regex,
-    strip_rendered_ui_controls, write_envelope_regex,
+    strip_rendered_ui_controls, strip_trailing_provider_footer, write_envelope_regex,
 };
 use super::types::PROTOCOL_VERSION;
 pub fn is_possibly_truncated(response_text: &str) -> bool {
+    let response_text = &strip_trailing_provider_footer(response_text);
     let text = strip_rendered_ui_controls(response_text);
 
     if text.starts_with("WEBAGENT/1 SHELL") {
