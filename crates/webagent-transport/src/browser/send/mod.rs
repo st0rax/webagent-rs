@@ -68,6 +68,14 @@ pub fn char_by_char_fallback_for(text: &str) -> bool {
     text.chars().count() <= SHORT_PROMPT_TYPE_CHARS
 }
 
+/// Composer leer + kein Absende-Beweis → Draft neu setzen statt Send zu ueberspringen.
+///
+/// DeepSeek (2026-12-07): Enter leert den Editor ohne Absenden; die alte Schleife
+/// behandelte das als „in flight“ und klickte den Send-Button nie.
+pub fn should_refill_after_unproven_empty(holds_text: bool, submission_proven: bool) -> bool {
+    !holds_text && !submission_proven
+}
+
 impl WebBrainBackend {
     /// T-939: Brains waehlen Sende-/Attach-Strategien ueber deklarative Daten
     /// in ihrer Selektordatei statt ueber brain_id-Verzweigungen im Code.

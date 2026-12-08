@@ -41,10 +41,18 @@ pub struct SelfResearchReport {
     pub consolidated_by: Option<String>,
     /// Brains, die in Phase 1 Vorschläge lieferten.
     pub collected: usize,
-    /// Brains, die in Phase 3 eine gültige Stimme abgaben.
+    /// Brains, die in der letzten Abstimmungsrunde eine gültige Stimme abgaben.
     pub voters: usize,
     /// Insgesamt befragte Brains.
     pub brains_total: usize,
+    /// Abstimmungsrunden bis Konsens oder Cap.
+    pub vote_rounds: usize,
+    /// `true`, wenn Platz-1 die 2/3-Regel (bzw. Einstimmigkeit bei &lt;3) erfüllt.
+    pub consensus_reached: bool,
+    /// Anteil der gültigen Stimmzettel mit demselben Platz-1 (0.0..=1.0).
+    pub top1_share: f64,
+    /// Optionaler Abschnitt nach `--implement` (Autoresearch-Zusammenfassung).
+    pub implement_notes: Option<String>,
 }
 
 /// Extrahiert 1-basierte Nummern aus einer Stimm-Zeile, in Reihenfolge des
@@ -150,6 +158,47 @@ pub fn tally(votes: &[Vec<usize>], top_k: usize) -> Vec<(usize, u32, u32)> {
     });
     items.truncate(top_k);
     items
+}
+
+/// Platz-1-Konsens: unter gültigen Stimmzetteln (nicht-leer) muss derselbe
+/// Katalog-Eintrag auf Platz 1 stehen — bei &lt;3 Wählern alle, sonst ≥⌈2n/3⌉.
+///
+/// Rückgabe: `(katalog_nummer, anteil)` oder `None`.
+pub fn top1_consensus(ballots: &[Vec<usize>]) -> Option<(usize, f64)> {
+    let firsts: Vec<usize> = ballots.iter().filter_map(|b| b.first().copied()).collect();
+    let n = firsts.len();
+    if n == 0 {
+        return None;
+    }
+    let mut counts: HashMap<usize, usize> = HashMap::new();
+    for &f in &firsts {
+        *counts.entry(f).or_insert(0) += 1;
+    }
+    let (&best, &count) = counts
+        .iter()
+        .max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))?;
+    // &lt;3 Wähler: Einstimmigkeit; sonst ⌈2n/3⌉.
+    let need = if n < 3 { n } else { (n * 2).div_ceil(3) };
+    if count >= need {
+        Some((best, count as f64 / n as f64))
+    } else {
+        None
+    }
+}
+
+/// Anteil des häufigsten Platz-1 (auch ohne Konsens-Schwelle).
+pub fn top1_share(ballots: &[Vec<usize>]) -> f64 {
+    let firsts: Vec<usize> = ballots.iter().filter_map(|b| b.first().copied()).collect();
+    let n = firsts.len();
+    if n == 0 {
+        return 0.0;
+    }
+    let mut counts: HashMap<usize, usize> = HashMap::new();
+    for &f in &firsts {
+        *counts.entry(f).or_insert(0) += 1;
+    }
+    let max = counts.values().copied().max().unwrap_or(0);
+    max as f64 / n as f64
 }
 
 /// Entfernt exakte Duplikate aus einem rohen Vorschlags-Pool. Der Vergleich
@@ -533,6 +582,7 @@ pub fn run_self_research<Q>(
     suggestions: usize,
     top: usize,
     parallel: usize,
+    consensus_rounds: usize,
     query: Q,
 ) -> SelfResearchReport
 where
@@ -540,6 +590,7 @@ where
 {
     let n = suggestions.max(1);
     let k = top.max(1);
+    let max_vote_rounds = consensus_rounds.max(1);
     let total = brains.len();
 
     // ---- Phase 1: Sammeln ----
@@ -642,6 +693,10 @@ where
             collected: 0,
             voters: 0,
             brains_total: total,
+            vote_rounds: 0,
+            consensus_reached: false,
+            top1_share: 0.0,
+            implement_notes: None,
         };
     }
 
@@ -685,6 +740,10 @@ where
                 collected: answered.len(),
                 voters: answered.len(),
                 brains_total: total,
+                vote_rounds: 0,
+                consensus_reached: true,
+                top1_share: 1.0,
+                implement_notes: None,
             };
         }
     }
@@ -731,69 +790,129 @@ where
             collected: answered.len(),
             voters: 0,
             brains_total: total,
+            vote_rounds: 0,
+            consensus_reached: false,
+            top1_share: 0.0,
+            implement_notes: None,
         };
     }
 
-    // ---- Phase 3: Abstimmen ----
+    // ---- Phase 3+4: Abstimmen (ggf. mehrere Runden bis Konsens) ----
     webagent_core::bench_events::info_line(&format!(
-        "[self-research] Phase 3/4 — {total} Brains stimmen ab (Katalog: {} Einträge)…",
+        "[self-research] Phase 3/4 — Abstimmen bis Konsens (max {max_vote_rounds} Runden, Katalog: {} Einträge)…",
         catalog.len()
     ));
-    let vote_prompt = format!(
-        "Katalog von Verbesserungsvorschlägen:\n\n{cat}\n\n\
-         Wähle die {k} WICHTIGSTEN. Antworte NUR mit den Nummern in absteigender \
-         Priorität (wichtigste zuerst), z.B. «3, 1, 7». Keine Begründung.",
-        cat = number_list(&catalog)
-    );
-    let mut ballots: Vec<Vec<usize>> = Vec::new();
+
+    let mut ranked: Vec<RankedSuggestion> = Vec::new();
     let mut voters = 0usize;
-    {
-        let t = webagent_core::StageTimer::start(format!(
-            "abstimmen — {total} Brains, {parallel} parallel"
+    let mut vote_rounds = 0usize;
+    let mut consensus_reached = false;
+    let mut share = 0.0f64;
+
+    for round in 1..=max_vote_rounds {
+        vote_rounds = round;
+        let vote_prompt = if round == 1 {
+            format!(
+                "Katalog von Verbesserungsvorschlägen:\n\n{cat}\n\n\
+                 Wähle die {k} WICHTIGSTEN. Antworte NUR mit den Nummern in absteigender \
+                 Priorität (wichtigste zuerst), z.B. «3, 1, 7». Keine Begründung.",
+                cat = number_list(&catalog)
+            )
+        } else {
+            let interim = ranked
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    format!(
+                        "{}. [{} Pkt, {} Stimmen] #{} {}",
+                        i + 1,
+                        r.points,
+                        r.approvals,
+                        r.index,
+                        r.text
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            format!(
+                "Katalog:\n\n{cat}\n\nBisherige Rangliste (Runde {}):\n{interim}\n\n\
+                 Es gab noch keinen Konsens auf Platz 1. Stimmt ERNEUT ab — Ziel: Einigung \
+                 auf denselben wichtigsten Eintrag. Antworte NUR mit den {k} WICHTIGSTEN \
+                 Nummern in absteigender Priorität, z.B. «3, 1, 7». Keine Begründung.",
+                round - 1,
+                cat = number_list(&catalog)
+            )
+        };
+
+        webagent_core::bench_events::info_line(&format!(
+            "[self-research] Abstimmungsrunde {round}/{max_vote_rounds}…"
         ));
-        let note = t.note_handle();
-        let results = query_parallel(
-            brains,
-            &vote_prompt,
-            parallel,
-            &|done, tot| note.set(&format!("{done}/{tot} abgestimmt")),
-            &query,
-        );
-        t.finish(&format!("{total} Stimmzettel"));
-        for (b, r) in results {
-            match r {
-                Ok(resp) => {
-                    let ballot = parse_vote_line(&resp, catalog.len());
-                    if !ballot.is_empty() {
-                        voters += 1;
+        let mut ballots: Vec<Vec<usize>> = Vec::new();
+        voters = 0;
+        {
+            let t = webagent_core::StageTimer::start(format!(
+                "abstimmen r{round} — {total} Brains, {parallel} parallel"
+            ));
+            let note = t.note_handle();
+            let results = query_parallel(
+                brains,
+                &vote_prompt,
+                parallel,
+                &|done, tot| note.set(&format!("{done}/{tot} abgestimmt")),
+                &query,
+            );
+            t.finish(&format!("{total} Stimmzettel"));
+            for (b, r) in results {
+                match r {
+                    Ok(resp) => {
+                        let ballot = parse_vote_line(&resp, catalog.len());
+                        if !ballot.is_empty() {
+                            voters += 1;
+                        }
+                        webagent_core::bench_events::info_line(&format!(
+                            "[self-research] abstimmen r{round} — {b}: {} Stimmen",
+                            ballot.len()
+                        ));
+                        ballots.push(ballot);
                     }
-                    webagent_core::bench_events::info_line(&format!(
-                        "[self-research] abstimmen — {b}: {} Stimmen",
-                        ballot.len()
-                    ));
-                    ballots.push(ballot);
+                    Err(e) => webagent_core::bench_events::info_line(&format!(
+                        "[self-research] abstimmen r{round} — {b}: — {e}"
+                    )),
                 }
-                Err(e) => webagent_core::bench_events::info_line(&format!(
-                    "[self-research] abstimmen — {b}: — {e}"
-                )),
             }
         }
+
+        let tallied = tally(&ballots, k);
+        ranked = tallied
+            .iter()
+            .map(|&(num, pts, appr)| RankedSuggestion {
+                index: num,
+                text: catalog.get(num - 1).cloned().unwrap_or_default(),
+                points: pts,
+                approvals: appr,
+            })
+            .collect();
+        share = top1_share(&ballots);
+        if let Some((num, s)) = top1_consensus(&ballots) {
+            consensus_reached = true;
+            share = s;
+            webagent_core::bench_events::info_line(&format!(
+                "[self-research] Konsens auf Platz 1 (#{num}, Anteil {:.0}%) nach Runde {round}.",
+                s * 100.0
+            ));
+            break;
+        }
+        webagent_core::bench_events::info_line(&format!(
+            "[self-research] kein Konsens nach Runde {round} (Platz-1-Anteil {:.0}%).",
+            share * 100.0
+        ));
     }
 
-    // ---- Phase 4: Auszählen ----
-    let tallied = tally(&ballots, k);
-    let ranked: Vec<RankedSuggestion> = tallied
-        .iter()
-        .map(|&(num, pts, appr)| RankedSuggestion {
-            index: num,
-            text: catalog.get(num - 1).cloned().unwrap_or_default(),
-            points: pts,
-            approvals: appr,
-        })
-        .collect();
     webagent_core::bench_events::info_line(&format!(
-        "[self-research] Phase 4/4 — Rangliste (Top {}):",
-        ranked.len()
+        "[self-research] Phase 4/4 — Rangliste (Top {}, Konsens={}, Runden={}):",
+        ranked.len(),
+        consensus_reached,
+        vote_rounds
     ));
     for (rank, r) in ranked.iter().enumerate() {
         webagent_core::bench_events::info_line(&format!(
@@ -812,6 +931,10 @@ where
         collected: answered.len(),
         voters,
         brains_total: total,
+        vote_rounds,
+        consensus_reached,
+        top1_share: share,
+        implement_notes: None,
     }
 }
 
@@ -822,9 +945,15 @@ pub fn format_report(report: &SelfResearchReport) -> String {
         None => "roher Pool (Fallback-Dedupe)".to_string(),
     };
     let mut out = format!(
-        "Swarm-Selbstbewertung: {}/{} Brains lieferten Vorschläge, {} stimmten ab; {} ({} Katalog-Einträge).\n\n",
+        "Swarm-Selbstbewertung: {}/{} Brains lieferten Vorschläge, {} stimmten ab; {} ({} Katalog-Einträge).\n",
         report.collected, report.brains_total, report.voters, src, report.catalog.len()
     );
+    out.push_str(&format!(
+        "Abstimmung: {} Runde(n), Konsens={}, Platz-1-Anteil={:.0}%.\n\n",
+        report.vote_rounds,
+        report.consensus_reached,
+        report.top1_share * 100.0
+    ));
     out.push_str("## Rangliste\n");
     if report.ranked.is_empty() {
         out.push_str("(keine Stimmen)\n");
@@ -842,6 +971,13 @@ pub fn format_report(report: &SelfResearchReport) -> String {
     out.push_str("\n## Katalog\n");
     for (i, c) in report.catalog.iter().enumerate() {
         out.push_str(&format!("{}. {}\n", i + 1, c));
+    }
+    if let Some(notes) = &report.implement_notes {
+        out.push_str("\n## Umsetzung\n");
+        out.push_str(notes);
+        if !notes.ends_with('\n') {
+            out.push('\n');
+        }
     }
     out
 }
@@ -1154,7 +1290,7 @@ mod tests {
                     .to_string())
             }
         };
-        let report = run_self_research(&brains, "# facts", 2, 3, 1, query);
+        let report = run_self_research(&brains, "# facts", 2, 3, 1, 3, query);
         assert_eq!(
             report.catalog,
             vec![
@@ -1193,7 +1329,7 @@ mod tests {
                     .to_string())
             }
         };
-        let report = run_self_research(&brains, "f", 2, 2, 1, query);
+        let report = run_self_research(&brains, "f", 2, 2, 1, 3, query);
         // Fallback greift: Katalog aus dedupe_pool (Case/Whitespace normalisiert).
         assert!(report.consolidated_by.is_none());
         assert_eq!(
@@ -1221,7 +1357,7 @@ mod tests {
                 3. Protokoll strikt validieren beim Parsen"
                 .to_string())
         };
-        let report = run_self_research(&["kimi".to_string()], "# facts", 3, 3, 1, query);
+        let report = run_self_research(&["kimi".to_string()], "# facts", 3, 3, 1, 3, query);
         assert_eq!(
             calls.load(std::sync::atomic::Ordering::SeqCst),
             1,
@@ -1247,7 +1383,7 @@ mod tests {
     fn no_suggestions_aborts_cleanly() {
         let brains = vec!["a".to_string()];
         let query = |_b: &str, _p: &str| -> Result<String, String> { Err("blockiert".to_string()) };
-        let report = run_self_research(&brains, "f", 3, 3, 1, query);
+        let report = run_self_research(&brains, "f", 3, 3, 1, 3, query);
         assert!(report.catalog.is_empty());
         assert!(report.ranked.is_empty());
         assert_eq!(report.collected, 0);
@@ -1267,12 +1403,75 @@ mod tests {
             collected: 2,
             voters: 2,
             brains_total: 3,
+            vote_rounds: 1,
+            consensus_reached: true,
+            top1_share: 1.0,
+            implement_notes: None,
         };
         let body = format_report(&report);
         assert!(body.contains("konsolidiert via claude"));
         assert!(body.contains("[6 Punkte, 2 Stimmen] Beta"));
         assert!(body.contains("## Katalog"));
         assert!(body.contains("2. Beta"));
+        assert!(body.contains("Konsens=true"));
+    }
+
+    #[test]
+    fn top1_consensus_two_thirds_and_unanimous_small() {
+        // 1 vs 2 vs 3 — kein Platz-1 mit ≥2/3
+        assert!(top1_consensus(&[vec![1, 2], vec![2, 1], vec![3, 1]]).is_none());
+        // genau 2/3 auf #1 → Konsens
+        let (n, share) = top1_consensus(&[vec![1, 2], vec![1, 3], vec![2, 1]]).unwrap();
+        assert_eq!(n, 1);
+        assert!((share - 2.0 / 3.0).abs() < 1e-9);
+        // einstimmig
+        let (n, share) = top1_consensus(&[vec![1, 2], vec![1, 3], vec![1, 4]]).unwrap();
+        assert_eq!(n, 1);
+        assert!((share - 1.0).abs() < f64::EPSILON);
+        // n=2: braucht Einstimmigkeit
+        assert!(top1_consensus(&[vec![1], vec![2]]).is_none());
+        assert_eq!(top1_consensus(&[vec![3], vec![3]]).unwrap().0, 3);
+        assert!(top1_consensus(&[]).is_none());
+        assert!(top1_consensus(&[vec![], vec![]]).is_none());
+    }
+
+    #[test]
+    fn consensus_rounds_revote_until_agreement() {
+        let brains = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+        let round = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let r = round.clone();
+        let query = move |_b: &str, prompt: &str| -> Result<String, String> {
+            if prompt.contains("distinkte") {
+                return Ok(
+                    "1. Fehlerhierarchie mit thiserror einfuehren\n2. Strukturiertes Logging via tracing ergaenzen\n3. Protokoll strikt validieren beim Parsen"
+                        .into(),
+                );
+            }
+            if prompt.contains("WICHTIGSTEN") || prompt.contains("ERNEUT") {
+                let n = r.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                // Erste Runde: kein Konsens (jeder anders); danach Einigung auf 1.
+                // query_parallel ruft pro Brain auf — 3 Calls pro Runde.
+                let vote_round = n / 3;
+                if vote_round == 0 {
+                    // a→1, b→2, c→3 abhängig von Call-Index in der Runde
+                    let pick = match n % 3 {
+                        0 => "1, 2, 3",
+                        1 => "2, 1, 3",
+                        _ => "3, 1, 2",
+                    };
+                    return Ok(pick.into());
+                }
+                return Ok("1, 2, 3".into());
+            }
+            Ok(
+                "1. Fehlerhierarchie mit thiserror einfuehren\n2. Strukturiertes Logging via tracing ergaenzen"
+                    .into(),
+            )
+        };
+        let report = run_self_research(&brains, "# facts", 2, 3, 1, 3, query);
+        assert!(report.consensus_reached);
+        assert!(report.vote_rounds >= 2);
+        assert_eq!(report.ranked[0].index, 1);
     }
 
     #[test]

@@ -218,7 +218,8 @@ fn dispatch(command: Commands) -> i32 {
             brain,
             headless,
             dry_run,
-        } => webagent::chat_tui::run_chat(&brain, headless, dry_run),
+            no_tools,
+        } => webagent::chat_tui::run_chat(&brain, headless, dry_run, !no_tools),
 
         Commands::Repl { brain, headless } => webagent::repl::run_repl(&brain, headless),
 
@@ -605,7 +606,17 @@ fn dispatch_oobe(args: OobeArgs) -> i32 {
 }
 
 fn dispatch_autoresearch_self(args: AutoresearchSelfArgs) -> i32 {
-    cmd_autoresearch_self(args.suggestions, args.top, args.headless, args.facts)
+    cmd_autoresearch_self(
+        args.suggestions,
+        args.top,
+        args.consensus_rounds,
+        args.implement,
+        &args.eval,
+        args.max_iterations,
+        args.brain.as_deref(),
+        args.headless,
+        args.facts,
+    )
 }
 
 fn print_goal_plan_result(result: Result<String, String>) -> i32 {

@@ -38,6 +38,7 @@ pub mod session_log;
 pub mod shell_policy;
 pub mod taskboard;
 pub mod timeouts;
+pub mod tool_runner;
 pub mod tools;
 pub mod transcript;
 pub mod watchdog;

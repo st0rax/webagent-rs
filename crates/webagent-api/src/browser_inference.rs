@@ -357,6 +357,18 @@ fn greeting_retry_prompt(original: &str) -> String {
     )
 }
 
+/// Haengt Client-Werkzeugschemas und den WEBAGENT_INFERENCE/1-Hinweis an den Prompt.
+///
+/// Oeffentlich fuer den Terminal-Chat-Agenten (`webagent chat`), der denselben
+/// Framing-Vertrag wie die Bridge nutzt, aber lokal ausfuehrt.
+pub fn frame_prompt_with_tools(
+    prompt: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<String, String> {
+    prompt_with_tools(prompt, tools, choice)
+}
+
 fn prompt_with_tools(
     prompt: &str,
     tools: &[BrowserTool],
@@ -383,7 +395,7 @@ fn prompt_with_tools(
         ""
     };
     Ok(format!(
-        "{prompt}\n\n[Client-Werkzeuge]\n{tools_json}\n\n{choice_text} Wenn du ein Werkzeug verwendest, gib ausschliesslich diesen Maschinenumschlag aus, und zwar in genau einem Markdown-Codeblock mit drei Backticks und ohne jeden Text davor oder danach, weil Text ausserhalb eines Codeblocks beim Auslesen Zeichen wie * $ ` _ verliert:\n```text\n{TOOL_ENVELOPE}\n{{\"tool_calls\":[{{\"id\":\"call_1\",\"name\":\"tool_name\",\"arguments\":{{}}}}]}}\n```\nDas JSON muss streng gueltig sein: in Strings jeden Backslash verdoppeln (C:\\\\Users), Anfuehrungszeichen als \\\" und Zeilenumbrueche als \\n schreiben; Pfade moeglichst mit / angeben.{answer_hint}"
+        "{prompt}\n\n[Client-Werkzeuge]\n{tools_json}\n\n{choice_text} Wenn du ein Werkzeug verwendest, gib ausschliesslich diesen Maschinenumschlag aus, und zwar in genau einem Markdown-Codeblock mit drei Backticks und ohne jeden Text davor oder danach, weil Text ausserhalb eines Codeblocks beim Auslesen Zeichen wie * $ ` _ verliert:\n```text\n{TOOL_ENVELOPE}\n{{\"tool_calls\":[{{\"id\":\"call_1\",\"name\":\"tool_name\",\"arguments\":{{}}}}]}}\n```\nWICHTIG zu id: Jeder Werkzeugaufruf braucht eine neue, eindeutige id (call_1, call_2, call_3, …). Eine schon verwendete id wird abgelehnt — niemals call_1 (oder irgendeine fruehere id) wiederholen, auch nicht in einem spaeteren Turn. Bei mehreren Aufrufen im selben JSON unterschiedliche ids vergeben. Das JSON muss streng gueltig sein: in Strings jeden Backslash verdoppeln (C:\\\\Users), Anfuehrungszeichen als \\\" und Zeilenumbrueche als \\n schreiben; Pfade moeglichst mit / angeben.{answer_hint}"
     ))
 }
 
@@ -638,33 +650,103 @@ fn envelope_json_slice(payload: &str) -> &str {
 /// stehen — eine blosse Erwaehnung im Fliesstext ist KEIN Tool-Call. Ein
 /// Markdown-Codeblock-Abschluss wird entfernt, damit der JSON-Parser nicht
 /// an den drei Backticks hängen bleibt.
+///
+/// DeepSeek (2026-12-07): oft CoT-Prosa + nacktes `{"tool_calls":[...]}` ohne
+/// Marker. Dann den balancierten JSON-Block aus dem Fliesstext ziehen, sonst
+/// bleibt der Tool-Loop stehen und die UI wird mit Reasoning zugespammt.
+///
+/// Bei mehreren Umschlaegen (DOM mischt alte Assistenten-Bubbles / Tool-Results
+/// mit dem neuesten Call) gewinnt der **letzte** gueltige Treffer — sonst bleibt
+/// der Loop auf dem ersten `call_N` kleben und liefert immer dasselbe Remap-
+/// Ergebnis (real 2026-12-07: call_3/4/5 sichtbar, Agent fuehrte call_2 aus).
 fn envelope_payload(raw: &str) -> Option<&str> {
+    let mut last: Option<&str> = None;
     if let Some(rest) = raw.strip_prefix(TOOL_ENVELOPE) {
-        return Some(rest.trim());
+        if let Some(payload) = marker_payload_after(rest) {
+            last = Some(payload);
+        }
     }
     let marker = format!("\n{TOOL_ENVELOPE}");
     let mut from = 0usize;
     while let Some(rel) = raw[from..].find(&marker) {
         let at = from + rel;
         let rest = &raw[at + marker.len()..];
-        // Direkt nach dem Marker muss Whitespace oder eine Codeblock-Klammer
-        // kommen, sonst war es bloss ein Wort im Satz.
-        if rest
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_whitespace() || c == '`')
-        {
-            let mut payload = rest.trim();
-            if let Some(stripped) = payload.strip_suffix("```") {
-                payload = stripped.trim();
-            }
-            if !payload.is_empty() {
-                return Some(payload);
-            }
+        if let Some(payload) = marker_payload_after(rest) {
+            last = Some(payload);
         }
         from = at + marker.len();
     }
-    None
+    last.or_else(|| find_embedded_tool_calls_json(raw))
+}
+
+/// Text direkt hinter einem `WEBAGENT_INFERENCE/1`-Marker → Payload oder None.
+fn marker_payload_after(rest: &str) -> Option<&str> {
+    // Direkt nach dem Marker muss Whitespace, Codeblock oder JSON kommen,
+    // sonst war es bloss eine Erwaehnung im Satz.
+    if !rest
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_whitespace() || c == '`' || c == '{')
+    {
+        return None;
+    }
+    let mut payload = rest.trim();
+    if let Some(stripped) = payload.strip_suffix("```") {
+        payload = stripped.trim();
+    }
+    if payload.is_empty() {
+        None
+    } else {
+        Some(payload)
+    }
+}
+
+/// Sucht ein balanciertes `{"tool_calls":[...]}`-Objekt im Fliesstext/Fence.
+/// Bei mehreren Treffern: letzter (aktuellster) gewinnt.
+fn find_embedded_tool_calls_json(raw: &str) -> Option<&str> {
+    const KEY: &str = "\"tool_calls\"";
+    let mut last: Option<&str> = None;
+    let mut from = 0usize;
+    while let Some(rel) = raw[from..].find(KEY) {
+        let key_at = from + rel;
+        let Some(start) = raw[..key_at].rfind('{') else {
+            from = key_at + KEY.len();
+            continue;
+        };
+        // Zwischen `{` und `"tool_calls"` darf nur Whitespace liegen
+        // (sonst Nested-Objekt / zufaellige Treffer).
+        if !raw[start + 1..key_at]
+            .chars()
+            .all(char::is_whitespace)
+        {
+            from = key_at + KEY.len();
+            continue;
+        }
+        let balanced = envelope_json_slice(&raw[start..]);
+        if balanced.len() > 15 && balanced.ends_with('}') && balanced.contains('[') {
+            last = Some(balanced);
+        }
+        from = key_at + KEY.len();
+    }
+    last
+}
+
+/// True, wenn der Snapshot schon wie ein Tool-Umschlag oder nacktes tool_calls-JSON aussieht.
+pub fn looks_like_tool_payload(text: &str) -> bool {
+    let t = text.trim();
+    t.contains(TOOL_ENVELOPE) || t.contains("\"tool_calls\"")
+}
+
+/// Parst eine Browser-/Modellantwort: Text oder WEBAGENT_INFERENCE/1-Tool-Calls.
+///
+/// Oeffentlich fuer den Terminal-Chat-Agenten; gleiche Semantik wie der
+/// Bridge-Inference-Pfad.
+pub fn parse_tool_response(
+    raw: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<BrowserInferenceResponse, String> {
+    parse_response(raw, tools, choice)
 }
 
 fn parse_response(
@@ -803,6 +885,17 @@ mod tests {
     }
 
     #[test]
+    fn tool_prompt_fordert_eindeutige_call_ids() {
+        let framed = prompt_with_tools("Auftrag", &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        assert!(
+            framed.contains("WICHTIG zu id:"),
+            "nach dem Beispiel-Umschlag muss der id-Hinweis stehen"
+        );
+        assert!(framed.contains("niemals call_1"));
+        assert!(framed.contains("call_2, call_3"));
+    }
+
+    #[test]
     fn required_prompt_bietet_keine_textantwort_an() {
         const TEXT_HINT: &str = "Wenn kein Werkzeug erforderlich ist, antworte normal";
         let tools = [read_tool()];
@@ -894,6 +987,62 @@ mod tests {
         assert_eq!(response.finish_reason(), "tool_calls");
         assert_eq!(response.tool_calls[0].name, "read_file");
         assert_eq!(response.tool_calls[0].arguments["path"], "nonce-1.txt");
+    }
+
+    #[test]
+    fn bare_tool_calls_json_in_prose_is_detected() {
+        // DeepSeek: langer CoT, dann nacktes JSON ohne WEBAGENT_INFERENCE-Marker.
+        let raw = concat!(
+            "The user wants logs. I should use bash.\n\n",
+            r#"{"tool_calls":[{"id":"call_1","name":"read_file","arguments":{"path":"x.txt"}}]}"#,
+            "\nDone thinking."
+        );
+        let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(response.finish_reason(), "tool_calls");
+        assert_eq!(response.tool_calls[0].name, "read_file");
+        assert_eq!(response.tool_calls[0].arguments["path"], "x.txt");
+        assert!(looks_like_tool_payload(raw));
+    }
+
+    #[test]
+    fn last_envelope_wins_when_older_tool_call_still_in_text() {
+        // DeepSeek/DOM: alter call_2 + Ergebnis noch im gescrapten Text, neuer call_5 danach.
+        let raw = concat!(
+            "WEBAGENT_INFERENCE/1\n",
+            r#"{"tool_calls":[{"id":"call_2","name":"bash","arguments":{"command":"bad"}}]}"#,
+            "\n\n[Client-Werkzeug-Ergebnis] [tool_call_id: call_2]\n",
+            "note: tool_call_id remapped call_2 -> call_2__3 (duplicate reuse)\nfail\n\n",
+            "WEBAGENT_INFERENCE/1\n",
+            r#"{"tool_calls":[{"id":"call_5","name":"read_file","arguments":{"path":"tagebuch.md"}}]}"#,
+        );
+        let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(response.tool_calls.len(), 1);
+        assert_eq!(response.tool_calls[0].id, "call_5");
+        assert_eq!(response.tool_calls[0].name, "read_file");
+        assert_eq!(response.tool_calls[0].arguments["path"], "tagebuch.md");
+    }
+
+    #[test]
+    fn last_bare_tool_calls_json_wins() {
+        let raw = concat!(
+            r#"{"tool_calls":[{"id":"call_2","name":"read_file","arguments":{"path":"old.txt"}}]}"#,
+            "\nmore thinking\n",
+            r#"{"tool_calls":[{"id":"call_5","name":"read_file","arguments":{"path":"new.txt"}}]}"#,
+        );
+        let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(response.tool_calls[0].id, "call_5");
+        assert_eq!(response.tool_calls[0].arguments["path"], "new.txt");
+    }
+
+    #[test]
+    fn fenced_bare_tool_calls_json_is_detected() {
+        let raw = concat!(
+            "Hier der Aufruf:\n```json\n",
+            r#"{"tool_calls":[{"id":"call_1","name":"read_file","arguments":{"path":"y.txt"}}]}"#,
+            "\n```\n"
+        );
+        let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(response.tool_calls[0].arguments["path"], "y.txt");
     }
 
     #[test]

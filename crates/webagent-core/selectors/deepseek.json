@@ -9,11 +9,18 @@
     "div[contenteditable='true']",
     "div.ds-editor textarea"
   ],
+  "composer_submit_button": ["yes"],
+  "submit_retry_when_disabled": ["yes"],
+  "submit_settle_ms": ["250"],
+  "submit_click_settle_ms": ["300"],
+  "submit_max_attempts": ["6"],
   "send_button": [
     "div[role='button'].ds-button--primary.ds-button--filled.ds-button--circle",
     "div.ds-button--primary.ds-button--filled.ds-button--circle",
     "button[type='submit']",
-    "button[aria-label*='Send']"
+    "button[aria-label*='Send']",
+    "button[aria-label*='Senden' i]",
+    "div[role='button'][aria-disabled='false'].ds-button--primary"
   ],
   "attach_button": [
     "div[role='button'].ds-button--iconLabelPrimary.ds-button--icon.ds-button--capsule.ds-button--s"

@@ -10,8 +10,11 @@
 //! soft ab (Browser/Pool bleiben stehen). Idle-ESC beendet die App.
 //!
 //! Slice 3: Tool-Status-Leiste (pending/running/ok/fail/cancel). Dry-Run
-//! simuliert Tool-Zyklen; Live-Brain-Chat bleibt ohne Agent-Tool-Loop (Leiste
-//! idle, bis ein Event eintrifft).
+//! simuliert Tool-Zyklen.
+//!
+//! Coding-Agent: Live-Turns laufen standardmaessig durch `chat_agent` (lokale
+//! Tools read/bash/edit/write + WEBAGENT_INFERENCE/1). `--no-tools` bleibt
+//! reiner Q&A-Chat ohne Loop.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ChatMessage {
@@ -113,10 +116,12 @@ pub fn mark_turn_succeeded(app: &mut ChatApp) {
 pub fn request_new_chat(app: &mut ChatApp) {
     app.force_new_chat = true;
     app.conversation_active = false;
+    let text = "Neue Konversation — nächster Turn startet frisch.".to_string();
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Neue Konversation — nächster Turn startet frisch.".to_string(),
+        text: text.clone(),
     });
+    webagent_core::session_log::append_chat("system", &text, None);
 }
 
 pub fn esc_action(running: bool) -> EscAction {
@@ -178,17 +183,64 @@ pub fn toggle_tools_detail(app: &mut ChatApp) {
     app.tools_detail_open = !app.tools_detail_open;
 }
 
+/// Trennt optionale Failover-Stoerungszeile vom Antwortkörper.
+pub fn split_stoerung_note(text: &str) -> (Option<String>, &str) {
+    const MARK: &str = "Stoerung:";
+    let trimmed = text.trim_start();
+    if !trimmed.starts_with(MARK) {
+        return (None, text);
+    }
+    if let Some((first, rest)) = trimmed.split_once("\n\n") {
+        return (Some(first.trim().to_string()), rest);
+    }
+    (Some(trimmed.to_string()), "")
+}
+
+/// Max. Zeichen eines Streaming-Partials in Viewport + Session-Log.
+pub const STREAM_DISPLAY_MAX_CHARS: usize = 720;
+
+/// Kürzt wachsende CoT-/Stream-Snapshots für Anzeige (Ende behalten).
+pub fn stream_display_text(text: &str) -> String {
+    let count = text.chars().count();
+    if count <= STREAM_DISPLAY_MAX_CHARS {
+        return text.to_string();
+    }
+    let skip = count - STREAM_DISPLAY_MAX_CHARS;
+    let tail: String = text.chars().skip(skip).collect();
+    format!("…(+{skip} Zeichen)\n{tail}")
+}
+
+/// Rolle → kurzes Label für die Transcript-Spalte.
+fn role_label(role: &str) -> &'static str {
+    match role {
+        "user" => "you",
+        "assistant" => "ai",
+        "system" => "sys",
+        _ => "?",
+    }
+}
+
 /// Kompakte Statuszeile für die Tool-Leiste (ohne erfundene Metriken).
 pub fn format_tool_status_line(app: &ChatApp) -> String {
     if app.tools.is_empty() {
         return "tools: —".to_string();
     }
-    let parts: Vec<String> = app
-        .tools
+    // Nur die letzten Einträge — sonst wächst die Leiste bei langen Loops zu.
+    let shown = if app.tools.len() > 6 {
+        &app.tools[app.tools.len() - 6..]
+    } else {
+        app.tools.as_slice()
+    };
+    let parts: Vec<String> = shown
         .iter()
         .map(|t| format!("{}[{}]", t.name, t.phase.label()))
         .collect();
-    format!("tools: {}", parts.join(" · "))
+    let prefix = if app.tools.len() > shown.len() {
+        format!("…{} · ", app.tools.len() - shown.len())
+    } else {
+        String::new()
+    };
+    format!("tools: {prefix}{}", parts.join(" · "))
 }
 
 /// Optionale Detailzeile (letzte Aktivität), wenn Tab aufgeklappt.
@@ -212,28 +264,90 @@ pub fn format_tool_detail_line(app: &ChatApp) -> Option<String> {
 
 /// Vollständigen Partial-Snapshot in die laufende Assistenten-Zeile schreiben.
 pub fn apply_partial(app: &mut ChatApp, text: &str) {
+    let display = stream_display_text(text);
+    let chars = text.chars().count();
+    let prev_display = app
+        .messages
+        .last()
+        .filter(|m| app.streaming && m.role == "assistant")
+        .map(|m| m.text.clone());
+    // Session-Log nicht bei jedem Micro-Update fluten (nur Sprünge / Erstes).
+    let log_partial = match prev_display.as_deref() {
+        None => true,
+        Some(prev) if prev == display.as_str() => false,
+        Some(prev) => {
+            display.chars().count().abs_diff(prev.chars().count()) >= 96 || chars < 48
+        }
+    };
+
     if app.streaming {
         if let Some(last) = app.messages.last_mut() {
             if last.role == "assistant" {
-                last.text = text.to_string();
+                last.text = display.clone();
+                if log_partial {
+                    webagent_core::session_log::append_chat(
+                        "assistant_partial",
+                        &display,
+                        Some(serde_json::json!({
+                            "streaming": true,
+                            "chars": chars,
+                        })),
+                    );
+                }
                 return;
             }
         }
     }
     app.messages.push(ChatMessage {
         role: "assistant",
-        text: text.to_string(),
+        text: display.clone(),
     });
     app.streaming = true;
+    webagent_core::session_log::append_chat(
+        "assistant_partial",
+        &display,
+        Some(serde_json::json!({
+            "streaming": true,
+            "first": true,
+            "chars": chars,
+        })),
+    );
 }
 
 /// Erfolgreiches Turn-Ende: Finaltext setzen, Continuity markieren.
 pub fn finish_turn_ok(app: &mut ChatApp, text: &str) {
-    apply_partial(app, text);
+    // Final: voller Text (kein Stream-Truncate); ggf. laufende Bubble ersetzen.
+    if app.streaming {
+        if let Some(last) = app.messages.last_mut() {
+            if last.role == "assistant" {
+                last.text = text.to_string();
+            } else {
+                app.messages.push(ChatMessage {
+                    role: "assistant",
+                    text: text.to_string(),
+                });
+            }
+        } else {
+            app.messages.push(ChatMessage {
+                role: "assistant",
+                text: text.to_string(),
+            });
+        }
+    } else {
+        app.messages.push(ChatMessage {
+            role: "assistant",
+            text: text.to_string(),
+        });
+    }
     app.streaming = false;
     app.running = false;
     app.status = "bereit".to_string();
     mark_turn_succeeded(app);
+    webagent_core::session_log::append_chat(
+        "assistant",
+        text,
+        Some(serde_json::json!({ "final": true, "status": "ok" })),
+    );
 }
 
 /// Soft-Cancel: Partial bleibt sichtbar; kein Continuity-Erfolg.
@@ -242,11 +356,18 @@ pub fn finish_turn_cancelled(app: &mut ChatApp) {
     app.running = false;
     app.status = "abgebrochen".to_string();
     cancel_inflight_tools(app);
+    let text =
+        "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
+            .to_string();
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
-            .to_string(),
+        text: text.clone(),
     });
+    webagent_core::session_log::append_chat(
+        "system",
+        &text,
+        Some(serde_json::json!({ "status": "cancelled" })),
+    );
 }
 
 pub fn finish_turn_err(app: &mut ChatApp, error: &str) {
@@ -254,10 +375,16 @@ pub fn finish_turn_err(app: &mut ChatApp, error: &str) {
     app.running = false;
     app.status = "fehler".to_string();
     // Partial ggf. stehen lassen; Fehler als Systemzeile.
+    let text = format!("Fehler: {error}");
     app.messages.push(ChatMessage {
         role: "system",
-        text: format!("Fehler: {error}"),
+        text: text.clone(),
     });
+    webagent_core::session_log::append_chat(
+        "system",
+        &text,
+        Some(serde_json::json!({ "status": "error", "error": error })),
+    );
 }
 
 /// Eingabe in den Verlauf übernehmen; `None` bei leerer Zeile.
@@ -274,6 +401,7 @@ pub fn submit_input(app: &mut ChatApp) -> Option<String> {
         role: "user",
         text: owned.clone(),
     });
+    webagent_core::session_log::append_chat("user", &owned, None);
     Some(owned)
 }
 
@@ -352,7 +480,7 @@ pub fn dry_run_chunks(prompt: &str) -> Vec<String> {
 
 #[cfg(feature = "tui")]
 #[derive(Debug)]
-enum TurnEvent {
+pub(crate) enum TurnEvent {
     Partial(String),
     Tool {
         id: String,
@@ -363,12 +491,68 @@ enum TurnEvent {
     Done(Result<String, String>),
 }
 
+/// Chat braucht einen eigenen WebView-Pfad: Shared-Bridge (`api serve` +
+/// `WEBAGENT_USE_SHARED_BROWSER=1`) hält oft den Thread — dann scheitert
+/// `navigate` mit Page-Befehl-Timeout (z.B. claude.ai/new in ~8s).
+/// Defaults nur setzen, wenn der Caller nichts explizit gesetzt hat; Launcher
+/// kann dieselben Vars schon vorher setzen und die Bridge stoppen.
+fn prepare_chat_browser_env() {
+    // Shared-Browser fuer interaktiven Chat aus — kanonisches profiles/<brain>.
+    std::env::set_var("WEBAGENT_USE_SHARED_BROWSER", "0");
+    if std::env::var_os("WEBAGENT_KEEP_WINDOWS_VISIBLE").is_none() {
+        std::env::set_var("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+    }
+    // Default recv=8s / nav=15s ist zu knapp gegen CF/kaltes Claude.ai.
+    if std::env::var_os("WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS").is_none() {
+        std::env::set_var("WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS", "45000");
+    }
+    if std::env::var_os("WEBAGENT_BROWSER_NAV_TIMEOUT_MS").is_none() {
+        std::env::set_var("WEBAGENT_BROWSER_NAV_TIMEOUT_MS", "60000");
+    }
+}
+
+/// Beendet lokale `api serve`-Prozesse, damit Chat nicht mit der Shared-Bridge
+/// um denselben WebView-Thread konkurriert (entspricht Launcher `spawn_chat`).
+fn stop_api_serve_bridge_for_chat() -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let status = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "Get-CimInstance Win32_Process -Filter \"Name='webagent.exe'\" | Where-Object { $_.CommandLine -like '*api serve*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_ } | Measure-Object | Select-Object -ExpandProperty Count",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output();
+        match status {
+            Ok(out) => {
+                let n = String::from_utf8_lossy(&out.stdout).trim().parse::<u32>().unwrap_or(0);
+                n > 0
+            }
+            Err(_) => false,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let ok = std::process::Command::new("pkill")
+            .args(["-f", "webagent.*api serve"])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        ok
+    }
+}
+
 #[cfg(feature = "tui")]
-pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
+pub fn run_chat(brain: &str, headless: bool, dry_run: bool, enable_tools: bool) -> i32 {
     use std::io::{self, Write};
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::mpsc;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use std::thread;
     use std::time::Duration;
 
@@ -376,6 +560,14 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
     use crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
     use crossterm::ExecutableCommand;
     use ratatui::{backend::CrosstermBackend, Terminal};
+    use webagent_core::tool_runner::ManagedToolRunner;
+
+    prepare_chat_browser_env();
+    let stopped_bridge = if dry_run {
+        false
+    } else {
+        stop_api_serve_bridge_for_chat()
+    };
 
     let mut app = ChatApp {
         brain: brain.to_string(),
@@ -386,11 +578,38 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
         },
         ..ChatApp::default()
     };
+    let welcome = if enable_tools {
+        "Coding-Agent-Chat. Tools: read/bash/edit/write. Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Tab Tool-Detail, Esc bricht Turn ab / beendet."
+    } else {
+        "Terminal-Chat (--no-tools). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Esc bricht Turn ab / beendet."
+    };
     app.messages.push(ChatMessage {
         role: "system",
-        text: "Terminal-Chat (T-1026). Enter senden, Shift+Enter neue Zeile, Ctrl+N neuer Chat, Tab Tool-Detail, Esc bricht Turn ab / beendet."
-            .to_string(),
+        text: welcome.to_string(),
     });
+    webagent_core::session_log::append_chat("system", welcome, None);
+    if let Some(p) = webagent_core::session_log::current_log_path() {
+        app.messages.push(ChatMessage {
+            role: "system",
+            text: format!("Session-Log: {}", p.display()),
+        });
+    }
+    if enable_tools {
+        if let Ok(cwd) = std::env::current_dir() {
+            app.messages.push(ChatMessage {
+                role: "system",
+                text: format!("Workspace: {}", cwd.display()),
+            });
+        }
+    }
+    if stopped_bridge {
+        let note = "Hinweis: lokale api-serve-Bridge gestoppt (Shared-WebView blockierte sonst die Chat-Navigation). Watchdog/ensure-bridge starten sie spaeter neu.";
+        app.messages.push(ChatMessage {
+            role: "system",
+            text: note.to_string(),
+        });
+        webagent_core::session_log::append_chat("system", note, None);
+    }
 
     // Ein Pool für die ganze Chat-Session: Browser/Profil bleiben stehen;
     // nur Fresh löst `new_chat` aus. `isolated_query` würde jedes Mal neu starten.
@@ -401,6 +620,25 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
             &[app.brain.clone()],
             headless,
         )))
+    };
+    let tool_runner = if enable_tools && !dry_run {
+        match ManagedToolRunner::new() {
+            Ok(runner) => Some(Arc::new(Mutex::new(runner))),
+            Err(err) => {
+                app.messages.push(ChatMessage {
+                    role: "system",
+                    text: format!("Tool-Runner nicht startbar ({err}); weiter ohne Tools."),
+                });
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let agent_tools = if tool_runner.is_some() {
+        Some(crate::chat_agent::managed_browser_tools())
+    } else {
+        None
     };
 
     if let Err(e) = terminal::enable_raw_mode() {
@@ -440,11 +678,28 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                     phase,
                     detail,
                 } => {
+                    webagent_core::session_log::append_meta(
+                        "tool",
+                        serde_json::json!({
+                            "id": id,
+                            "name": name,
+                            "phase": phase.label(),
+                            "detail": detail,
+                        }),
+                    );
                     upsert_tool(&mut app, id, name, phase, detail);
                 }
                 TurnEvent::Done(Ok(text)) => {
                     cancel_flag = None;
-                    finish_turn_ok(&mut app, &text);
+                    // Account-Failover: Stoerungsnotiz als Systemzeile, Rest als Antwort.
+                    let (note, body) = split_stoerung_note(&text);
+                    if let Some(n) = note {
+                        app.messages.push(ChatMessage {
+                            role: "system",
+                            text: n,
+                        });
+                    }
+                    finish_turn_ok(&mut app, body);
                 }
                 TurnEvent::Done(Err(e))
                     if e == crate::repl::TURN_CANCELLED || e == "abgebrochen" =>
@@ -494,6 +749,11 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                     {
                         request_new_chat(&mut app);
                         clear_tools(&mut app);
+                        if let Some(runner) = tool_runner.as_ref() {
+                            if let Ok(mut guard) = runner.lock() {
+                                guard.reset_registry();
+                            }
+                        }
                         app.status = "neuer chat".to_string();
                     }
                     KeyCode::Tab => {
@@ -529,25 +789,54 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool) -> i32 {
                             };
                             let brain = app.brain.clone();
                             let pool = Arc::clone(pool);
-                            let (partial_tx, partial_rx) = mpsc::channel::<String>();
-                            let tx_partials = tx.clone();
-                            thread::spawn(move || {
-                                while let Ok(partial) = partial_rx.recv() {
-                                    if tx_partials.send(TurnEvent::Partial(partial)).is_err() {
-                                        break;
+                            if let (Some(runner), Some(tools)) =
+                                (tool_runner.as_ref(), agent_tools.as_ref())
+                            {
+                                let runner = Arc::clone(runner);
+                                let tools = tools.clone();
+                                let tx_agent = tx.clone();
+                                thread::spawn(move || {
+                                    let mut guard = match runner.lock() {
+                                        Ok(g) => g,
+                                        Err(poisoned) => poisoned.into_inner(),
+                                    };
+                                    let out = crate::chat_agent::run_agent_turn(
+                                        &pool,
+                                        &brain,
+                                        &prompt,
+                                        kind,
+                                        &mut guard,
+                                        &tools,
+                                        crate::chat_agent::DEFAULT_MAX_ROUNDS,
+                                        flag,
+                                        &tx_agent,
+                                    );
+                                    let _ = tx_agent.send(TurnEvent::Done(out));
+                                });
+                            } else {
+                                let (partial_tx, partial_rx) = mpsc::channel::<String>();
+                                let tx_partials = tx.clone();
+                                thread::spawn(move || {
+                                    while let Ok(partial) = partial_rx.recv() {
+                                        if tx_partials.send(TurnEvent::Partial(partial)).is_err()
+                                        {
+                                            break;
+                                        }
                                     }
-                                }
-                            });
-                            thread::spawn(move || {
-                                let out = match kind {
-                                    SessionTurnKind::Fresh => pool
-                                        .query_fresh_streaming(&brain, &prompt, partial_tx, flag),
-                                    SessionTurnKind::Continue => pool.query_continue_streaming(
-                                        &brain, &prompt, partial_tx, flag,
-                                    ),
-                                };
-                                let _ = tx.send(TurnEvent::Done(out));
-                            });
+                                });
+                                thread::spawn(move || {
+                                    let out = match kind {
+                                        SessionTurnKind::Fresh => pool.query_fresh_streaming(
+                                            &brain, &prompt, partial_tx, flag,
+                                        ),
+                                        SessionTurnKind::Continue => pool
+                                            .query_continue_streaming(
+                                                &brain, &prompt, partial_tx, flag,
+                                            ),
+                                    };
+                                    let _ = tx.send(TurnEvent::Done(out));
+                                });
+                            }
                         }
                     }
                     KeyCode::Backspace if !app.running => input_backspace(&mut app),
@@ -681,23 +970,61 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
         let color = match m.role {
             "user" => Color::Yellow,
             "assistant" => Color::Green,
-            _ => Color::Gray,
+            _ => Color::DarkGray,
         };
-        let suffix = if app.streaming
+        let label = role_label(m.role);
+        let is_live = app.streaming
             && m.role == "assistant"
             && app
                 .messages
                 .last()
-                .is_some_and(|last| std::ptr::eq(m, last))
-        {
-            " ▌"
+                .is_some_and(|last| std::ptr::eq(m, last));
+        let body = if is_live {
+            stream_display_text(&m.text)
+        } else if m.text.chars().count() > 2_400 {
+            // Fertige Riesenantworten einklappen — Detail steht im Session-Log.
+            let head: String = m.text.chars().take(2_000).collect();
+            format!(
+                "{head}\n…(+{} Zeichen, siehe Session-Log)",
+                m.text.chars().count().saturating_sub(2_000)
+            )
         } else {
-            ""
+            m.text.clone()
         };
-        lines.push(Line::from(vec![
-            Span::styled(format!("[{}] ", m.role), Style::default().fg(color)),
-            Span::raw(format!("{}{suffix}", m.text.replace('\n', " ¶ "))),
-        ]));
+        let mut first = true;
+        for line in body.lines() {
+            let suffix = if is_live && first && body.lines().count() <= 1 {
+                " ▌"
+            } else if is_live && !first && line == body.lines().last().unwrap_or("") {
+                " ▌"
+            } else {
+                ""
+            };
+            if first {
+                lines.push(Line::from(vec![
+                    Span::styled(
+                        format!("{label:>3} │ "),
+                        Style::default().fg(color).add_modifier(Modifier::BOLD),
+                    ),
+                    Span::raw(format!("{line}{suffix}")),
+                ]));
+                first = false;
+            } else {
+                lines.push(Line::from(vec![
+                    Span::styled("    │ ", Style::default().fg(color)),
+                    Span::raw(format!("{line}{suffix}")),
+                ]));
+            }
+        }
+        if body.is_empty() {
+            lines.push(Line::from(vec![
+                Span::styled(
+                    format!("{label:>3} │ "),
+                    Style::default().fg(color).add_modifier(Modifier::BOLD),
+                ),
+                Span::raw(if is_live { "▌" } else { "" }),
+            ]));
+        }
     }
     let transcript = Paragraph::new(lines)
         .block(Block::default().borders(Borders::ALL).title("Chat"))
@@ -742,7 +1069,7 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
 }
 
 #[cfg(not(feature = "tui"))]
-pub fn run_chat(_brain: &str, _headless: bool, _dry_run: bool) -> i32 {
+pub fn run_chat(_brain: &str, _headless: bool, _dry_run: bool, _enable_tools: bool) -> i32 {
     eprintln!("webagent chat requires building with `--features tui`");
     2
 }
@@ -750,6 +1077,46 @@ pub fn run_chat(_brain: &str, _headless: bool, _dry_run: bool) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_stoerung_note_trennt_prefix() {
+        let (n, body) = split_stoerung_note(
+            "Stoerung: Kontingent auf acct-1 — umgeschaltet auf acct-2. Session-Log: /tmp/x.log\n\nHallo",
+        );
+        assert!(n.unwrap().contains("acct-2"));
+        assert_eq!(body, "Hallo");
+        assert!(split_stoerung_note("nur text").0.is_none());
+    }
+
+    #[test]
+    fn stream_display_kuerzt_langes_cot() {
+        let long = "ä".repeat(STREAM_DISPLAY_MAX_CHARS + 50);
+        let shown = stream_display_text(&long);
+        assert!(shown.starts_with("…(+50 Zeichen)\n"));
+        assert!(shown.chars().count() < long.chars().count());
+        assert_eq!(
+            stream_display_text("kurz"),
+            "kurz",
+            "kurze Partials unverändert"
+        );
+    }
+
+    #[test]
+    fn tool_status_line_zeigt_nur_letzte_eintraege() {
+        let mut app = ChatApp::default();
+        for i in 0..8 {
+            app.tools.push(ToolActivity {
+                id: format!("c{i}"),
+                name: format!("t{i}"),
+                phase: ToolPhase::Succeeded,
+                detail: String::new(),
+            });
+        }
+        let line = format_tool_status_line(&app);
+        assert!(line.contains("…2 · "));
+        assert!(line.contains("t7[ok]") || line.contains("t7["));
+        assert!(!line.contains("t0["));
+    }
 
     #[test]
     fn submit_leert_input_und_haengt_user_an() {

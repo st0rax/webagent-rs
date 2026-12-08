@@ -652,6 +652,10 @@ mod tests {
             collected: 2,
             voters: 2,
             brains_total: 2,
+            vote_rounds: 1,
+            consensus_reached: true,
+            top1_share: 1.0,
+            implement_notes: None,
         };
         assert_eq!(winner_from_report(&report), Some("Beta".to_string()));
     }
@@ -665,6 +669,10 @@ mod tests {
             collected: 1,
             voters: 0,
             brains_total: 1,
+            vote_rounds: 0,
+            consensus_reached: false,
+            top1_share: 0.0,
+            implement_notes: None,
         };
         assert_eq!(winner_from_report(&report), None);
     }
@@ -1023,6 +1031,10 @@ mod tests {
             collected: 2,
             voters: 2,
             brains_total: 2,
+            vote_rounds: 1,
+            consensus_reached: true,
+            top1_share: 1.0,
+            implement_notes: None,
         };
         assert_eq!(ranked_from_report(&report).len(), 1);
     }

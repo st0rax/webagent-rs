@@ -309,13 +309,18 @@ impl ReplSession {
         }
     }
 
-    /// `/autoresearch.self [N] [--top K]` — Swarm-Selbstbewertung: der ganze Pool
-    /// bewertet in vier Phasen die wichtigsten nächsten Verbesserungen. Nutzt
-    /// isolierte Profile wie `/swarm` und legt das Ergebnis zusätzlich als
-    /// Wiki-Seite `self-research-<stamp>` ab.
-    pub(crate) fn run_self_research(&mut self, suggestions: Option<usize>, top: Option<usize>) {
+    /// `/autoresearch.self [N] [--top K] [--rounds R] [--implement]` — Swarm-
+    /// Selbstbewertung mit optionaler Konsens-Rundengrenze und Top-1-Umsetzung.
+    pub(crate) fn run_self_research(
+        &mut self,
+        suggestions: Option<usize>,
+        top: Option<usize>,
+        rounds: Option<usize>,
+        implement: bool,
+    ) {
         let n = suggestions.unwrap_or(10);
         let k = top.unwrap_or(10);
+        let consensus_rounds = rounds.unwrap_or(3);
         let targets = available_brain_ids();
         if targets.is_empty() {
             println!("[self-research] keine Brains registriert.");
@@ -354,24 +359,92 @@ impl ReplSession {
         let facts = webagent_benchmark::self_research::gather_facts(&root, 1200);
         let headless = self.headless;
 
-        let report = webagent_benchmark::self_research::run_self_research(
+        let mut report = webagent_benchmark::self_research::run_self_research(
             &targets,
             &facts,
             n,
             k,
             4,
+            consensus_rounds,
             |b, p| isolated_query(b, p, headless, profile_of(b)),
         );
 
-        // Ergebnis als Wiki-Seite ablegen (Dogfooding der Wiki-Memory).
-        if !report.catalog.is_empty() {
-            let wiki =
-                webagent_core::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
-            let title = format!("self-research-{run_id}");
-            let body = webagent_benchmark::self_research::format_report(&report);
+        let wiki =
+            webagent_core::wiki_memory::WikiMemory::new(data_dir().join("memory").join("wiki"));
+        let title = format!("self-research-{run_id}");
+        let write_wiki = |report: &webagent_benchmark::self_research::SelfResearchReport| {
+            if report.catalog.is_empty() {
+                return;
+            }
+            let body = webagent_benchmark::self_research::format_report(report);
             match wiki.write_page(&title, &body) {
                 Ok(slug) => println!("[self-research] Ergebnis abgelegt als [[{slug}]]."),
                 Err(e) => eprintln!("[self-research] Wiki-Ablage fehlgeschlagen: {e}"),
+            }
+        };
+        write_wiki(&report);
+
+        if implement {
+            if report.ranked.is_empty() {
+                eprintln!("[self-research] --implement: keine Rangliste — überspringe Autoresearch.");
+            } else {
+                let top1 = report.ranked[0].text.clone();
+                let brain_id = report
+                    .consolidated_by
+                    .clone()
+                    .unwrap_or_else(|| self.brain_id.clone());
+                let start_sha = std::process::Command::new("git")
+                    .args(["rev-parse", "HEAD"])
+                    .current_dir(&root)
+                    .output()
+                    .ok()
+                    .filter(|o| o.status.success())
+                    .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .unwrap_or_else(|| "unknown".into());
+                println!(
+                    "[self-research] --implement: Top-1 als Autoresearch-Ziel (brain={brain_id})…"
+                );
+                let config = crate::autoresearch::AutoResearchConfig {
+                    brain_id,
+                    goal: top1,
+                    eval_cmd: "cargo test -p webagent-core --lib".to_string(),
+                    direction: crate::autoresearch::Direction::HigherIsBetter,
+                    max_iterations: 5,
+                    no_improve_abort: 3,
+                    headless,
+                    workdir: root.clone(),
+                    eval_timeout_secs: 300,
+                };
+                match crate::autoresearch::run(config) {
+                    Ok(ar) => {
+                        let kept = ar.iterations.iter().filter(|i| i.kept).count();
+                        let discarded = ar.iterations.len().saturating_sub(kept);
+                        report.implement_notes = Some(format!(
+                            "Start-SHA: `{start_sha}`\n\
+                             Branch: `{}`\n\
+                             Iterationen: {}\n\
+                             Keep: {kept}, Discard: {discarded}\n\
+                             End-Metrik: {}\n\
+                             Stop: {}\n",
+                            ar.branch,
+                            ar.iterations.len(),
+                            ar.final_metric,
+                            ar.stopped_reason,
+                        ));
+                        println!(
+                            "[self-research] Umsetzung fertig: branch={} stop={} final_metric={}",
+                            ar.branch, ar.stopped_reason, ar.final_metric
+                        );
+                        write_wiki(&report);
+                    }
+                    Err(e) => {
+                        eprintln!("[self-research] Umsetzung fehlgeschlagen: {e}");
+                        report.implement_notes =
+                            Some(format!("Start-SHA: `{start_sha}`\nFehler: {e}\n"));
+                        write_wiki(&report);
+                    }
+                }
             }
         }
 

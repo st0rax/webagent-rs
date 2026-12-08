@@ -385,22 +385,51 @@ return null;}})()"#,
         // Default offscreen; Reveal nur wenn der Nutzer wirklich handeln muss.
         self.start(true)?;
         let start = Instant::now();
-        if self.is_logged_in() {
-            std::thread::sleep(Duration::from_secs(1));
-            let _ = self.stop();
-            return Ok(true);
+        // Frueher: ein einzelner positiver is_logged_in-Poll parkte/schloss das
+        // Fenster sofort. Bei OAuth/2FA oder Selektor-Drift (kurz sichtbarer
+        // Indikator, Anmelden-Knopf noch da) verschwand das Fenster mitten in
+        // der Anmeldung. Deshalb: Anmeldeknopf darf nicht sichtbar sein, und
+        // der Login-Indikator muss mehrmals hintereinander halten.
+        const STABLE_POLLS: u32 = 3;
+        let already = self.is_logged_in() && !self.any_visible("login_button");
+        if already {
+            let mut stable = 1u32;
+            while stable < STABLE_POLLS && start.elapsed() < timeout {
+                std::thread::sleep(Duration::from_secs(2));
+                if self.is_logged_in() && !self.any_visible("login_button") {
+                    stable += 1;
+                } else {
+                    break;
+                }
+            }
+            if stable >= STABLE_POLLS {
+                let _ = self.stop();
+                return Ok(true);
+            }
         }
         let _ = self.reveal_onscreen();
         webagent_core::bench_events::eprint_line(&format!(
             "[login] Browser geöffnet — bitte im Fenster bei '{}' anmelden. Warte auf Login…",
             self.brain_id
         ));
+        let mut stable = 0u32;
         loop {
             self.dismiss_consent();
-            if self.is_logged_in() {
-                self.park_if_revealed();
-                self.stop_and_flush();
-                return Ok(true);
+            let looks_in = self.is_logged_in() && !self.any_visible("login_button");
+            if looks_in {
+                stable += 1;
+                if stable == 1 {
+                    webagent_core::bench_events::eprint_line(
+                        "[login] Login-Indikator gesehen — warte auf stabile Session (Fenster bleibt offen)…",
+                    );
+                }
+                if stable >= STABLE_POLLS {
+                    self.park_if_revealed();
+                    self.stop_and_flush();
+                    return Ok(true);
+                }
+            } else {
+                stable = 0;
             }
             if start.elapsed() >= timeout {
                 // Auch eine NICHT erkannte Anmeldung hat Sitzungsdaten erzeugt:
@@ -414,7 +443,8 @@ return null;}})()"#,
                 // (gemessen 2026-08-22 an kimi). Dieselbe Gnadenfrist wie im
                 // Erfolgsfall — danach ein letzter Blick, denn wer sich kurz vor
                 // Schluss angemeldet hat, wird so noch als Erfolg erkannt.
-                let logged_in_late = self.is_logged_in();
+                let logged_in_late =
+                    self.is_logged_in() && !self.any_visible("login_button") && stable >= 1;
                 self.park_if_revealed();
                 self.stop_and_flush();
                 return Ok(logged_in_late);
@@ -463,13 +493,19 @@ return null;}})()"#,
         // Klick 3+: falls ein Kontowähler die letzte Sitzung anbietet, wird er
         // typischerweise mit EINEM weiteren Klick übernommen. Das Fenster bleibt
         // offen; der Mensch kann eingreifen, und wir pollen bis zum Timeout.
+        let mut stable = 0u32;
         while Instant::now() < deadline {
             self.dismiss_consent();
-            if self.is_logged_in() {
-                std::thread::sleep(Duration::from_secs(2)); // Session ins Profil flushen
-                self.park_if_revealed();
-                let _ = self.stop();
-                return Ok(true);
+            if self.is_logged_in() && !self.any_visible("login_button") {
+                stable += 1;
+                if stable >= 3 {
+                    std::thread::sleep(Duration::from_secs(2)); // Session ins Profil flushen
+                    self.park_if_revealed();
+                    let _ = self.stop();
+                    return Ok(true);
+                }
+            } else {
+                stable = 0;
             }
             // Beim Google-Kontowähler sitzt die "Weiter"-Logik oft in einem
             // nicht selektorisierten Element — dafür gibt es keinen Selektorschlüssel.

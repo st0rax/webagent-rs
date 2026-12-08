@@ -167,6 +167,25 @@ fn resolve_new(root: &Path, path: &Path) -> Result<PathBuf, String> {
     Ok(candidate)
 }
 
+/// Liest eine vorhandene UTF-8-Textdatei relativ zum aktuellen Workspace.
+pub fn read_text(path: &str) -> Result<String, String> {
+    let root = current_workspace_root()?;
+    read_text_in(&root, path)
+}
+
+/// Liest eine vorhandene UTF-8-Textdatei innerhalb von `workspace_root`.
+pub fn read_text_in(workspace_root: &Path, path: &str) -> Result<String, String> {
+    let p = resolve_existing(workspace_root, Path::new(path))
+        .map_err(|e| format!("read fehlgeschlagen: {e}"))?;
+    if !p.is_file() {
+        return Err(format!(
+            "read fehlgeschlagen: Datei nicht gefunden: {path}"
+        ));
+    }
+    fs::read_to_string(&p)
+        .map_err(|e| format!("read fehlgeschlagen: {path} nicht als UTF-8 lesbar: {e}"))
+}
+
 /// Ersetzt `old` exakt einmal durch `new` in der Datei `path`.
 ///
 /// Fehlerfälle liefern eine präzise, brain-lesbare Meldung: Datei fehlt,

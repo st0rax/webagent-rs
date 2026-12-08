@@ -67,11 +67,14 @@ pub enum SlashCommand {
         eval_cmd: String,
         goal: String,
     },
-    /// Swarm-Selbstbewertung: `/autoresearch.self [N] [--top K]` — der Pool
-    /// bewertet die eigenen nächsten Verbesserungen. `None` = Default (N=10, K=10).
+    /// Swarm-Selbstbewertung: `/autoresearch.self [N] [--top K] [--rounds R] [--implement]`
+    /// — der Pool bewertet die eigenen nächsten Verbesserungen.
+    /// `None` = Default (N=10, K=10, Runden=3).
     AutoresearchSelf {
         suggestions: Option<usize>,
         top: Option<usize>,
+        rounds: Option<usize>,
+        implement: bool,
     },
     /// Wiki-Memory: `/wiki` (Index), `/wiki <suchbegriff>` (Suche),
     /// `/wiki lint` (mechanischer Lint-Report).
@@ -290,7 +293,8 @@ pub fn parse_slash_command(line: &str) -> Option<SlashCommand> {
         return Some(SlashCommand::Facts);
     }
     // WICHTIG: vor dem `/autoresearch`-Zweig prüfen, sonst schluckt der (bzw. der
-    // Unknown-Fallback) den `.self`-Befehl. Syntax: /autoresearch.self [N] [--top K].
+    // Unknown-Fallback) den `.self`-Befehl.
+    // Syntax: /autoresearch.self [N] [--top K] [--rounds R] [--implement].
     if trimmed == "/autoresearch.self" || trimmed.starts_with("/autoresearch.self ") {
         let rest = trimmed
             .strip_prefix("/autoresearch.self")
@@ -298,6 +302,8 @@ pub fn parse_slash_command(line: &str) -> Option<SlashCommand> {
             .trim();
         let mut suggestions: Option<usize> = None;
         let mut top: Option<usize> = None;
+        let mut rounds: Option<usize> = None;
+        let mut implement = false;
         let mut it = rest.split_whitespace();
         while let Some(tok) = it.next() {
             if tok == "--top" {
@@ -307,12 +313,29 @@ pub fn parse_slash_command(line: &str) -> Option<SlashCommand> {
                     .filter(|n| *n >= 1);
             } else if let Some(v) = tok.strip_prefix("--top=") {
                 top = v.parse::<usize>().ok().filter(|n| *n >= 1);
+            } else if tok == "--rounds" || tok == "--consensus-rounds" {
+                rounds = it
+                    .next()
+                    .and_then(|v| v.parse::<usize>().ok())
+                    .filter(|n| *n >= 1);
+            } else if let Some(v) = tok
+                .strip_prefix("--rounds=")
+                .or_else(|| tok.strip_prefix("--consensus-rounds="))
+            {
+                rounds = v.parse::<usize>().ok().filter(|n| *n >= 1);
+            } else if tok == "--implement" {
+                implement = true;
             } else if suggestions.is_none() {
                 // Erstes freies Token als N (Vorschläge je Brain), nur wenn Zahl >= 1.
                 suggestions = tok.parse::<usize>().ok().filter(|n| *n >= 1);
             }
         }
-        return Some(SlashCommand::AutoresearchSelf { suggestions, top });
+        return Some(SlashCommand::AutoresearchSelf {
+            suggestions,
+            top,
+            rounds,
+            implement,
+        });
     }
     if trimmed == "/autoresearch" || trimmed.starts_with("/autoresearch ") {
         // Syntax: /autoresearch <eval-cmd> :: <goal> — der Trenner " :: " macht

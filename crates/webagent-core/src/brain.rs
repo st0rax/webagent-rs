@@ -188,6 +188,10 @@ pub trait RelayBackend {
     fn relay_conversation_active(&self) -> bool {
         false
     }
+    /// Aktuelle Provider-Thread-URL, falls der Browser auf einer Konversation sitzt.
+    fn relay_conversation_ref(&self) -> Option<String> {
+        None
+    }
     fn relay_send_with_attachments(
         &mut self,
         text: &str,

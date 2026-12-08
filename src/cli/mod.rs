@@ -100,6 +100,11 @@ pub enum Commands {
         /// Kein Browser: Echo-Antwort (Tests/Demo)
         #[arg(long)]
         dry_run: bool,
+
+        /// Reiner Q&A-Chat ohne lokalen Tool-Loop (Default: Coding-Agent mit
+        /// read/bash/edit/write).
+        #[arg(long)]
+        no_tools: bool,
     },
 
     /// Interaktive REPL: mehrere Aufgaben nacheinander gegen dasselbe Brain
@@ -1123,6 +1128,21 @@ pub struct AutoresearchSelfArgs {
     /// Größe der gerankten Top-Liste (Phase 4)
     #[arg(long, default_value = "10")]
     pub top: usize,
+    /// Max. Abstimmungsrunden bis Platz-1-Konsens (2/3-Regel)
+    #[arg(long, default_value = "3")]
+    pub consensus_rounds: usize,
+    /// Nach dem Ranking Top-1 per Autoresearch umsetzen
+    #[arg(long)]
+    pub implement: bool,
+    /// Eval-Befehl für `--implement` (stdout letzte Zeile = Zahl, exit 0)
+    #[arg(long, default_value = "cargo test -p webagent-core --lib")]
+    pub eval: String,
+    /// Max. Autoresearch-Iterationen bei `--implement`
+    #[arg(long, default_value = "5")]
+    pub max_iterations: usize,
+    /// Brain für `--implement` (Default: Orchestrator aus dem Report / erstes Brain)
+    #[arg(long)]
+    pub brain: Option<String>,
     /// Headless-Browser (Standard: sichtbar)
     #[arg(long)]
     pub headless: bool,
@@ -1352,13 +1372,31 @@ mod tests {
                 brain,
                 headless,
                 dry_run,
+                no_tools,
             } => {
                 assert_eq!(brain, "claude");
                 assert!(headless);
                 assert!(dry_run);
+                assert!(!no_tools);
             }
             _other => panic!("falsches Subcommand"),
         }
+        let plain = Cli::try_parse_from(["webagent", "chat", "--no-tools"]).expect("chat no-tools");
+        match plain.command.expect("Subcommand") {
+            Commands::Chat { no_tools, .. } => assert!(no_tools),
+            _other => panic!("chat --no-tools"),
+        }
+    }
+
+    #[test]
+    fn launcher_flags_parsen() {
+        let cli = Cli::try_parse_from(["webagent", "launcher", "--no-open"]).expect("launcher");
+        match cli.command.expect("Subcommand") {
+            Commands::Launcher { no_open } => assert!(no_open),
+            _other => panic!("falsches Subcommand"),
+        }
+        let bare = Cli::try_parse_from(["webagent"]).expect("default");
+        assert!(bare.command.is_none(), "ohne Subcommand bleibt command=None");
     }
 
     #[test]

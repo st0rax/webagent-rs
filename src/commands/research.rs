@@ -100,12 +100,54 @@ pub fn cmd_autoresearch(args: AutoresearchArgs) -> i32 {
     }
 }
 
+fn git_head_sha(workdir: &std::path::Path) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(workdir)
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let sha = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if sha.is_empty() {
+        None
+    } else {
+        Some(sha)
+    }
+}
+
+fn format_implement_notes(
+    start_sha: &str,
+    report: &webagent::autoresearch::AutoResearchReport,
+) -> String {
+    let kept = report.iterations.iter().filter(|i| i.kept).count();
+    let discarded = report.iterations.len().saturating_sub(kept);
+    format!(
+        "Start-SHA: `{start_sha}`\n\
+         Branch: `{}`\n\
+         Iterationen: {}\n\
+         Keep: {kept}, Discard: {discarded}\n\
+         End-Metrik: {}\n\
+         Stop: {}\n",
+        report.branch,
+        report.iterations.len(),
+        report.final_metric,
+        report.stopped_reason,
+    )
+}
+
 /// `webagent autoresearch-self` — dieselbe Kernfunktion wie die REPL, nur ohne
 /// gehaltene Session: isolierte Profile vorbereiten, Fakten sammeln (oder aus
-/// `--facts` laden), vier Phasen fahren, Ergebnis als Wiki-Seite ablegen.
+/// `--facts` laden), Konsens-Abstimmung, optional Top-1 via Autoresearch umsetzen.
 pub fn cmd_autoresearch_self(
     suggestions: usize,
     top: usize,
+    consensus_rounds: usize,
+    implement: bool,
+    eval: &str,
+    max_iterations: usize,
+    brain: Option<&str>,
     headless: bool,
     facts_file: Option<String>,
 ) -> i32 {
@@ -130,25 +172,25 @@ pub fn cmd_autoresearch_self(
             .map(|lease| lease.profile_dir().to_path_buf())
     };
 
+    let workdir = webagent::autoresearch::resolve_project_root()
+        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| std::env::temp_dir()));
+
     // Fakten: --facts-Datei überschreibt, sonst aus dem Repo-Root sammeln.
     let facts = match facts_file {
         Some(path) => std::fs::read_to_string(&path).unwrap_or_else(|e| {
             eprintln!("[self-research] --facts {path} nicht lesbar ({e}) — nutze leere Fakten.");
             String::new()
         }),
-        None => {
-            let root = webagent::autoresearch::resolve_project_root()
-                .unwrap_or_else(|_| std::env::temp_dir());
-            webagent::self_research::gather_facts(&root, 1200)
-        }
+        None => webagent::self_research::gather_facts(&workdir, 1200),
     };
 
-    let report = webagent::self_research::run_self_research(
+    let mut report = webagent::self_research::run_self_research(
         &targets,
         &facts,
         suggestions,
         top,
         4,
+        consensus_rounds,
         |b, p| webagent::repl::isolated_query(b, p, headless, profile_of(b)),
     );
 
@@ -157,23 +199,72 @@ pub fn cmd_autoresearch_self(
         return 1;
     }
 
-    if !report.catalog.is_empty() {
-        let wiki = webagent::wiki_memory::WikiMemory::new(
-            webagent::config::data_dir().join("memory").join("wiki"),
-        );
-        let title = format!("self-research-{run_id}");
-        let body = webagent::self_research::format_report(&report);
-        match wiki.write_page(&title, &body) {
+    let wiki = webagent::wiki_memory::WikiMemory::new(
+        webagent::config::data_dir().join("memory").join("wiki"),
+    );
+    let wiki_title = format!("self-research-{run_id}");
+    let write_wiki = |report: &webagent::self_research::SelfResearchReport| {
+        if report.catalog.is_empty() {
+            return;
+        }
+        let body = webagent::self_research::format_report(report);
+        match wiki.write_page(&wiki_title, &body) {
             Ok(slug) => println!("[self-research] Ergebnis abgelegt als [[{slug}]]."),
             Err(e) => eprintln!("[self-research] Wiki-Ablage fehlgeschlagen: {e}"),
         }
+    };
+    write_wiki(&report);
+
+    let mut exit = if report.ranked.is_empty() { 1 } else { 0 };
+
+    if implement {
+        if report.ranked.is_empty() {
+            eprintln!("[self-research] --implement: keine Rangliste — überspringe Autoresearch.");
+        } else {
+            let top1 = report.ranked[0].text.clone();
+            let brain_id = brain
+                .map(str::to_string)
+                .or_else(|| report.consolidated_by.clone())
+                .or_else(|| targets.first().cloned())
+                .unwrap_or_else(|| "chatgpt".to_string());
+            let start_sha = git_head_sha(&workdir).unwrap_or_else(|| "unknown".into());
+            println!(
+                "[self-research] --implement: Top-1 als Autoresearch-Ziel (brain={brain_id}, max_iterations={max_iterations})…"
+            );
+            let config = webagent::autoresearch::AutoResearchConfig {
+                brain_id,
+                goal: top1,
+                eval_cmd: eval.to_string(),
+                direction: webagent::autoresearch::Direction::HigherIsBetter,
+                max_iterations: max_iterations.max(1),
+                no_improve_abort: 3,
+                headless,
+                workdir: workdir.clone(),
+                eval_timeout_secs: 300,
+            };
+            match webagent::autoresearch::run(config) {
+                Ok(ar) => {
+                    let notes = format_implement_notes(&start_sha, &ar);
+                    println!(
+                        "[self-research] Umsetzung fertig: branch={} stop={} final_metric={}",
+                        ar.branch, ar.stopped_reason, ar.final_metric
+                    );
+                    report.implement_notes = Some(notes);
+                    write_wiki(&report);
+                }
+                Err(e) => {
+                    eprintln!("[self-research] Umsetzung fehlgeschlagen: {e}");
+                    report.implement_notes = Some(format!(
+                        "Start-SHA: `{start_sha}`\nFehler: {e}\n"
+                    ));
+                    write_wiki(&report);
+                    exit = 1;
+                }
+            }
+        }
     }
 
-    if report.ranked.is_empty() {
-        1
-    } else {
-        0
-    }
+    exit
 }
 
 /// `webagent design-vote` — Swarm entwirft ein TUI-Design, scheidet im

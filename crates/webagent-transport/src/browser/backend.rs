@@ -125,8 +125,13 @@ impl WebBrainBackend {
         // Phase 2: Generierung überwachen. Autoritatives Fertigsignal ist das
         // Verschwinden des Stop-Buttons (bzw. ein vollständiges Protokoll-Dokument);
         // reine Textstabilität ist nur der Fallback für UIs ohne Stop-Button.
-        let mut last_text = String::new();
-        let mut last_norm = String::new();
+        //
+        // Wichtig: `last_text` mit der Vorantwort seeden. Sonst feuert der erste
+        // Phase-2-Poll (Stop/Count weckt Phase 1, neuer Bubble fehlt noch) die
+        // alte Assistant-Antwort als erstes Streaming-Partial — Gemini/Claude
+        // Continue zeigte dann die komplette Vorantwort als `assistant_partial`.
+        let mut last_text = baseline_text.clone();
+        let mut last_norm = stable_norm(&baseline_text);
         let mut stable_since = Instant::now();
         let mut stop_seen_ever = false;
         let mut stop_inventory_done = false;
@@ -182,7 +187,8 @@ impl WebBrainBackend {
                     }
                 }
                 last_text = current.clone();
-                if !current.trim().is_empty() {
+                // Kein Partial für die noch unveränderte Vorantwort.
+                if should_emit_stream_update(&current, &baseline_text) {
                     on_update(&current);
                 }
                 // Nur inhaltliche Aenderung startet die Stabilitaets-Uhr neu;
@@ -405,12 +411,19 @@ impl BrainBackend for WebBrainBackend {
     fn ensure_ready(&mut self, timeout: f64) -> Result<SessionState, String> {
         let start = Instant::now();
         let mut cf_count = 0;
+        // Nach Login-/Captcha-Wand kein Sofort-Park bei einem einzelnen Ready-
+        // Poll: sonst verschwindet das Fenster mitten in 2FA/Passwort, sobald
+        // ein Indikator kurz falsch-positiv ist.
+        let mut saw_login_wall = false;
+        let mut ready_streak = 0u32;
         while start.elapsed().as_secs_f64() < timeout {
             self.dismiss_consent();
             let state = self.session_state();
             match state {
                 SessionState::Cloudflare | SessionState::LoginRequired => {
                     // Nutzer muss Captcha/Login loesen — Fenster kurz onscreen.
+                    saw_login_wall = true;
+                    ready_streak = 0;
                     let _ = self.reveal_onscreen();
                     cf_count += 1;
                     std::thread::sleep(Duration::from_secs_f64(
@@ -419,6 +432,12 @@ impl BrainBackend for WebBrainBackend {
                     continue;
                 }
                 SessionState::Ready => {
+                    ready_streak = ready_streak.saturating_add(1);
+                    let need = if saw_login_wall { 3 } else { 1 };
+                    if ready_streak < need {
+                        std::thread::sleep(Duration::from_millis(1500));
+                        continue;
+                    }
                     // T-976: waehrend eines API-Turns darf `ensure_ready` das
                     // bewusst hereingeholte Fenster nicht sofort wieder parken.
                     if self.park_on_ready() {
@@ -426,7 +445,10 @@ impl BrainBackend for WebBrainBackend {
                     }
                     return Ok(SessionState::Ready);
                 }
-                _ => std::thread::sleep(Duration::from_millis(1500)),
+                _ => {
+                    ready_streak = 0;
+                    std::thread::sleep(Duration::from_millis(1500));
+                }
             }
         }
         let final_state = self.session_state();
@@ -637,8 +659,12 @@ impl RelayBackend for WebBrainBackend {
 
     fn relay_conversation_active(&self) -> bool {
         WebBrainBackend::get_conversation_ref(self)
-            .map(|url| url.contains("/c/"))
+            .map(|url| webagent_core::session_log::is_durable_conversation_url(&url))
             .unwrap_or(false)
+    }
+
+    fn relay_conversation_ref(&self) -> Option<String> {
+        WebBrainBackend::get_conversation_ref(self)
     }
 
     fn relay_send_with_attachments(
@@ -753,9 +779,15 @@ fn response_has_started(
     count > baseline_count || (!current.trim().is_empty() && current != baseline_text)
 }
 
+/// Streaming-Partial nur bei neuem Inhalt — nicht bei der noch stehenden Vorantwort.
+fn should_emit_stream_update(current: &str, baseline_text: &str) -> bool {
+    let current = current.trim();
+    !current.is_empty() && current != baseline_text.trim()
+}
+
 #[cfg(test)]
 mod response_tracking_tests {
-    use super::{latest_response_target, response_has_started};
+    use super::{latest_response_target, response_has_started, should_emit_stream_update};
 
     #[test]
     fn reused_last_container_uses_existing_index_and_detects_changed_text() {
@@ -772,5 +804,14 @@ mod response_tracking_tests {
     fn stop_before_first_text_change_does_not_reuse_old_answer() {
         assert_eq!(latest_response_target(3), 2);
         assert!(!response_has_started(3, 3, "alte Antwort", "alte Antwort"));
+    }
+
+    #[test]
+    fn continue_does_not_emit_stale_baseline_as_partial() {
+        assert!(!should_emit_stream_update("alte Antwort", "alte Antwort"));
+        assert!(!should_emit_stream_update("  alte Antwort  ", "alte Antwort"));
+        assert!(!should_emit_stream_update("", "alte Antwort"));
+        assert!(should_emit_stream_update("neue Antwort", "alte Antwort"));
+        assert!(should_emit_stream_update("alte Antwort und mehr", "alte Antwort"));
     }
 }

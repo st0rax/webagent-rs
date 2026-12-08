@@ -145,6 +145,7 @@ pub fn ensure_data_dirs() -> std::io::Result<()> {
     std::fs::create_dir_all(memory_dir())?;
     std::fs::create_dir_all(profiles_dir())?;
     std::fs::create_dir_all(bot2bot_root())?;
+    std::fs::create_dir_all(super::sessions_dir())?;
     Ok(())
 }
 

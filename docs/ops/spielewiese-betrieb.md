@@ -17,11 +17,12 @@ Produktiv-`webagent.exe`.
 
 - Tag/Cargo: `v0.12.0` / `0.12.0` (Semver-Tag-Commit `e95de46`). Frueherer
   Drift Cargo `0.11.10` vs Tag `v0.11.12` ist beendet.
-- Produktiv-EXE (02.12.2026, frischer Rebuild): Build aus master
-  `fbfe029`, `webagent 0.12.0 (fbfe029d2)`, SHA-256
-  `6604222197585DF8D66565BDD24B6AA0FA2465FD20C8ACDF9E5A575BEB3F3CBE`.
-  Backup der vorherigen EXE (`487a56ae0` / `4DD42997…`):
-  `backups\deploy-20261202-070702\`.
+- Produktiv-EXE (06.12.2026, nach Phase 21): Build aus master `68e6852`,
+  `webagent 0.12.0 (68e6852a1)`, SHA-256
+  `66BAD9DD5D97F4FB1F2FD172BA2E8595C86E20C31BF5B34714F7316AFBF8F78B`.
+  Backup der vorherigen EXE (`c9e64ae39` / `2FA1315F…`):
+  `backups\deploy-20261206-165615\`. Beleg:
+  `docs/proofs/deploy-phase21-spielewiese-2026-12-06/`.
 - Features des Produktiv-Builds: `tui,webview` (GNU).
 - Assets: Release-Workflow an Tag `v*` plus lokal
   `publish-github-release.ps1` (EXE + `WebView2Loader.dll`).
