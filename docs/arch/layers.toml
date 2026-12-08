@@ -74,6 +74,8 @@ modules = [
 rank = 5
 modules = [
   "session",
+  "session_log",
+  "account_slots",
   "run_store",
   "transcript",
   "memory",
@@ -126,6 +128,7 @@ modules = [
   "tui_render",
   "tui_state",
   "tui_widgets",
+  "launcher",
   "web_ui",
   "web_ui_api",
   "startup",

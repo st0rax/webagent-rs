@@ -1102,7 +1102,7 @@ pub fn cmd_login(
     profile_dir: Option<&str>,
     account: Option<&str>,
 ) -> i32 {
-    use std::path::PathBuf;
+    use std::path::{Path, PathBuf};
     use std::time::Duration;
     use webagent::browser::WebBrainBackend;
     use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
@@ -1135,7 +1135,7 @@ pub fn cmd_login(
         slot_id = reg
             .slots
             .iter()
-            .find(|s| PathBuf::from(&s.dir) == path)
+            .find(|s| Path::new(&s.dir) == path.as_path())
             .map(|s| s.id.clone())
             .unwrap_or_else(|| reg.active.clone());
         let _ = account_slots::set_active(brain, &slot_id);

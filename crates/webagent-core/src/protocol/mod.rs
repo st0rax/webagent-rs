@@ -280,6 +280,28 @@ mod tests {
     }
 
     #[test]
+    fn shell_envelope_with_trailing_ui_footer_is_valid() {
+        let text = "Claude hat geantwortet\n\ntext\nWEBAGENT/1 SHELL\nid: read-1\ntimeout_seconds: 60\n---SCRIPT---\nGet-Location\n---END SCRIPT---\nClaude arbeitet direkt mit deiner Codebasis\nInstallieren\n\n\njetzt";
+        let result = parse(text);
+        assert!(result.valid, "{}", result.error);
+        assert_eq!(result.actions.len(), 1);
+        assert_eq!(result.actions[0].id, "read-1");
+        assert_eq!(result.actions[0].command, "Get-Location");
+    }
+
+    #[test]
+    fn shell_envelope_with_footer_is_not_truncated() {
+        let text = "WEBAGENT/1 SHELL\nid: read-4\ntimeout_seconds: 60\n---SCRIPT---\nGet-Location\n---END SCRIPT---\nClaude arbeitet direkt mit deiner Codebasis\nInstallieren\n\njetzt";
+        assert!(!is_possibly_truncated(text));
+    }
+
+    #[test]
+    fn shell_envelope_with_trailing_prose_stays_invalid() {
+        let text = "WEBAGENT/1 SHELL\nid: read-2\ntimeout_seconds: 60\n---SCRIPT---\nGet-Location\n---END SCRIPT---\nHier noch eine Erklaerung.";
+        assert!(!parse(text).valid);
+    }
+
+    #[test]
     fn complete_message_envelope_is_not_truncated() {
         let text = "WEBAGENT/1 MESSAGE\nid: answer-2\ntext: Fertig und sofort verwertbar.";
         assert!(!is_possibly_truncated(text));

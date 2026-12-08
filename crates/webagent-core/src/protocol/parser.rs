@@ -652,7 +652,56 @@ fn action_from_value(val: &Value) -> Result<Action, String> {
     }
 }
 
+/// Entfernt bekannten Oberflaechen-Footer NACH dem End-Marker einer Raw-Action
+/// (beobachtet 2026-12-07, claude: `Claude arbeitet direkt mit deiner Codebasis`,
+/// `Installieren`, `jetzt`). Ohne das scheitert `script_envelope_regex` (verlangt
+/// nur Leerraum nach dem Marker) und der Lauf meldet irrefuehrend `Ungueltiges JSON`.
+/// Bewusst eng: Es wird nur abgeschnitten, wenn ALLE Zeilen nach dem letzten
+/// End-Marker bekannte Footer-Zeilen oder leer sind. Echte Prosa bleibt stehen
+/// und wird weiter abgelehnt (fail-closed).
+pub(super) fn strip_trailing_provider_footer(text: &str) -> String {
+    const END_MARKERS: [&str; 4] = [
+        "---END SCRIPT---",
+        "---END CONTENT---",
+        "---END EDIT---",
+        "---END BATCH---",
+    ];
+    const FOOTER_LINES: [&str; 6] = [
+        "jetzt",
+        "installieren",
+        "claude arbeitet direkt mit deiner codebasis",
+        "copy",
+        "kopieren",
+        "regenerate",
+    ];
+    if !text.contains("WEBAGENT/1 ") {
+        return text.to_string();
+    }
+    let Some((idx, marker)) = END_MARKERS
+        .iter()
+        .filter_map(|m| text.rfind(m).map(|i| (i, *m)))
+        .max_by_key(|(i, _)| *i)
+    else {
+        return text.to_string();
+    };
+    let end = idx + marker.len();
+    let rest = &text[end..];
+    if rest.trim().is_empty() {
+        return text.to_string();
+    }
+    let only_footer = rest
+        .lines()
+        .map(|l| l.trim().to_lowercase())
+        .all(|l| l.is_empty() || FOOTER_LINES.contains(&l.as_str()));
+    if only_footer {
+        text[..end].to_string()
+    } else {
+        text.to_string()
+    }
+}
+
 pub fn parse(response_text: &str) -> ParseResult {
+    let response_text = &strip_trailing_provider_footer(response_text);
     let text = strip_leading_provider_text(&unwrap_protocol_code_fence(
         &strip_rendered_ui_controls(response_text),
     ));

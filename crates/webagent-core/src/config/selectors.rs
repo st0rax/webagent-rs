@@ -177,6 +177,15 @@ pub(crate) fn fnv1a(s: &str) -> u32 {
     h
 }
 
+/// profiles/encapsulated/{brain}_{runstamp} — gekapselte, isolierte Laufzeit-
+/// Instanz (Linked-Clone/Delta des kanonischen Shared-Profils) fuer den Fallback,
+/// wenn der geteilte Browser fuer ein Brain nicht startbar ist.
+pub fn encapsulated_profile_dir(brain_id: &str, runstamp: &str) -> PathBuf {
+    profiles_dir()
+        .join("encapsulated")
+        .join(format!("{brain_id}_{runstamp}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::read_selector_file;
@@ -221,13 +230,4 @@ mod tests {
         let error = result.expect_err("kaputtes JSON bleibt ein Fehler");
         assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
     }
-}
-
-/// profiles/encapsulated/{brain}_{runstamp} — gekapselte, isolierte Laufzeit-
-/// Instanz (Linked-Clone/Delta des kanonischen Shared-Profils) fuer den Fallback,
-/// wenn der geteilte Browser fuer ein Brain nicht startbar ist.
-pub fn encapsulated_profile_dir(brain_id: &str, runstamp: &str) -> PathBuf {
-    profiles_dir()
-        .join("encapsulated")
-        .join(format!("{brain_id}_{runstamp}"))
 }

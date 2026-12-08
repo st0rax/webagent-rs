@@ -15,7 +15,7 @@ use crate::config::{data_dir, profiles_dir};
 
 thread_local! {
     /// Temporaerer Profil-Override fuer Relay/Factory (ein Thread = ein Turn).
-    static THREAD_PROFILE_OVERRIDE: RefCell<Option<PathBuf>> = RefCell::new(None);
+    static THREAD_PROFILE_OVERRIDE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
 }
 
 /// Setzt den Thread-Override fuer die Dauer von `f` (Relay-Backend-Erzeugung).
