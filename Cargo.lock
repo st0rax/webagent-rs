@@ -2667,9 +2667,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.150"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8014e44b4736ed0538adeecded0fce2a272f22dc9578a7eb6b2d9993c74cfb9"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "itoa 1.0.18",
  "memchr",
@@ -3306,7 +3306,7 @@ checksum = "ccf3ec651a847eb01de73ccad15eb7d99f80485de043efb2f370cd654f4ea44b"
 
 [[package]]
 name = "webagent"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "arboard",
  "clap",
@@ -3343,7 +3343,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-api"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "rustls",
  "serde",
@@ -3357,7 +3357,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-benchmark"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "regex",
  "serde",
@@ -3368,7 +3368,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-controller"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "lazy_static",
  "regex",
@@ -3380,7 +3380,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-core"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "fancy-regex",
  "fs2",
@@ -3396,7 +3396,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-transport"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "arboard",
  "clipboard-win",
@@ -3416,7 +3416,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-tui"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "crossterm",
  "ratatui",
@@ -3433,7 +3433,7 @@ dependencies = [
 
 [[package]]
 name = "webagent-webui"
-version = "0.12.0"
+version = "0.12.1"
 dependencies = [
  "serde",
  "serde_json",

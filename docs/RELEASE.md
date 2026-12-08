@@ -28,6 +28,9 @@
 > mit Backup/Rollback. Belege: `docs/CURRENT_WORK.md` und
 > `docs/proofs/release-v0.11.10-2026-11-27/README.md`.
 
+> **Stand 2026-12-08.** Paketversion `0.12.1`. GitHub-Binaries nur über Tag `v*`.
+> Eigentümer-Policy: nach Merge von release-würdiger Arbeit **zeitnah** bump/tag/publish
+> (nicht Wochen hinter `master` zurückbleiben).
 # Release-Vorgang (T-967)
 
 ## Historischer Befund
@@ -43,7 +46,7 @@ Workflows gegen `v0.11.4` scheitert absichtlich an der Versionsprüfung.
 ## Reihenfolge
 
 1. **Bump:** `Cargo.toml` `[package].version` und den `webagent`-Eintrag in
-   `Cargo.lock` auf dieselbe nächste Patch-Version setzen (aktuell `0.11.10`).
+   `Cargo.lock` auf dieselbe nächste Patch-Version setzen (aktuell `0.12.1`).
 2. **Lokal prüfen:**
    `pwsh -File scripts/verify-release-version.ps1 -Tag v0.11.10` → Exit 0.
    Gegen `v0.11.4` muss das Skript Exit 1 liefern.
