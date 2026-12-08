@@ -6,6 +6,7 @@
 rank = 0
 modules = [
   "acceptance",
+  "account_slots",
   "circuit_breaker",
   "code_score",
   "config",
@@ -74,6 +75,7 @@ modules = [
 rank = 5
 modules = [
   "session",
+  "session_log",
   "run_store",
   "transcript",
   "memory",
@@ -126,6 +128,7 @@ modules = [
   "tui_render",
   "tui_state",
   "tui_widgets",
+  "launcher",
   "web_ui",
   "web_ui_api",
   "startup",
