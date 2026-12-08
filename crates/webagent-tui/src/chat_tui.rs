@@ -478,7 +478,6 @@ pub fn dry_run_chunks(prompt: &str) -> Vec<String> {
     out
 }
 
-#[cfg(feature = "tui")]
 #[derive(Debug)]
 pub(crate) enum TurnEvent {
     Partial(String),
