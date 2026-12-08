@@ -8,7 +8,10 @@ use super::super::blocking::{
     banner_is_prompt_echo, block_banner_expr, is_technical_block_phrase_list,
 };
 use super::super::WebBrainBackend;
-use super::{char_by_char_fallback_for, submission_is_proven, submit_verify_rounds};
+use super::{
+    char_by_char_fallback_for, should_refill_after_unproven_empty, submission_is_proven,
+    submit_verify_rounds,
+};
 
 impl WebBrainBackend {
     pub(crate) fn send_generic(&mut self, text: &str) -> Result<i32, String> {
@@ -169,7 +172,9 @@ impl WebBrainBackend {
                 );
             }
             if !holds {
-                if self.verify_submitted(baseline, user_baseline, url_before.as_deref()) {
+                let submission_proven =
+                    self.verify_submitted(baseline, user_baseline, url_before.as_deref());
+                if submission_proven {
                     if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
                         eprintln!("[submit] submission proved (empty composer in-flight)");
                     }
@@ -179,7 +184,9 @@ impl WebBrainBackend {
                     return Ok(baseline);
                 }
                 self.wake_renderer();
-                if !self.refill_composer_for_submit(&composer_js, text) {
+                if should_refill_after_unproven_empty(holds, submission_proven)
+                    && !self.refill_composer_for_submit(&composer_js, text)
+                {
                     continue;
                 }
                 holds = true;

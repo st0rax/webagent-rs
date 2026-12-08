@@ -156,6 +156,7 @@ pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
 }
 
 /// Ein Nutzerprompt: ggf. mehrere Brain-Turns mit lokalem Tool-Loop.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn run_agent_turn(
     pool: &PersistentQueryPool,
     brain: &str,

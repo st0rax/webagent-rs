@@ -48,6 +48,14 @@ cycle:brain_probe,browser,browser_pool
 # no behavior gain. The task explicitly allows a documented permanent
 # exception; no TUI feature work was requested.
 cycle:bin_hooks,repl,tui,tui_ansi
+# T-1057 / PR #173 (Coding-Agent-Restore): chat_agent (L7) nutzt Typen aus
+# chat_tui (TurnEvent/SessionTurnKind/ToolPhase) und chat_tui ruft
+# chat_agent::run_agent_turn - analog zur dokumentierten TUI-Zyklen-Ausnahme
+# oben. tool_runner liegt in webagent-core (cross, rank 0) neben tools.
+cycle:chat_agent,chat_tui
+# T-1057 / PR #173: bench_events (rank 0) loggt ins Session-Log (session_log,
+# rank 5); damit haengt config/pool_state ueber bench_events im selben SCC.
+cycle:bench_events,config,pool_state,session_log
 
 # T-998: the former eight-module browser cycle shrank to six modules; `brain`
 # and `protocol` dropped out. `browser->protocol` was hidden inside that cycle
@@ -64,11 +72,13 @@ edge:brain->protocol
 edge:brain_probe->capability
 edge:brain_probe->capability_proof
 edge:brain_probe->page_driver
+edge:browser->account_slots
 edge:browser->brain_score
 edge:browser->capability
 edge:browser->capability_proof
 edge:browser->observer
 edge:browser->protocol
+edge:browser->session_log
 edge:browser_inference->observer
 edge:counting->brain
 edge:design_vote->knockout
@@ -76,9 +86,11 @@ edge:doctor->run_store
 edge:file_actions->protocol
 edge:group_run->benchmark
 edge:login->browser
+edge:relay->account_slots
 edge:relay->brain_score
 edge:relay->capability_proof
 edge:relay->observer
+edge:relay->session_log
 edge:taskboard->run_store
 edge:timeouts->brain_score
 edge:tools->protocol

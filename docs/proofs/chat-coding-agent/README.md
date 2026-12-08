@@ -1,5 +1,9 @@
 # Proof: Pi-artiger Coding-Agent in `webagent chat`
 
+> **Referenz.** WIP-Beleg aus der Grok-Session 2026-12-07/08; nach PR #173 und
+> Release v0.12.3 in `master` uebernommen (siehe
+> `docs/proofs/release-v0.12.3-2026-12-08/`).
+
 **Datum:** 2026-12-07  
 **Branch:** `feature/chat-coding-agent`
 

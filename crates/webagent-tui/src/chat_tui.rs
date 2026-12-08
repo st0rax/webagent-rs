@@ -211,6 +211,7 @@ pub fn stream_display_text(text: &str) -> String {
 }
 
 /// Rolle → kurzes Label für die Transcript-Spalte.
+#[cfg(feature = "tui")]
 fn role_label(role: &str) -> &'static str {
     match role {
         "user" => "you",
@@ -475,6 +476,7 @@ pub fn dry_run_chunks(prompt: &str) -> Vec<String> {
     out
 }
 
+#[cfg(feature = "tui")]
 #[derive(Debug)]
 pub(crate) enum TurnEvent {
     Partial(String),
@@ -492,6 +494,7 @@ pub(crate) enum TurnEvent {
 /// `navigate` mit Page-Befehl-Timeout (z.B. claude.ai/new in ~8s).
 /// Defaults nur setzen, wenn der Caller nichts explizit gesetzt hat; Launcher
 /// kann dieselben Vars schon vorher setzen und die Bridge stoppen.
+#[cfg(feature = "tui")]
 fn prepare_chat_browser_env() {
     // Shared-Browser fuer interaktiven Chat aus — kanonisches profiles/<brain>.
     std::env::set_var("WEBAGENT_USE_SHARED_BROWSER", "0");
@@ -509,6 +512,7 @@ fn prepare_chat_browser_env() {
 
 /// Beendet lokale `api serve`-Prozesse, damit Chat nicht mit der Shared-Bridge
 /// um denselben WebView-Thread konkurriert (entspricht Launcher `spawn_chat`).
+#[cfg(feature = "tui")]
 fn stop_api_serve_bridge_for_chat() -> bool {
     #[cfg(windows)]
     {
@@ -990,9 +994,10 @@ fn draw_chat(frame: &mut ratatui::Frame<'_>, app: &ChatApp) {
         };
         let mut first = true;
         for line in body.lines() {
-            let suffix = if is_live && first && body.lines().count() <= 1 {
-                " ▌"
-            } else if is_live && !first && line == body.lines().last().unwrap_or("") {
+            let last_line = body.lines().last().unwrap_or("");
+            let suffix = if is_live
+                && ((first && body.lines().count() <= 1) || (!first && line == last_line))
+            {
                 " ▌"
             } else {
                 ""

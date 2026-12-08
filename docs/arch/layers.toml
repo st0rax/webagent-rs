@@ -24,6 +24,7 @@ modules = [
   "pool_state",
   "worker_pool",
   "support",
+  "tool_runner",
 ]
 
 [layer.L0]
@@ -117,6 +118,7 @@ modules = [
   "repl",
   "tui",
   "chat_tui",
+  "chat_agent",
   "tui_ansi",
   "bin_hooks",
   "tui_bench",

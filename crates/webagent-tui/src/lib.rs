@@ -13,6 +13,7 @@ pub mod bin_hooks;
 pub mod brain_grid;
 pub mod brain_wall;
 pub mod canary;
+#[cfg(feature = "tui")]
 pub mod chat_agent;
 pub mod chat_tui;
 pub mod repl;

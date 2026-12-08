@@ -140,6 +140,7 @@ fn format_implement_notes(
 /// `webagent autoresearch-self` — dieselbe Kernfunktion wie die REPL, nur ohne
 /// gehaltene Session: isolierte Profile vorbereiten, Fakten sammeln (oder aus
 /// `--facts` laden), Konsens-Abstimmung, optional Top-1 via Autoresearch umsetzen.
+#[allow(clippy::too_many_arguments)]
 pub fn cmd_autoresearch_self(
     suggestions: usize,
     top: usize,

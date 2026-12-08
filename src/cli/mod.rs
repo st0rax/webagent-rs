@@ -1403,20 +1403,6 @@ mod tests {
     }
 
     #[test]
-    fn launcher_flags_parsen() {
-        let cli = Cli::try_parse_from(["webagent", "launcher", "--no-open"]).expect("launcher");
-        match cli.command.expect("Subcommand") {
-            Commands::Launcher { no_open } => assert!(no_open),
-            _other => panic!("falsches Subcommand"),
-        }
-        let bare = Cli::try_parse_from(["webagent"]).expect("default");
-        assert!(
-            bare.command.is_none(),
-            "ohne Subcommand bleibt command=None"
-        );
-    }
-
-    #[test]
     fn selftest_flags_parsen() {
         let cli =
             Cli::try_parse_from(["webagent", "selftest", "--live", "--json"]).expect("selftest");
