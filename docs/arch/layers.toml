@@ -6,7 +6,6 @@
 rank = 0
 modules = [
   "acceptance",
-  "account_slots",
   "circuit_breaker",
   "code_score",
   "config",
@@ -76,6 +75,7 @@ rank = 5
 modules = [
   "session",
   "session_log",
+  "account_slots",
   "run_store",
   "transcript",
   "memory",
