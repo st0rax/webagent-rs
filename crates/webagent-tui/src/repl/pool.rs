@@ -447,10 +447,7 @@ impl PersistentBrain {
             {
                 match self.switch_account_slot(&error) {
                     Ok(note) => {
-                        webagent_core::bench_events::eprint_line(&format!(
-                            "[pool] {}",
-                            note
-                        ));
+                        webagent_core::bench_events::eprint_line(&format!("[pool] {}", note));
                         // Sofort-Retry auf neuem Slot (Fresh-Chat).
                         let headless = self.headless;
                         let brain_id = self.brain_id.clone();
@@ -716,5 +713,4 @@ mod tests {
         assert!(!cancel_requested(None));
         assert_eq!(TURN_CANCELLED, "abgebrochen");
     }
-
 }

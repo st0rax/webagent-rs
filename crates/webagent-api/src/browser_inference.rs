@@ -715,10 +715,7 @@ fn find_embedded_tool_calls_json(raw: &str) -> Option<&str> {
         };
         // Zwischen `{` und `"tool_calls"` darf nur Whitespace liegen
         // (sonst Nested-Objekt / zufaellige Treffer).
-        if !raw[start + 1..key_at]
-            .chars()
-            .all(char::is_whitespace)
-        {
+        if !raw[start + 1..key_at].chars().all(char::is_whitespace) {
             from = key_at + KEY.len();
             continue;
         }
@@ -886,7 +883,8 @@ mod tests {
 
     #[test]
     fn tool_prompt_fordert_eindeutige_call_ids() {
-        let framed = prompt_with_tools("Auftrag", &[read_tool()], &BrowserToolChoice::Auto).unwrap();
+        let framed =
+            prompt_with_tools("Auftrag", &[read_tool()], &BrowserToolChoice::Auto).unwrap();
         assert!(
             framed.contains("WICHTIG zu id:"),
             "nach dem Beispiel-Umschlag muss der id-Hinweis stehen"

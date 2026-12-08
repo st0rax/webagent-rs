@@ -185,9 +185,9 @@ impl ManagedToolRunner {
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("command").to_string())?;
                 match shell_policy::evaluate(command) {
-                    shell_policy::Decision::Deny(reason) => Err(format!(
-                        "shell_policy_denied: {reason}"
-                    )),
+                    shell_policy::Decision::Deny(reason) => {
+                        Err(format!("shell_policy_denied: {reason}"))
+                    }
                     shell_policy::Decision::Allow => {
                         let result = self.shell.execute(command, inv.timeout_seconds);
                         Ok(format_shell_observation(command, &result))
@@ -356,7 +356,9 @@ mod tests {
         let second = runner.run(&inv_write("call_11", "b.txt", "y"));
         assert!(second.ok, "{}", second.observation);
         assert_eq!(second.id, "call_11__2");
-        assert!(second.observation.contains("remapped call_11 -> call_11__2"));
+        assert!(second
+            .observation
+            .contains("remapped call_11 -> call_11__2"));
         assert_eq!(fs::read_to_string(root.join("b.txt")).unwrap(), "y");
         let _ = fs::remove_dir_all(&root);
     }

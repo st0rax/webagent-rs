@@ -14,9 +14,7 @@ use webagent_api::browser_inference::{
 use webagent_core::inference_types::{
     BrowserTool, BrowserToolCall, BrowserToolChoice, TOOL_ENVELOPE,
 };
-use webagent_core::tool_runner::{
-    format_tool_result_for_prompt, ManagedToolRunner, ToolRunResult,
-};
+use webagent_core::tool_runner::{format_tool_result_for_prompt, ManagedToolRunner, ToolRunResult};
 use webagent_core::tools::{ManagedTool, ToolInvocation};
 
 use crate::chat_tui::{SessionTurnKind, ToolPhase, TurnEvent};
@@ -138,13 +136,7 @@ fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
     None
 }
 
-fn emit_tool(
-    tx: &mpsc::Sender<TurnEvent>,
-    id: &str,
-    name: &str,
-    phase: ToolPhase,
-    detail: &str,
-) {
+fn emit_tool(tx: &mpsc::Sender<TurnEvent>, id: &str, name: &str, phase: ToolPhase, detail: &str) {
     let _ = tx.send(TurnEvent::Tool {
         id: id.to_string(),
         name: name.to_string(),
@@ -372,7 +364,8 @@ mod tests {
             webagent_core::inference_types::TOOL_ENVELOPE,
             r#"{"tool_calls":[{"id":"call_1","name":"write","arguments":{"path":"x.txt","content":"pi-agent\n"}}]}"#
         );
-        let (text, results) = execute_parsed_calls_for_test(&mut runner, &envelope, &tools).unwrap();
+        let (text, results) =
+            execute_parsed_calls_for_test(&mut runner, &envelope, &tools).unwrap();
         assert!(text.is_none());
         assert_eq!(results.len(), 1);
         assert!(results[0].ok, "{}", results[0].observation);

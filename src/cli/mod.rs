@@ -1396,7 +1396,10 @@ mod tests {
             _other => panic!("falsches Subcommand"),
         }
         let bare = Cli::try_parse_from(["webagent"]).expect("default");
-        assert!(bare.command.is_none(), "ohne Subcommand bleibt command=None");
+        assert!(
+            bare.command.is_none(),
+            "ohne Subcommand bleibt command=None"
+        );
     }
 
     #[test]

@@ -550,16 +550,11 @@ fn relay_single_turn_on_profile(
                 Ok(text)
             }
         }
-        Err(err)
-            if allow_failover && is_quota_or_block_error(&err.0) =>
-        {
+        Err(err) if allow_failover && is_quota_or_block_error(&err.0) => {
             match webagent_core::account_slots::failover_candidate(brain_id) {
                 Ok((to_id, to_dir)) => {
                     let note = webagent_core::account_slots::apply_failover(
-                        brain_id,
-                        slot_id,
-                        &to_id,
-                        &err.0,
+                        brain_id, slot_id, &to_id, &err.0,
                     );
                     webagent_core::bench_events::eprint_line(&format!("[relay] {note}"));
                     relay_single_turn_on_profile(

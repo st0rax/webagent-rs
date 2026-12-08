@@ -809,9 +809,15 @@ mod response_tracking_tests {
     #[test]
     fn continue_does_not_emit_stale_baseline_as_partial() {
         assert!(!should_emit_stream_update("alte Antwort", "alte Antwort"));
-        assert!(!should_emit_stream_update("  alte Antwort  ", "alte Antwort"));
+        assert!(!should_emit_stream_update(
+            "  alte Antwort  ",
+            "alte Antwort"
+        ));
         assert!(!should_emit_stream_update("", "alte Antwort"));
         assert!(should_emit_stream_update("neue Antwort", "alte Antwort"));
-        assert!(should_emit_stream_update("alte Antwort und mehr", "alte Antwort"));
+        assert!(should_emit_stream_update(
+            "alte Antwort und mehr",
+            "alte Antwort"
+        ));
     }
 }

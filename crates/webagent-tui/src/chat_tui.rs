@@ -275,9 +275,7 @@ pub fn apply_partial(app: &mut ChatApp, text: &str) {
     let log_partial = match prev_display.as_deref() {
         None => true,
         Some(prev) if prev == display.as_str() => false,
-        Some(prev) => {
-            display.chars().count().abs_diff(prev.chars().count()) >= 96 || chars < 48
-        }
+        Some(prev) => display.chars().count().abs_diff(prev.chars().count()) >= 96 || chars < 48,
     };
 
     if app.streaming {
@@ -356,9 +354,8 @@ pub fn finish_turn_cancelled(app: &mut ChatApp) {
     app.running = false;
     app.status = "abgebrochen".to_string();
     cancel_inflight_tools(app);
-    let text =
-        "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
-            .to_string();
+    let text = "Turn abgebrochen (ESC). Konversation bleibt fortsetzbar, sofern zuvor erfolgreich."
+        .to_string();
     app.messages.push(ChatMessage {
         role: "system",
         text: text.clone(),
@@ -529,7 +526,10 @@ fn stop_api_serve_bridge_for_chat() -> bool {
             .output();
         match status {
             Ok(out) => {
-                let n = String::from_utf8_lossy(&out.stdout).trim().parse::<u32>().unwrap_or(0);
+                let n = String::from_utf8_lossy(&out.stdout)
+                    .trim()
+                    .parse::<u32>()
+                    .unwrap_or(0);
                 n > 0
             }
             Err(_) => false,
@@ -817,8 +817,7 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool, enable_tools: bool) 
                                 let tx_partials = tx.clone();
                                 thread::spawn(move || {
                                     while let Ok(partial) = partial_rx.recv() {
-                                        if tx_partials.send(TurnEvent::Partial(partial)).is_err()
-                                        {
+                                        if tx_partials.send(TurnEvent::Partial(partial)).is_err() {
                                             break;
                                         }
                                     }
@@ -828,10 +827,9 @@ pub fn run_chat(brain: &str, headless: bool, dry_run: bool, enable_tools: bool) 
                                         SessionTurnKind::Fresh => pool.query_fresh_streaming(
                                             &brain, &prompt, partial_tx, flag,
                                         ),
-                                        SessionTurnKind::Continue => pool
-                                            .query_continue_streaming(
-                                                &brain, &prompt, partial_tx, flag,
-                                            ),
+                                        SessionTurnKind::Continue => pool.query_continue_streaming(
+                                            &brain, &prompt, partial_tx, flag,
+                                        ),
                                     };
                                     let _ = tx.send(TurnEvent::Done(out));
                                 });

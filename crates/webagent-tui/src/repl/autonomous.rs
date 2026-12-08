@@ -386,7 +386,9 @@ impl ReplSession {
 
         if implement {
             if report.ranked.is_empty() {
-                eprintln!("[self-research] --implement: keine Rangliste — überspringe Autoresearch.");
+                eprintln!(
+                    "[self-research] --implement: keine Rangliste — überspringe Autoresearch."
+                );
             } else {
                 let top1 = report.ranked[0].text.clone();
                 let brain_id = report

@@ -295,8 +295,7 @@ impl WebBrainBackend {
             probe = probe.with_profile_override(p.clone());
         }
         probe.start(true)?;
-        let deadline =
-            std::time::Instant::now() + std::time::Duration::from_secs(12);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
         let mut logged;
         loop {
             match probe.session_state() {

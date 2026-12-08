@@ -254,9 +254,8 @@ pub fn cmd_autoresearch_self(
                 }
                 Err(e) => {
                     eprintln!("[self-research] Umsetzung fehlgeschlagen: {e}");
-                    report.implement_notes = Some(format!(
-                        "Start-SHA: `{start_sha}`\nFehler: {e}\n"
-                    ));
+                    report.implement_notes =
+                        Some(format!("Start-SHA: `{start_sha}`\nFehler: {e}\n"));
                     write_wiki(&report);
                     exit = 1;
                 }

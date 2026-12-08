@@ -178,9 +178,7 @@ pub fn read_text_in(workspace_root: &Path, path: &str) -> Result<String, String>
     let p = resolve_existing(workspace_root, Path::new(path))
         .map_err(|e| format!("read fehlgeschlagen: {e}"))?;
     if !p.is_file() {
-        return Err(format!(
-            "read fehlgeschlagen: Datei nicht gefunden: {path}"
-        ));
+        return Err(format!("read fehlgeschlagen: Datei nicht gefunden: {path}"));
     }
     fs::read_to_string(&p)
         .map_err(|e| format!("read fehlgeschlagen: {path} nicht als UTF-8 lesbar: {e}"))
