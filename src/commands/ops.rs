@@ -1110,9 +1110,8 @@ pub fn cmd_login(
     // Im Shared-Betrieb loggt auch der Einzel-Login direkt ins read-only
     // Master-Hauptprofil (profiles/shared) statt nach profiles/<brain> —
     // ausser ein Account-Slot / profile-dir ist explizit gesetzt.
-    let shared_mode = webagent::config::use_shared_browser()
-        && profile_dir.is_none()
-        && account.is_none();
+    let shared_mode =
+        webagent::config::use_shared_browser() && profile_dir.is_none() && account.is_none();
     if shared_mode {
         webagent::config::unseal_master_profile();
     }

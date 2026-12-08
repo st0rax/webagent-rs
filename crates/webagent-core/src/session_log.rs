@@ -55,18 +55,12 @@ pub fn ensure_started(kind: &str, brain: Option<&str>) -> Option<PathBuf> {
     }
     let stamp = crate::timestamp_file();
     let pid = std::process::id();
-    let brain_part = brain
-        .map(|b| format!("-{b}"))
-        .unwrap_or_default();
+    let brain_part = brain.map(|b| format!("-{b}")).unwrap_or_default();
     let kind = sanitize_segment(kind);
     let base = format!("{stamp}-{kind}{brain_part}-{pid}");
     let path_log = dir.join(format!("{base}.log"));
     let path_jsonl = dir.join(format!("{base}.jsonl"));
-    let log = match OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path_log)
-    {
+    let log = match OpenOptions::new().create(true).append(true).open(&path_log) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("[session-log] {path_log:?} nicht oeffenbar: {e}");
@@ -238,14 +232,8 @@ pub fn is_durable_conversation_url(url: &str) -> bool {
     if url.is_empty() || url.eq_ignore_ascii_case("about:blank") {
         return false;
     }
-    let without_scheme = url
-        .split_once("://")
-        .map(|(_, rest)| rest)
-        .unwrap_or(url);
-    let path = without_scheme
-        .split_once('/')
-        .map(|(_, p)| p)
-        .unwrap_or("");
+    let without_scheme = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    let path = without_scheme.split_once('/').map(|(_, p)| p).unwrap_or("");
     let path = path.split(['?', '#']).next().unwrap_or(path);
     let path = path.trim_matches('/');
     if path.is_empty() {
@@ -300,8 +288,12 @@ mod tests {
     #[test]
     fn durable_session_url_rejects_landing_accepts_thread() {
         assert!(!is_durable_conversation_url("about:blank"));
-        assert!(!is_durable_conversation_url("https://gemini.google.com/app"));
-        assert!(!is_durable_conversation_url("https://gemini.google.com/app/"));
+        assert!(!is_durable_conversation_url(
+            "https://gemini.google.com/app"
+        ));
+        assert!(!is_durable_conversation_url(
+            "https://gemini.google.com/app/"
+        ));
         assert!(!is_durable_conversation_url("https://claude.ai/new"));
         assert!(!is_durable_conversation_url("https://chatgpt.com/"));
         assert!(is_durable_conversation_url(

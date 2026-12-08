@@ -21,8 +21,8 @@ const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Startet den Launcher (blockiert, bis der Prozess beendet wird).
 pub fn serve(open_window: bool) -> Result<(), String> {
-    let listener = TcpListener::bind("127.0.0.1:0")
-        .map_err(|e| format!("Launcher nicht bindbar: {e}"))?;
+    let listener =
+        TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Launcher nicht bindbar: {e}"))?;
     let local = listener
         .local_addr()
         .map_err(|e| format!("gebundene Adresse unlesbar: {e}"))?;
@@ -67,8 +67,10 @@ fn open_launcher_window(url: &str) {
         for browser in &candidates {
             if windows_shell_execute(browser, Some(&params)) {
                 log.push_str(&format!("opened_via=ShellExecute browser={browser}\n"));
-                let _ =
-                    std::fs::write(std::env::temp_dir().join("webagent-launcher-open.log"), &log);
+                let _ = std::fs::write(
+                    std::env::temp_dir().join("webagent-launcher-open.log"),
+                    &log,
+                );
                 return;
             }
             log.push_str(&format!("ShellExecute failed browser={browser}\n"));
@@ -79,7 +81,10 @@ fn open_launcher_window(url: &str) {
             log.push_str("opened_via=FAILED\n");
             eprintln!("[launcher] Browser nicht geoeffnet — URL: {url}");
         }
-        let _ = std::fs::write(std::env::temp_dir().join("webagent-launcher-open.log"), &log);
+        let _ = std::fs::write(
+            std::env::temp_dir().join("webagent-launcher-open.log"),
+            &log,
+        );
     }
     #[cfg(not(windows))]
     {
@@ -192,9 +197,12 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
     let (method, path, body) = parse_request(&raw)?;
 
     match (method.as_str(), path.as_str()) {
-        ("GET", "/") | ("GET", "/index.html") => {
-            write_response(stream, 200, "text/html; charset=utf-8", LAUNCHER_HTML.as_bytes())
-        }
+        ("GET", "/") | ("GET", "/index.html") => write_response(
+            stream,
+            200,
+            "text/html; charset=utf-8",
+            LAUNCHER_HTML.as_bytes(),
+        ),
         ("GET", "/api/status") => {
             let payload = status_json();
             write_response(
@@ -360,7 +368,10 @@ fn probe_brain_status(id: String) -> serde_json::Value {
     let active = reg.active.clone();
     let overall = if any_logged_in {
         "logged_in"
-    } else if slot_rows.iter().any(|s| s.get("status") == Some(&json!("logged_out"))) {
+    } else if slot_rows
+        .iter()
+        .any(|s| s.get("status") == Some(&json!("logged_out")))
+    {
         "logged_out"
     } else {
         "unknown"
@@ -497,7 +508,12 @@ fn spawn_detached(mut cmd: Command) -> Result<(), String> {
 
 fn write_json(stream: &mut TcpStream, code: u16, value: serde_json::Value) -> Result<(), String> {
     let body = value.to_string();
-    write_response(stream, code, "application/json; charset=utf-8", body.as_bytes())
+    write_response(
+        stream,
+        code,
+        "application/json; charset=utf-8",
+        body.as_bytes(),
+    )
 }
 
 fn write_response(

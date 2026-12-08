@@ -93,7 +93,6 @@ pub fn timestamp() -> String {
     format!("{h:02}:{mi:02}:{s:02}")
 }
 
-
 /// Dateiname-tauglicher Ortszeit-Stempel `YYYYMMDD-HHMMSS` (Session-Logs).
 pub fn timestamp_file() -> String {
     if let Ok(now) = time::OffsetDateTime::now_local() {

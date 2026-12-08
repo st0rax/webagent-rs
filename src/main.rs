@@ -790,7 +790,6 @@ fn warn_legacy_port(port: u16) {
     }
 }
 
-
 fn cmd_launcher(no_open: bool) -> i32 {
     // FreeConsole erst nach Browser-Open (in launcher::serve), sonst bleiben
     // Startfehler bei Doppelklick unsichtbar.

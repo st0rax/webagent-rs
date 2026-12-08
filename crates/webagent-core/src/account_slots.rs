@@ -211,11 +211,7 @@ pub fn next_after<'a>(
     if reg.slots.is_empty() {
         return None;
     }
-    let start = reg
-        .slots
-        .iter()
-        .position(|s| s.id == after_id)
-        .unwrap_or(0);
+    let start = reg.slots.iter().position(|s| s.id == after_id).unwrap_or(0);
     let n = reg.slots.len();
     for i in 1..=n {
         let slot = &reg.slots[(start + i) % n];
@@ -245,8 +241,8 @@ pub fn resolve_active_profile(brain: &str) -> (AccountRegistry, PathBuf, String)
         .map(|s| slot_in_cooldown(s) || s.logged_in == Some(false))
         .unwrap_or(true);
     if needs_switch {
-        if let Some(next) = next_after(&reg, &active_id, true)
-            .or_else(|| next_after(&reg, &active_id, false))
+        if let Some(next) =
+            next_after(&reg, &active_id, true).or_else(|| next_after(&reg, &active_id, false))
         {
             let id = next.id.clone();
             let dir = PathBuf::from(&next.dir);
