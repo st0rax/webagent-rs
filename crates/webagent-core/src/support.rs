@@ -93,6 +93,24 @@ pub fn timestamp() -> String {
     format!("{h:02}:{mi:02}:{s:02}")
 }
 
+/// Dateiname-tauglicher Ortszeit-Stempel `YYYYMMDD-HHMMSS` (Session-Logs).
+pub fn timestamp_file() -> String {
+    if let Ok(now) = time::OffsetDateTime::now_local() {
+        return format!(
+            "{:04}{:02}{:02}-{:02}{:02}{:02}",
+            now.year(),
+            u8::from(now.month()),
+            now.day(),
+            now.hour(),
+            now.minute(),
+            now.second()
+        );
+    }
+    let (secs, _) = unix_now();
+    let (y, mo, d, h, mi, s) = civil_utc(secs);
+    format!("{y:04}{mo:02}{d:02}-{h:02}{mi:02}{s:02}")
+}
+
 impl StageTimer {
     pub fn start(label: String) -> Self {
         let is_tty = stdout_is_tty() || is_console_handle();

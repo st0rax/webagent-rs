@@ -82,19 +82,9 @@ fn run() -> i32 {
     webagent::bin_hooks::set_phase_b_runner(|config, query| {
         webagent::bench_phase_b::run_benchmark(config, query)
     });
-    // Kein Subcommand -> Web-UI (T-201). REPL bleibt `webagent repl`,
-    // Pool/Wand bleibt `webagent tui`.
-    let command = cli.command.unwrap_or_else(|| Commands::Ui {
-        bind: "127.0.0.1".to_string(),
-        port: webagent::web_ui::DEFAULT_PORT,
-        no_open: false,
-        api: false,
-        api_key_env: "WEBAGENT_API_KEY".to_string(),
-        brain: "chatgpt".to_string(),
-        timeout_secs: None,
-        headless: false,
-        auto_tool_choice_required: false,
-    });
+    // Kein Subcommand -> Launcher (Doppelklick). Web-UI bleibt `webagent ui`,
+    // REPL `webagent repl`, Pool/Wand `webagent tui`.
+    let command = cli.command.unwrap_or(Commands::Launcher { no_open: false });
 
     let exit_code = if matches!(
         command,
@@ -104,6 +94,9 @@ fn run() -> i32 {
     } else {
         webagent::config::ensure_stable_layout();
         let _ = webagent::config::ensure_data_dirs();
+        let (session_kind, session_brain) = session_log_label(&command);
+        let _ = webagent::session_log::ensure_started(session_kind, session_brain.as_deref());
+        webagent::bench_events::install_panic_hook();
         let swept = webagent::config::sweep_stale_runtime_profiles();
         if swept > 0 {
             webagent::bench_events::eprint_line(&format!(
@@ -135,6 +128,29 @@ fn run() -> i32 {
     };
 
     exit_code
+}
+
+/// Dateiname-Teile fürs Session-Log: Befehl + optionales Brain.
+fn session_log_label(command: &Commands) -> (&'static str, Option<String>) {
+    match command {
+        Commands::Chat { brain, .. } => ("chat", Some(brain.clone())),
+        Commands::Repl { brain, .. } => ("repl", Some(brain.clone())),
+        Commands::Play { brain, .. } => ("play", Some(brain.clone())),
+        Commands::Launcher { .. } => ("launcher", None),
+        Commands::Login(a) => ("login", Some(a.brain.clone())),
+        Commands::LoginAll(_) => ("login-all", None),
+        Commands::LoginWorker { brain, .. } => ("login-worker", Some(brain.clone())),
+        Commands::Diagnose(a) => ("diagnose", Some(a.brain.clone())),
+        Commands::Ask(a) => ("ask", Some(a.session.brain.clone())),
+        Commands::Run(a) => ("run", Some(a.session.brain.clone())),
+        Commands::Relay(a) => ("relay", Some(a.session.brain.clone())),
+        Commands::Serve(a) => ("api-serve", Some(a.brain.clone())),
+        Commands::Api {
+            command: cli::ApiCommands::Serve(a),
+        } => ("api-serve", Some(a.brain.clone())),
+        Commands::Ui { brain, .. } => ("ui", Some(brain.clone())),
+        _ => ("cli", None),
+    }
 }
 
 fn dispatch(command: Commands) -> i32 {
@@ -291,6 +307,8 @@ fn dispatch(command: Commands) -> i32 {
             poll_secs,
             headless,
         } => webagent::worker_pool::run_worker_pool(active, &brains, poll_secs, headless),
+
+        Commands::Launcher { no_open } => cmd_launcher(no_open),
 
         Commands::Ui {
             bind,
@@ -560,7 +578,14 @@ fn dispatch_probe(args: ProbeArgs) -> i32 {
 }
 
 fn dispatch_login(args: LoginArgs) -> i32 {
-    cmd_login(&args.brain, args.timeout, args.force, args.auto)
+    cmd_login(
+        &args.brain,
+        args.timeout,
+        args.force,
+        args.auto,
+        args.profile_dir.as_deref(),
+        args.account.as_deref(),
+    )
 }
 
 fn dispatch_login_all(args: LoginAllArgs) -> i32 {
@@ -762,6 +787,18 @@ fn warn_legacy_port(port: u16) {
             "[cli] Hinweis: Port 8787 ist historisch; Standard ist {} (ein Listener, zwei Rollen).",
             webagent::web_ui::DEFAULT_PORT
         );
+    }
+}
+
+fn cmd_launcher(no_open: bool) -> i32 {
+    // FreeConsole erst nach Browser-Open (in launcher::serve), sonst bleiben
+    // Startfehler bei Doppelklick unsichtbar.
+    match webagent::launcher::serve(!no_open) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("[launcher] {error}");
+            1
+        }
     }
 }
 

@@ -323,7 +323,15 @@ pub enum Commands {
         headless: bool,
     },
 
-    /// Session-Web-UI (Default ohne Subcommand, gemeinsamer Loopback-Port).
+    /// Doppelklick-Launcher: Login-Status je Brain und Chat-Start (Default ohne Subcommand).
+    #[command(name = "launcher", display_order = 1)]
+    Launcher {
+        /// Systemfenster (Edge --app) nicht oeffnen
+        #[arg(long)]
+        no_open: bool,
+    },
+
+    /// Session-Web-UI (gemeinsamer Loopback-Port; `webagent ui`).
     /// `--api` = Bridge-Rolle auf demselben Port (`api serve` ≈ `ui --api --no-open`).
     /// Brain-Default nur fuer `--api`: `chatgpt` (Ops/Spielewiese: `--brain auto`).
     #[command(name = "ui", display_order = 6)]
@@ -1063,6 +1071,13 @@ pub struct LoginArgs {
     /// des Menschen; das Fenster bleibt offen.
     #[arg(long)]
     pub auto: bool,
+    /// Explizites WebView-Profilverzeichnis (Account-Slot). Sonst aktiver Slot
+    /// bzw. Shared-Master wenn WEBAGENT_USE_SHARED_BROWSER=1.
+    #[arg(long)]
+    pub profile_dir: Option<String>,
+    /// Account-Slot-ID (acct-1, acct-2, …); setzt Profilpfad aus der Registry.
+    #[arg(long)]
+    pub account: Option<String>,
 }
 
 #[derive(Args, Debug, Clone)]
@@ -1344,6 +1359,20 @@ mod tests {
             }
             _other => panic!("falsches Subcommand"),
         }
+    }
+
+    #[test]
+    fn launcher_flags_parsen() {
+        let cli = Cli::try_parse_from(["webagent", "launcher", "--no-open"]).expect("launcher");
+        match cli.command.expect("Subcommand") {
+            Commands::Launcher { no_open } => assert!(no_open),
+            _other => panic!("falsches Subcommand"),
+        }
+        let bare = Cli::try_parse_from(["webagent"]).expect("default");
+        assert!(
+            bare.command.is_none(),
+            "ohne Subcommand bleibt command=None"
+        );
     }
 
     #[test]

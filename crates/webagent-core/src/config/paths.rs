@@ -102,6 +102,11 @@ pub fn data_dir() -> PathBuf {
 /// `arch_layers-…`) unerkannt. Entscheidend ist der 16-Hex-Suffix, nicht der
 /// Crate-Name davor. `cfg!(test)` deckt zusätzlich die Unit-Tests der eigenen
 /// Crates ab. Wer es überstimmen muss, setzt `WEBAGENT_FORCE_REAL_DATA=1`.
+/// Oeffentliche Variante fuer Session-Log (Tests sollen Produktiv-Logs nicht fuellen).
+pub fn is_test_run_public() -> bool {
+    is_test_run()
+}
+
 pub(crate) fn is_test_run() -> bool {
     if env::var("WEBAGENT_FORCE_REAL_DATA")
         .map(|v| v == "1")
@@ -142,6 +147,16 @@ fn is_cargo_test_binary_name(file_name: &str) -> bool {
 /// data/runs/ — Run-Metadaten und Transcripts
 pub fn runs_dir() -> PathBuf {
     data_dir().join("runs")
+}
+
+/// data/logs/ — Worker- und Session-Logs
+pub fn logs_dir() -> PathBuf {
+    data_dir().join("logs")
+}
+
+/// data/logs/sessions/ — minatioese Prozess-Session-Logs (.log + .jsonl)
+pub fn sessions_dir() -> PathBuf {
+    logs_dir().join("sessions")
 }
 
 /// data/memory/ — MemoryStore-Datenbank

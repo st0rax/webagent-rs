@@ -7,6 +7,7 @@ pub mod support;
 pub use support::*;
 
 pub mod acceptance;
+pub mod account_slots;
 pub mod backend_factory;
 pub mod bench_events;
 pub mod brain;
@@ -33,6 +34,7 @@ pub mod prompts;
 pub mod protocol;
 pub mod run_store;
 pub mod scoring;
+pub mod session_log;
 pub mod shell_policy;
 pub mod taskboard;
 pub mod timeouts;
