@@ -1,3 +1,5 @@
+> **Referenz.** Dogfood-Quest fuer den Chat-Harness (Spielewiese).
+
 # Quest — Dogfooding
 
 Das hier ist **Dogfooding**: Du benutzt denselben Harness, den du verbessern sollst. Deine stolpernden Tool-Calls, Submit-Fails und Policy-Meldungen sind Testdaten — nicht nur Ärger.

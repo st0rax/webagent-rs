@@ -1,3 +1,5 @@
+> **Referenz.** Dogfood-Fehlerhistorie / Tagebuch fuer den Chat-Harness.
+
 # Tagebuch � webagent-rs Chat-Harness
 
 **Fehlerhistorie & Dogfood-Log.** Hier stehen die bekannten Bruchstellen, Log-Pfade und was daraus wurde � nicht in der Quest. Quest (`quest.md`) schickt dich hierher; du erg�nzt neue Befunde als Eintrag.
