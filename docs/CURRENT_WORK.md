@@ -1,3 +1,24 @@
+## 2026-12-08 - T-1057 done: Coding-Agent-Restore, Release v0.12.3, Spielewiese ausgerollt
+
+- **Regression behoben:** Nach den Fehl-Deploys lief die Spielewiese auf
+  `0.12.0 (68e6852a1+dirty)` bzw. master `0.12.2` ohne `chat_agent`/`tool_runner`
+  → Chat-Sessions schrieben nur `session_start`. WIP war uncommitted.
+- **PR #173** (`feature/chat-coding-agent`, Merge `779844c`): WIP gesichert +
+  rebase auf `87f8218`; `9e8eb4b` hebt `cfg(feature="tui")` von `TurnEvent`
+  (chat_agent kompiliert sonst nicht ohne tui-Feature); `5296e6a` rustfmt für CI.
+- **Tests:** `tool_runner` 6/6, `chat_agent` 6/6 (`--features tui,test-support`).
+  `webagent chat` → `chat_agent::run_agent_turn` + `ManagedToolRunner`
+  (read/bash/edit/write; `--no-tools` = Q&A).
+- **Release:** Version `0.12.3` (`1c7cc90`), Tag `v0.12.3`, GitHub-Release
+  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.3
+  (Assets `webagent.exe` SHA `9D734BF9…B6DB57` + `WebView2Loader.dll`).
+- **Deploy Spielewiese:** `deploy-release.ps1` voller Lauf → `DEPLOY_OK`
+  13:53, Doctor PASS (23/23), test-bridge 9/9, Backup `deploy-20261208-134944`.
+  Rollout 2. PC: SMB `\\lenovosiris\spielewiese` (Hash identisch) oder Release.
+- **Board:** T-1057 `done` (JSON + Spiegel). T-1053..T-1056 bleiben `free`.
+- **Belege:** `docs/proofs/release-v0.12.3-2026-12-08/`,
+  `docs/proofs/deploy-chat-coding-agent-2026-12-08/`.
+
 ## 2026-12-08 - Dogfood-Handoff gelandet (Quest/Tagebuch + Board + Footer-PR)
 
 - **Footer-Fix:** Branch `fix/shell-envelope-trailing-ui-footer` auf

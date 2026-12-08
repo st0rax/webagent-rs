@@ -4419,6 +4419,40 @@
       ],
       "proof_path": "docs/proofs/T-1056/README.md",
       "verification": null
+    },
+    {
+      "id": "T-1057",
+      "title": "Coding-Agent-Restore: WIP sichern/rebasen, TurnEvent-Fix, v0.12.3 Release + Spielewiese-Deploy",
+      "type": "fix",
+      "phase": "22",
+      "status": "done",
+      "owner": "opencode-particle",
+      "branch": "feature/T-1057-chat-coding-agent-restore",
+      "claimed_at": "2026-12-08",
+      "done_at": "2026-12-08",
+      "depends_on": [],
+      "objective": "Regression beheben: webagent chat schrieb nach master-Deploy nur session_start (Coding-Agent/ManagedToolRunner fehlten in der EXE). Uncommitteten WIP sichern, auf master rebasen, TurnEvent-cfg-Fix, CI-fmt, PR mergen, v0.12.3 taggen/releasen, Spielewiese deployen + ausrollen (SMB).",
+      "dod": "PR gegen master gemergt; Tag + GitHub-Release v0.12.3 mit EXE+Loader; deploy-release.ps1 DEPLOY_OK mit Doctor PASS und test-bridge 9/9; state.json SHA konsistent; Beleg docs/proofs/deploy-chat-coding-agent-2026-12-08/ + release-v0.12.3-2026-12-08/; SMB-Freigabe \\\\lenovosiris\\spielewiese traegt neuen Stand.",
+      "non_goals": [
+        "Keine neuen Features (T-1053..T-1056 bleiben freie Folge-Tasks).",
+        "Kein force-push."
+      ],
+      "scope": [
+        "crates/webagent-core/src/tool_runner.rs",
+        "crates/webagent-tui/src/chat_agent.rs",
+        "crates/webagent-tui/src/chat_tui.rs",
+        "src/cli/mod.rs",
+        "src/commands/research.rs",
+        "Cargo.toml",
+        "Cargo.lock",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/proofs/deploy-chat-coding-agent-2026-12-08/",
+        "docs/proofs/release-v0.12.3-2026-12-08/"
+      ],
+      "proof_path": "docs/proofs/release-v0.12.3-2026-12-08/README.md",
+      "verification": "PR #173 merged (779844c); tag v0.12.3 @1c7cc90 + Release https://github.com/st0rax/webagent-rs/releases/tag/v0.12.3 (EXE SHA 9D734BF9...B6DB57); DEPLOY_OK 2026-12-08 13:53 (Doctor PASS 23/23, test-bridge 9/9); tests tool_runner 6/6 + chat_agent 6/6; Launcher-Smoke HTTP 200."
     }
   ]
 }
