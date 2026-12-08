@@ -116,6 +116,9 @@ fn dispatch(
         }
     }
 
+    // Session-File bekommt jedes Event mit vollem Detail (minutiös).
+    crate::session_log::append_bench_event(&ev);
+
     if to_bus {
         note_activity();
         let mut q = lock();
@@ -326,19 +329,22 @@ pub fn install_panic_hook() {
         let text = format!("PANIC in Thread '{name}' bei {location}");
         // Immer auf stderr — auch wenn der Bus gerade gesperrt ist.
         eprintln!("{text}\n{info}");
+        let detail = cap_detail(&info.to_string());
+        let ev = BenchEvent {
+            id: next_event_id(),
+            ts: crate::timestamp(),
+            level: Level::Fail,
+            brain: None,
+            text: text.clone(),
+            detail: Some(detail.clone()),
+        };
+        crate::session_log::append_bench_event(&ev);
         if let Ok(mut q) = bus().try_lock() {
             LAST_EVENT_AT.store(uptime_seconds(), Ordering::Relaxed);
             if q.len() >= CAPACITY {
                 q.pop_front();
             }
-            q.push_back(BenchEvent {
-                id: next_event_id(),
-                ts: crate::timestamp(),
-                level: Level::Fail,
-                brain: None,
-                text,
-                detail: Some(cap_detail(&info.to_string())),
-            });
+            q.push_back(ev);
         }
         previous(info);
     }));

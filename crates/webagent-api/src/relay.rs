@@ -351,93 +351,249 @@ fn relay_single_turn_checked(
         return Err(RelayError(reason));
     }
     // Ein Brain, das gerade wiederholt blockiert/rate-limitiert war, wird fuer eine
-    // Cooldown-Zeit uebersprungen statt erneut in den vollen Timeout zu laufen.
-    if let Some(remaining) = webagent_core::circuit_breaker::check(brain_id) {
+    // Cooldown-Zeit uebersprungen statt erneut in den vollen Timeout zu laufen —
+    // sofern kein Alternativ-Account-Slot mehr frei ist.
+    let (_reg, active_dir, active_slot) =
+        webagent_core::account_slots::resolve_active_profile(brain_id);
+    let slot_key = webagent_core::account_slots::slot_breaker_key(brain_id, &active_slot);
+    if let Some(remaining) = webagent_core::circuit_breaker::check(&slot_key) {
+        // Slot cool — Failover versuchen bevor Brain-Breaker greift.
+        if let Ok((to_id, to_dir)) = webagent_core::account_slots::failover_candidate(brain_id) {
+            let note = webagent_core::account_slots::apply_failover(
+                brain_id,
+                &active_slot,
+                &to_id,
+                "circuit_open_slot",
+            );
+            webagent_core::bench_events::eprint_line(&format!("[relay] {note}"));
+            return relay_single_turn_on_profile(
+                brain_id,
+                message,
+                headless,
+                timeout_override,
+                model,
+                attachments,
+                on_update,
+                output_check,
+                presence,
+                started,
+                prompt_chars,
+                to_dir,
+                &to_id,
+                Some(note),
+                false, // kein zweiter Failover
+            );
+        }
         return Err(RelayError(circuit_open_message(brain_id, remaining)));
     }
-    let mut backend = backend_factory::relay_backend(brain_id).map_err(RelayError)?;
-    let (ready_timeout, wait_timeout) =
-        resolve_attach_aware_timeouts(brain_id, message, timeout_override, !attachments.is_empty());
-
-    backend.relay_start(headless).map_err(RelayError)?;
-    // T-976: ein geparktes WebView antwortet per CDP nicht zuverlaessig.
-    // Aufdecken vor dem Turn; der Backend-Drop parkt wieder.
-    if let Err(e) = backend.relay_reveal_for_turn() {
-        webagent_core::bench_events::eprint_line(&format!(
-            "[relay] {brain_id}: Turn-Reveal fehlgeschlagen ({e}); fahre ohne Aufdecken fort"
-        ));
-    }
-    let state = backend
-        .relay_ensure_ready(ready_timeout)
-        .unwrap_or(SessionState::Error);
-    if state.is_hard_block() {
-        let _ = backend.relay_stop();
-        let reason = format!("session_state={state:?}");
-        webagent_core::circuit_breaker::record_failure(brain_id, &reason);
-        webagent_core::brain_score::record_event(
-            brain_id,
-            false,
-            Some(&reason),
-            started.elapsed().as_millis() as u64,
-            prompt_chars,
-        );
-        return Err(RelayError(reason));
-    }
-    // Weicher Login-Zweifel (Unbestimmt/LoginRequired) ist kein Beleg gegen
-    // eine funktionierende Sitzung — Selektor-Drift oder eine veraltete
-    // Login-Knopf-Regel koennen beides ausloesen. Nicht blockieren, sondern
-    // den echten Prompt entscheiden lassen; ein positives Ergebnis markieren
-    // wir unten als bestaetigten False Positive.
-    let soft_login_doubt = if state.is_soft_login_doubt() {
-        webagent_core::bench_events::eprint_line(&format!(
-            "[relay] {brain_id}: Login-Vorabpruefung={state:?} (weich) — prompt trotzdem; die echte Antwort entscheidet"
-        ));
-        Some(state)
-    } else {
-        None
-    };
-    if let Some(want) = model {
-        match backend.relay_switch_model(want) {
-            Ok(now) => {
-                // „bereits aktiv" ist kein Wechsel: die Beschriftung trug das
-                // Ziel schon vorher, also hat dieser Lauf den Antrieb nicht
-                // belegt. Erst ein gemessener Wechsel ist ein Live-Beweis.
-                if !now.contains("bereits aktiv") {
-                    webagent_core::capability_proof::record_route_proof(
-                        brain_id,
-                        "model_switch",
-                        &format!("relay --model '{want}' (Beschriftung nachgeprueft)"),
-                        started.elapsed().as_millis() as u64,
-                    );
-                }
-            }
-            Err(e) => {
-                let reason = format!("model_switch({want}): {e}");
-                webagent_core::circuit_breaker::record_failure(brain_id, &reason);
-                webagent_core::brain_score::record_event(
-                    brain_id,
-                    false,
-                    Some(&reason),
-                    started.elapsed().as_millis() as u64,
-                    prompt_chars,
-                );
-                return Err(RelayError(reason));
-            }
+    if let Some(remaining) = webagent_core::circuit_breaker::check(brain_id) {
+        // Brain cool, aber ggf. anderer Slot noch nutzbar.
+        if let Ok((to_id, to_dir)) = webagent_core::account_slots::failover_candidate(brain_id) {
+            let note = webagent_core::account_slots::apply_failover(
+                brain_id,
+                &active_slot,
+                &to_id,
+                "circuit_open_brain",
+            );
+            webagent_core::bench_events::eprint_line(&format!("[relay] {note}"));
+            return relay_single_turn_on_profile(
+                brain_id,
+                message,
+                headless,
+                timeout_override,
+                model,
+                attachments,
+                on_update,
+                output_check,
+                presence,
+                started,
+                prompt_chars,
+                to_dir,
+                &to_id,
+                Some(note),
+                false,
+            );
         }
+        return Err(RelayError(circuit_open_message(brain_id, remaining)));
     }
-    run_turn_loop(
-        &mut *backend,
+
+    relay_single_turn_on_profile(
         brain_id,
         message,
+        headless,
+        timeout_override,
+        model,
         attachments,
-        wait_timeout,
-        started,
-        prompt_chars,
-        soft_login_doubt,
         on_update,
         output_check,
         presence,
+        started,
+        prompt_chars,
+        active_dir,
+        &active_slot,
+        None,
+        true, // bei Limit einmal Failover
     )
+}
+
+fn is_quota_or_block_error(msg: &str) -> bool {
+    let low = msg.to_ascii_lowercase();
+    low.contains("rate_limited")
+        || low.contains("rate_limit")
+        || low.starts_with("blocked:")
+        || low.contains("blocked:")
+}
+
+#[allow(clippy::too_many_arguments)]
+fn relay_single_turn_on_profile(
+    brain_id: &str,
+    message: &str,
+    headless: bool,
+    timeout_override: Option<f64>,
+    model: Option<&str>,
+    attachments: &[BrowserAttachment],
+    on_update: &mut dyn FnMut(&str),
+    output_check: Option<&OutputCheck<'_>>,
+    presence: &dyn ClientPresence,
+    started: Instant,
+    prompt_chars: usize,
+    profile_dir: std::path::PathBuf,
+    slot_id: &str,
+    stoerung_prefix: Option<String>,
+    allow_failover: bool,
+) -> Result<String, RelayError> {
+    let (ready_timeout, wait_timeout) =
+        resolve_attach_aware_timeouts(brain_id, message, timeout_override, !attachments.is_empty());
+
+    let result = webagent_core::account_slots::with_thread_profile(profile_dir, || {
+        let mut backend = backend_factory::relay_backend(brain_id).map_err(RelayError)?;
+        backend.relay_start(headless).map_err(RelayError)?;
+        // T-976: ein geparktes WebView antwortet per CDP nicht zuverlaessig.
+        if let Err(e) = backend.relay_reveal_for_turn() {
+            webagent_core::bench_events::eprint_line(&format!(
+                "[relay] {brain_id}: Turn-Reveal fehlgeschlagen ({e}); fahre ohne Aufdecken fort"
+            ));
+        }
+        let state = backend
+            .relay_ensure_ready(ready_timeout)
+            .unwrap_or(SessionState::Error);
+        if state.is_hard_block() {
+            let _ = backend.relay_stop();
+            let reason = format!("session_state={state:?}");
+            webagent_core::circuit_breaker::record_failure(
+                &webagent_core::account_slots::slot_breaker_key(brain_id, slot_id),
+                &reason,
+            );
+            webagent_core::brain_score::record_event(
+                brain_id,
+                false,
+                Some(&reason),
+                started.elapsed().as_millis() as u64,
+                prompt_chars,
+            );
+            return Err(RelayError(reason));
+        }
+        let soft_login_doubt = if state.is_soft_login_doubt() {
+            webagent_core::bench_events::eprint_line(&format!(
+                "[relay] {brain_id}: Login-Vorabpruefung={state:?} (weich) — prompt trotzdem; die echte Antwort entscheidet"
+            ));
+            Some(state)
+        } else {
+            None
+        };
+        if let Some(want) = model {
+            match backend.relay_switch_model(want) {
+                Ok(now) => {
+                    if !now.contains("bereits aktiv") {
+                        webagent_core::capability_proof::record_route_proof(
+                            brain_id,
+                            "model_switch",
+                            &format!("relay --model '{want}' (Beschriftung nachgeprueft)"),
+                            started.elapsed().as_millis() as u64,
+                        );
+                    }
+                }
+                Err(e) => {
+                    let reason = format!("model_switch({want}): {e}");
+                    webagent_core::circuit_breaker::record_failure(brain_id, &reason);
+                    webagent_core::brain_score::record_event(
+                        brain_id,
+                        false,
+                        Some(&reason),
+                        started.elapsed().as_millis() as u64,
+                        prompt_chars,
+                    );
+                    return Err(RelayError(reason));
+                }
+            }
+        }
+        run_turn_loop(
+            &mut *backend,
+            brain_id,
+            message,
+            attachments,
+            wait_timeout,
+            started,
+            prompt_chars,
+            soft_login_doubt,
+            on_update,
+            output_check,
+            presence,
+        )
+    });
+
+    match result {
+        Ok(text) => {
+            if let Some(note) = stoerung_prefix {
+                Ok(format!("{note}\n\n{text}"))
+            } else {
+                Ok(text)
+            }
+        }
+        Err(err) if allow_failover && is_quota_or_block_error(&err.0) => {
+            match webagent_core::account_slots::failover_candidate(brain_id) {
+                Ok((to_id, to_dir)) => {
+                    let note = webagent_core::account_slots::apply_failover(
+                        brain_id, slot_id, &to_id, &err.0,
+                    );
+                    webagent_core::bench_events::eprint_line(&format!("[relay] {note}"));
+                    relay_single_turn_on_profile(
+                        brain_id,
+                        message,
+                        headless,
+                        timeout_override,
+                        model,
+                        attachments,
+                        on_update,
+                        output_check,
+                        presence,
+                        started,
+                        prompt_chars,
+                        to_dir,
+                        &to_id,
+                        Some(note),
+                        false,
+                    )
+                }
+                Err(no_alt) => {
+                    let log_path = webagent_core::session_log::current_log_path()
+                        .map(|p| p.display().to_string())
+                        .unwrap_or_else(|| "(kein Session-Log)".into());
+                    Err(RelayError(format!(
+                        "{}; keine Alternativ-Accounts ({no_alt}). Session-Log: {log_path}",
+                        err.0
+                    )))
+                }
+            }
+        }
+        Err(err) => {
+            if let Some(note) = stoerung_prefix {
+                Err(RelayError(format!("{note} | {}", err.0)))
+            } else {
+                Err(err)
+            }
+        }
+    }
 }
 
 /// Kern der Turn-Schleife: bis zu drei volle Turns (new_chat + send +
@@ -763,6 +919,13 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
         }
         answer = Some(final_text);
         break;
+    }
+    // Vor dem Stop: Thread-URL sichern (Gemini `/app/<id>`, ChatGPT `/c/<id>`, …).
+    if answer.is_some() {
+        webagent_core::session_log::log_provider_session_url(
+            brain_id,
+            backend.relay_conversation_ref(),
+        );
     }
     // Shared-Pool: `stop` respektiert `persist_browser_tabs()` (Tab bleibt offen).
     let _ = backend.relay_stop();

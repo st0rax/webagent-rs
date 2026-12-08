@@ -62,11 +62,12 @@ Commands:
   swarm              Multi-Brain-Swarm (Relay je Brain + Synthese). Default menschenlesbar; `--json` fuer CLI-Anbindung
   bot2bot-worker     Autonomer bot2bot-Worker: Inbox pollen, Task via Controller abarbeiten, Ergebnis zurueck an Absender (grok-Aequivalent). Jeder Prozess nutzt ein eigenes isoliertes Profil (Q5-copy) -> N Worker laufen parallel
   workers            Worker-Pool-Manager (Teil 1): haelt N aktive bot2bot-Worker (je ein eigener Kindprozess) am Leben, Failover bei Crash (Brain -> unavailable, naechster Reserve-Brain promoviert). Status pro Brain in pool_state.json (available/active/unavailable, extern re-flaggbar)
-  ui                 Lokale Web-UI (eingebettete Assets, Loopback). Default ohne Subcommand. `--api` aktiviert die OpenAI-/Anthropic-kompatible `/v1/*`-Rolle auf demselben Port (ein Listener, zwei Rollen; 8787 bleibt als Dead-Zahl nur im Doku-Archiv)
-  tui                Pool/Wand/Bench-TUI. Ohne Subcommand startet `webagent` die Web-UI; `webagent tui` bleibt diese Pool-Wand (Legacy)
+  launcher           Doppelklick-Launcher (Default ohne Subcommand): Login-Status je Brain, Login/Login-all, Agent starten → `chat` mit sichtbarem Browser
+  ui                 Lokale Web-UI (eingebettete Assets, Loopback). `--api` aktiviert die OpenAI-/Anthropic-kompatible `/v1/*`-Rolle auf demselben Port (ein Listener, zwei Rollen; 8787 bleibt als Dead-Zahl nur im Doku-Archiv)
+  tui                Pool/Wand/Bench-TUI. Ohne Subcommand startet `webagent` den Launcher; `webagent tui` bleibt diese Pool-Wand (Legacy)
   oobe               First-run setup: Brain-Auswahl und optional Login-Hinweise
   autoresearch       Autoresearch: messbare Metrik autonom verbessern (Modify→Verify→Keep/Discard, Git als Sicherheitsnetz, eigener Branch autoresearch/<timestamp>)
-  autoresearch-self  Swarm-Selbstbewertung: der Brain-Pool sammelt/konsolidiert/abstimmt die wichtigsten nächsten Verbesserungen (Prioritätsfindung, kein Modify-Loop)
+  autoresearch-self  Swarm-Selbstbewertung bis Platz-1-Konsens; optional `--implement` speist Top-1 in den Autoresearch-Modify-Loop
   benchmark          Code-Benchmark: vote-driven objektiver Code-Kompetenz-Score. Der Schwarm stimmt über den nächsten Verbesserungsschritt ab; jedes Brain baut den Sieger sequenziell, gemessen wird hart (Compiler + Tests, kein Selbst-Report)
   maintenance-check  Read-only gate for autonomous maintenance
   sync-master        Spielt die neueste Laufzeit-Kopie (profiles/encapsulated/pool_*) ins Master-Profil zurueck. Manueller Rettungsweg, wenn der TUI-Exit den Rueckweg nicht mehr selbst schafft (alter Binärstand) oder eine Kopie uebrig geblieben ist

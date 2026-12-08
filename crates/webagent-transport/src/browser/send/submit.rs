@@ -151,15 +151,40 @@ impl WebBrainBackend {
         // gemini/qwen setzen `submit_max_attempts` in den Selektoren (3 bzw. 4).
         for attempt in 0..max_attempts {
             // Absendung ist im Gange, wenn der Composer die Eingabe schon
-            // konsumiert hat (leer): dann NUR den Beweis abwarten, nicht neu
-            // fuellen/senden — sonst ensteht ein Doppel-Send bei Brains, deren
-            // Send-Registrierung (perplexity/deepseek ~20s) laenger dauert als
-            // das Beweisfenster des ersten Versuchs.
-            let consumed = !self.composer_holds_text(&composer_js, text);
+            // konsumiert hat (leer): zuerst NUR den Beweis abwarten — sonst
+            // Doppel-Send bei langsamer Provider-Registrierung
+            // (perplexity/deepseek ~20s).
+            //
+            // DeepSeek-Fall (2026-12-07): Enter leert den Draft OHNE Absenden
+            // („0 von N“). Dann ist consumed=true, die alten Versuche haben
+            // den Send-Button nie geklickt. Nach fehlgeschlagenem Beweis
+            // deshalb neu fuellen und erneut absenden.
+            let mut holds = self.composer_holds_text(&composer_js, text);
             if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
-                eprintln!("[submit] attempt {} consumed={consumed}", attempt + 1);
+                eprintln!(
+                    "[submit] attempt {} holds={} chars={}",
+                    attempt + 1,
+                    holds,
+                    self.composer_char_count()
+                );
             }
-            if !consumed {
+            if !holds {
+                if self.verify_submitted(baseline, user_baseline, url_before.as_deref()) {
+                    if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[submit] submission proved (empty composer in-flight)");
+                    }
+                    webagent_core::brain_score::update_pending_turn(|obs| {
+                        obs.phase = webagent_core::brain_score::SendPhase::Settle;
+                    });
+                    return Ok(baseline);
+                }
+                self.wake_renderer();
+                if !self.refill_composer_for_submit(&composer_js, text) {
+                    continue;
+                }
+                holds = true;
+            }
+            if holds {
                 if alternate {
                     // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
                     // wechselnde Send-Affordance nach dem ersten Turn).
@@ -174,7 +199,7 @@ impl WebBrainBackend {
                         let _ = self.press_enter();
                     }
                 } else if self.strat_flag("composer_submit_button") && has_send_button {
-                    // Kimi's Lexical editor treats Enter as a line break.
+                    // Kimi/DeepSeek: Enter ist Zeilenumbruch oder leert den Draft.
                     if !self.click_visible_real("send_button") {
                         self.click_first("send_button");
                     }
@@ -344,6 +369,33 @@ return best?best.slice(0,300):null;})()"#;
         };
         *self.baseline_text.borrow_mut() = bt;
         baseline
+    }
+
+    /// Nach False-Consume (Composer leer, kein Absende-Beweis): Text erneut setzen.
+    pub(crate) fn refill_composer_for_submit(&self, composer_js: &str, text: &str) -> bool {
+        let filled = if self.strat_flag("composer_fill") {
+            self.dismiss_consent();
+            self.fill_composer_rich_multiline(composer_js, text)
+                && self.composer_holds_text(composer_js, text)
+        } else {
+            self.dismiss_consent();
+            (self.fill_composer(composer_js, text) && self.composer_holds_text(composer_js, text))
+                || (self.fill_composer_dom_set(composer_js, text)
+                    && self.composer_holds_text(composer_js, text))
+        };
+        if !filled {
+            return false;
+        }
+        if self.strat_flag("submit_retry_when_disabled")
+            && self.send_button_disabled() == Some(true)
+        {
+            if char_by_char_fallback_for(text) {
+                let _ = self.type_text_char_by_char(text);
+            } else {
+                let _ = self.fill_composer(composer_js, text);
+            }
+        }
+        self.composer_holds_text(composer_js, text)
     }
 
     pub(crate) fn wait_fill_composer<F>(&self, composer_js: &str, text: &str, fill: F) -> bool

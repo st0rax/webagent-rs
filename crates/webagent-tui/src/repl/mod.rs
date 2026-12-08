@@ -188,7 +188,7 @@ impl ReplSession {
             ("/pool [n]", "Worker-Pool-Dashboard (TUI)"),
             ("/diff", "Git-Änderungen im Arbeitsverzeichnis"),
             (
-                "/autoresearch.self [N]",
+                "/autoresearch.self [N] [--rounds R] [--implement]",
                 "Swarm-Selbstbewertung (Prioritäten)",
             ),
             ("/wiki [suche|lint]", "Wiki-Gedächtnis"),
@@ -499,8 +499,13 @@ impl ReplSession {
                 self.run_autoresearch(&eval_cmd, &goal);
                 ReplAction::Continue
             }
-            SlashCommand::AutoresearchSelf { suggestions, top } => {
-                self.run_self_research(suggestions, top);
+            SlashCommand::AutoresearchSelf {
+                suggestions,
+                top,
+                rounds,
+                implement,
+            } => {
+                self.run_self_research(suggestions, top, rounds, implement);
                 ReplAction::Continue
             }
             SlashCommand::Wiki { arg } => {
@@ -1039,12 +1044,14 @@ mod tests {
 
     #[test]
     fn parse_autoresearch_self() {
-        // Ohne Argumente → Defaults (Handler nutzt N=10, K=10).
+        // Ohne Argumente → Defaults (Handler nutzt N=10, K=10, Runden=3).
         assert_eq!(
             parse_slash_command("/autoresearch.self"),
             Some(SlashCommand::AutoresearchSelf {
                 suggestions: None,
-                top: None
+                top: None,
+                rounds: None,
+                implement: false,
             })
         );
         // Nur N.
@@ -1052,7 +1059,9 @@ mod tests {
             parse_slash_command("/autoresearch.self 5"),
             Some(SlashCommand::AutoresearchSelf {
                 suggestions: Some(5),
-                top: None
+                top: None,
+                rounds: None,
+                implement: false,
             })
         );
         // N und --top K.
@@ -1060,7 +1069,9 @@ mod tests {
             parse_slash_command("/autoresearch.self 8 --top 3"),
             Some(SlashCommand::AutoresearchSelf {
                 suggestions: Some(8),
-                top: Some(3)
+                top: Some(3),
+                rounds: None,
+                implement: false,
             })
         );
         // --top=K-Schreibweise, N kann fehlen.
@@ -1068,7 +1079,28 @@ mod tests {
             parse_slash_command("/autoresearch.self --top=4"),
             Some(SlashCommand::AutoresearchSelf {
                 suggestions: None,
-                top: Some(4)
+                top: Some(4),
+                rounds: None,
+                implement: false,
+            })
+        );
+        // --rounds + --implement.
+        assert_eq!(
+            parse_slash_command("/autoresearch.self 5 --top 3 --rounds 2 --implement"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: Some(5),
+                top: Some(3),
+                rounds: Some(2),
+                implement: true,
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/autoresearch.self --consensus-rounds=4"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: None,
+                top: None,
+                rounds: Some(4),
+                implement: false,
             })
         );
         // Kollidiert NICHT mit dem metrik-getriebenen /autoresearch.

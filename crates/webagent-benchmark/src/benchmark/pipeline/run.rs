@@ -408,6 +408,7 @@ where
                 config.suggestions,
                 VOTE_TOP_K,
                 config.parallel,
+                3,
                 &query,
             );
             let ranked = ranked_from_report(&report).into_iter().filter(|candidate| {

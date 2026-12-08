@@ -9,9 +9,11 @@ Vollbild-Terminal-Chat getrennt von `webagent tui` (Pool/Wand/Bench) und
 
 ## Befehl
 
-`webagent chat [--brain auto] [--headless] [--dry-run]`
+`webagent chat [--brain auto] [--headless] [--dry-run] [--no-tools]`
 
 - Erfordert Build mit `--features tui` (ratatui/crossterm).
+- Default: Coding-Agent mit lokalen Tools (read/bash/edit/write).
+- `--no-tools`: reiner Q&A ohne Tool-Loop.
 - `--dry-run`: keine Browser-Session; Antwort ist Echo mit simuliertem Streaming
   und simulierten Tool-Phasen (Slice 3).
 
@@ -75,16 +77,34 @@ Session-Store. Soft-Cancel zählt nicht als Circuit-Failure.
   Aktivität auf (kein zweites Panel, keine erfundenen Token-Zähler).
 - Soft-Cancel markiert inflight Tools als `cancel`.
 - Dry-Run simuliert `bash` + `read`-Zyklen vor dem Echo-Stream.
-- Live-Brain-Chat über `PersistentQueryPool` emittiert keine Managed-Tool-
-  Events (Chat ≠ AgentController/API-Bridge-Tool-Loop). Die Leiste bleibt
-  dann `tools: —`, bis künftig ein Event-Kanal angebunden wird.
-- **Explizit deferred (optional später):** Anbinden der Agent-/Bridge-
-  Tool-Events an `webagent chat`; expandierbare Mehrfach-Tool-Karten;
-  Token-/Context-Metriken nur wenn das Backend sie wirklich liefert.
+- Live-Brain-Chat über `PersistentQueryPool` emittiert Managed-Tool-Events
+  über den Coding-Agent-Loop (`chat_agent`): `WEBAGENT_INFERENCE/1` vom Brain,
+  lokale Ausführung von read/bash/edit/write, Ergebnisse als
+  `[Client-Werkzeug-Ergebnis]` zurück. **Kein** `AgentController` / webagent/1.
+- CLI: Default Tools an; `--no-tools` = reiner Q&A ohne Loop.
+- **Weiter deferred:** expandierbare Mehrfach-Tool-Karten; Token-/Context-
+  Metriken nur wenn das Backend sie wirklich liefert; MCP.
+
+## Coding-Agent (Pi-Anlehnung)
+
+```
+Nutzerprompt (Fresh / nach Ctrl+N)
+  → frame_prompt_with_tools einmal (Schemas + Umschlag)
+Nutzerprompt (Continue) / Tool-Ergebnisse
+  → nur Inhalt, kein erneuter System-/Tool-Rahmen
+  → PersistentQueryPool Fresh/Continue + Streaming
+  → parse_tool_response
+  → bei tool_calls: ManagedToolRunner + UI-Phasen
+  → Folgeprompt = tool_results_follow_up (max_rounds=12)
+  → sonst Textabschluss
+```
+
+Ctrl+N setzt Provider-Chat und Tool-Registry zurück und erlaubt erneut Framing.
+Soft-Cancel (ESC) bricht den Loop ab, Browser bleibt stehen.
 
 ## Nicht-Ziele
 
-- `webagent tui` / `repl` / Web-Default nicht umbauen oder vereinheitlichen.
+- `webagent tui` / `repl` / Web-Default / Launcher-Default nicht umbauen.
 - Keine erfundenen Token-Zähler.
 - API-Bridge/`WEBAGENT_CONTINUE_PROVIDER_CHAT` (T-1019) bleibt eigener Pfad.
-- Kein Architektur-Umbau, der Chat an den AgentController koppelt.
+- Keine Kopplung an den Plan/Act/Observe-`AgentController`.

@@ -99,6 +99,12 @@ pub fn isolated_query(
         Ok(resp) => Err(format!("keine Antwort (status={})", resp.backend_status)),
         Err(e) => Err(e),
     };
+    if out.is_ok() {
+        webagent_core::session_log::log_provider_session_url(
+            brain_id,
+            backend.get_conversation_ref(),
+        );
+    }
     let out = result_after_stop(out, backend.stop());
     let latency_ms = started.elapsed().as_millis() as u64;
     match &out {
@@ -303,25 +309,53 @@ struct PersistentBrain {
     backend: Option<WebBrainBackend>,
     headless: bool,
     started: bool,
+    /// Aktiver Account-Slot (acct-1, acct-2, …).
+    account_slot: String,
+    /// Letzte stabile Provider-Thread-URL (nach erster Antwort), für Log/Resume.
+    session_url: Option<String>,
 }
 
 impl PersistentBrain {
     fn new(brain_id: &str, headless: bool) -> Self {
+        let (_reg, _dir, slot) = webagent_core::account_slots::resolve_active_profile(brain_id);
         Self {
             brain_id: brain_id.to_string(),
             backend: None,
             headless,
             started: false,
+            account_slot: slot,
+            session_url: None,
         }
     }
 
     fn backend(&mut self) -> Result<&mut WebBrainBackend, String> {
         if self.backend.is_none() {
-            self.backend = Some(WebBrainBackend::from_config(&self.brain_id)?);
+            let (_reg, dir, slot) =
+                webagent_core::account_slots::resolve_active_profile(&self.brain_id);
+            self.account_slot = slot;
+            let mut backend = WebBrainBackend::from_config(&self.brain_id)?;
+            backend = backend.with_profile_override(dir);
+            self.backend = Some(backend);
         }
         self.backend
             .as_mut()
             .ok_or_else(|| "Backend fehlt".to_string())
+    }
+
+    /// Kontingent-Failover: Backend stoppen, anderen Slot aktivieren, neu starten.
+    fn switch_account_slot(&mut self, reason: &str) -> Result<String, String> {
+        let from = self.account_slot.clone();
+        let (to_id, to_dir) = webagent_core::account_slots::failover_candidate(&self.brain_id)?;
+        let note =
+            webagent_core::account_slots::apply_failover(&self.brain_id, &from, &to_id, reason);
+        let _ = self.shutdown();
+        self.backend = None;
+        self.session_url = None;
+        self.account_slot = to_id;
+        let mut backend = WebBrainBackend::from_config(&self.brain_id)?;
+        backend = backend.with_profile_override(to_dir);
+        self.backend = Some(backend);
+        Ok(note)
     }
 
     fn query(
@@ -389,6 +423,10 @@ impl PersistentBrain {
         );
         if should_trigger_new_chat(mode) {
             self.backend()?.new_chat()?;
+            self.session_url = None;
+        } else if let Some(url) = self.session_url.clone() {
+            // Continue nach Browser-Neustart im selben Pool: Thread-URL wiederherstellen.
+            self.ensure_session_url(&url);
         }
         if cancel_requested(cancel.as_deref()) {
             return Err(TURN_CANCELLED.to_string());
@@ -400,13 +438,99 @@ impl PersistentBrain {
             Some(&self.brain_id),
             "Antwort wird abgewartet…",
         );
-        let out = self.wait_answer(baseline, wait_to, partials, cancel.as_deref());
+        let out = self.wait_answer(baseline, wait_to, partials.clone(), cancel.as_deref());
+        let out = match out {
+            Err(error)
+                if error != TURN_CANCELLED
+                    && (error.contains("blockiert:")
+                        || error.to_ascii_lowercase().contains("rate_limit")) =>
+            {
+                match self.switch_account_slot(&error) {
+                    Ok(note) => {
+                        webagent_core::bench_events::eprint_line(&format!("[pool] {}", note));
+                        // Sofort-Retry auf neuem Slot (Fresh-Chat).
+                        let headless = self.headless;
+                        let brain_id = self.brain_id.clone();
+                        if let Err(e) = self.backend()?.start(headless) {
+                            Err(format!("{note} | Neustart fehlgeschlagen: {e}"))
+                        } else {
+                            self.started = true;
+                            let ready_to = resolve_timeout("ensure_ready", &brain_id, "", None);
+                            let state = self
+                                .backend()?
+                                .ensure_ready(ready_to)
+                                .unwrap_or(SessionState::Error);
+                            if state != SessionState::Ready {
+                                Err(format!(
+                                    "{note} | Slot nicht bereit: {}",
+                                    ReplSession::state_label(state)
+                                ))
+                            } else {
+                                let _ = self.backend()?.new_chat();
+                                match self.backend()?.send(prompt) {
+                                    Ok(baseline2) => {
+                                        let wait_to = resolve_timeout(
+                                            "wait_response",
+                                            &brain_id,
+                                            prompt,
+                                            None,
+                                        );
+                                        match self.wait_answer(
+                                            baseline2,
+                                            wait_to,
+                                            partials,
+                                            cancel.as_deref(),
+                                        ) {
+                                            Ok(text) => Ok(format!("{note}\n\n{text}")),
+                                            Err(e) => Err(format!("{note} | {e}")),
+                                        }
+                                    }
+                                    Err(e) => Err(format!("{note} | Send fehlgeschlagen: {e}")),
+                                }
+                            }
+                        }
+                    }
+                    Err(no_alt) => {
+                        let log_path = webagent_core::session_log::current_log_path()
+                            .map(|p| p.display().to_string())
+                            .unwrap_or_else(|| "(kein Session-Log)".into());
+                        Err(format!(
+                            "{error}; keine Alternativ-Accounts ({no_alt}). Session-Log: {log_path}"
+                        ))
+                    }
+                }
+            }
+            other => other,
+        };
+        if out.is_ok() {
+            self.capture_session_url();
+        }
         let latency_ms = started_at.elapsed().as_millis() as u64;
         match &out {
-            Ok(_) => webagent_core::circuit_breaker::record_success(&self.brain_id),
+            Ok(_) => {
+                webagent_core::circuit_breaker::record_success(&self.brain_id);
+                webagent_core::circuit_breaker::clear(
+                    &webagent_core::account_slots::slot_breaker_key(
+                        &self.brain_id,
+                        &self.account_slot,
+                    ),
+                );
+            }
             // Soft-Cancel ist kein Circuit-Failure.
             Err(error) if error == TURN_CANCELLED => {}
-            Err(error) => webagent_core::circuit_breaker::record_failure(&self.brain_id, error),
+            Err(error) => {
+                webagent_core::circuit_breaker::record_failure(
+                    &webagent_core::account_slots::slot_breaker_key(
+                        &self.brain_id,
+                        &self.account_slot,
+                    ),
+                    error,
+                );
+                // Brain nur hart oeffnen, wenn kein Alternativ-Slot mehr da.
+                if webagent_core::account_slots::failover_candidate(&self.brain_id).is_err() {
+                    webagent_core::circuit_breaker::record_failure(&self.brain_id, error);
+                }
+            }
         }
         webagent_core::brain_score::record_event(
             &self.brain_id,
@@ -488,6 +612,48 @@ impl PersistentBrain {
             self.started = false;
         }
         Ok(())
+    }
+
+    /// Nach erfolgreicher Antwort: Provider-Thread-URL loggen/behalten.
+    fn capture_session_url(&mut self) {
+        let Some(backend) = self.backend.as_ref() else {
+            return;
+        };
+        let Some(url) = backend.get_conversation_ref() else {
+            return;
+        };
+        if !webagent_core::session_log::is_durable_conversation_url(&url) {
+            return;
+        }
+        let changed = self.session_url.as_deref() != Some(url.as_str());
+        self.session_url = Some(url.clone());
+        if changed {
+            webagent_core::session_log::log_provider_session_url(&self.brain_id, Some(url));
+        }
+    }
+
+    fn ensure_session_url(&mut self, url: &str) {
+        let current = self
+            .backend
+            .as_ref()
+            .and_then(|b| b.get_conversation_ref())
+            .unwrap_or_default();
+        if current == url || !webagent_core::session_log::is_durable_conversation_url(url) {
+            return;
+        }
+        match self.backend().and_then(|b| b.restore_conversation(url)) {
+            Ok(true) => webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Progress,
+                Some(&self.brain_id),
+                &format!("Provider-Session fortgesetzt: {url}"),
+            ),
+            Ok(false) => {}
+            Err(err) => webagent_core::bench_events::emit(
+                webagent_core::bench_events::Level::Warn,
+                Some(&self.brain_id),
+                &format!("Provider-Session-URL nicht wiederherstellbar: {err}"),
+            ),
+        }
     }
 }
 

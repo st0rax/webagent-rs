@@ -30,19 +30,26 @@ die wichtigsten nächsten Verbesserungen?" — reproduzierbar, ohne Handarbeit.
    Duplikate zusammen, geib eine nummerierte Liste distinkter Vorschläge").
    **Fallback:** schlägt die Konsolidierung fehl → roher gepoolter Katalog
    (dedupe per exaktem Zeilenvergleich), damit die Runde nie ganz scheitert.
-3. **Abstimmen:** der Katalog geht an jedes Brain: "wähle die K wichtigsten,
-   nur Nummern, absteigende Priorität". Antworten geparst (Ziffern, 1..=Kat.).
+3. **Abstimmen (ggf. mehrfach):** der Katalog geht an jedes Brain: "wähle die K
+   wichtigsten, nur Nummern, absteigende Priorität". Antworten geparst
+   (Ziffern, 1..=Kat.). **Konsens:** ≥2/3 der gültigen Stimmzettel denselben
+   Platz 1 (bei &lt;3 Wählern: Einstimmigkeit). Sonst erneute Runde mit
+   Zwischenstand, bis Konsens oder `--consensus-rounds` (Default 3).
 4. **Auszählen:** gewichtete Borda-Zählung (Platz 1 = K Punkte … Platz K = 1),
    plus Zustimmungshäufigkeit als Tiebreaker. Ausgabe: gerankte Top-K mit
-   Punkten und Stimmen.
+   Punkten und Stimmen; Report-Felder `consensus_reached`, `vote_rounds`,
+   `top1_share`.
+5. **Optional umsetzen:** mit `--implement` wird Top-1 als Goal in den
+   bestehenden `autoresearch`-Modify/Verify-Loop gespeist (Default-Eval
+   `cargo test -p webagent-core --lib`, Wiki-Abschnitt „Umsetzung").
 
 ## 3. Oberfläche
 
-- **REPL:** `/autoresearch.self [N] [--top K]` — nutzt den Pool, Default N=10,
-  K=10. Live-Fortschritt: `[self-research] sammeln 3/8 …`, `konsolidieren via
-  <brain> …`, `abstimmen 5/8 …`, dann die Rangliste.
-- **CLI:** `webagent autoresearch-self [--suggestions N] [--top K] [--headless]
-  [--facts <datei>]`.
+- **REPL:** `/autoresearch.self [N] [--top K] [--rounds R] [--implement]` —
+  Pool, Default N=10, K=10, R=3.
+- **CLI:** `webagent autoresearch-self [--suggestions N] [--top K]
+  [--consensus-rounds R] [--implement] [--eval …] [--max-iterations N]
+  [--brain ID] [--headless] [--facts <datei>]`.
 - **Ergebnis** wird zusätzlich als Wiki-Seite `self-research-<stamp>` unter
   data/memory/wiki/ abgelegt (Dogfooding der Wiki-Memory).
 
@@ -70,8 +77,8 @@ Out-of-Range, Prosa drumherum, leere Antwort), tally (Borda + Tiebreaker,
 Gleichstand), dedupe_pool (exakte Duplikate, Whitespace/Case-Normalisierung).
 Kein Live-Brain im Test (der Orchestrator prüft e2e).
 
-## 7. Außerhalb v1
+## 7. Außerhalb dieses Schnitts
 
 - Semantische statt exakter Dedup in Phase 2 ohne LLM (später).
-- Automatisches Umsetzen der Top-K (das ist der ANDERE autoresearch-Loop).
-- Mehrrunden-Konvergenz.
+- Mehrere Top-K sequentiell umsetzen (nur Top-1 via `--implement`).
+- Multi-Account-Deploy / Dogfood-Aufseher als automatischer Trigger.

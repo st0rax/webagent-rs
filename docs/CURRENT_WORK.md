@@ -14,6 +14,161 @@
 - Session-Web-UI bleibt `webagent ui`. Release-Tag `v0.12.2`.
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
+## 2026-12-07 - Self-research: Konsens → Umsetzen → Dogfood-Befund
+
+- **Konsens:** `autoresearch-self` stimmt bis Platz-1-Konsens (≥2/3 bzw.
+  Einstimmigkeit bei &lt;3) oder `--consensus-rounds` (Default 3) ab; Report
+  mit `consensus_reached` / `vote_rounds` / `top1_share`.
+- **Brücke:** `--implement` setzt Top-1 als Goal in bestehenden `autoresearch`
+  (Default-Eval `cargo test -p webagent-core --lib`, max 5 Iterationen);
+  Wiki-Abschnitt „Umsetzung“ (Start-SHA, Keep/Discard, End-Metrik).
+- **REPL:** `/autoresearch.self … --rounds R --implement`.
+- **Dogfood-Aufseher (Befund, kein Code):** Spielewiese-„Hunde“ sind Chat-
+  Dogfood (`quest.md`/`tagebuch.md`) plus Bridge-Watchdog/Supervisor
+  (`supervise-bridge.ps1`) — Health, Opt-in, Port, Failover-Slots. Kein
+  Prozess triggert heute `autoresearch-self --implement`. Sinnvoll als
+  Folge-Ticket: manueller/periodischer Self-research-Lauf oder Watcher nur
+  bei Breaker/Slot-Failover, nicht als Dauer-Modify-Loop.
+
+## 2026-12-07 - Multi-Account-Slots + Sofort-Failover
+
+- **Modell:** pro Brain `acct-1` = `profiles/<brain>`, weitere
+  `profiles/<brain>__acct-N`; Registry `data/accounts/<brain>.json`.
+- **Launcher:** eingeloggt → Button „+ Account“ (recycle ausgeloggter Slot oder
+  neu); Status `eingeloggt · acct-N (k/m)`; Login mit `--account`/`--profile-dir`.
+- **Failover:** bei `rate_limit`/`blocked` sofort Retry auf naechstem Slot
+  (Relay + PersistentQueryPool); Slot-Breaker; Brain-Breaker nur wenn keine
+  Alternative. Chat zeigt Systemzeile `Stoerung: … Session-Log: <path>`.
+- **Tests:** `account_slots::*` (4), `launcher_html_is_embedded` (+ Account).
+- **Deploy:** ausstehend (laufende Chats nicht killen).
+
+## 2026-12-07 - Stale tool_call: letzter Umschlag gewinnt
+
+- **Befund:** DeepSeek sendet call_3/4/5, Agent liefert immer wieder das
+  Ergebnis von call_2 inkl. `remapped call_2 -> call_2__3`. Ursache: Parser
+  nahm den **ersten** `WEBAGENT_INFERENCE`/`tool_calls`-Treffer im gescrapten
+  Text (alte Bubble noch enthalten).
+- **Fix:** `envelope_payload` / `find_embedded_tool_calls_json` → last-wins;
+  Chat meldet Remap mit effektiver `result_id`. Zusaetzlich schaerferer
+  id-Hinweis hinter dem Beispiel-Umschlag + Follow-up-Warnung.
+- **Tests:** `last_envelope_wins_when_older_tool_call_still_in_text`,
+  `last_bare_tool_calls_json_wins`, `tool_prompt_fordert_eindeutige_call_ids`.
+- **Deploy:** noch nicht — laufenden Chat nicht killen; nach Chat-Ende
+  Release bauen/deployen.
+
+## 2026-12-07 - DeepSeek Tool-Calls im Fliesstext + Chat-TUI
+
+- **Befund:** DeepSeek mischt oft CoT/Prosa mit nacktem `{"tool_calls":[...]}`
+  ohne `WEBAGENT_INFERENCE/1`. Parser sah nur den Marker → Tool-Loop stand,
+  UI streamte Reasoning-Spam.
+- **Fix:** `envelope_payload` faellt auf balanciertes Embedded-`tool_calls`-JSON
+  zurueck; `looks_like_tool_payload` filtert Partials; Chat zeigt kurze
+  `→ N Tool-Aufruf(e)…`-Zeile; Stream-Display auf ~720 Zeichen Tail; mehrzeilige
+  Transcript-Spalte (`you/ai │`); Tool-Leiste nur letzte 6; Partial-Throttle +
+  Session-Log-Drossel.
+- **Tests:** `bare_tool_calls_json_in_prose_is_detected`,
+  `fenced_bare_tool_calls_json_is_detected` ok. (webagent-tui lib-tests
+  haben vorbestehende Rect/bench_events-Fehler — Release-Build separat ok.)
+- **Deploy:** Spielewiese SHA `B7F3116B…A321`, Backup `deploy-20261207-081424`
+  (SkipVerify); `maintenance.flag` wieder an, Bridge gestoppt fuer Chat.
+- **Naechste sichere Aktion:** DeepSeek-Chat neu starten und gemischte
+  CoT+Tool-Antwort pruefen (kein Spam, Tools greifen).
+
+## 2026-12-07 - DeepSeek Composer-Submit (0 von N)
+
+- **Befund:** Session `…072015-chat-deepseek-29364` — nach Tool-Results und
+  auch bei kurzen User-Turns `send_phase=submit: 0 von N`. Enter leerte den
+  Draft ohne Absende-Beweis; die Schleife behandelte das als „in flight“ und
+  klickte den Send-Button nie.
+- **Fix:** Bei leerem Composer ohne Beweis neu fuellen; DeepSeek
+  `composer_submit_button` + `submit_retry_when_disabled` + laengere Settle.
+- **Deploy:** Spielewiese SHA `A5BCCECF…E56E`, Backup `deploy-20261207-074242`
+  (DeepSeek- + Qwen-Chat fuer EXE-Tausch gestoppt; `maintenance.flag` wieder an).
+- **Naechste sichere Aktion:** Chat neu starten (DeepSeek/Qwen) und Tool-Follow-up
+  pruefen — kein `0 von N` mehr erwartet.
+
+## 2026-12-07 - Session-URL + Continue-/ID-Haertung
+
+- **Stand:** Nach erfolgreicher Pool-Antwort wird eine stabile Provider-Thread-URL
+  (`get_conversation_ref`) als `session_url` geloggt und im PersistentBrain
+  gehalten; Continue kann sie nach Browser-Neustart wiederherstellen. Landing/
+  `/new`/`/app` werden verworfen. Continue-Capture seedet Phase-2 mit
+  `baseline_text` und unterdrueckt stale Vorantwort-Partials. Doppelte
+  Tool-IDs (`call_11`) werden lokal auf `call_11__2` remappt statt hart zu
+  scheitern.
+- **Deploy:** Spielewiese SHA `0624F05A…2D01`, Backup `deploy-20261207-070555`.
+- **Beweis:** `ask --chat --brain chatgpt` → Log
+  `session_url`=`https://chatgpt.com/c/6b164d78-…`. Gemini-Chat PID gestartet
+  (`maintenance.flag` gesetzt, Bridge gestoppt).
+- **Naechste sichere Aktion:** Im Gemini-Chat Continue/Tools pruefen; danach
+  Flag entfernen + `ensure-bridge.ps1` wenn Pi wieder :8788 braucht.
+
+## 2026-12-07 - Tool-Systemrahmen nur einmal pro Konversation
+
+- **Stand:** `chat_agent` framed `WEBAGENT_INFERENCE`/Tool-Schemas nur noch bei
+  `SessionTurnKind::Fresh` (erster Prompt / Ctrl+N). Tool-Follow-ups und
+  Continue-Nutzerprompts ohne erneuten Rahmen (`tool_results_follow_up`).
+- **Deploy:** Spielewiese SHA `4599510A…9F07`, Backup `deploy-20261207-055511`.
+- **Naechste sichere Aktion:** Im neuen Claude-Chat (PID) ausprobieren; Ctrl+N
+  framed erneut einmal.
+
+## 2026-12-07 - Composer-Timeout nach grossen Tool-Results
+
+- **Befund:** Session `…053403-chat-claude-7880` — nach `read LESEN.MD`
+  (~20k) und grossem `Get-ChildItem -Recurse` jeweils
+  `send_phase=content_check: Composer-Feld nicht gefunden (Timeout)`.
+  Nebeneffekte: `call_1` Exactly-once-Kollision, falscher Pfad `storax`,
+  Workspace-Jail blockiert Temp-Clone-`read`.
+- **Fix:** `format_tool_result_for_prompt` kappt Observations bei 8k Zeichen.
+  Deploy SHA `7E80CB8C…9685`, Backup `deploy-20261207-054750`.
+- **Naechste sichere Aktion:** Neuen Claude-Chat nutzen; Repo lokal unter
+  `C:\Users\lonov\webagent-rs` statt clonen/Temp.
+
+## 2026-12-07 - Claude chat Nav-Timeout vs Shared-Bridge
+
+- **Befund:** Session `20261207-052433-chat-claude-21640` — Navigation
+  timeout 8.01s/15s auf `https://claude.ai/new` waehrend `api serve`
+  (SHARED=1) Port 8788 hielt. Circuit war `{}` (nicht die Ursache).
+- **Sofort:** `stop-bridge.ps1` + `maintenance.flag`; Claude `ask --chat`
+  mit SHARED=0 / recv=45s / nav=60s → `PONG`. Neuer Chat PID gestartet.
+- **Haertung:** `run_chat` setzt SHARED=0 + laengere Timeouts und stoppt
+  lokale `api serve` (wie Launcher `spawn_chat`).
+- **Deploy:** Spielewiese SHA `25D22B7D…2193`, Backup `deploy-20261207-053356`;
+  neuer Chat PID zeigt System-Hinweis „api-serve-Bridge gestoppt“.
+- **Naechste sichere Aktion:** Im neuen Claude-Chat testen; danach
+  `maintenance.flag` entfernen + `ensure-bridge.ps1` wenn Pi wieder braucht.
+
+## 2026-12-07 - Pi-artiger Coding-Agent in `webagent chat`
+
+- **Stand:** `webagent chat` Default = lokaler Tool-Loop (read/bash/edit/write)
+  via `WEBAGENT_INFERENCE/1` + `ManagedToolRunner`; `--no-tools` = Q&A.
+  Launcher-Default unveraendert. Branch `feature/chat-coding-agent`.
+- **Code:** `tool_runner.rs`, `chat_agent.rs`, Inference-Exports, Design-Doc,
+  Proof `docs/proofs/chat-coding-agent/`.
+- **Gates:** tool_runner 5, chat_agent 5, chat_tui 20, chat_flags_parsen 1;
+  `cargo check -p webagent --features tui,webview` ok.
+- **Naechste sichere Aktion:** Release-Build + Spielewiese-Deploy; PR.
+
+## 2026-12-06 - Launcher als Default-Einstieg
+
+- **Stand:** Doppelklick / kein Subcommand → `launcher` (kleines Edge-App-
+  Fenster): Status je Brain, Login / Login-all, Agent starten → `chat` mit
+  sichtbarem WebView in neuer Konsole. `webagent ui` bleibt Session-Web-UI.
+- **Code:** `crates/webagent-webui` (`launcher.rs` + `web/launcher.html`);
+  `startup.rs` Default = Launcher. Spielewiese-EXE SHA `5EB60838…`.
+- **Naechste sichere Aktion:** Doppelklick testen; bei Bedarf Docs-PR.
+
+## 2026-12-06 - Deploy Spielewiese nach Phase 21 (master `68e6852`)
+
+- **Stand:** Produktiv-EXE unter `Desktop\spielewiese` auf Build aus
+  `master` @ `68e6852a1` (`webagent 0.12.0`), Features `tui,webview` (GNU).
+- **SHA-256:** `66BAD9DD5D97F4FB1F2FD172BA2E8595C86E20C31BF5B34714F7316AFBF8F78B`.
+- **Austausch:** `deploy-release.ps1` (State-Nachzug nach Rollback-Sperre);
+  Doctor PASS; test-bridge 9/9; Bridge PID `24976`.
+- **Backup:** `backups\deploy-20261206-165615\` (alt `c9e64ae39` /
+  `2FA1315F…`). Deploy-Backups auf 3, Config-Backups auf 10, Logs rotiert.
+- **Beleg:** `docs/proofs/deploy-phase21-spielewiese-2026-12-06/`.
+
 ## 2026-12-06 - T-1052 webagent-tui Crate (done)
 
 - **Stand:** done. Branch `refactor/T-1052-webagent-tui-crate`, Owner

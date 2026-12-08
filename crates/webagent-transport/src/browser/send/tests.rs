@@ -1,6 +1,9 @@
 //! Unit tests for the send pipeline (T-1035 moved from send.rs).
 
-use super::{char_by_char_fallback_for, submission_is_proven, SHORT_PROMPT_TYPE_CHARS};
+use super::{
+    char_by_char_fallback_for, should_refill_after_unproven_empty, submission_is_proven,
+    SHORT_PROMPT_TYPE_CHARS,
+};
 use crate::browser::WebBrainBackend;
 use crate::mock_page::{MockPageDriver, MockPageState};
 use serde_json::json;
@@ -17,6 +20,25 @@ fn t1014_zeichenweises_nachtippen_nur_fuer_kurze_prompts() {
     ));
     // Gemessene Live-Promts aus 2026-11-26T17:57 (43.609 Zeichen).
     assert!(!char_by_char_fallback_for(&"x".repeat(43_609)));
+}
+
+#[test]
+fn empty_composer_without_proof_triggers_refill() {
+    assert!(should_refill_after_unproven_empty(false, false));
+    assert!(!should_refill_after_unproven_empty(false, true));
+    assert!(!should_refill_after_unproven_empty(true, false));
+    assert!(!should_refill_after_unproven_empty(true, true));
+}
+
+#[test]
+fn deepseek_preferiert_send_button_statt_enter() {
+    let ds = WebBrainBackend::from_config("deepseek").expect("deepseek");
+    assert!(
+        ds.strat_flag("composer_submit_button"),
+        "DeepSeek: Enter leert den Draft — Button-Submit noetig"
+    );
+    assert!(ds.strat_flag("submit_retry_when_disabled"));
+    assert_eq!(ds.strat_ms("submit_max_attempts", 0), 6);
 }
 
 #[test]

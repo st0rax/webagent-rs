@@ -114,6 +114,8 @@ impl WebBrainBackend {
             .ok_or_else(|| format!("Unbekanntes Brain: {brain_id}"))?;
         let url = spec.get("url").cloned().unwrap_or_default();
         let profile_dir = PathBuf::from(spec.get("profile_dir").cloned().unwrap_or_default());
+        // Account-Slot / Relay-Failover: Thread-Override schlaegt kanonisches Profil.
+        let profile_override = webagent_core::account_slots::thread_profile_override();
         let selectors = webagent_core::config::load_selectors(brain_id)
             .map(selectors::Selectors::from_value)
             .map_err(|e| format!("Selektoren nicht ladbar: {e}"))?;
@@ -122,7 +124,7 @@ impl WebBrainBackend {
             url,
             selectors,
             profile_dir,
-            profile_override: None,
+            profile_override,
             #[cfg(feature = "webview")]
             runtime: RefCell::new(None),
             #[cfg(feature = "webview")]
@@ -282,13 +284,45 @@ impl WebBrainBackend {
     /// Schneller Login-Check: Browser kurz starten, Zustand prüfen, stoppen.
     /// Für `login-all` (bereits eingeloggte Brains überspringen).
     /// Headless, damit der Skip-Check bei 8 Brains keine Fenster aufpoppen lässt.
+    ///
+    /// Nach `navigate` ist das DOM oft noch leer — ein Sofort-Poll meldete
+    /// gemini/kimi/mistral/zai fälschlich als logged_out, während `diagnose`
+    /// (Preflight) Ready sah. Deshalb kurz settlen bis Ready, LoginRequired
+    /// oder Deadline.
     pub fn is_logged_in_quick(&self) -> Result<bool, String> {
         let mut probe = WebBrainBackend::from_config(&self.brain_id)?;
         if let Some(p) = &self.profile_override {
             probe = probe.with_profile_override(p.clone());
         }
         probe.start(true)?;
-        let logged = probe.is_logged_in();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
+        let mut logged;
+        loop {
+            match probe.session_state() {
+                SessionState::LoginRequired => {
+                    logged = false;
+                    break;
+                }
+                SessionState::Ready => {
+                    logged = true;
+                    break;
+                }
+                SessionState::Cloudflare => {
+                    // Challenge abwarten.
+                }
+                _ => {
+                    logged = probe.is_logged_in();
+                    if logged {
+                        break;
+                    }
+                }
+            }
+            if std::time::Instant::now() >= deadline {
+                logged = probe.is_logged_in();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(500));
+        }
         let _ = probe.stop();
         Ok(logged)
     }
