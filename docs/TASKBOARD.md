@@ -262,6 +262,18 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1051 | 21 | Workspace member webagent-webui | refactor | done | PR #165 |
 | T-1052 | 21 | Workspace member webagent-tui | refactor | done | PR #167 |
 
+## Phase 22 - Dogfood harness follow-ups (T-1053..T-1056)
+
+Source: CURRENT_WORK Handoff 2026-12-08 (Spielewiese chat dogfood).
+One free task per contributor. Footer-strip landed separately (PR for fix/shell-envelope-trailing-ui-footer).
+
+| ID | Phase | Task | Type | Status | Notes |
+|---|---|---|---|---|---|
+| T-1053 | 22 | Chat-Submit Follow-up nach Tool-Results | fix | free | tagebuch Submit/0 von N |
+| T-1054 | 22 | Truncate-/Composer-Log-Event | fix | free | Browser-Composer Marker |
+| T-1055 | 22 | Bash/Tool exit_code-Feld | fix | free | Observation/Logs |
+| T-1056 | 22 | Workspace-Root storax vs lonov | fix | free | Host-Pfad-Bug |
+
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
 <!-- TASKBOARD-MIRROR-BEGIN -->
@@ -367,8 +379,6 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-973 | done |
 | T-974 | done |
 | T-975 | done |
-| T-976 | done |
-| T-977 | done |
 | T-997 | done |
 | T-998 | done |
 | T-999 | done |
@@ -386,6 +396,8 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1011 | done |
 | T-1012 | done |
 | T-1013 | done |
+| T-976 | done |
+| T-977 | done |
 | T-1014 | done |
 | T-1015 | done |
 | T-1016 | done |
@@ -425,4 +437,9 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1050 | done |
 | T-1051 | done |
 | T-1052 | done |
+| T-1053 | free |
+| T-1054 | free |
+| T-1055 | free |
+| T-1056 | free |
 <!-- TASKBOARD-MIRROR-END -->
+

@@ -1,3 +1,13 @@
+## 2026-12-08 - Dogfood-Handoff gelandet (Quest/Tagebuch + Board + Footer-PR)
+
+- **Footer-Fix:** Branch `fix/shell-envelope-trailing-ui-footer` auf
+  `origin/master` (`52ce07a`) rebased → Commit `a0c81da` → PR **#171**.
+- **Dogfood-Docs:** `quest.md` + `tagebuch.md` ins Repo (Workspace-Root).
+- **Board:** Phase 22 free Tasks **T-1053..T-1056** (Submit-Follow-up,
+  Truncate-Log-Event, exit_code-Feld, storax-Root); Spiegel in TASKBOARD.md.
+- **Naechste sichere Aktion:** PR #171 mergen; dann einen free Phase-22-Task
+  claimen (ein Contributor, ein Claim).
+
 ## 2026-12-08 — Doppelklick-Launcher als Default (0.12.2)
 
 - Ohne Subcommand startet `webagent` den kleinen Launcher (Login / Agent starten), nicht mehr die Session-Web-UI.
@@ -10,8 +20,7 @@
   `grok-agent`. PR **#167** gemergt (`948fa7e`). Workspace-Member
   `webagent-tui`; TUI-Cluster + `repl`/`brain_grid`/`brain_wall`; Phase-B
   via Hook. Beleg `docs/proofs/T-1052/`. Phase 21 T-1050..T-1052 closed.
-- **Naechste sichere Aktion:** Board leer; F-jobs bleibt off-board — Pause
-  oder naechste Phase klaeren.
+- **Naechste sichere Aktion:** siehe Phase-22 free Tasks T-1053..T-1056.
 
 ## 2026-12-06 - T-1051 webagent-webui Crate (done)
 
