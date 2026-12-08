@@ -1,0 +1,565 @@
+//! Doppelklick-Launcher: kleines Fenster mit Login-Status und Chat-Start.
+//!
+//! Bindet einen Mini-HTTP-Server auf einem ephemeren Loopback-Port und oeffnet
+//! unter Windows bevorzugt Edge im App-Modus (`--app=`), damit kein Konflikt
+//! mit der Bridge auf 8788 entsteht.
+
+use std::io::{Read, Write};
+use std::net::{TcpListener, TcpStream};
+use std::process::Command;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::json;
+use webagent_core::config::available_brain_ids;
+use webagent_transport::browser::WebBrainBackend;
+
+const LAUNCHER_HTML: &str = include_str!("../web/launcher.html");
+const READ_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// Startet den Launcher (blockiert, bis der Prozess beendet wird).
+pub fn serve(open_window: bool) -> Result<(), String> {
+    let listener = TcpListener::bind("127.0.0.1:0")
+        .map_err(|e| format!("Launcher nicht bindbar: {e}"))?;
+    let local = listener
+        .local_addr()
+        .map_err(|e| format!("gebundene Adresse unlesbar: {e}"))?;
+    let url = format!("http://{local}/");
+    eprintln!("[launcher] bereit auf {url}");
+    if open_window {
+        open_launcher_window(&url);
+    } else {
+        free_console_after_open();
+    }
+    let exe = Arc::new(
+        std::env::current_exe().map_err(|e| format!("eigene EXE nicht ermittelbar: {e}"))?,
+    );
+    for stream in listener.incoming() {
+        match stream {
+            Ok(mut stream) => {
+                let exe = Arc::clone(&exe);
+                thread::spawn(move || {
+                    if let Err(e) = handle_connection(&mut stream, &exe) {
+                        eprintln!("[launcher] Anfrage verworfen: {e}");
+                    }
+                });
+            }
+            Err(e) => eprintln!("[launcher] Verbindung nicht annehmbar: {e}"),
+        }
+    }
+    Ok(())
+}
+
+fn open_launcher_window(url: &str) {
+    #[cfg(windows)]
+    {
+        // `cmd start` zerlegt Pfade mit "(x86)"; CreateProcess("msedge") findet
+        // App-Paths nicht. ShellExecuteW ist der stabile Explorer-Weg.
+        free_console_after_open();
+
+        // Brave/Chrome vor Edge: msedge.exe kann hier als Stub sofort beenden
+        // (Default-Browser ist Brave). Chromium --app= liefert das kompakte Fenster.
+        let candidates = windows_chromium_candidates();
+        let params = format!("--app={url} --window-size=480,760");
+        let mut log = format!("url={url}\ncandidates={}\n", candidates.join(" | "));
+        for browser in &candidates {
+            if windows_shell_execute(browser, Some(&params)) {
+                log.push_str(&format!("opened_via=ShellExecute browser={browser}\n"));
+                let _ =
+                    std::fs::write(std::env::temp_dir().join("webagent-launcher-open.log"), &log);
+                return;
+            }
+            log.push_str(&format!("ShellExecute failed browser={browser}\n"));
+        }
+        if windows_shell_execute(url, None) {
+            log.push_str("opened_via=ShellExecute url-fallback\n");
+        } else {
+            log.push_str("opened_via=FAILED\n");
+            eprintln!("[launcher] Browser nicht geoeffnet — URL: {url}");
+        }
+        let _ = std::fs::write(std::env::temp_dir().join("webagent-launcher-open.log"), &log);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = Command::new("xdg-open").arg(url).spawn();
+    }
+}
+
+#[cfg(windows)]
+fn windows_shell_execute(file: &str, params: Option<&str>) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+
+    fn wide(s: &str) -> Vec<u16> {
+        std::ffi::OsStr::new(s)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    #[link(name = "shell32")]
+    extern "system" {
+        fn ShellExecuteW(
+            hwnd: *mut core::ffi::c_void,
+            lp_operation: *const u16,
+            lp_file: *const u16,
+            lp_parameters: *const u16,
+            lp_directory: *const u16,
+            n_show_cmd: i32,
+        ) -> isize;
+    }
+
+    const SW_SHOWNORMAL: i32 = 1;
+    let op = wide("open");
+    let f = wide(file);
+    let p = params.map(wide);
+    let rc = unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            op.as_ptr(),
+            f.as_ptr(),
+            p.as_ref().map(|v| v.as_ptr()).unwrap_or(std::ptr::null()),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    // MSDN: Rueckgabewerte <= 32 sind Fehlercodes.
+    rc > 32
+}
+
+fn free_console_after_open() {
+    #[cfg(windows)]
+    {
+        // SAFETY: nur dieser Prozess; Kinder nutzen CREATE_NEW_CONSOLE / start.
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn FreeConsole() -> i32;
+        }
+        unsafe {
+            let _ = FreeConsole();
+        }
+    }
+}
+
+#[cfg(windows)]
+fn windows_chromium_candidates() -> Vec<String> {
+    let mut out = Vec::new();
+    let push = |out: &mut Vec<String>, p: String| {
+        if !p.is_empty()
+            && std::path::Path::new(&p).is_file()
+            && !out.iter().any(|x| x.eq_ignore_ascii_case(&p))
+        {
+            out.push(p);
+        }
+    };
+    // Default-Browser hier oft Brave; Edge-EXE kann als Stub sofort beenden.
+    let suffixes = [
+        r"BraveSoftware\Brave-Browser\Application\brave.exe",
+        r"Google\Chrome\Application\chrome.exe",
+        r"Microsoft\Edge\Application\msedge.exe",
+    ];
+    for env_key in ["LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)"] {
+        if let Ok(root) = std::env::var(env_key) {
+            for suf in suffixes {
+                push(&mut out, format!(r"{root}\{suf}"));
+            }
+        }
+    }
+    push(
+        &mut out,
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe".to_string(),
+    );
+    out
+}
+
+fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<(), String> {
+    stream
+        .set_read_timeout(Some(READ_TIMEOUT))
+        .map_err(|e| format!("Lese-Timeout: {e}"))?;
+    stream
+        .set_write_timeout(Some(READ_TIMEOUT))
+        .map_err(|e| format!("Schreib-Timeout: {e}"))?;
+
+    let mut buf = vec![0u8; 64 * 1024];
+    let n = stream
+        .read(&mut buf)
+        .map_err(|e| format!("Lesen fehlgeschlagen: {e}"))?;
+    if n == 0 {
+        return Ok(());
+    }
+    let raw = String::from_utf8_lossy(&buf[..n]);
+    let (method, path, body) = parse_request(&raw)?;
+
+    match (method.as_str(), path.as_str()) {
+        ("GET", "/") | ("GET", "/index.html") => {
+            write_response(stream, 200, "text/html; charset=utf-8", LAUNCHER_HTML.as_bytes())
+        }
+        ("GET", "/api/status") => {
+            let payload = status_json();
+            write_response(
+                stream,
+                200,
+                "application/json; charset=utf-8",
+                payload.as_bytes(),
+            )
+        }
+        ("POST", "/api/login") => match json_login(&body).and_then(|req| {
+            let msg = spawn_login(exe, Some(&req.brain), req.mode.as_deref())?;
+            Ok((req.brain, msg))
+        }) {
+            Ok((brain, msg)) => write_json(
+                stream,
+                200,
+                json!({ "message": msg.unwrap_or_else(|| format!("Login für {brain} gestartet (sichtbares Fenster).")) }),
+            ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        ("POST", "/api/login-all") => match spawn_login(exe, None, None) {
+            Ok(_) => write_json(stream, 200, json!({ "message": "Login all gestartet." })),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        ("POST", "/api/chat") => match json_brain(&body).and_then(|brain| {
+            spawn_chat(exe, &brain)?;
+            Ok(brain)
+        }) {
+            Ok(brain) => write_json(
+                stream,
+                200,
+                json!({
+                    "message": format!(
+                        "Chat für {brain} in neuem Terminal gestartet (sichtbarer Browser)."
+                    )
+                }),
+            ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        _ => write_json(stream, 404, json!({ "error": "not found" })),
+    }
+}
+
+fn parse_request(raw: &str) -> Result<(String, String, String), String> {
+    let mut parts = raw.split("\r\n\r\n");
+    let head = parts.next().unwrap_or("");
+    let body = parts.next().unwrap_or("").to_string();
+    let line = head.lines().next().ok_or("leere Anfrage")?;
+    let mut sp = line.split_whitespace();
+    let method = sp.next().ok_or("Methode fehlt")?.to_string();
+    let path = sp.next().ok_or("Pfad fehlt")?.to_string();
+    let path = path.split('?').next().unwrap_or(&path).to_string();
+    Ok((method, path, body))
+}
+
+#[derive(Deserialize)]
+struct BrainBody {
+    brain: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LoginBody {
+    brain: Option<String>,
+    /// `add` = neuer/recycelter Slot; `relogin` = aktiver Slot; Default: add wenn schon eingeloggt.
+    mode: Option<String>,
+}
+
+struct LoginRequest {
+    brain: String,
+    mode: Option<String>,
+}
+
+fn json_brain(body: &str) -> Result<String, String> {
+    let parsed: BrainBody =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let brain = parsed
+        .brain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "brain fehlt".to_string())?;
+    if !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    Ok(brain)
+}
+
+fn json_login(body: &str) -> Result<LoginRequest, String> {
+    let parsed: LoginBody =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let brain = parsed
+        .brain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "brain fehlt".to_string())?;
+    if !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    Ok(LoginRequest {
+        brain,
+        mode: parsed.mode,
+    })
+}
+
+fn status_json() -> String {
+    // Sequentiell: parallele WebView2-Probes auf dem SFF-Host und gegen
+    // SingletonLock/Profil-IO sind unzuverlaessig (falsche logged_out).
+    let mut brains: Vec<serde_json::Value> = available_brain_ids()
+        .into_iter()
+        .map(probe_brain_status)
+        .collect();
+    brains.sort_by(|a, b| {
+        a.get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
+    });
+    json!({
+        "brains": brains,
+        "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
+    })
+    .to_string()
+}
+
+fn probe_brain_status(id: String) -> serde_json::Value {
+    use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
+
+    let mut reg = account_slots::load_or_migrate(&id);
+    let mut slot_rows: Vec<serde_json::Value> = Vec::new();
+    let mut any_logged_in = false;
+    let mut logged_in_count = 0usize;
+
+    for slot in reg.slots.clone() {
+        let path = std::path::PathBuf::from(&slot.dir);
+        let status = match WebBrainBackend::from_config(&id) {
+            Ok(backend) => {
+                let backend = backend.with_profile_override(path);
+                match backend.is_logged_in_quick() {
+                    Ok(true) => {
+                        any_logged_in = true;
+                        logged_in_count += 1;
+                        let _ = account_slots::set_logged_in(&id, &slot.id, true);
+                        "logged_in"
+                    }
+                    Ok(false) => {
+                        let _ = account_slots::set_logged_in(&id, &slot.id, false);
+                        "logged_out"
+                    }
+                    Err(_) => "unknown",
+                }
+            }
+            Err(_) => "unknown",
+        };
+        slot_rows.push(json!({
+            "id": slot.id,
+            "label": slot.label,
+            "status": status,
+            "dir": slot.dir,
+        }));
+    }
+
+    // Registry nach Probes neu laden (logged_in aktualisiert).
+    reg = account_slots::load_or_migrate(&id);
+    let active = reg.active.clone();
+    let overall = if any_logged_in {
+        "logged_in"
+    } else if slot_rows.iter().any(|s| s.get("status") == Some(&json!("logged_out"))) {
+        "logged_out"
+    } else {
+        "unknown"
+    };
+
+    let row = json!({
+        "id": id,
+        "status": overall,
+        "active_slot": active,
+        "logged_in_count": logged_in_count,
+        "slot_count": slot_rows.len(),
+        "slots": slot_rows,
+        "primary_slot": PRIMARY_SLOT_ID,
+    });
+    webagent_core::session_log::append_meta("launcher_status", row.clone());
+    row
+}
+
+/// Startet Login. Rueckgabe: optionale Erfolgsmeldung (Slot-Hinweis).
+fn spawn_login(
+    exe: &std::path::Path,
+    brain: Option<&str>,
+    mode: Option<&str>,
+) -> Result<Option<String>, String> {
+    use webagent_core::account_slots;
+
+    let mut cmd = Command::new(exe);
+    let mut message = None;
+    match brain {
+        Some(b) => {
+            let reg = account_slots::load_or_migrate(b);
+            let any_in = reg.slots.iter().any(|s| s.logged_in == Some(true));
+            let mode = mode.unwrap_or(if any_in { "add" } else { "relogin" });
+            let (slot_id, profile_dir) = if mode.eq_ignore_ascii_case("add") {
+                let (_reg, slot) = account_slots::allocate_or_recycle_slot(b)?;
+                (slot.id, slot.dir)
+            } else {
+                let (_reg, dir, id) = account_slots::resolve_active_profile(b);
+                (id, dir.to_string_lossy().into_owned())
+            };
+            cmd.args([
+                "login",
+                "--brain",
+                b,
+                "--force",
+                "--timeout",
+                "600",
+                "--account",
+                &slot_id,
+                "--profile-dir",
+                &profile_dir,
+            ]);
+            message = Some(if mode.eq_ignore_ascii_case("add") {
+                format!("+ Account {slot_id} für {b} — Login-Fenster gestartet.")
+            } else {
+                format!("Login für {b} ({slot_id}) gestartet (sichtbares Fenster).")
+            });
+        }
+        None => {
+            cmd.arg("login-all");
+        }
+    }
+    // Fenster nicht wegparken; neue Konsole fuer Logzeilen.
+    cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+    // Shared-Master wuerde Slot-Profile ueberschreiben.
+    cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
+    webagent_core::session_log::append_meta(
+        "launcher_spawn",
+        json!({ "action": "login", "brain": brain, "mode": mode, "message": message }),
+    );
+    spawn_detached(cmd)?;
+    Ok(message)
+}
+
+fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
+    // Sichtbarer WebView: kein --headless. Neues Terminal fuer den Chat-TUI.
+    // Bridge mit SHARED_BROWSER haelt oft den WebView-Thread — Chat bekommt
+    // dann Navigation-Timeouts ("Page-Befehl timeout"). Deshalb api-serve
+    // stoppen und Shared-Browser fuer den Chat ausdruecklich aus.
+    stop_api_serve_bridge();
+    let mut cmd = Command::new(exe);
+    cmd.args(["chat", "--brain", brain]);
+    cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+    cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
+    // Default recv=8s ist zu knapp, wenn Claude.ai/CF langsam startet.
+    cmd.env("WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS", "45000");
+    cmd.env("WEBAGENT_BROWSER_NAV_TIMEOUT_MS", "60000");
+    webagent_core::session_log::append_meta(
+        "launcher_spawn",
+        json!({ "action": "chat", "brain": brain }),
+    );
+    spawn_detached(cmd)?;
+    Ok(())
+}
+
+/// Beendet lokale `api serve`-Prozesse derselben EXE (Port 8788), damit der
+/// Chat den WebView nicht mit der Shared-Bridge teilen muss.
+fn stop_api_serve_bridge() {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                "Get-CimInstance Win32_Process -Filter \"Name='webagent.exe'\" | Where-Object { $_.CommandLine -like '*api serve*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }",
+            ])
+            .creation_flags(CREATE_NO_WINDOW)
+            .status();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = Command::new("pkill")
+            .args(["-f", "webagent.*api serve"])
+            .status();
+    }
+}
+
+fn spawn_detached(mut cmd: Command) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
+        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+        cmd.creation_flags(CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP);
+    }
+    cmd.spawn()
+        .map_err(|e| format!("Prozessstart fehlgeschlagen: {e}"))?;
+    Ok(())
+}
+
+fn write_json(stream: &mut TcpStream, code: u16, value: serde_json::Value) -> Result<(), String> {
+    let body = value.to_string();
+    write_response(stream, code, "application/json; charset=utf-8", body.as_bytes())
+}
+
+fn write_response(
+    stream: &mut TcpStream,
+    code: u16,
+    content_type: &str,
+    body: &[u8],
+) -> Result<(), String> {
+    let reason = match code {
+        200 => "OK",
+        400 => "Bad Request",
+        404 => "Not Found",
+        _ => "Error",
+    };
+    let header = format!(
+        "HTTP/1.1 {code} {reason}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\n\r\n",
+        body.len()
+    );
+    stream
+        .write_all(header.as_bytes())
+        .and_then(|_| stream.write_all(body))
+        .map_err(|e| format!("Antwort schreiben: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_get_root() {
+        let (m, p, b) = parse_request("GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        assert_eq!(m, "GET");
+        assert_eq!(p, "/");
+        assert!(b.is_empty());
+    }
+
+    #[test]
+    fn parse_post_json() {
+        let raw = "POST /api/chat HTTP/1.1\r\nContent-Length: 18\r\n\r\n{\"brain\":\"chatgpt\"}";
+        let (m, p, b) = parse_request(raw).unwrap();
+        assert_eq!(m, "POST");
+        assert_eq!(p, "/api/chat");
+        assert!(b.contains("chatgpt"));
+    }
+
+    #[test]
+    fn launcher_html_is_embedded() {
+        assert!(LAUNCHER_HTML.contains("Agent starten"));
+        assert!(LAUNCHER_HTML.contains("/api/status"));
+        assert!(LAUNCHER_HTML.contains("btn-intro"));
+        assert!(LAUNCHER_HTML.contains("INTRO_TEXT"));
+        assert!(LAUNCHER_HTML.contains("bridge-ping"));
+        assert!(LAUNCHER_HTML.contains("navigator.clipboard"));
+        assert!(
+            LAUNCHER_HTML.contains("+ Account"),
+            "eingeloggt → Login-Button wird zu + Account"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("mode: loginMode") || LAUNCHER_HTML.contains("mode: loginMode"),
+            "Login-POST muss mode add/relogin mitschicken"
+        );
+        assert!(LAUNCHER_HTML.contains("'add'"));
+        assert!(LAUNCHER_HTML.contains("'relogin'"));
+    }
+}

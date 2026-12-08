@@ -8,5 +8,6 @@
 
 pub mod fakebrain;
 pub mod group_run;
+pub mod launcher;
 pub mod web_ui;
 pub mod web_ui_api;

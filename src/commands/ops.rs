@@ -1094,13 +1094,25 @@ pub fn cmd_login_all(timeout_secs: u64, force: bool, parallel: usize) -> i32 {
     }
 }
 
-pub fn cmd_login(brain: &str, timeout_secs: u64, force: bool, auto: bool) -> i32 {
+pub fn cmd_login(
+    brain: &str,
+    timeout_secs: u64,
+    force: bool,
+    auto: bool,
+    profile_dir: Option<&str>,
+    account: Option<&str>,
+) -> i32 {
+    use std::path::PathBuf;
     use std::time::Duration;
     use webagent::browser::WebBrainBackend;
+    use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
 
     // Im Shared-Betrieb loggt auch der Einzel-Login direkt ins read-only
-    // Master-Hauptprofil (profiles/shared) statt nach profiles/<brain>.
-    let shared_mode = webagent::config::use_shared_browser();
+    // Master-Hauptprofil (profiles/shared) statt nach profiles/<brain> —
+    // ausser ein Account-Slot / profile-dir ist explizit gesetzt.
+    let shared_mode = webagent::config::use_shared_browser()
+        && profile_dir.is_none()
+        && account.is_none();
     if shared_mode {
         webagent::config::unseal_master_profile();
     }
@@ -1114,8 +1126,45 @@ pub fn cmd_login(brain: &str, timeout_secs: u64, force: bool, auto: bool) -> i32
             return 2;
         }
     };
-    if shared_mode {
+
+    let mut slot_id = PRIMARY_SLOT_ID.to_string();
+    if let Some(dir) = profile_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        let path = PathBuf::from(dir);
+        let _ = std::fs::create_dir_all(&path);
+        // Slot-ID aus Registry matchen oder active behalten.
+        let reg = account_slots::load_or_migrate(brain);
+        slot_id = reg
+            .slots
+            .iter()
+            .find(|s| PathBuf::from(&s.dir) == path)
+            .map(|s| s.id.clone())
+            .unwrap_or_else(|| reg.active.clone());
+        let _ = account_slots::set_active(brain, &slot_id);
+        backend = backend.with_profile_override(path);
+        eprintln!("[login] {brain}: Profil-Override {}", dir);
+    } else if let Some(acct) = account.map(str::trim).filter(|s| !s.is_empty()) {
+        let reg = account_slots::load_or_migrate(brain);
+        let slot = match reg.slot(acct) {
+            Some(s) => s.clone(),
+            None => {
+                eprintln!("[login] {brain}: unbekannter Account-Slot {acct}");
+                return 2;
+            }
+        };
+        slot_id = slot.id.clone();
+        let path = PathBuf::from(&slot.dir);
+        let _ = std::fs::create_dir_all(&path);
+        let _ = account_slots::set_active(brain, &slot_id);
+        backend = backend.with_profile_override(path);
+        eprintln!("[login] {brain}: Account-Slot {slot_id}");
+    } else if shared_mode {
         backend = backend.with_profile_override(webagent::config::shared_profile_dir());
+    } else {
+        // Aktiven Slot aus Registry (acct-1 = kanonisch).
+        let (_reg, dir, id) = account_slots::resolve_active_profile(brain);
+        slot_id = id;
+        let _ = std::fs::create_dir_all(&dir);
+        backend = backend.with_profile_override(dir);
     }
     let timeout = Duration::from_secs(timeout_secs);
     let code = if force {
@@ -1125,8 +1174,12 @@ pub fn cmd_login(brain: &str, timeout_secs: u64, force: bool, auto: bool) -> i32
         );
         match backend.hold_window_open(timeout) {
             Ok(()) => {
-                println!("[login] {brain}: Fenster geschlossen, Profil geschrieben.");
+                println!("[login] {brain}: Fenster geschlossen, Profil geschrieben ({slot_id}).");
                 webagent::login::clear_breaker(brain);
+                let _ = account_slots::set_logged_in(brain, &slot_id, true);
+                webagent_core::circuit_breaker::clear(&account_slots::slot_breaker_key(
+                    brain, &slot_id,
+                ));
                 0
             }
             Err(e) => {
@@ -1146,8 +1199,12 @@ pub fn cmd_login(brain: &str, timeout_secs: u64, force: bool, auto: bool) -> i32
             backend.interactive_login(timeout)
         } {
             Ok(true) => {
-                println!("[login] {brain}: Login erkannt und Session gespeichert.");
+                println!("[login] {brain}: Login erkannt und Session gespeichert ({slot_id}).");
                 webagent::login::clear_breaker(brain);
+                let _ = account_slots::set_logged_in(brain, &slot_id, true);
+                webagent_core::circuit_breaker::clear(&account_slots::slot_breaker_key(
+                    brain, &slot_id,
+                ));
                 0
             }
             Ok(false) => {

@@ -3,7 +3,9 @@
 /// Was `webagent` ohne Subcommand startet, und was `repl` / `tui` bleiben.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CliEntry {
-    /// Eingebettete Web-UI auf Loopback (Default ohne Subcommand, T-201).
+    /// Doppelklick-Launcher (Default ohne Subcommand): Login-Status + Chat-Start.
+    Launcher,
+    /// Eingebettete Web-UI auf Loopback (`webagent ui`, historisch T-201).
     WebUi,
     /// Scrollback + Prompt (`webagent tui --view session`).
     SessionTui,
@@ -17,11 +19,11 @@ pub enum CliEntry {
 
 /// Mappt das erste CLI-Token (oder dessen Fehlen) auf den Einstieg.
 ///
-/// `None` ist der Default nach `Cli::parse()` ohne Subcommand — das muss
-/// die lokale Web-UI sein (T-201), nicht TUI oder REPL.
+/// `None` ist der Default nach `Cli::parse()` ohne Subcommand — Launcher.
 pub fn resolve_cli_entry(subcommand: Option<&str>) -> CliEntry {
     match subcommand {
-        None => CliEntry::WebUi,
+        None => CliEntry::Launcher,
+        Some("launcher") => CliEntry::Launcher,
         Some("ui") => CliEntry::WebUi,
         Some("repl") => CliEntry::Repl,
         Some("tui") => CliEntry::PoolTui,
@@ -39,8 +41,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ohne_subcommand_ist_web_ui() {
-        assert_eq!(resolve_cli_entry(None), CliEntry::WebUi);
+    fn ohne_subcommand_ist_launcher() {
+        assert_eq!(resolve_cli_entry(None), CliEntry::Launcher);
+        assert_eq!(resolve_cli_entry(Some("launcher")), CliEntry::Launcher);
         assert_eq!(resolve_cli_entry(Some("ui")), CliEntry::WebUi);
         assert_eq!(default_session_view(), "session");
     }

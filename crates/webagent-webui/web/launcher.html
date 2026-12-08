@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'">
+  <title>WebAgent Launcher</title>
+  <style>
+    :root {
+      --bg: #f3f1ec;
+      --card: #fffdf8;
+      --ink: #1c1a17;
+      --muted: #6b6560;
+      --line: #d9d2c8;
+      --ok: #1f7a4c;
+      --ok-bg: #e5f4ec;
+      --bad: #9b2c2c;
+      --bad-bg: #f8e8e8;
+      --wait: #8a6d3b;
+      --wait-bg: #f5efd9;
+      --accent: #0f6e6e;
+      --accent-ink: #fff;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; min-height: 100%;
+      background: var(--bg); color: var(--ink);
+      font: 14px/1.4 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+    }
+    main { max-width: 440px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
+    h1 { font-size: 1.15rem; font-weight: 650; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    .hint { color: var(--muted); font-size: .85rem; margin: 0 0 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    button {
+      font: inherit; cursor: pointer; border: 1px solid var(--line);
+      background: var(--card); color: var(--ink); border-radius: 8px;
+      padding: .45rem .75rem;
+    }
+    button:hover { border-color: #b8b0a4; }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.primary {
+      background: var(--accent); color: var(--accent-ink); border-color: var(--accent);
+    }
+    button.primary:hover { filter: brightness(1.05); }
+    .list { display: grid; gap: .55rem; }
+    .row {
+      display: grid; grid-template-columns: 1fr auto; gap: .5rem .65rem;
+      align-items: center; background: var(--card); border: 1px solid var(--line);
+      border-radius: 10px; padding: .65rem .75rem;
+    }
+    .meta { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .name { font-weight: 600; text-transform: lowercase; }
+    .status {
+      font-size: .78rem; font-weight: 600; width: fit-content;
+      padding: .1rem .45rem; border-radius: 999px;
+    }
+    .status.ok { color: var(--ok); background: var(--ok-bg); }
+    .status.no { color: var(--bad); background: var(--bad-bg); }
+    .status.wait { color: var(--wait); background: var(--wait-bg); }
+    .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
+    .flash {
+      min-height: 1.2rem; color: var(--muted); font-size: .82rem; margin-top: .85rem;
+    }
+    .flash.err { color: var(--bad); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>WebAgent</h1>
+    <p class="hint">Login je Brain · Agent starten · Intro einmal in die Zwischenablage (danach im Chat einfügen). Bridge :8788 parallel vermeiden.</p>
+    <div class="toolbar">
+      <button type="button" class="primary" id="btn-refresh">Status aktualisieren</button>
+      <button type="button" id="btn-login-all">Login all</button>
+      <button type="button" id="btn-intro" title="Intro-Text in die Zwischenablage">Intro</button>
+    </div>
+    <div class="list" id="brains" aria-live="polite"></div>
+    <p class="flash" id="flash" role="status"></p>
+  </main>
+  <script>
+    const brainsEl = document.getElementById('brains');
+    const flashEl = document.getElementById('flash');
+    const btnRefresh = document.getElementById('btn-refresh');
+    const btnLoginAll = document.getElementById('btn-login-all');
+    const btnIntro = document.getElementById('btn-intro');
+
+    const INTRO_TEXT =
+      'Kurzkontext — worum es geht:\n' +
+      'Du bist über WebAgent angebunden. Lokal läuft eine Bridge ' +
+      '(OpenAI-kompatibel auf http://127.0.0.1:8788) plus ein Interpreter für ' +
+      'WEBAGENT/1-Toolcalls. Die Bridge ist gebaut; ich will sie jetzt smoke-testen.\n' +
+      '\n' +
+      'Bitte antworte ausschließlich mit genau einem gültigen webagent/1-JSON ' +
+      '(kein Randtext, ideal im ```text```-Block). Probier mal diesen Toolcall ' +
+      '(oder ein gleichwertiges shell-Äquivalent, das `bridge-ok` und den Hostnamen ausgibt):\n' +
+      '\n' +
+      '{"protocol":"webagent/1","actions":[{"id":"bridge-ping","type":"shell","command":"Write-Output \'bridge-ok\'; Write-Output $env:COMPUTERNAME","timeout_seconds":30}]}\n';
+
+    function setFlash(msg, isErr) {
+      flashEl.textContent = msg || '';
+      flashEl.classList.toggle('err', !!isErr);
+    }
+
+    function statusClass(s) {
+      if (s === 'logged_in') return 'ok';
+      if (s === 'logged_out') return 'no';
+      return 'wait';
+    }
+    function statusLabel(b) {
+      const s = b.status;
+      if (s === 'logged_in') {
+        const active = b.active_slot || 'acct-1';
+        const n = b.logged_in_count || 0;
+        const total = b.slot_count || 1;
+        return 'eingeloggt · ' + active + ' (' + n + '/' + total + ')';
+      }
+      if (s === 'logged_out') return 'nicht angemeldet';
+      return 'unbekannt';
+    }
+
+    function render(brains) {
+      brainsEl.innerHTML = '';
+      for (const b of brains) {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const loggedIn = b.status === 'logged_in';
+        const loginLabel = loggedIn ? '+ Account' : 'Login';
+        const loginMode = loggedIn ? 'add' : 'relogin';
+        row.innerHTML =
+          '<div class="meta">' +
+            '<div class="name"></div>' +
+            '<span class="status"></span>' +
+          '</div>' +
+          '<div class="actions">' +
+            '<button type="button" data-act="login"></button>' +
+            '<button type="button" class="primary" data-act="chat">Agent starten</button>' +
+          '</div>';
+        row.querySelector('.name').textContent = b.id;
+        const st = row.querySelector('.status');
+        st.textContent = statusLabel(b);
+        st.classList.add(statusClass(b.status));
+        if (b.slots && b.slots.length) {
+          st.title = b.slots.map(function (s) { return s.id + '=' + s.status; }).join(', ');
+        } else if (b.detail) {
+          st.title = b.detail;
+        }
+        const loginBtn = row.querySelector('[data-act="login"]');
+        loginBtn.textContent = loginLabel;
+        loginBtn.onclick = () => postAction(
+          '/api/login',
+          { brain: b.id, mode: loginMode },
+          loginLabel + ' ' + b.id
+        );
+        row.querySelector('[data-act="chat"]').onclick = () => postAction('/api/chat', { brain: b.id }, 'Chat ' + b.id);
+        brainsEl.appendChild(row);
+      }
+    }
+
+    async function loadStatus() {
+      btnRefresh.disabled = true;
+      setFlash('Status wird geprüft…');
+      try {
+        const r = await fetch('/api/status');
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        render(j.brains || []);
+        setFlash(j.note || 'Status aktualisiert.');
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      } finally {
+        btnRefresh.disabled = false;
+      }
+    }
+
+    async function postAction(path, body, label) {
+      setFlash(label + '…');
+      try {
+        const r = await fetch(path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body || {})
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        setFlash(j.message || (label + ' gestartet.'));
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      }
+    }
+
+    async function copyIntro() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(INTRO_TEXT);
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = INTRO_TEXT;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        setFlash('Intro in Zwischenablage — im Chat einfügen (Strg+V).');
+      } catch (e) {
+        setFlash('Zwischenablage fehlgeschlagen: ' + (e.message || e), true);
+      }
+    }
+
+    btnRefresh.onclick = () => loadStatus();
+    btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
+    btnIntro.onclick = () => copyIntro();
+    loadStatus();
+  </script>
+</body>
+</html>

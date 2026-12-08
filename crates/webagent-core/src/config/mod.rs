@@ -29,8 +29,8 @@ pub use limits::{
     LOOP_GUARD_ABORT_COUNT, LOOP_GUARD_WARN_COUNT, MAX_RUN_WALL_SECONDS,
 };
 pub use paths::{
-    data_dir, memory_dir, profiles_dir, root_dir, runs_dir, shared_profile_dir, src_dir,
-    webagent_root_stable,
+    data_dir, is_test_run_public, logs_dir, memory_dir, profiles_dir, root_dir, runs_dir,
+    sessions_dir, shared_profile_dir, src_dir, webagent_root_stable,
 };
 pub use profiles::{
     acquire_swarm_profile, acquire_swarm_profile_in, cleanup_swarm_profiles,

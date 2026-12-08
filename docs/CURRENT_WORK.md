@@ -1,3 +1,7 @@
+## 2026-12-08 — Doppelklick-Launcher als Default (0.12.2)
+
+- Ohne Subcommand startet `webagent` den kleinen Launcher (Login / Agent starten), nicht mehr die Session-Web-UI.
+- Session-Web-UI bleibt `webagent ui`. Release-Tag `v0.12.2`.
 > Fruehere Eintraege (bis 25.11.2026): `docs/archive/CURRENT_WORK-2026-11-25.md`.
 
 ## 2026-12-06 - T-1052 webagent-tui Crate (done)
