@@ -16,6 +16,12 @@
   13:53, Doctor PASS (23/23), test-bridge 9/9, Backup `deploy-20261208-134944`.
   Rollout 2. PC: SMB `\\lenovosiris\spielewiese` (Hash identisch) oder Release.
 - **Board:** T-1057 `done` (JSON + Spiegel). T-1053..T-1056 bleiben `free`.
+- **CI-Follow-up `1697d38`:** chat_agent/tui-Helfer wieder hinter
+  `cfg(feature="tui")` (dead code ohne tui), `should_refill_after_unproven_empty`
+  verdrahtet, Doppel-Test entfernt, clippy-Allows, arch-Ratchet-Ausnahmen
+  (`layers.toml` + `layer_exceptions.txt`). Master-CI danach voll gruen
+  (CI, Windows volle Features, Linux WebView, Android, audit).
+  Release/Deploy bleiben auf Tag `v0.12.3` @ `1c7cc90` (verhaltensgleich).
 - **Belege:** `docs/proofs/release-v0.12.3-2026-12-08/`,
   `docs/proofs/deploy-chat-coding-agent-2026-12-08/`.
 
