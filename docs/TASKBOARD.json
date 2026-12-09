@@ -4345,7 +4345,13 @@
         "tagebuch.md"
       ],
       "proof_path": "docs/proofs/T-1053/README.md",
-      "verification": null
+      "verification": null,
+      "context_files": [
+        "crates/webagent-transport/src/browser/send/",
+        "crates/webagent-tui/src/chat_agent.rs",
+        "docs/CURRENT_WORK.md",
+        "tagebuch.md"
+      ]
     },
     {
       "id": "T-1054",
@@ -4369,7 +4375,12 @@
         "docs/CURRENT_WORK.md"
       ],
       "proof_path": "docs/proofs/T-1054/README.md",
-      "verification": null
+      "verification": null,
+      "context_files": [
+        "crates/webagent-transport/",
+        "crates/webagent-tui/",
+        "docs/CURRENT_WORK.md"
+      ]
     },
     {
       "id": "T-1055",
@@ -4393,7 +4404,12 @@
         "docs/CURRENT_WORK.md"
       ],
       "proof_path": "docs/proofs/T-1055/README.md",
-      "verification": null
+      "verification": null,
+      "context_files": [
+        "crates/webagent-core/",
+        "crates/webagent-controller/",
+        "docs/CURRENT_WORK.md"
+      ]
     },
     {
       "id": "T-1056",
@@ -4418,7 +4434,13 @@
         "tagebuch.md"
       ],
       "proof_path": "docs/proofs/T-1056/README.md",
-      "verification": null
+      "verification": null,
+      "context_files": [
+        "crates/webagent-core/src/config/",
+        "crates/webagent-tui/",
+        "docs/CURRENT_WORK.md",
+        "tagebuch.md"
+      ]
     },
     {
       "id": "T-1057",
