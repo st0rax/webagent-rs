@@ -1,0 +1,13 @@
+{
+  "updated": "2026-12-08",
+  "branch": "feature/chat-coding-agent",
+  "head": "b6a60e4",
+  "status": "T-1057 done, PR #173 merged, Release v0.12.3",
+  "next_action": "PR #171 mergen; dann einen free Phase-22-Task claimen (T-1053..T-1056)",
+  "gates": {
+    "cargo_test_lib": "pass",
+    "clippy": "pass",
+    "ci": "pass"
+  },
+  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md. Historie dort."
+}
