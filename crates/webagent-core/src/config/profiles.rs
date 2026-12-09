@@ -1382,7 +1382,10 @@ mod lease_tests {
         assert_eq!(owner.version, 2);
         assert_eq!(owner.host.as_deref(), Some(current_host().as_str()));
         let json = serde_json::to_string(&owner).unwrap();
-        assert!(json.contains("\"host\""), "Marker enthaelt host-Feld: {json}");
+        assert!(
+            json.contains("\"host\""),
+            "Marker enthaelt host-Feld: {json}"
+        );
 
         let base = temp_base("hostgetter");
         let lease = prepare_swarm_profile_in(&base, "run-h", "gemini", false).unwrap();
