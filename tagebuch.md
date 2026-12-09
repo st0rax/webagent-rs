@@ -453,6 +453,108 @@ Kontext: Gemini-Session `20261207-133014-chat-gemini-43428.log` (PID `43428`, `s
 
 ---
 
+## Eintrag 12: Dogfood-Lauf claude, Session 20261209-071523-chat-claude-62332, Befundliste mit Ursache und Fix (2026-12-09, 07:15-07:35)
+
+Auftrag vom Nutzer: alle aufgefallenen Issues dokumentieren (was, warum, empfohlener Fix), danach in einem zweiten Schritt per Sub-Prozess testen. Anlass: seit ca. 12 h tritt gehaeuft auf, dass nach Enter das WebView-Fenster mit dem Chat aufgeht, ohne Mausbewegung ein Timeout droht und erst nach einer Mausbewegung das Fenster refresht und die Bridge tippt.
+
+Lesart: Nummern sind nur Vorschlaege (hoechste belegte Nummer im Tagebuch: 32, der Katalog hat Luecken). **Befund** = im Log oder Tool-Ergebnis belegt, **Hypothese** = plausibel, noch nicht getestet. In diesem Eintrag wurde nichts am Code, an der Produktiv-EXE oder an Konfigurationen geaendert.
+
+### Uebersicht
+| Nr. | Prio | Signatur | Status |
+|---|---|---|---|
+| 33 | P1 | Kaltstart-Stall ohne Fehlermeldung (Mausbewegung noetig) | Befund, Ursache offen |
+| 34 | P1 | Client-Werkzeuge ohne Beschreibung | Befund |
+| 35 | P2 | Extraktion uebernimmt UI-Fremdtext der Antwortseite | Befund |
+| 36 | P2 | Zwei quest.md/tagebuch.md, Workspace-Root und Shell-cwd verschieden | Befund |
+| 37 | P2 | Shell-Ausgabe nicht UTF-8 (Ersatzzeichen, '?') | Befund, Ursache wahrscheinlich |
+| 38 | P3 | api-serve-Bridge endet ohne Stop-Eintrag | Beobachtung |
+| 39 | P3 | id-Hinweis im Turn statisch ('call_2, call_3') | Befund |
+| 40 | P3 | edit-Schema mit doppelten Parameternamen | Befund |
+| 41 | P3 | Health-Polls ueberdecken relevante Logzeilen | Befund |
+| - | P3 | Tagebuch-Struktur (kein echter Katalog) | Befund |
+
+### 33 Kaltstart-Stall ohne Fehlermeldung
+* **Beleg** (jsonl der Session): 07:15:36 Nachricht gesendet, 'Browser-Sitzung wird einmalig gestartet...'; 07:16:10 'Sitzung bereit; Eingabe wird gesendet...' (34 s, dazwischen keine Logzeile, kein Fehler); 07:16:14 erste Antwortzeichen. Zweiter Turn: 07:18:50 'Bestehende Browser-Sitzung wird wiederverwendet...', 07:18:52 schon Antwort, kein Stall. Nutzer: ohne Mausbewegung geht es nicht weiter.
+* **Einordnung:** gleiche Wirkung wie Fehlerbild 3 (`renderer_unresponsive`, Meldung in `surface.rs:206` empfiehlt selbst 'move mouse'), aber diesmal still: keine Fehlerzeile, nur Latenz; bei laengerem Warten Timeout.
+* **Warum (Hypothesen):** (a) Chromium drosselt das frisch geoeffnete, nicht aktive Fenster: im Code gefunden wurde nur `--disable-renderer-backgrounding` (`page_ops.rs:47`); `--disable-backgrounding-occluded-windows` und `--disable-background-timer-throttling` wurden nicht gesucht. (b) Fenster wird offscreen geparkt, wenn `WEBAGENT_KEEP_WINDOWS_VISIBLE` fehlt (`browser_pool.rs:426`, `webview_reveal.rs:34`); gesetzt wird es nur im Launcher (`launcher.rs:438`, `:457`) oder von Hand (Playbook). Ob es im Lauf 62332 gesetzt war, ist unbekannt. (c) Fokus: `SetForegroundWindow` wird in `window.rs:78/102` aufgerufen, das Ergebnis wird nicht geloggt; Windows verweigert das oft ohne vorherigen Input.
+* **Empfohlener Fix:** 1) Phasen-Logging im Startpfad (Fenster erstellt, Navigation fertig, Composer gefunden) je mit Zustand sichtbar/Vordergrund/verdeckt/offscreen. 2) Die zwei fehlenden Flags testweise setzen. 3) Start-Watchdog: kommt nach ca. 10 s kein CDP-Lebenszeichen, einmal aktiv wecken (Fenster nach vorn, Fokus, minimaler Input-Event ans WebView statt an die Maus) und das loggen. 4) Pruefen, ob `chat` das Sichtbar-Flag ueberhaupt bekommt.
+* **Signatur nach Fix:** Luecke zwischen 'Browser-Sitzung wird einmalig gestartet' und 'Sitzung bereit' bleibt ohne Mausbewegung im Sekundenbereich; Phasenzeilen im Log; kein `renderer_unresponsive` nach Kaltstart.
+
+### Korrektur zu 33 (07:40, nach Lesen von launcher.rs, page_ops.rs und der Prozessumgebung)
+* **Hypothese (b) ist widerlegt:** Der Launcher-Button startet den Chat mit `WEBAGENT_KEEP_WINDOWS_VISIBLE=1`, `WEBAGENT_USE_SHARED_BROWSER=0`, `WEBAGENT_WEBVIEW_RECV_TIMEOUT_MS=45000` und `WEBAGENT_BROWSER_NAV_TIMEOUT_MS=60000` (`launcher.rs`, `spawn_chat`). Die Umgebung des laufenden Chats (PID 62332) bestaetigt das. Das Fenster wird also nicht offscreen geparkt.
+* **Die Aussage 'zwei Flags fehlen' war falsch:** `page_ops.rs` setzt bereits `--disable-backgrounding-occluded-windows`, `--disable-background-timer-throttling`, `--disable-renderer-backgrounding` und `--disable-features=...CalculateNativeWinOcclusion`. Mein Grep suchte nur nach einem der Flags und fand deshalb nur eine Zeile. Die Flags muessen nicht erneut getestet werden.
+* **Bekanntes Symptom im Code:** Ein Kommentar in `page_ops.rs` (beobachtet 2026-08-11) beschreibt, dass Fenster erst nach Minimieren/Maximieren in Gang kamen, und dass die Flags das Throttling nur reduzieren. Das ist dasselbe Muster wie Fehlerbild 33, also bekannt und nur teilweise behoben.
+* **Neue Lesart:** Der Stall von 34 s liegt unter RECV 45 s und NAV 60 s, wird also von keinem Timeout abgefangen; wer nichts tut, laeuft in den Timeout. Offen ist, ob das Fenster nicht rendert (Compositor/Fokus) oder die Seite (Claude.ai/Cloudflare) langsam startet. Unterscheidung: waehrend des Stalls per CDP `Runtime.evaluate` (document.visibilityState, document.hasFocus()) und `Page.captureScreenshot` pruefen.
+* **Neue Fix-Kandidaten statt Flags:** aktiv wecken mit `Page.bringToFront`, `Emulation.setFocusEmulationEnabled(true)` und einem ShowWindow-/SetWindowPos-Nudge (das tut die Maus de facto); Ergebnis jeweils loggen. Phasen-Logging bleibt Fix 1.
+* **Nebenbefund zu 38:** `stop_api_serve_bridge` im Launcher beendet die Bridge beim Chat-Start; um 07:16:19 startet ein neuer api-serve (PID 46444, Elternprozess 64256), ca. 9 s nach Ende des Stalls. Erklaert die fehlende Stop-Zeile, ist aber nicht die Stall-Ursache (Shared-Browser ist aus).
+
+### Befund zu 33, Ursache eingegrenzt (07:42): kein Wake im Startpfad
+* **Wo der Stall liegt:** Die Logzeilen 'Browser-Sitzung wird einmalig gestartet' und 'Sitzung bereit' stammen aus `repl/pool.rs` (Zeilen 353 und 388). Dazwischen laufen nur `backend.start()` und `backend.ensure_ready()`.
+* **`start()`** (`browser/backend.rs`, ab Zeile 324, ohne Shared-Pool): `WebViewRuntime::launch`, `open_page`, dann `driver.navigate(url, nav_timeout)` (blockierend, Limit 45/60 s aus dem Launcher). Kein `wake_renderer` in diesem Pfad.
+* **`ensure_ready()`** (Zeile 405): Schleife aus `dismiss_consent()`, `session_state()` (eval '1', Cloudflare-Pruefung, `login_button`, `is_logged_in`) und 1,5 s Pause, bis Ready. Ebenfalls kein `wake_renderer`.
+* **Wo es sonst aufgerufen wird** (grep ueber `crates`): vor jedem Senden (`send/attach.rs`, `send/submit.rs`, `composer.rs`, `click_first`, `click_visible_real`) und in beiden Wartephasen von `wait_response_streaming_with_cancel` (alle 3 Polls, ca. 0,9 s), dazu `ensure_renderer_responsive`. Der Doc-Kommentar in `surface.rs` nennt genau unser Symptom: Chromium kann das Zeichnen und vertrauenswuerdige Eingaben einfrieren, bis es eine echte Zeigerbewegung sieht; der Nudge ist ein CDP-`move_pointer` auf (1,1)/(2,2).
+* **Schluss:** Der Mechanismus gegen das Mausproblem ist vorhanden, laeuft aber erst ab dem Senden. In der Startphase (Seite laden, Anmeldestatus pruefen) wird nicht geweckt. Das passt zum Log: Stall vor 'Sitzung bereit', danach laeuft alles; Turn 2 mit laufender Sitzung hat keinen Stall.
+* **Noch nicht belegt:** Ob der Stall in `navigate` (Ladeereignis kommt nicht) oder in `ensure_ready` (Zustandspruefung kommt nicht auf Ready) liegt. Unterscheidung: Phasenzeilen vor und nach `navigate` loggen.
+* **Empfohlener Fix (klein, ohne Deploy):** In `ensure_ready()` am Schleifenanfang `self.wake_renderer()` und bei Ablauf einer kurzen Frist `ensure_renderer_responsive()` aufrufen; `navigate` nach dem Oeffnen der Seite einmal wecken und waehrend des Wartens periodisch (ca. alle 1 s) nudgen, soweit der Driver das erlaubt. Zeitstempel fuer 'navigate fertig' und 'Ready' loggen.
+* **Signatur nach Fix:** Abstand 'einmalig gestartet' bis 'Sitzung bereit' ohne Mausbewegung im Bereich einiger Sekunden (Ziel: unter 15 s), kein `renderer_unresponsive` nach Kaltstart.
+* **Status (08:05):** Hypothese aus Code-Lesung. Patch liegt auf Branch `fix/ensure-ready-wake-renderer` (nicht committet): `wake_renderer()` am Anfang jeder `ensure_ready`-Runde plus Fortschrittszeile, neuer Test `ensure_ready_wakes_renderer_in_startup_loop`. Rot-Gruen belegt (Test faellt ohne Fix, laeuft mit Fix), alle 6 Tests von `wake_renderer_tests` gruen. Kaltstart-Statistik aus 12 Chat-Sessions seit 07.12.: min 4 s, Median 37 s, max 88 s, 8 von 12 mindestens 15 s, mehrere Brains betroffen. Messlauf mit Patch fehlt noch. Build-Hinweis: MSVC-`link.exe` fehlt, Build geht mit `cargo +stable-x86_64-pc-windows-gnu` und `CARGO_TARGET_DIR` im Temp-Ordner. Uebergabe an einen Nachfolger: `uebergabe-fehlerbild-33.md`.
+
+### 34 Client-Werkzeuge ohne Beschreibung
+* **Beleg:** In `[Client-Werkzeuge]` dieses Laufs haben read, bash, edit, write durchgehend `description` leer, ebenso alle Parameter.
+* **Warum:** Das Brain kann nicht wissen, dass `bash` PowerShell ist (Fehlerbild 14, Shell-Raten), dass Timeouts max. 600 s sein duerfen (Policy-Fail), dass read/write nur unter `webagent-rs` arbeiten (Fehlerbild 36), dass read kein offset/limit hat und lange Ergebnisse abgeschnitten werden (Fehlerbild 17). Das sind genau die Wiederholungsfehler im Katalog.
+* **Empfohlener Fix:** Beschreibungen fuellen: Shell = PowerShell 5, `;` statt `&&`, timeout <= 600; Workspace-Root; Abschneidegrenze und Hinweis, in Bloecken zu lesen; Pfade relativ zum Root.
+* **Signatur nach Fix:** weniger `shell_policy`-DENY und Unix-Syntax-Fehler (exit 1) in neuen Laeufen.
+
+### 35 Extraktion uebernimmt UI-Fremdtext
+* **Beleg:** Der Endtext des ersten Turns (699 Zeichen) beginnt mit 'Claude hat geantwortet: ' plus erstem Satz, danach folgt die Antwort nochmal von vorn (erster Absatz doppelt) und am Ende steht ein loses 'jetzt' (vermutlich Zeitstempel-Label der Oberflaeche). Im zweiten Turn enthalten die `assistant_partial`-Zeilen Statusmeldungen der Oberflaeche: 'Claude denkt nach', 'Erinnerung gelesen', 'Aktualisiert Erinnerung', '5 Sek.', teils mit Denk-Ueberschriften.
+* **Warum:** Selektor greift Screenreader-/Statusknoten mit (`selectors/claude.json`). Zudem liegt die Datei zweimal vor (`playground/ressources/selectors/` und `crates/webagent-core/selectors/`, beide 4330 Byte): Drift-Risiko.
+* **Empfohlener Fix:** Auf den Inhaltsknoten der Antwort einschraenken; Label-Praefix und Statusmuster filtern; Endtext gegen Partials entdoppeln; Status- und Denkzeilen nicht ins jsonl schreiben (Rauschen, Datenschutz). Beide Selector-Dateien auf eine Quelle zusammenfuehren. Die jsonl dieser Session taugt als Fixture fuer einen Rot-Gruen-Test.
+* **Signatur nach Fix:** Endtext ohne 'Claude hat geantwortet:'-Praefix, ohne doppelten Absatz, ohne 'jetzt'.
+
+### 36 Zwei Kopien von quest.md/tagebuch.md, zwei Roots
+* **Beleg:** Neben dem echten `webagent-rs/tagebuch.md` (460 Zeilen) liegt `spielewiese/tagebuch.md` (8 Zeilen, 08.12. 04:12) und `spielewiese/quest.md` (786 Byte), per bash angelegt, weil write nur unter `webagent-rs` schreibt (so steht es in der Kopie). read auf die Root-Kopien: 'Dateipfad liegt ausserhalb des Workspace-Roots'. bash-cwd ist `spielewiese`, read/write-Root ist `webagent-rs`: derselbe relative Pfad `tagebuch.md` trifft je nach Tool eine andere Datei. Mir selbst passiert (call_15 las den Root-Stub).
+* **Warum:** Die Quest sagt 'Such tagebuch.md': der erste Treffer ist der falsche.
+* **Empfohlener Fix:** Root-Dateien durch eine Hinweiszeile 'Echtes Tagebuch: webagent-rs/tagebuch.md' ersetzen (nicht ohne Freigabe loeschen); bash-cwd = Workspace-Root; Fehlermeldung von read nennt den naechsten gueltigen Pfad.
+* **Signatur nach Fix:** kein 'ausserhalb des Workspace-Roots' bei quest/tagebuch; neue Eintraege landen nur noch in einer Datei.
+
+### 37 Shell-Ausgabe nicht UTF-8
+* **Beleg:** Ergebnisse von bash zeigen Umlaute und Gedankenstriche als Ersatzzeichen und Pfeile als '?' (Ueberschrift 'Failover Claude ? ChatGPT ? DeepSeek'), auch mit `Get-Content -Encoding UTF8`.
+* **Warum (wahrscheinlich):** Konsolen-Ausgabe in Windows-1252 statt UTF-8; die Datei selbst ist vermutlich in Ordnung. Folge: Agenten schreiben in neueren Eintraegen ASCII-Ersatz ('Eintraegen').
+* **Empfohlener Fix:** Beim Start der Shell `[Console]::OutputEncoding` und `$OutputEncoding` auf UTF-8 ohne BOM setzen; vorher mit `[Console]::OutputEncoding` pruefen.
+* **Signatur nach Fix:** keine Ersatzzeichen in Tool-Ergebnissen.
+
+### 38 api-serve-Bridge endet ohne Stop-Eintrag
+* **Beleg:** `api-serve-auto-37872` (Start 00:17:37, `--timeout-secs 180`) loggt alle 5 min `/health` und `/v1/models`; letzte Zeile 07:11:10, der Poll um 07:16:10 fehlt, kein Shutdown-Eintrag. Chat-Session 62332 startete 07:15:23, ein neuer `api-serve-auto-46444` beginnt 07:16:19. Passt zur Playbook-Aussage, dass der Chat-Start die Bridge stoppt.
+* **Offen:** Ob der Stopp mit Fehlerbild 33 zusammenhaengt, ist unklar (Stall endete 07:16:10, neuer Prozess 07:16:19).
+* **Empfohlener Fix:** Stop und Start mit Grund loggen ('gestoppt durch chat-Start pid N').
+* **Signatur nach Fix:** jede Bridge-Session endet mit Shutdown-Zeile und Grund.
+
+### 39 id-Hinweis im Turn statisch
+* **Beleg:** Jeder Folge-Turn endet mit 'weiterzaehlen: call_2, call_3, ...', unabhaengig vom Stand (hier schon call_24). Wortwoertlich befolgt waere das ein Duplikat (Fehlerbild 2). In diesem Lauf bis call_24 kein Duplikat, weil mitgezaehlt wurde.
+* **Empfohlener Fix:** Dynamisch 'naechste freie id: call_N' ausgeben.
+
+### 40 edit-Schema mit doppelten Parameternamen
+* **Beleg:** `edit` kennt `oldText`/`newText` und `old_string`/`new_string`, alle optional (required nur `path`).
+* **Empfohlener Fix:** Ein Paar als required, das andere intern als Alias mappen; klare Fehlermeldung bei fehlendem Paar.
+
+### 41 Health-Polls ueberdecken relevante Logzeilen
+* **Beleg:** `api-serve-auto-37872.log` (15 KB) besteht fast nur aus den 5-Minuten-Polls (ca. 576 Zeilen pro Tag); die relevanten Zeilen (03:42 und 03:47 `POST /v1/chat/completions`, 'chatgpt: Websuche nicht isolierbar (not_isolatable)') gehen unter.
+* **Empfohlener Fix:** Polls auf debug oder nur bei Statuswechsel loggen.
+* **Lesehilfe:** Bei laufenden Sessions zeigt `Get-ChildItem` fuer `.log` teils Laenge 0 (Session 62332 um 07:20), obwohl Inhalt da ist; vermutlich Verzeichnisanzeige bei offenen Dateien. Nicht als leer deuten, mit `Get-Content` lesen.
+
+### Tagebuch-Struktur
+* **Beleg:** Die Anleitung sagt 'Neuen Eintrag N oben anhaengen', real wird unten angehaengt. Die Team-Nachtraege (Failover/Pause, ca. 90 Zeilen ab Zeile 365) haengen als `###` unter Eintrag 11. Einen Fehlerbild-Katalog als Liste gibt es nicht: Nummern stehen verstreut (per Suche gefunden: 2, 4, 5, 8, 11, 14-17, 19, 20, 23, 24, 31, 32), Eintraege vermerken 'Katalog nicht komplett bekannt'.
+* **Empfohlener Fix:** Eigener Abschnitt '## Fehlerbild-Katalog' (Nr., Signatur, Status, Fix/Branch) und '## Supervisor-Log' fuer Nachtraege; Anleitung auf 'unten anhaengen, vor dem Pflege-Abschnitt' angleichen. Die Zusammenfuehrung steht aus (braucht Vollsichtung der 460 Zeilen).
+
+### Offen / naechster Schritt (Test per Sub-Prozess, ohne Deploy)
+* **Side Quest M, Kaltstart messen:** `webagent ask --chat --brain claude --message-file ...` je mehrere Laeufe, Maus nicht bewegen, mit und ohne `WEBAGENT_KEEP_WINDOWS_VISIBLE=1`; Zeit zwischen 'Browser-Sitzung wird einmalig gestartet' und 'Sitzung bereit' aus dem jsonl. Danach mit den zwei zusaetzlichen Chromium-Flags in einem Temp-Build.
+* **Side Quest N, Tool-Beschreibungen:** Vorschlag als Patch, Wirkung an Fehlerbild 14/17 messen.
+* **Side Quest O, Scraper-Filter:** Rot-Gruen gegen das jsonl dieser Session.
+* **Randbedingungen:** kein Deploy, Produktiv-EXE nicht tauschen, bei `renderer_unresponsive` nicht spam-retrien, Bridge-Konflikt (Fehlerbild 38) beachten.
+* **Fragen an den Nutzer:** Wie wird der Chat gestartet (Launcher oder direkt `webagent.exe chat`)? Ist `WEBAGENT_KEEP_WINDOWS_VISIBLE` in der Umgebung gesetzt?
+
+---
+
 ## Wie du dieses Tagebuch pflegst
 * Neuen **Eintrag N** oben chronologisch anh�ngen (Datum + was du in den Logs / im Code gesehen hast).
 * Bekannte Fehlerbilder in den Katalog einpflegen statt nur Chat-Transcript zu dumpen.
