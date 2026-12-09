@@ -1,3 +1,23 @@
+## 2026-12-09 - Release v0.12.4 + Spielewiese-Deploy (Wake-Renderer-Fix, Fehlerbild 33)
+
+- **PR #174** (Merge `ea89a33`): `wake_renderer()` in jeder `ensure_ready`-Runde
+  (`backend.rs`) + Fortschritts-Event + Regressionstest (`surface.rs`);
+  Dogfood-Doku mit Ankh-Beleg (`docs/proofs/ankh-dogfood-20261209/`).
+  CI nach Banner-Fix (`04804ad`) voll gruen (5/5).
+- **Release v0.12.4:** Bump `a68cf60`, Tag `v0.12.4`, Release-Workflow Run
+  `48341292843` alle Jobs success; Assets inkl. `webagent-windows-x86_64.exe`
+  SHA `11565548…AFBD2A` (`webagent 0.12.4 (a68cf6081)`).
+  Beleg `docs/proofs/release-v0.12.4-2026-12-09/`.
+- **Deploy Spielewiese:** `deploy-release.ps1` → `DEPLOY_OK` 17:53, Doctor
+  PASS, test-bridge 9/9, Backup `deploy-20261209-175005`, state.json auf
+  0.12.4; `playground/` hash-identisch synchronisiert.
+  Beleg `docs/proofs/deploy-wake-renderer-2026-12-09/`.
+- **Befunde:** `webview2-gnu/` ist KEIN Clutter (Doctor-Check braucht DLL +
+  `libWebView2Loader.dll.a`; via `ensure-webview2-link.ps1` restauriert).
+  Deploy-Rollback kann an der EXE scheitern, wenn Watchdog/Doctor die Bridge
+  mit der neuen EXE neu starten → vor Deploy alle webagent-Prozesse stoppen.
+- **Naechste sichere Aktion:** Phase-22 free Tasks T-1053..T-1056 (siehe Board).
+
 ## 2026-12-08 - T-1057 done: Coding-Agent-Restore, Release v0.12.3, Spielewiese ausgerollt
 
 - **Regression behoben:** Nach den Fehl-Deploys lief die Spielewiese auf
