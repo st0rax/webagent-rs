@@ -399,11 +399,17 @@ pub fn reference_profile_dir_in(base: &Path, brain_id: &str) -> PathBuf {
 /// Referenzprofils für einen einzelnen Swarm-Teilnehmer. Vermeidet den
 /// Chromium-`SingletonLock`-Konflikt, wenn mehrere Brains parallel im selben
 /// Profil starten würden.
+///
+/// Liegt die Profil-Basis auf einem geteilten/remote Pfad (SMB-Share,
+/// UNC oder Netzlaufwerk), wandert das swarm-Verzeichnis stattdessen in den
+/// machine-lokalen Root (`swarm_base_dir_for`) — sonst kollidieren zwei PCs
+/// auf demselben Netzwerkpfad.
 pub fn swarm_profile_dir(run_id: &str, brain_id: &str) -> PathBuf {
     swarm_profile_dir_in(&profiles_dir(), run_id, brain_id)
 }
 
 /// Wie `swarm_profile_dir`, aber mit expliziter Profil-Basis (für Tests).
+/// Bei remote `base` siehe [`swarm_base_dir_for`].
 pub fn swarm_profile_dir_in(base: &Path, run_id: &str, brain_id: &str) -> PathBuf {
     let run_label = sanitize_brain_id(run_id);
     let brain_label = sanitize_brain_id(brain_id);
@@ -417,7 +423,7 @@ pub fn swarm_profile_dir_in(base: &Path, run_id: &str, brain_id: &str) -> PathBu
     } else {
         &brain_label
     };
-    base.join("swarm").join(format!(
+    swarm_base_dir_for(base).join("swarm").join(format!(
         "{run_label}_{brain_label}_{}",
         swarm_profile_scope_key(run_id, brain_id)
     ))
