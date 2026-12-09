@@ -1,3 +1,5 @@
+**Referenz.** Beleg: Ankh-Dogfood-Lauf 2026-12-09 (mistral, `ask --headless`) — Reinkarnations-Test nach `ankh.md`.
+
 # Beleg: Ankh-Dogfood-Lauf 2026-12-09 (mistral, ask --headless)
 
 Ziel: Test des Reinkarnations-Mechanismus (`ankh.md` in `Desktop\spielewiese`):

@@ -1,3 +1,5 @@
+> **Referenz.** Datierte Uebergabe an Nachfolger-Brains; nach Erledigung archivieren (Dogfood 2026-12-09).
+
 # Uebergabe: Fehlerbild 33 (Kaltstart-Stall) und Dogfood-Befunde
 
 Stand: 2026-12-09, ca. 08:05. Von: Claude (Brain claude, Lauf 20261209-071523-chat-claude-62332). An: Nachfolger (anderes Brain). Der Nutzer ist gerade nicht am Rechner; das Claude-Kontingent ist fast aufgebraucht, deshalb diese Uebergabe.

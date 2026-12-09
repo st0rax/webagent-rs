@@ -1,3 +1,5 @@
+> **Referenz.** Supervisor-Playbook fuer Dogfood-Sessions (Spielewiese-Harness).
+
 # Who Let the Dogs Out — Gassi-Playbook für Dogfood-Supervision
 
 Ziel: Ein Agent betreut laufende `webagent chat --brain …`-Sessions (die „Hunde“) so, dass Dogfooding **lange autonom** weiterläuft — ohne Blind-„weiter“, ohne endlose Failover-Spirale, ohne Deploy ohne Freigabe.
