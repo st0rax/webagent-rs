@@ -14,8 +14,7 @@ nur über getrennte Worktrees/Branches.
 
 ## 2. Minimal-Read-Set (in dieser Reihenfolge)
 
-1. `AGENTS.md` — verbindliche Regeln (Kurzfassung oben).
-2. `docs/CURRENT_WORK.md` — **nur die `## Jetzt`-Sektion** oben.
+1. `docs/AGENTS_QUICK.md` — Kurzreferenz (5 Min). Vollständig: `AGENTS.md`.2. `docs/CURRENT_WORK.md` — **nur die `## Jetzt`-Sektion** oben.
 3. `docs/TASKBOARD.json` — freie Tasks wählen.
 4. `docs/GIT_GLOSSAR.md` — Branch-Namensschema.
 
