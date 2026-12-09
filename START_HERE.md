@@ -43,6 +43,11 @@ Gegenprobe mit einem Symbol, das vorher schon existierte, gehört dazu.
 
 ---
 
+## 0b. Neuer Agent/Contributor?
+
+Lies zuerst `docs/ONBOARDING.md` (5 Min) und `docs/ROLES.md`.
+Dann zurück hier und weiter mit §1.
+
 ## 1. Was ist dieses Repo?
 
 Ein lokaler, browserbasierter Agent (Rust): echte Chat-Sitzungen im
