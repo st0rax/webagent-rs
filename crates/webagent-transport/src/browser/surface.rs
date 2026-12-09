@@ -1042,6 +1042,22 @@ mod wake_renderer_tests {
     }
 
     #[test]
+    fn ensure_ready_wakes_renderer_in_startup_loop() {
+        // Kaltstart-Regression: `ensure_ready` muss den Renderer anstossen,
+        // bevor es den Seitenzustand pollt (Fehlerbild 33). Ohne registrierte
+        // Evals meldet `session_state` Error; die Schleife laeuft dennoch einmal.
+        use webagent_core::brain::BrainBackend as _;
+        let state = MockPageState::new();
+        let mut backend = backend_with(state.clone());
+        assert_eq!(state.move_pointer_calls(), 0);
+        let _ = backend.ensure_ready(0.2);
+        assert!(
+            state.move_pointer_calls() >= 1,
+            "ensure_ready hat den Renderer nicht angestossen"
+        );
+    }
+
+    #[test]
     #[allow(deprecated)]
     fn wake_offscreen_renderer_aliases_wake_renderer() {
         let state = MockPageState::new();

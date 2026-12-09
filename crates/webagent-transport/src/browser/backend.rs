@@ -417,6 +417,11 @@ impl BrainBackend for WebBrainBackend {
         let mut saw_login_wall = false;
         let mut ready_streak = 0u32;
         while start.elapsed().as_secs_f64() < timeout {
+            // Kaltstart: Chromium kann Zeichnen und Eingaben einfrieren, bis es
+            // eine Zeigerbewegung sieht (siehe `wake_renderer`). Ohne Nudge hier
+            // blieb ein frisch geoeffnetes Fenster bis zur ersten Mausbewegung
+            // stehen (Dogfood 2026-12-09, tagebuch Eintrag 12, Fehlerbild 33).
+            self.wake_renderer();
             self.dismiss_consent();
             let state = self.session_state();
             match state {
@@ -442,6 +447,14 @@ impl BrainBackend for WebBrainBackend {
                     // bewusst hereingeholte Fenster nicht sofort wieder parken.
                     if self.park_on_ready() {
                         self.park_if_revealed();
+                    }
+                    let ready_secs = start.elapsed().as_secs_f64();
+                    if ready_secs >= 3.0 {
+                        webagent_core::bench_events::emit(
+                            webagent_core::bench_events::Level::Progress,
+                            Some(&self.brain_id),
+                            &format!("Seite bereit nach {ready_secs:.1}s (ensure_ready)"),
+                        );
                     }
                     return Ok(SessionState::Ready);
                 }
