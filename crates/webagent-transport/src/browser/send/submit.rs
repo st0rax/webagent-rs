@@ -187,6 +187,13 @@ impl WebBrainBackend {
                     });
                     return Ok(baseline);
                 }
+                // Age-Gate (qwen) waehrend des Submit-Loops dismissen
+                {
+                    let mut guard = self.driver.borrow_mut();
+                    if let Some(driver) = guard.as_mut() {
+                        let _ = super::operations::dismiss_age_gate(driver.as_mut());
+                    }
+                }
                 self.wake_renderer();
                 if should_refill_after_unproven_empty(holds, submission_proven)
                     && !self.refill_composer_for_submit(&composer_js, text)
