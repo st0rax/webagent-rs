@@ -4326,10 +4326,10 @@
       "title": "Chat-Submit Follow-up nach Tool-Results (0 von N / kein Absende-Beweis)",
       "type": "fix",
       "phase": "22",
-      "status": "free",
-      "owner": null,
-      "branch": null,
-      "claimed_at": null,
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "fix/T-1053-submit-followup",
+      "claimed_at": "2026-12-10",
       "depends_on": [],
       "objective": "Composer-Submit nach Tool-Results und laengeren Turns stabilisieren: kein send_phase=submit mit 0 von N ohne Absende-Beweis; DeepSeek/Gemini/Claude abdecken. Intended branch on claim: fix/T-1053-submit-followup.",
       "dod": "Repro aus tagebuch.md Signatur Submit/ABSENDEKNOPF; Fix + Unit/Integrations-Test oder Session-Log-Beweis; CURRENT_WORK-Eintrag; PR gegen master.",
@@ -4345,20 +4345,21 @@
         "tagebuch.md"
       ],
       "proof_path": "docs/proofs/T-1053/README.md",
-      "verification": null,
+      "verification": "webagent-transport 287 tests passed; webagent-tui build ok",
       "context_files": [
         "crates/webagent-transport/src/browser/send/",
         "crates/webagent-tui/src/chat_agent.rs",
         "docs/CURRENT_WORK.md",
         "tagebuch.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1054",
       "title": "Truncate-/Composer-Log-Event fuer Browser-Composer sichtbar machen",
       "type": "fix",
       "phase": "22",
-      "status": "free",
+      "status": "done",
       "owner": null,
       "branch": null,
       "claimed_at": null,
@@ -4375,12 +4376,13 @@
         "docs/CURRENT_WORK.md"
       ],
       "proof_path": "docs/proofs/T-1054/README.md",
-      "verification": null,
+      "verification": "webagent-transport 287 tests passed; webagent-tui build ok",
       "context_files": [
         "crates/webagent-transport/",
         "crates/webagent-tui/",
         "docs/CURRENT_WORK.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1055",
