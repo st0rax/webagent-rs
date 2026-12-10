@@ -8,6 +8,27 @@
 
 ---
 
+## 2026-12-10 - Release v0.12.5 + Deploy: SMB-Lease-Fix (PR #176, T-804 cross-host)
+
+- **PR #176** (Merge `49586f0`): Swarm-Leases kollidieren nicht mehr, wenn
+  `profiles/` ueber SMB auf zwei PCs liegt. `SwarmProfileOwner` v2 mit
+  `host` (COMPUTERNAME); Cross-Host-Reclaim verboten (`owner_is_reclaimable`,
+  T-804); bei remote `profiles/` (UNC oder Netzlaufwerk via `GetDriveTypeW`)
+  wandern swarm-Leases machine-lokal nach `%LOCALAPPDATA%\webagent\profiles\swarm\`.
+  Lokal unveraendert. Tests: webagent-core --lib 661/661, clippy clean.
+- **Banner-Fix inklusive:** `docs/AGENTS_QUICK.md`, `docs/ONBOARDING.md`,
+  `docs/ROLES.md` hatten nach PR #175 kein Referenz-Banner (CI
+  `betriebs_markdown_hat_eine_wahrheit` rot) — in `2f9f0fe`/`9aff483` behoben.
+- **CI PR #176** Runs `48438826852`/`48438826835`: 5/5 gruen.
+- **Release v0.12.5:** Bump `14bf423`, Tag `v0.12.5`, Workflow `48439651909`
+  success; Asset SHA `b955c7b9…ba540` = `webagent 0.12.5 (14bf4234a)`.
+  Beleg `docs/proofs/release-v0.12.5-2026-12-10/`.
+- **Deploy Spielewiese:** Prozesse gestoppt, `deploy-release.ps1` →
+  `DEPLOY_OK` 01:46:47, Doctor PASS, test-bridge 9/9, Backup
+  `deploy-20261210-014340`, state.json auf 0.12.5; `playground/` hash-identisch.
+  Beleg `docs/proofs/deploy-smb-lease-2026-12-10/`.
+- **Naechste sichere Aktion:** Phase-22 free Tasks T-1053..T-1056 (siehe Board).
+
 ## 2026-12-09 - Release v0.12.4 + Spielewiese-Deploy (Wake-Renderer-Fix, Fehlerbild 33)
 
 - **PR #174** (Merge ea89a33): wake_renderer() in jeder ensure_ready-Runde
