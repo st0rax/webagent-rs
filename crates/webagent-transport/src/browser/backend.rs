@@ -102,6 +102,11 @@ impl WebBrainBackend {
                 self.wake_renderer();
                 self.ensure_renderer_responsive()?;
             }
+            // mistral/qwen: Vibe-Announcement / Age-Gate kann mitten im Warten
+            // aufpoppen und Composer/Antwort verdecken — periodisch wegraeumen.
+            if block_polls.is_multiple_of(5) {
+                self.dismiss_consent();
+            }
             if block_polls.is_multiple_of(7) {
                 if let Some(banner) = self.detect_block_banner() {
                     return Ok(mk(banner, -1, false, "blocked"));
@@ -111,12 +116,13 @@ impl WebBrainBackend {
                 if let Some(banner) = self.detect_block_banner() {
                     return Ok(mk(banner, -1, false, "blocked"));
                 }
-                // Empty after wakes: prefer an unresponsive-UI hint over a blank timeout.
+                // CDP lebte (ensure_renderer_responsive ok) — dennoch keine
+                // Nachricht: oft Modal/Submit-Miss statt toter Renderer.
                 return Ok(mk(
                     String::new(),
                     -1,
                     false,
-                    "timeout_no_message: renderer may be unresponsive after wake — move mouse or restart brain",
+                    "timeout_no_message: no assistant text after wake — check modal/submit or restart brain",
                 ));
             }
             std::thread::sleep(Duration::from_millis(300));
@@ -311,7 +317,7 @@ impl WebBrainBackend {
                 let status = if stop_visible {
                     "timeout_still_generating"
                 } else if last_text.trim().is_empty() {
-                    "timeout_no_text: renderer may be unresponsive after wake — move mouse or restart brain"
+                    "timeout_no_text: no assistant text after wake — check modal/submit or restart brain"
                 } else {
                     "timeout_unstable"
                 };

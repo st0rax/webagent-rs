@@ -347,15 +347,27 @@ impl WebBrainBackend {
         }
 
         // Portabler Fallback fuer Treiber ohne in-process CDP.
+        // Lexical (kimi): beforeinput mit insertText/insertParagraph, sonst
+        // execCommand; am Ende InputEvent — sonst verwirft Lexical den Draft.
         let serialized = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
         let body = format!(
             "var el=Q(S[i]);if(el){{var r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;\
              el.focus();try{{if('value' in el){{el.value='';el.dispatchEvent(new Event('input',{{bubbles:true}}));}}else{{\
              var selection=window.getSelection(),range=document.createRange();range.selectNodeContents(el);\
-             selection.removeAllRanges();selection.addRange(range);document.execCommand('delete',false,null);}}\
+             selection.removeAllRanges();selection.addRange(range);\
+             try{{el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'deleteContentBackward'}}));}}catch(e){{}}\
+             document.execCommand('delete',false,null);}}\
              var parts={serialized}.replace(/\\r\\n/g,'\\n').split('\\n');\
-             for(var p=0;p<parts.length;p++){{if(parts[p])document.execCommand('insertText',false,parts[p]);\
-             if(p+1<parts.length)document.execCommand('insertParagraph',false,null);}}\
+             for(var p=0;p<parts.length;p++){{\
+               if(parts[p]){{\
+                 var ok=false;try{{ok=el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'insertText',data:parts[p]}}));}}catch(e){{ok=true;}}\
+                 if(ok!==false){{try{{document.execCommand('insertText',false,parts[p]);}}catch(e){{}}}}\
+               }}\
+               if(p+1<parts.length){{\
+                 var okP=false;try{{okP=el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'insertParagraph'}}));}}catch(e){{okP=true;}}\
+                 if(okP!==false){{try{{document.execCommand('insertParagraph',false,null);}}catch(e){{}}}}\
+               }}\
+             }}\
              el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText'}}));return true;}}catch(error){{return false;}}}}"
         );
         self.eval_bool(&Self::js_scan(composer_js, &body, "false"))

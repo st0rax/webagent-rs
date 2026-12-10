@@ -1,13 +1,12 @@
 {
   "updated": "2026-12-10",
-  "branch": "master",
-  "head": "ab2c49c",
-  "status": "Release v0.12.5, Spielewiese deployed (SMB-Lease-Fix, PR #176)",
-  "next_action": "Phase-22 free Tasks T-1053..T-1056 (siehe Board)",
+  "branch": "fix/live-dom-kimi-qwen-mistral",
+  "head": "pending",
+  "status": "Code-Fixes fuer kimi Lexical / qwen age-gate / mistral nav-recv-timeout; Live-Send noch nicht gruen belegt",
+  "next_action": "PR mergen, Spielewiese deployen, diagnose --send-probe kimi/qwen/mistral",
   "gates": {
-    "cargo_test_lib": "pass",
-    "clippy": "pass",
-    "ci": "pass"
+    "webagent_transport_lib": "287 passed",
+    "live_send_probe": "open"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

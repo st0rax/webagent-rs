@@ -2,6 +2,10 @@
   "composer": [
     "div.chat-input-editor[contenteditable='true']",
     "[class*='chat-input-editor' i][contenteditable='true']",
+    "[data-testid='chat-editor'] [contenteditable='true']",
+    "div.chat-editor [contenteditable='true']",
+    "[data-lexical-editor='true'][contenteditable='true']",
+    "[data-lexical-editor=true]",
     "div[contenteditable='true'][role='textbox']",
     "div[contenteditable=true]",
     "textarea",

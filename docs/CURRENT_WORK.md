@@ -1,25 +1,29 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** fix/controller-test-compile — **Head:** c0c66fb (merged via PR #184)
-- **Status:** Alle 163 Taskboard-Tasks done. Phase-22 abgeschlossen (T-1053..T-1056).
-  autoresearch-self liefert keinen sauberen Durchgang (kimi, qwen, mistral blockieren).
-- **Code-Fixes (13 PRs):** build.rs graceful rc.exe skip, Age-Verification BLOCK_PHRASES,
-  dismiss_age_gate (qwen), kimi fill fallback + content_check Toleranz, mistral nav timeout 15→30s,
-  composer fallback selectors (kimi/mistral/chatgpt/zai), pre-existing test compile fix,
-  storax→user test fixtures, T-1053/T-1054/T-1056.
-- **Verbleibende Blocker (keine Provider-Limits):**
-  - kimi: content_check — Composer-Feld nicht gefunden (Lexical-Fill funktioniert nicht)
-  - qwen: Age-Verification-Dialog blockiert (dismiss_age_gate trifft Dialog nicht)
-  - mistral: Renderer-Timeout (WebView eingefroren, offscreen)
-- **Provider-Limits (akzeptabel):** claude (circuit_open), gemini (circuit_open), zai (capacity)
-- **Gemini Login-Problem:** Wiederholte Logins nötig — Session-Persistence-Issue im WebView2-Profil
-- **Naechste sichere Aktion:** Browser-level DOM-Debugging für kimi/qwen/mistral Selektoren.
-  Ohne live WebView-Sessions können die verbleibenden Issues nicht behoben werden.
-- **Gates:** webagent-core 661, webagent-api 201, webagent-transport 287,
-  webagent-tui 153 (test-support), webagent-controller 61 — alle grün.
+- **Branch:** fix/live-dom-kimi-qwen-mistral — Code-Fixes für Live-DOM-Blocker (noch nicht live-grün belegt).
+- **Status:** Alle 163 Taskboard-Tasks done. Phase-22 abgeschlossen.
+- **Dieser Stand (Code, nicht live belegt):**
+  - Nav/Eval: `webview_recv_timeout` (8s) deckelte bisher jeden `navigate`/`evaluate`-Kanal —
+    echte Ursache vieler „Navigation timeout after 8.0s (limit 30s)“ / mistral page-timeouts.
+  - qwen age-gate: Dialog/Overlay-Scope, DE/EN/CN-Phrasen, Jahr-Chips, Continue-Labels.
+  - kimi: Lexical-Selektoren (`chat-editor`, `data-lexical-editor`), beforeinput-Fill,
+    dom_set-Fallback, ContentCheck-Toleranz nur bei `composer_fill`.
+  - mistral: stärkerer wake_renderer-Pfad, dismiss_consent während Response-Wait,
+    `dismiss_age_gate`-Pfad-Fix (`super::super::operations`).
+- **Live-Befund 2026-12-10:** kimi einmal Ready+composer (encapsulated); danach Shared-/WebView
+  oft 8s-frozen. Spielewiese noch v0.12.5 ohne diese Fixes. Send-Probe nicht grün belegt.
+- **Naechste sichere Aktion:** PR mergen → Release/Deploy Spielewiese → `diagnose --send-probe`
+  für kimi/qwen/mistral (sichtbar, ggf. Shared-Browser neu starten). Age-Gate/Lexical brauchen
+  manuellen WebView-Blick wenn Login/Dialog fehlt.
+- **Gates:** webagent-transport --lib 287 passed.
 - **Historie:** alles unterhalb.
 
 ---
+
+## 2026-12-10 - Live-DOM Code-Fixes (kimi/qwen/mistral)
+
+- Branch `fix/live-dom-kimi-qwen-mistral`: Driver-Kanal-Timeout, age-gate, kimi Lexical,
+  wake_renderer, ContentCheck-Strat-Flag. Tests transport 287/287. Live-Send noch offen.
 
 ## 2026-12-10 - Phase-22 Abschluss + autoresearch-self Debugging
 
