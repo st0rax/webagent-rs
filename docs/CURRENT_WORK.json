@@ -1,11 +1,13 @@
 {
   "updated": "2026-12-10",
-  "branch": "fix/live-dom-kimi-qwen-mistral",
-  "head": "pending",
-  "status": "Code-Fixes fuer kimi Lexical / qwen age-gate / mistral nav-recv-timeout; Live-Send noch nicht gruen belegt",
-  "next_action": "PR mergen, Spielewiese deployen, diagnose --send-probe kimi/qwen/mistral",
+  "branch": "master",
+  "head": "7093105",
+  "status": "v0.12.6 deployed Spielewiese; live-dom code shipped; send-probe kimi/qwen/mistral noch nicht gruen",
+  "next_action": "Sichtbarer Login/WebView fuer qwen+mistral; Bridge/Shared neu; diagnose --send-probe",
   "gates": {
     "webagent_transport_lib": "287 passed",
+    "release": "v0.12.6 success",
+    "deploy_spielewiese": "DEPLOY_OK",
     "live_send_probe": "open"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
