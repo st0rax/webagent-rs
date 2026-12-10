@@ -73,6 +73,8 @@ impl WebBrainBackend {
             obs.phase = webagent_core::brain_score::SendPhase::Focus;
         });
         let filled = if self.strat_flag("composer_fill") {
+            // kimi/Lexical: rich_multiline zuerst, dann Standard-Insert, dann
+            // DOM-set (letzter Ausweg wenn Lexical execCommand verwirft).
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
                 s.dismiss_consent();
                 s.fill_composer_rich_multiline(js, t) && s.composer_holds_text(js, t)
@@ -80,6 +82,9 @@ impl WebBrainBackend {
                 s.dismiss_consent();
                 s.fill_composer(js, t);
                 s.composer_holds_text(js, t)
+            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                s.dismiss_consent();
+                s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
             })
         } else {
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
@@ -191,7 +196,7 @@ impl WebBrainBackend {
                 {
                     let mut guard = self.driver.borrow_mut();
                     if let Some(driver) = guard.as_mut() {
-                        let _ = super::operations::dismiss_age_gate(driver.as_mut());
+                        let _ = super::super::operations::dismiss_age_gate(driver.as_mut());
                     }
                 }
                 self.wake_renderer();
@@ -329,10 +334,14 @@ impl WebBrainBackend {
             obs.pasted_chars = Some(actual);
             obs.expected_chars = Some(intended);
         });
-        // Kimi/Lexical normalisiert Whitespace und kann Zeichen verlieren.
-        // Nur als Fehler werten, wenn der Composer komplett leer ist (actual==0).
-        // Sonst Toleranz grosszuegig: reserve*8, minimum 256 Zeichen.
-        let tolerance = reserve.saturating_mul(8).max(256);
+        // Default: strikter gemessener Puffer (T-943). kimi/Lexical
+        // (`composer_fill`) normalisiert aggressiver — dort grosszuegiger,
+        // aber leerer Composer bleibt immer ein Fehler.
+        let tolerance = if self.strat_flag("composer_fill") {
+            reserve.saturating_mul(8).max(256)
+        } else {
+            reserve
+        };
         if intended > 0 && actual == 0 {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
@@ -342,7 +351,12 @@ impl WebBrainBackend {
                 ),
             ));
         }
-        if intended > 0 && actual.saturating_add(tolerance) < intended && actual < intended / 4 {
+        let truncated = if self.strat_flag("composer_fill") {
+            actual.saturating_add(tolerance) < intended && actual < intended / 4
+        } else {
+            actual.saturating_add(tolerance) < intended
+        };
+        if intended > 0 && truncated {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
                 &format!(

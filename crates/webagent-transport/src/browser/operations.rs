@@ -312,41 +312,55 @@ fn click_dialog_dismiss_guarded(driver: &mut dyn PageDriver, sel: &Selectors) ->
 
 /// Schliesst Consent- und Werbe-Dialoge; zusätzliche Signale kommen aus dem Profil.
 pub(crate) fn dismiss_age_gate(driver: &mut dyn PageDriver) -> bool {
-    // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ...
-    // In welchem Jahr sind Sie geboren? 2000 Fortsetzen". Zuerst das
-    // Geburtsjahr (2000) in das Eingabefeld schreiben, dann Fortsetzen klicken.
-    // Aggressiver: alle Inputs/Buttons auf der Seite, nicht nur [role=dialog].
+    // Altersverifikation (qwen u.a.): Dialog "Bestaetigen Sie Ihr Alter ...
+    // In welchem Jahr sind Sie geboren? 2000 Fortsetzen". Jahr setzen, dann
+    // Fortsetzen. Deckt Phrasen DE/EN/CN; sucht zuerst in Dialogen/Overlays,
+    // sonst seitenweit. Jahr kann Input, Select ODER klickbarer Chip/Button sein.
     let js = r#"(function(){
 var body=document.body?document.body.innerText:'';
-var low=body.toLowerCase();
-if(low.indexOf('bestaetigen sie ihr alter')===-1 && low.indexOf('bestätigen sie ihr alter')===-1 && low.indexOf('in welchem jahr')===-1)return false;
-// Jahr in das erste sichtbare Input/Select setzen
-var inputs=document.querySelectorAll('input,select');
-for(var i=0;i<inputs.length;i++){
-  var inp=inputs[i];var r=inp.getBoundingClientRect();
-  if(r.width<10||r.height<5)continue;
-  var st=window.getComputedStyle(inp);
-  if(st.visibility==='hidden'||st.display==='none')continue;
-  if(inp.tagName==='INPUT'){
-    try{var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(inp,'2000');}catch(e){inp.value='2000';}
+var low=(body||'').toLowerCase();
+var phrases=['bestaetigen sie ihr alter','bestätigen sie ihr alter','in welchem jahr',
+  'confirm your age','verify your age','age verification','year were you born',
+  'when were you born','are you 18','over 18','出生年份','确认年龄','请确认您的年龄'];
+var hit=false;for(var p=0;p<phrases.length;p++){if(low.indexOf(phrases[p])!==-1){hit=true;break;}}
+if(!hit)return false;
+function vis(el){if(!el||!el.getBoundingClientRect)return false;var r=el.getBoundingClientRect();
+  if(r.width<4||r.height<4)return false;var st=window.getComputedStyle(el);
+  return st.visibility!=='hidden'&&st.display!=='none'&&st.opacity!=='0';}
+function roots(){var out=[],sels=['[role=dialog]','[aria-modal=true]','.ant-modal','.ant-modal-wrap',
+  '[class*="modal"]','[class*="Modal"]','[class*="dialog"]','[class*="Dialog"]',
+  '[class*="overlay"]','[class*="popup"]','[class*="Popup"]'];
+  for(var i=0;i<sels.length;i++){try{document.querySelectorAll(sels[i]).forEach(function(e){if(vis(e))out.push(e);});}catch(e){}}
+  if(!out.length)out.push(document.body);return out;}
+function setYear(scope){
+  var inputs=scope.querySelectorAll('input,select,textarea');
+  for(var i=0;i<inputs.length;i++){var inp=inputs[i];if(!vis(inp))continue;
+    if(inp.tagName==='SELECT'){var opts=inp.options||[];var found=false;
+      for(var o=0;o<opts.length;o++){if(String(opts[o].value)==='2000'||(opts[o].textContent||'').indexOf('2000')!==-1){inp.value=opts[o].value;found=true;break;}}
+      if(!found)inp.value='2000';inp.dispatchEvent(new Event('change',{bubbles:true}));inp.dispatchEvent(new Event('input',{bubbles:true}));return true;}
+    try{var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;if(setter)setter.call(inp,'2000');else inp.value='2000';}
+    catch(e){try{inp.value='2000';}catch(e2){}}
+    try{inp.focus();}catch(e){}
     inp.dispatchEvent(new Event('input',{bubbles:true}));
     inp.dispatchEvent(new Event('change',{bubbles:true}));
-  } else if(inp.tagName==='SELECT'){
-    inp.value='2000';
-    inp.dispatchEvent(new Event('change',{bubbles:true}));
-  }
-}
-// Fortsetzen-Button klicken (irgendwo auf der Seite)
-var btns=document.querySelectorAll('button,a,[role=button]');
-for(var j=0;j<btns.length;j++){
-  var b=btns[j];var t=(b.innerText||b.textContent||'').trim().toLowerCase();
-  if(t==='fortsetzen'||t.indexOf('fortsetzen')!==-1||t==='continue'||t==='submit'){
-    var r=b.getBoundingClientRect();
-    if(r.width<5||r.height<5)continue;
-    b.click();return true;
-  }
-}
-return false;})()"#;
+    try{inp.dispatchEvent(new InputEvent('input',{bubbles:true,data:'2000',inputType:'insertText'}));}catch(e){}
+    return true;}
+  // Jahr-Chips / Buttons mit "2000"
+  var nodes=scope.querySelectorAll('button,a,[role=button],[role=option],li,div,span');
+  for(var j=0;j<nodes.length;j++){var n=nodes[j];if(!vis(n))continue;
+    var t=(n.innerText||n.textContent||'').trim();if(t==='2000'){n.click();return true;}}
+  return false;}
+function clickContinue(scope){
+  var labels=['fortsetzen','continue','confirm','submit','bestätigen','bestaetigen',
+    'i am 18','i\'m 18','yes','ok','进入','确认','继续'];
+  var btns=scope.querySelectorAll('button,a,[role=button],input[type=submit],input[type=button]');
+  for(var j=0;j<btns.length;j++){var b=btns[j];if(!vis(b))continue;
+    var t=(b.innerText||b.textContent||b.value||'').trim().toLowerCase();
+    for(var k=0;k<labels.length;k++){if(t===labels[k]||t.indexOf(labels[k])!==-1){b.click();return true;}}}
+  return false;}
+var R=roots();
+for(var r=0;r<R.length;r++){setYear(R[r]);if(clickContinue(R[r]))return true;}
+setYear(document.body);return clickContinue(document.body);})()"#;
     eval_bool(driver, js)
 }
 

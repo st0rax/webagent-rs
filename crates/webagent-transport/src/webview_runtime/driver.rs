@@ -28,6 +28,20 @@ impl WebViewPageDriver {
     }
 
     fn call<T>(&self, build: impl FnOnce(Sender<Result<T>>) -> PageMessage) -> Result<T> {
+        self.call_with_timeout(webagent_core::timeouts::webview_recv_timeout(), build)
+    }
+
+    /// Wie [`Self::call`], aber mit explizitem Kanal-Timeout.
+    ///
+    /// Navigation und Eval brauchen laenger als der Standard-Recv (8s): sonst
+    /// bricht der Treiber ab, waehrend der UI-Thread noch `navigate_url` /
+    /// `eval_js` ausfuehrt — live als „Navigation timeout after 8.0s (limit 30s)"
+    /// bzw. mistral/kimi/qwen page-timeout trotz gesetztem Nav-Limit.
+    fn call_with_timeout<T>(
+        &self,
+        timeout: Duration,
+        build: impl FnOnce(Sender<Result<T>>) -> PageMessage,
+    ) -> Result<T> {
         let (tx, rx) = mpsc::channel();
         let msg = build(tx);
         self.page_tx
@@ -38,12 +52,11 @@ impl WebViewPageDriver {
         // the polling loop and left the process looking frozen; the controller
         // needs a bounded failure so it can record the event and terminate the
         // run (or recreate the view).
-        rx.recv_timeout(webagent_core::timeouts::webview_recv_timeout())
-            .map_err(|_| {
-                PageDriverError::Timeout(
-                    "Page-Befehl timeout (WebView moeglicherweise eingefroren)".into(),
-                )
-            })?
+        rx.recv_timeout(timeout).map_err(|_| {
+            PageDriverError::Timeout(
+                "Page-Befehl timeout (WebView moeglicherweise eingefroren)".into(),
+            )
+        })?
     }
 }
 
@@ -77,21 +90,33 @@ impl Drop for WebViewPageDriver {
 
 impl PageDriver for WebViewPageDriver {
     fn evaluate(&mut self, expression: &str) -> Result<Value> {
-        self.call(|respond| PageMessage::Evaluate {
-            expression: expression.to_string(),
-            respond,
-        })
+        self.call_with_timeout(
+            webagent_core::timeouts::webview_eval_timeout(),
+            |respond| PageMessage::Evaluate {
+                expression: expression.to_string(),
+                respond,
+            },
+        )
     }
 
     fn evaluate_async(&mut self, expression: &str) -> Result<Value> {
-        self.call(|respond| PageMessage::EvaluateAsync {
-            expression: expression.to_string(),
-            respond,
-        })
+        self.call_with_timeout(
+            webagent_core::timeouts::webview_eval_timeout(),
+            |respond| PageMessage::EvaluateAsync {
+                expression: expression.to_string(),
+                respond,
+            },
+        )
     }
 
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()> {
-        self.call(|respond| PageMessage::Navigate {
+        // Kanal-Wartezeit >= Navigationsbudget (+ kurzer Puffer fuer Antwort).
+        // Sonst gewinnt immer der 8s-Recv und der uebergebene Nav-Timeout ist tot.
+        let channel_wait = timeout
+            .checked_add(Duration::from_secs(2))
+            .unwrap_or(timeout)
+            .max(webagent_core::timeouts::webview_recv_timeout());
+        self.call_with_timeout(channel_wait, |respond| PageMessage::Navigate {
             url: url.to_string(),
             timeout,
             respond,

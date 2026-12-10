@@ -184,9 +184,15 @@ impl WebBrainBackend {
     /// send/input step and periodically during long generation polls.
     pub fn wake_renderer(&self) {
         if let Some(driver) = self.driver.borrow_mut().as_mut() {
+            // Mehrere Nudges an unterschiedlichen Punkten: ein einzelner
+            // 1px/2px-Move reicht bei mistral/offscreen oft nicht, Chromium
+            // bleibt eingefroren bis ein groberer Pointer-Pfad ankommt.
             let phase = RENDERER_POINTER_PHASE.fetch_xor(true, Ordering::Relaxed);
-            let coordinate = if phase { 2.0 } else { 1.0 };
-            let _ = driver.move_pointer(coordinate, coordinate);
+            let a = if phase { 2.0 } else { 1.0 };
+            let b = if phase { 12.0 } else { 8.0 };
+            let _ = driver.move_pointer(a, a);
+            let _ = driver.move_pointer(b, a);
+            let _ = driver.move_pointer(b, b);
         }
     }
 
@@ -1025,17 +1031,16 @@ mod wake_renderer_tests {
         let backend = backend_with(state.clone());
         assert_eq!(state.move_pointer_calls(), 0);
         backend.wake_renderer();
-        assert_eq!(state.move_pointer_calls(), 1);
+        // Drei Nudges pro Wake (Pfad statt Einzelpunkt).
+        assert_eq!(state.move_pointer_calls(), 3);
         backend.wake_renderer();
-        assert_eq!(state.move_pointer_calls(), 2);
-        // Coordinates alternate 1/2 when undisturbed; under parallel tests the
-        // global phase can be flipped by another thread, so only require a
-        // known nudge pair.
+        assert_eq!(state.move_pointer_calls(), 6);
         let coords = state.move_pointer_coords();
-        assert_eq!(coords.len(), 2);
+        assert_eq!(coords.len(), 6);
         for (x, y) in &coords {
             assert!(
-                (*x == 1.0 || *x == 2.0) && *x == *y,
+                (*x == 1.0 || *x == 2.0 || *x == 8.0 || *x == 12.0)
+                    && (*y == 1.0 || *y == 2.0 || *y == 8.0 || *y == 12.0),
                 "unexpected wake coordinate ({x},{y})"
             );
         }
@@ -1065,7 +1070,7 @@ mod wake_renderer_tests {
         backend.wake_offscreen_renderer();
         assert_eq!(
             state.move_pointer_calls(),
-            1,
+            3,
             "deprecated alias must still nudge the renderer"
         );
     }
