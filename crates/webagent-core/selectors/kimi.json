@@ -2,7 +2,10 @@
   "composer": [
     "div.chat-input-editor[contenteditable='true']",
     "[class*='chat-input-editor' i][contenteditable='true']",
-    "div[contenteditable='true'][role='textbox']"
+    "div[contenteditable='true'][role='textbox']",
+    "div[contenteditable=true]",
+    "textarea",
+    "[contenteditable=true]"
   ],
   "send_button": [
     "div.send-button-container button",
@@ -112,13 +115,32 @@
     "button.effort-option"
   ],
   "_reasoning_effort_note": "T-968 roher DOM-Beleg 2026-11-25 (docs/proofs/T-968/shots/survey-effort-submenu-hover.txt): Trigger [data-testid='model-select-trigger'] zeigt 'Schnell Hoch' (Modell + Aufwand). Der Aufwand-Trigger [data-testid='model-effort-item'] ('Denkaufwand Hoch') sitzt im offenen Modellmenue und oeffnet sein Untermenue erst auf Hover; die echten Eintraege sind [data-testid='model-effort-option'][role='menuitemradio'] mit 'Standard' und 'Hoch'. Der alte Selektor traf mit [role='menuitem'] und #v-3-menu-trigger erneut den Trigger, und reasoning_effort_menu las nur den Modellnamen 'Schnell'. Beides war ein Lese-/Selektorfehler, keine strukturelle UI-Grenze.",
-  "reasoning_effort_path": ["Denkaufwand Hoch", "Hoch"],
-  "attach_image_paste": ["yes"],
-  "attach_settle_ms": ["1500"],
-  "attach_draft_settle_ms": ["300"],
-  "attach_reset_stale_drafts": ["yes"],
-  "attach_inject_file_objects": ["yes"],
-  "composer_fill": ["rich_multiline"],
-  "composer_submit_button": ["yes"],
-  "composer_proof_consumed_first": ["yes"]
+  "reasoning_effort_path": [
+    "Denkaufwand Hoch",
+    "Hoch"
+  ],
+  "attach_image_paste": [
+    "yes"
+  ],
+  "attach_settle_ms": [
+    "1500"
+  ],
+  "attach_draft_settle_ms": [
+    "300"
+  ],
+  "attach_reset_stale_drafts": [
+    "yes"
+  ],
+  "attach_inject_file_objects": [
+    "yes"
+  ],
+  "composer_fill": [
+    "rich_multiline"
+  ],
+  "composer_submit_button": [
+    "yes"
+  ],
+  "composer_proof_consumed_first": [
+    "yes"
+  ]
 }
