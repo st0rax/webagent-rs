@@ -24,6 +24,10 @@ pub struct ObservationEvent {
     pub action_id: String,
     pub ok: bool,
     pub text: String,
+    /// Exit-Code des Shell-Befehls (nur bei ObservationKind::Shell). None bei
+    /// Deny/Policy oder nicht-Shell-Actions. Freigelegt als strukturiertes Feld,
+    /// damit Session-Logs und Dogfood-Diagnose nicht den Text parsen muessen.
+    pub exit_code: Option<i32>,
 }
 
 /// Beobachter für echte Observations. Der Hook sieht nur, was der Controller

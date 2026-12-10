@@ -1,9 +1,9 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** master · **Head:** ab2c49c
-- **Status:** Release v0.12.5, Spielewiese deployed (SMB-Lease-Fix, PR #176).
-- **Nächste sichere Aktion:** Phase-22 free Tasks T-1053..T-1056 (siehe Board).
-- **Gates:** cargo test --lib pass, clippy pass, CI pass.
+- **Branch:** feature/T-1055-exit-code-field · **Head:** c1027c6
+- **Status:** T-1055 umgesetzt (exit_code als strukturiertes Feld in ObservationEvent, PR #178).
+- **Nächste sichere Aktion:** PR #178 mergen; dann T-1053 oder T-1056 claimen.
+- **Gates:** build pass (webagent-controller, webagent-core, webagent-tui).
 - **Historie:** alles unterhalb.
 
 ---

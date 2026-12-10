@@ -265,6 +265,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                         &action.id,
                         true,
                         &action.text,
+                        None,
                     );
                     if std::env::var_os("WEBAGENT_READONLY_RUN").is_none() {
                         if let Some(nudge) = self.no_change_nudge() {
@@ -318,6 +319,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                         &action.id,
                         ok,
                         &observation,
+                        result.exit_code,
                     );
                     self.act_steps += 1;
 
@@ -409,6 +411,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                         &action.id,
                         exit_code == Some(0),
                         &observation,
+                        None,
                     );
                     self.act_steps += 1;
                 }

@@ -112,6 +112,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
         action_id: &str,
         ok: bool,
         text: &str,
+        exit_code: Option<i32>,
     ) {
         if let Some(hook) = &self.observation_hook {
             hook(types::ObservationEvent {
@@ -119,6 +120,7 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
                 action_id: action_id.to_string(),
                 ok,
                 text: text.to_string(),
+                exit_code,
             });
         }
     }
