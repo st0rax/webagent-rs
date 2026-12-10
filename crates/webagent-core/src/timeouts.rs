@@ -203,7 +203,7 @@ env_duration!(relay_response_poll, "WEBAGENT_RELAY_RESPONSE_POLL_MS", 700);
 env_duration!(
     browser_nav_timeout,
     "WEBAGENT_BROWSER_NAV_TIMEOUT_MS",
-    15_000
+    30_000
 );
 env_duration!(
     browser_navigate_timeout,

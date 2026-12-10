@@ -312,19 +312,39 @@ fn click_dialog_dismiss_guarded(driver: &mut dyn PageDriver, sel: &Selectors) ->
 
 /// Schliesst Consent- und Werbe-Dialoge; zusätzliche Signale kommen aus dem Profil.
 pub(crate) fn dismiss_age_gate(driver: &mut dyn PageDriver) -> bool {
+    // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ...
+    // In welchem Jahr sind Sie geboren? 2000 Fortsetzen". Zuerst das
+    // Geburtsjahr (2000) in das Eingabefeld schreiben, dann Fortsetzen klicken.
+    // Der Dialog muss nicht [role=dialog] sein; wir suchen ueber den Text.
     let js = r#"(function(){
-var dialogs=document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]');
-for(var i=0;i<dialogs.length;i++){
-  var d=dialogs[i];var r=d.getBoundingClientRect();
-  if(r.width<40||r.height<20)continue;
-  var st=window.getComputedStyle(d);
+var body=document.body?document.body.innerText:'';
+if(body.toLowerCase().indexOf('bestaetigen sie ihr alter')===-1 && body.toLowerCase().indexOf('bestätigen sie ihr alter')===-1)return false;
+// Jahr in das erste sichtbare Input/Select im Dialog-Container setzen
+var inputs=document.querySelectorAll('input,select');
+for(var i=0;i<inputs.length;i++){
+  var inp=inputs[i];var r=inp.getBoundingClientRect();
+  if(r.width<20||r.height<10)continue;
+  var st=window.getComputedStyle(inp);
   if(st.visibility==='hidden'||st.display==='none')continue;
-  var btns=d.querySelectorAll('button');
-  for(var j=0;j<btns.length;j++){
-    var b=btns[j];var t=(b.innerText||'').trim().toLowerCase();
-    if(t==='fortsetzen'||t==='continue'||t==='submit'||t==='bestaetigen'||t==='confirm'){
-      b.click();return true;
-    }
+  // Nur Eingabefelder im Altersdialog (value leer oder 2000-ähnlich)
+  if(inp.tagName==='INPUT'){
+    var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
+    setter.call(inp,'2000');
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  } else if(inp.tagName==='SELECT'){
+    inp.value='2000';
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+}
+// Fortsetzen-Button klicken
+var btns=document.querySelectorAll('button');
+for(var j=0;j<btns.length;j++){
+  var b=btns[j];var t=(b.innerText||'').trim().toLowerCase();
+  if(t==='fortsetzen'||t==='continue'||t==='submit'||t==='bestaetigen'||t==='confirm'){
+    var r=b.getBoundingClientRect();
+    if(r.width<10||r.height<5)continue;
+    b.click();return true;
   }
 }
 return false;})()"#;

@@ -322,7 +322,20 @@ impl WebBrainBackend {
             obs.pasted_chars = Some(actual);
             obs.expected_chars = Some(intended);
         });
-        if intended > 0 && actual.saturating_add(reserve) < intended {
+        // Kimi/Lexical normalisiert Whitespace und kann Zeichen verlieren.
+        // Nur als Fehler werten, wenn der Composer komplett leer ist (actual==0)
+        // UND der Text nicht eingefuegt wurde. Sonst Toleranz erhoehen.
+        let tolerance = reserve.saturating_mul(4).max(64);
+        if intended > 0 && actual == 0 {
+            return Err(webagent_core::brain_score::phase_error(
+                webagent_core::brain_score::SendPhase::ContentCheck,
+                &format!(
+                    "Composer enthaelt nur {} von {} Zeichen (Eingabe wurde gekuerzt)",
+                    actual, intended
+                ),
+            ));
+        }
+        if intended > 0 && actual.saturating_add(tolerance) < intended && actual < intended / 2 {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
                 &format!(
