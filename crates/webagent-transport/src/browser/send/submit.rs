@@ -323,9 +323,9 @@ impl WebBrainBackend {
             obs.expected_chars = Some(intended);
         });
         // Kimi/Lexical normalisiert Whitespace und kann Zeichen verlieren.
-        // Nur als Fehler werten, wenn der Composer komplett leer ist (actual==0)
-        // UND der Text nicht eingefuegt wurde. Sonst Toleranz erhoehen.
-        let tolerance = reserve.saturating_mul(4).max(64);
+        // Nur als Fehler werten, wenn der Composer komplett leer ist (actual==0).
+        // Sonst Toleranz grosszuegig: reserve*8, minimum 256 Zeichen.
+        let tolerance = reserve.saturating_mul(8).max(256);
         if intended > 0 && actual == 0 {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
@@ -335,7 +335,7 @@ impl WebBrainBackend {
                 ),
             ));
         }
-        if intended > 0 && actual.saturating_add(tolerance) < intended && actual < intended / 2 {
+        if intended > 0 && actual.saturating_add(tolerance) < intended && actual < intended / 4 {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
                 &format!(

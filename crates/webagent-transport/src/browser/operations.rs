@@ -315,21 +315,20 @@ pub(crate) fn dismiss_age_gate(driver: &mut dyn PageDriver) -> bool {
     // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ...
     // In welchem Jahr sind Sie geboren? 2000 Fortsetzen". Zuerst das
     // Geburtsjahr (2000) in das Eingabefeld schreiben, dann Fortsetzen klicken.
-    // Der Dialog muss nicht [role=dialog] sein; wir suchen ueber den Text.
+    // Aggressiver: alle Inputs/Buttons auf der Seite, nicht nur [role=dialog].
     let js = r#"(function(){
 var body=document.body?document.body.innerText:'';
-if(body.toLowerCase().indexOf('bestaetigen sie ihr alter')===-1 && body.toLowerCase().indexOf('bestätigen sie ihr alter')===-1)return false;
-// Jahr in das erste sichtbare Input/Select im Dialog-Container setzen
+var low=body.toLowerCase();
+if(low.indexOf('bestaetigen sie ihr alter')===-1 && low.indexOf('bestätigen sie ihr alter')===-1 && low.indexOf('in welchem jahr')===-1)return false;
+// Jahr in das erste sichtbare Input/Select setzen
 var inputs=document.querySelectorAll('input,select');
 for(var i=0;i<inputs.length;i++){
   var inp=inputs[i];var r=inp.getBoundingClientRect();
-  if(r.width<20||r.height<10)continue;
+  if(r.width<10||r.height<5)continue;
   var st=window.getComputedStyle(inp);
   if(st.visibility==='hidden'||st.display==='none')continue;
-  // Nur Eingabefelder im Altersdialog (value leer oder 2000-ähnlich)
   if(inp.tagName==='INPUT'){
-    var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;
-    setter.call(inp,'2000');
+    try{var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(inp,'2000');}catch(e){inp.value='2000';}
     inp.dispatchEvent(new Event('input',{bubbles:true}));
     inp.dispatchEvent(new Event('change',{bubbles:true}));
   } else if(inp.tagName==='SELECT'){
@@ -337,13 +336,13 @@ for(var i=0;i<inputs.length;i++){
     inp.dispatchEvent(new Event('change',{bubbles:true}));
   }
 }
-// Fortsetzen-Button klicken
-var btns=document.querySelectorAll('button');
+// Fortsetzen-Button klicken (irgendwo auf der Seite)
+var btns=document.querySelectorAll('button,a,[role=button]');
 for(var j=0;j<btns.length;j++){
-  var b=btns[j];var t=(b.innerText||'').trim().toLowerCase();
-  if(t==='fortsetzen'||t==='continue'||t==='submit'||t==='bestaetigen'||t==='confirm'){
+  var b=btns[j];var t=(b.innerText||b.textContent||'').trim().toLowerCase();
+  if(t==='fortsetzen'||t.indexOf('fortsetzen')!==-1||t==='continue'||t==='submit'){
     var r=b.getBoundingClientRect();
-    if(r.width<10||r.height<5)continue;
+    if(r.width<5||r.height<5)continue;
     b.click();return true;
   }
 }
