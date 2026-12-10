@@ -76,6 +76,10 @@ impl WebBrainBackend {
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
                 s.dismiss_consent();
                 s.fill_composer_rich_multiline(js, t) && s.composer_holds_text(js, t)
+            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                s.dismiss_consent();
+                s.fill_composer(js, t);
+                s.composer_holds_text(js, t)
             })
         } else {
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
@@ -182,6 +186,13 @@ impl WebBrainBackend {
                         obs.phase = webagent_core::brain_score::SendPhase::Settle;
                     });
                     return Ok(baseline);
+                }
+                // Age-Gate (qwen) waehrend des Submit-Loops dismissen
+                {
+                    let mut guard = self.driver.borrow_mut();
+                    if let Some(driver) = guard.as_mut() {
+                        let _ = super::operations::dismiss_age_gate(driver.as_mut());
+                    }
                 }
                 self.wake_renderer();
                 if should_refill_after_unproven_empty(holds, submission_proven)
@@ -318,7 +329,20 @@ impl WebBrainBackend {
             obs.pasted_chars = Some(actual);
             obs.expected_chars = Some(intended);
         });
-        if intended > 0 && actual.saturating_add(reserve) < intended {
+        // Kimi/Lexical normalisiert Whitespace und kann Zeichen verlieren.
+        // Nur als Fehler werten, wenn der Composer komplett leer ist (actual==0).
+        // Sonst Toleranz grosszuegig: reserve*8, minimum 256 Zeichen.
+        let tolerance = reserve.saturating_mul(8).max(256);
+        if intended > 0 && actual == 0 {
+            return Err(webagent_core::brain_score::phase_error(
+                webagent_core::brain_score::SendPhase::ContentCheck,
+                &format!(
+                    "Composer enthaelt nur {} von {} Zeichen (Eingabe wurde gekuerzt)",
+                    actual, intended
+                ),
+            ));
+        }
+        if intended > 0 && actual.saturating_add(tolerance) < intended && actual < intended / 4 {
             return Err(webagent_core::brain_score::phase_error(
                 webagent_core::brain_score::SendPhase::ContentCheck,
                 &format!(

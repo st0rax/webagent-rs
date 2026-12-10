@@ -1,12 +1,37 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** feature/T-1055-exit-code-field · **Head:** c1027c6
-- **Status:** T-1055 umgesetzt (exit_code als strukturiertes Feld in ObservationEvent, PR #178).
-- **Nächste sichere Aktion:** PR #178 mergen; dann T-1053 oder T-1056 claimen.
-- **Gates:** build pass (webagent-controller, webagent-core, webagent-tui).
+- **Branch:** fix/controller-test-compile — **Head:** c0c66fb (merged via PR #184)
+- **Status:** Alle 163 Taskboard-Tasks done. Phase-22 abgeschlossen (T-1053..T-1056).
+  autoresearch-self liefert keinen sauberen Durchgang (kimi, qwen, mistral blockieren).
+- **Code-Fixes (13 PRs):** build.rs graceful rc.exe skip, Age-Verification BLOCK_PHRASES,
+  dismiss_age_gate (qwen), kimi fill fallback + content_check Toleranz, mistral nav timeout 15→30s,
+  composer fallback selectors (kimi/mistral/chatgpt/zai), pre-existing test compile fix,
+  storax→user test fixtures, T-1053/T-1054/T-1056.
+- **Verbleibende Blocker (keine Provider-Limits):**
+  - kimi: content_check — Composer-Feld nicht gefunden (Lexical-Fill funktioniert nicht)
+  - qwen: Age-Verification-Dialog blockiert (dismiss_age_gate trifft Dialog nicht)
+  - mistral: Renderer-Timeout (WebView eingefroren, offscreen)
+- **Provider-Limits (akzeptabel):** claude (circuit_open), gemini (circuit_open), zai (capacity)
+- **Gemini Login-Problem:** Wiederholte Logins nötig — Session-Persistence-Issue im WebView2-Profil
+- **Naechste sichere Aktion:** Browser-level DOM-Debugging für kimi/qwen/mistral Selektoren.
+  Ohne live WebView-Sessions können die verbleibenden Issues nicht behoben werden.
+- **Gates:** webagent-core 661, webagent-api 201, webagent-transport 287,
+  webagent-tui 153 (test-support), webagent-controller 61 — alle grün.
 - **Historie:** alles unterhalb.
 
 ---
+
+## 2026-12-10 - Phase-22 Abschluss + autoresearch-self Debugging
+
+- **PR #179** (Merge): T-1053 Chat-Submit Follow-up stabilisiert.
+- **PR #180** (Merge): T-1056 storax→user Test-Fixtures.
+- **PR #181** (Merge): Pre-existing test compile fix (status_is_external_block).
+- **PR #182** (Merge): Backslash-Repair-Test Input angepasst.
+- **PR #183** (Merge): Protocol test + taskboard sync.
+- **PR #184** (Merge): build.rs graceful rc.exe skip für webview-Builds.
+- **PR #185** (Merge): Age-Verification + kimi/mistral composer selectors.
+- **autoresearch-self:** Mehrere Läufe, kein sauberer Durchgang. Konsolidierung via deepseek.
+  Top-Vorschlag: Command-Blocklist-Gate (9 Pkt, 3 Stimmen).
 
 ## 2026-12-10 - Release v0.12.5 + Deploy: SMB-Lease-Fix (PR #176, T-804 cross-host)
 
@@ -38,13 +63,3 @@
 - **Release v0.12.4:** Bump a68cf60, Tag v0.12.4, Release-Workflow Run
   48341292843 alle Jobs success; Assets inkl. webagent-windows-x86_64.exe
   SHA 11565548...AFBD2A (webagent 0.12.4 (a68cf6081)).
-  Beleg docs/proofs/release-v0.12.4-2026-12-09/.
-- **Deploy Spielewiese:** deploy-release.ps1 -> DEPLOY_OK 17:53, Doctor
-  PASS, test-bridge 9/9, Backup deploy-20261209-175005, state.json auf
-  0.12.4; playground/ hash-identisch synchronisiert.
-  Beleg docs/proofs/deploy-wake-renderer-2026-12-09/.
-- **Befunde:** webview2-gnu/ ist KEIN Clutter (Doctor-Check braucht DLL +
-  libWebView2Loader.dll.a; via ensure-webview2-link.ps1 restauriert).
-  Deploy-Rollback kann an der EXE scheitern, wenn Watchdog/Doctor die Bridge
-  mit der neuen EXE neu starten -> vor Deploy alle webagent-Prozesse stoppen.
-- **Naechste sichere Aktion:** Phase-22 free Tasks T-1053..T-1056 (siehe Board).

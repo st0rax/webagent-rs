@@ -4,7 +4,10 @@
     "textarea#chat-input",
     "textarea",
     "div[contenteditable='true']",
-    "div[role='textbox']"
+    "div[role='textbox']",
+    "div[contenteditable=true]",
+    "[contenteditable=true]",
+    "div[role=textbox]"
   ],
   "send_button": [
     "#send-message-button",
@@ -165,5 +168,7 @@
     "button:has-text('Log in')",
     "button:has-text('Anmelden')"
   ],
-  "attach_trusted_cdp": ["yes"]
+  "attach_trusted_cdp": [
+    "yes"
+  ]
 }

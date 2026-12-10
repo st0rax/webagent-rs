@@ -311,6 +311,45 @@ fn click_dialog_dismiss_guarded(driver: &mut dyn PageDriver, sel: &Selectors) ->
 }
 
 /// Schliesst Consent- und Werbe-Dialoge; zusätzliche Signale kommen aus dem Profil.
+pub(crate) fn dismiss_age_gate(driver: &mut dyn PageDriver) -> bool {
+    // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ...
+    // In welchem Jahr sind Sie geboren? 2000 Fortsetzen". Zuerst das
+    // Geburtsjahr (2000) in das Eingabefeld schreiben, dann Fortsetzen klicken.
+    // Aggressiver: alle Inputs/Buttons auf der Seite, nicht nur [role=dialog].
+    let js = r#"(function(){
+var body=document.body?document.body.innerText:'';
+var low=body.toLowerCase();
+if(low.indexOf('bestaetigen sie ihr alter')===-1 && low.indexOf('bestätigen sie ihr alter')===-1 && low.indexOf('in welchem jahr')===-1)return false;
+// Jahr in das erste sichtbare Input/Select setzen
+var inputs=document.querySelectorAll('input,select');
+for(var i=0;i<inputs.length;i++){
+  var inp=inputs[i];var r=inp.getBoundingClientRect();
+  if(r.width<10||r.height<5)continue;
+  var st=window.getComputedStyle(inp);
+  if(st.visibility==='hidden'||st.display==='none')continue;
+  if(inp.tagName==='INPUT'){
+    try{var setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(inp,'2000');}catch(e){inp.value='2000';}
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  } else if(inp.tagName==='SELECT'){
+    inp.value='2000';
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+}
+// Fortsetzen-Button klicken (irgendwo auf der Seite)
+var btns=document.querySelectorAll('button,a,[role=button]');
+for(var j=0;j<btns.length;j++){
+  var b=btns[j];var t=(b.innerText||b.textContent||'').trim().toLowerCase();
+  if(t==='fortsetzen'||t.indexOf('fortsetzen')!==-1||t==='continue'||t==='submit'){
+    var r=b.getBoundingClientRect();
+    if(r.width<5||r.height<5)continue;
+    b.click();return true;
+  }
+}
+return false;})()"#;
+    eval_bool(driver, js)
+}
+
 pub(crate) fn dismiss_consent(driver: &mut dyn PageDriver, sel: &Selectors) -> bool {
     // Cookie-Ablehnung / Nur-notwendige-Cookies bleiben unangetastet (non-goal).
     let mut dismissed = click_first(driver, sel, "consent_reject_button");
@@ -324,6 +363,10 @@ pub(crate) fn dismiss_consent(driver: &mut dyn PageDriver, sel: &Selectors) -> b
     dismissed |= dismiss_modal_buttons(driver);
     dismissed |= click_first(driver, sel, "notice_close_button");
     dismissed |= click_first(driver, sel, "profile_block_button");
+    // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ... In welchem
+    // Jahr sind Sie geboren? 2000 Fortsetzen" blockiert den Composer. Den
+    // Fortsetzen-Button klicken, damit der Chat nutzbar wird.
+    dismissed |= dismiss_age_gate(driver);
     dismissed
 }
 
