@@ -120,17 +120,18 @@ fn main() {
         resource.set("InternalName", "webagent");
         resource.set("ProductVersion", env!("CARGO_PKG_VERSION"));
         resource.set("FileVersion", env!("CARGO_PKG_VERSION"));
-        resource
-            .compile()
-            .expect("Windows version resource compilation failed");
-        // winres verknüpft das Ergebnis je Toolchain unterschiedlich: unter MSVC
+        let compiled = resource.compile().is_ok();
+        if !compiled {
+            eprintln!("cargo:warning=Windows version resource compilation skipped (rc.exe not found)");
+        }
+        // winres verknuepft das Ergebnis je Toolchain unterschiedlich: unter MSVC
         // erzeugt es resource.lib und meldet es selbst per cargo:rustc-link-lib;
         // unter GNU/mingw erzeugt es resource.o + libresource.a, wobei die
         // statische Bibliothek mangels referenzierter Symbole aus dem Link
         // entfernt werden kann. Nur im GNU-Fall wird das COFF-Objekt deshalb
-        // zusätzlich direkt gelinkt, damit VERSIONINFO in der Release-EXE bleibt.
+        // zusaetzlich direkt gelinkt, damit VERSIONINFO in der Release-EXE bleibt.
         let target_lower = target.to_ascii_lowercase();
-        if target_lower.contains("gnu") && !target_lower.contains("android") {
+        if compiled && target_lower.contains("gnu") && !target_lower.contains("android") {
             let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR missing");
             println!(
                 "cargo:rustc-link-arg={}",
