@@ -1,5 +1,8 @@
 # Rollen — Implementer und Reviewer
 
+> **Referenz.** Verbindliche Rollentrennung fuer Agenten-Arbeit; Details in
+> `AGENTS.md` (Projektregeln) und `docs/WORK_CONTRACT.md`.
+
 ## Implementer
 - Baut Features/Fixes auf einem eigenen Branch.
 - Committet kleine Scheiben, pusht regelmäßig.

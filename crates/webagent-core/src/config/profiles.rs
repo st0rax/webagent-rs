@@ -327,7 +327,7 @@ fn copy_sparse_rec(
 }
 
 const SWARM_OWNER_FILE: &str = ".webagent-swarm-owner.json";
-const SWARM_OWNER_VERSION: u32 = 1;
+const SWARM_OWNER_VERSION: u32 = 2;
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SwarmProfileOwner {
@@ -335,6 +335,13 @@ pub struct SwarmProfileOwner {
     run_id: String,
     brain_id: String,
     scope_key: String,
+    /// Host, auf dem die Lease vergeben wurde (sanitized COMPUTERNAME).
+    /// Version-2-Marker tragen ihn; Legacy-Marker (Version 1) haben `None`.
+    /// Ein fremder Reclaim ist nur bei gleichem Host zulaessig (T-804): eine
+    /// andere Maschine darf selbst eine verwaiste Lease nie loeschen, denn
+    /// ihre PID lebt dort moeglicherweise.
+    #[serde(default)]
+    host: Option<String>,
     /// Halter der Lease (Worker-Prozess) — identifiziert den Besitzer ueber
     /// Prozessgrenzen hinweg eindeutig (T-804).
     #[serde(default)]
@@ -370,6 +377,7 @@ impl SwarmProfileOwner {
             run_id: run_id.to_string(),
             brain_id: brain_id.to_string(),
             scope_key: swarm_profile_scope_key(run_id, brain_id),
+            host: Some(current_host()),
             pid: Some(pid),
             process_start_ns: Some(start),
             generation: 1,
@@ -405,6 +413,11 @@ impl SwarmProfileLease {
 
     pub fn scope_key(&self) -> &str {
         &self.owner.scope_key
+    }
+
+    /// Host der Lease (Version-2-Marker); `None` bei Legacy-Markern.
+    pub fn host(&self) -> Option<&str> {
+        self.owner.host.as_deref()
     }
 
     pub fn pid(&self) -> Option<u64> {
@@ -463,7 +476,8 @@ impl Drop for SwarmProfileLease {
 
 /// Bereitet das Profil für einen Swarm-Teilnehmer vor:
 /// 1. Falls `profiles/reference/<brain_id>` existiert → Teilkopie nach
-///    `profiles/swarm/<run>_<brain>_<scope-key>`.
+///    `profiles/swarm/<run>_<brain>_<scope-key>` (bei remote profiles/ lokal,
+///    siehe [`swarm_base_dir_for`]).
 /// 2. Sonst Fallback auf das bestehende `profiles/<brain_id>` (falls vorhanden).
 /// 3. Sonst leeres Verzeichnis (Neuanlage durch Browser).
 ///
@@ -677,8 +691,9 @@ pub fn cleanup_swarm_profiles(run_id: &str) -> std::io::Result<()> {
 
 /// Compatibility cleanup for a whole run. Directory names are never trusted:
 /// only profiles whose owner marker contains the exact run are removed.
+/// Bei remote `base` liegt der swarm-Root lokal (siehe [`swarm_base_dir_for`]).
 pub fn cleanup_swarm_profiles_in(base: &Path, run_id: &str) -> std::io::Result<()> {
-    let swarm_root = base.join("swarm");
+    let swarm_root = swarm_base_dir_for(base).join("swarm");
     if !swarm_root.is_dir() {
         return Ok(());
     }
@@ -797,13 +812,20 @@ pub(crate) fn pid_is_alive(_pid: u64) -> bool {
 }
 
 /// Eine Lease gilt als verwaist (reclaimable) NUR wenn sie ein pid UND einen
-/// Heartbeat traegt, der Heartbeat abgelaufen IST, und die PID tot ist.
-/// Legacy-Marker ohne pid/heartbeat werden nie angefasst (T-804: alte Belege
-/// nicht loeschen); ein frischer Heartbeat eines lebenden Workers auch nicht.
+/// Heartbeat traegt, der Heartbeat abgelaufen IST, die PID tot ist UND der
+/// Host der eigene ist. Legacy-Marker ohne pid/heartbeat werden nie angefasst
+/// (T-804: alte Belege nicht loeschen); ein frischer Heartbeat eines lebenden
+/// Workers auch nicht. Cross-Host-Reclaim ist verboten: die PID lebt auf der
+/// fremden Maschine moeglicherweise — "tot" ist nur lokal aussagekraeftig.
 fn owner_is_reclaimable(owner: &SwarmProfileOwner) -> bool {
     let (Some(pid), Some(heartbeat)) = (owner.pid, owner.heartbeat_ns) else {
         return false;
     };
+    if let Some(host) = &owner.host {
+        if host != &current_host() {
+            return false;
+        }
+    }
     let age_secs = now_ns().saturating_sub(heartbeat) / 1_000_000_000;
     age_secs > stale_heartbeat_secs() && !pid_is_alive(pid)
 }
@@ -875,7 +897,7 @@ fn reclaim_swarm_profile_in(
     if !dst.exists() {
         return Ok(true);
     }
-    let lock_path = base.join("swarm").join(format!(
+    let lock_path = swarm_base_dir_for(base).join("swarm").join(format!(
         ".reclaim-{}.lock",
         swarm_profile_scope_key(run_id, brain_id)
     ));
@@ -1012,7 +1034,13 @@ pub fn sweep_stale_runtime_profiles_in(base: &Path, max_age_secs: u64) -> usize 
     };
     let mut removed = 0;
     for root in DISPOSABLE_PROFILE_ROOTS {
-        let entries = match std::fs::read_dir(base.join(root)) {
+        // Swarm-Leases duerfen bei remote profiles/ nicht auf dem Share liegen.
+        let root_base = if root == "swarm" {
+            swarm_base_dir_for(base)
+        } else {
+            base.to_path_buf()
+        };
+        let entries = match std::fs::read_dir(root_base.join(root)) {
             Ok(e) => e,
             Err(_) => continue,
         };
@@ -1345,5 +1373,96 @@ mod lease_tests {
         assert!(path.exists());
         drop(lease);
         let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn marker_version_2_traegt_lokalen_host() {
+        let owner = SwarmProfileOwner::new("run-h", "gemini");
+        assert_eq!(owner.version, SWARM_OWNER_VERSION);
+        assert_eq!(owner.version, 2);
+        assert_eq!(owner.host.as_deref(), Some(current_host().as_str()));
+        let json = serde_json::to_string(&owner).unwrap();
+        assert!(
+            json.contains("\"host\""),
+            "Marker enthaelt host-Feld: {json}"
+        );
+
+        let base = temp_base("hostgetter");
+        let lease = prepare_swarm_profile_in(&base, "run-h", "gemini", false).unwrap();
+        assert_eq!(lease.host(), Some(current_host().as_str()));
+        drop(lease);
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn legacy_marker_v1_parst_mit_host_none() {
+        let legacy = r#"{"version":1,"run_id":"r","brain_id":"b","scope_key":"0000000000000000","pid":4294967295,"process_start_ns":1,"generation":1,"heartbeat_ns":1}"#;
+        let owner: SwarmProfileOwner = serde_json::from_str(legacy).unwrap();
+        assert_eq!(owner.version, 1);
+        assert_eq!(owner.host, None, "Legacy-Marker haben kein host-Feld");
+    }
+
+    #[test]
+    fn fremder_host_wird_nie_reclaimed_cross_machine_t804() {
+        // Gleiche Lease-Daten, aber host eines ANDEREN PCs: selbst mit toter
+        // (lokal nicht vorhandener) PID + abgelaufenem Heartbeat darf sie hier
+        // nie reclaimt werden — die PID lebt auf dem fremden PC moeglicherweise.
+        let mut foreign = SwarmProfileOwner::new("run-f", "gemini");
+        foreign.host = Some("anderer-pc".to_string());
+        foreign.pid = Some(dead_pid());
+        foreign.heartbeat_ns =
+            Some(now_ns().saturating_sub((stale_heartbeat_secs() + 60) * 1_000_000_000));
+        assert!(
+            !owner_is_reclaimable(&foreign),
+            "Cross-Host-Reclaim verboten (T-804)"
+        );
+
+        // Gleicher Host + tote PID + stale Heartbeat bleibt reclaimbar
+        // (Bestandsverhalten lokal unveraendert).
+        let mut local = SwarmProfileOwner::new("run-f", "gemini");
+        local.host = Some(current_host());
+        local.pid = Some(dead_pid());
+        local.heartbeat_ns =
+            Some(now_ns().saturating_sub((stale_heartbeat_secs() + 60) * 1_000_000_000));
+        assert!(
+            owner_is_reclaimable(&local),
+            "gleicher Host + tote PID + stale Heartbeat = reclaimbar"
+        );
+    }
+
+    #[test]
+    fn release_verweigert_fremden_host_auch_bei_gleichem_run_und_brain() {
+        let base = temp_base("foreign_host_release");
+        let mut lease = prepare_swarm_profile_in(&base, "run-x", "gemini", false).unwrap();
+        let path = lease.profile_dir().to_path_buf();
+        // Marker eines anderen PCs mit identischem run/brain (Sekundentimestamp-
+        // Kollision ueber SMB): der eigene Release darf ihn nicht loeschen.
+        let mut foreign = SwarmProfileOwner::new("run-x", "gemini");
+        foreign.host = Some("anderer-pc".to_string());
+        write_swarm_owner(&path, &foreign).unwrap();
+        assert!(
+            lease.release().is_err(),
+            "fremder Host darf nicht geloescht werden"
+        );
+        assert!(path.exists(), "fremdes Profil bleibt stehen");
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
+    fn swarm_dir_bei_remote_base_wandert_in_den_lokalen_root() {
+        let remote = Path::new(r"\\pc1\spielewiese\profiles");
+        assert!(path_is_remote(remote));
+        let dst = swarm_profile_dir_in(remote, "run-x", "gemini");
+        let local_swarm = local_root_stable().join("profiles").join("swarm");
+        assert!(
+            dst.starts_with(&local_swarm),
+            "UNC-Basis {remote:?} -> lokal {dst:?} (erwartet unter {local_swarm:?})"
+        );
+        assert!(!path_is_remote(&dst));
+
+        // Lokale Basis bleibt exakt wie bisher.
+        let local = std::env::temp_dir().join("webagent_swarm_base_local_test");
+        let dst_local = swarm_profile_dir_in(&local, "run-x", "gemini");
+        assert!(dst_local.starts_with(local.join("swarm")));
     }
 }

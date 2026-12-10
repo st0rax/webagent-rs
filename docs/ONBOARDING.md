@@ -1,5 +1,8 @@
 # Onboarding — für neue Agenten und Contributor
 
+> **Referenz.** Verbindlicher Schnellstart fuer neue Agenten; die
+> vollstaendigen Regeln stehen in `AGENTS.md` und `START_HERE.md`.
+
 Du bist neu hier? Lies diese Datei (5 Min), dann starte.
 
 ## 1. Deine Rolle (wähle eine)

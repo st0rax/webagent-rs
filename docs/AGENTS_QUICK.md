@@ -1,7 +1,8 @@
 # AGENTS_QUICK — Kurzreferenz (5 Min)
 
-Vollständige Fassung: `AGENTS.md`. Diese Datei ist eine Kurzfassung für
-neue Agenten, die schnell starten wollen.
+> **Referenz.** Kurzfassung der verbindlichen Arbeitsdirektive; die
+> vollständige Fassung ist `AGENTS.md`. Diese Datei ist eine Kurzfassung für
+> neue Agenten, die schnell starten wollen.
 
 ## Leitbild
 Erst Resonanz, dann Aktion. Ambitioniert denken, sauber prüfen,

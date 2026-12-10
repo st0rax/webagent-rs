@@ -1,5 +1,5 @@
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Root-Verzeichnis der WebAgent-Installation (Elternverzeichnis von src/).
 /// Compile-Zeit-Pfad — nur als Legacy-Quelle der Migration und für
@@ -68,6 +68,111 @@ fn dirs_home() -> Option<PathBuf> {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
         .map(PathBuf::from)
+}
+
+/// Lokaler, garantiert nicht geteilter Root — die untere Haelfte von
+/// [`webagent_root_stable`] (LOCALAPPDATA/USERPROFILE-Fallbacks). Wird genutzt,
+/// wenn der echte Root auf einem UNC-Pfad (SMB-Share) liegt: Laufzeit-Leases
+/// duerfen dann nicht auf dem Share landen, sondern wandern hierher
+/// (profiluebergreifende Kollisionen zwischen zwei PCs, siehe
+/// `swarm_base_dir_for`).
+pub fn local_root_stable() -> PathBuf {
+    if let Ok(v) = env::var("LOCALAPPDATA") {
+        let s = v.trim();
+        if !s.is_empty() {
+            return PathBuf::from(s).join("webagent");
+        }
+    }
+    if let Ok(v) = env::var("USERPROFILE") {
+        let s = v.trim();
+        if !s.is_empty() {
+            return PathBuf::from(s).join("webagent");
+        }
+    }
+    if let Some(home) = dirs_home() {
+        return home.join("webagent");
+    }
+    root_dir().join("webagent")
+}
+
+/// UNC-Pfad (\pc\share\...) erkennen — rein ueber den Pfadstring, ohne
+/// Windows-API/neue Dependencies (rein-Rust-Regel).
+pub fn is_unc_path(p: &Path) -> bool {
+    let s = p.to_string_lossy();
+    s.starts_with("\\\\") || s.starts_with("//")
+}
+
+/// Zugewiesenes Netzlaufwerk (SMB-Share hinter einem Laufwerksbuchstaben)
+/// erkennen — Windows via GetDriveTypeW(DRIVE_REMOTE); das Storage-Feature ist
+/// bereits in webagent-core aktiv, keine neue Dependency.
+#[cfg(windows)]
+fn drive_letter_is_remote(p: &Path) -> bool {
+    use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
+    /// Win32-Konstante (4) — in windows-sys 0.59 nicht als Konstante
+    /// exportiert, daher lokal definiert.
+    const DRIVE_REMOTE: u32 = 4;
+    let Some(std::path::Component::Prefix(prefix)) = p.components().next() else {
+        return false;
+    };
+    if !matches!(prefix.kind(), std::path::Prefix::Disk(_)) {
+        return false;
+    }
+    let root = format!("{}\\", prefix.as_os_str().to_string_lossy());
+    let wide: Vec<u16> = root.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe { GetDriveTypeW(wide.as_ptr()) == DRIVE_REMOTE }
+}
+
+#[cfg(not(windows))]
+fn drive_letter_is_remote(_p: &Path) -> bool {
+    false
+}
+
+/// Liegt `p` auf einem geteilten/remote Pfad (UNC oder Netzlaufwerk)?
+pub fn path_is_remote(p: &Path) -> bool {
+    is_unc_path(p) || drive_letter_is_remote(p)
+}
+
+/// Hostname dieser Maschine (COMPUTERNAME bzw. HOSTNAME), sanitized auf
+/// [a-z0-9._-], max. 64 Zeichen — Kennung fuer host-scoped Lease-Marker, wenn
+/// profiles/ ueber SMB geteilt ist.
+pub fn current_host() -> String {
+    let raw = env::var("COMPUTERNAME")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| env::var("HOSTNAME").ok().filter(|s| !s.trim().is_empty()))
+        .unwrap_or_else(|| "unknown".to_string());
+    let mut host: String = raw
+        .trim()
+        .to_lowercase()
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    host.truncate(64);
+    if host.is_empty() {
+        host = "unknown".to_string();
+    }
+    host
+}
+
+/// Basis-Verzeichnis fuer Swarm-Laufzeit-Leases. Liegt `base` auf einem
+/// geteilten/remote Pfad (UNC oder Netzlaufwerk, z.B. weil `WEBAGENT_ROOT`
+/// in eine SMB-Freigabe zeigt), duerfen Leases NICHT dort landen: zwei PCs
+/// wuerden sonst auf demselben Netzwerkpfad kollidieren ("refusing cleanup of
+/// profile owned by ..."). Laufzeit-Kopien wandern dann in den
+/// machine-lokalen Root; Referenz-Profile bleiben shared/read-only. Bei
+/// lokalem `base` bleibt alles unveraendert.
+pub fn swarm_base_dir_for(base: &Path) -> PathBuf {
+    if path_is_remote(base) {
+        local_root_stable().join("profiles")
+    } else {
+        base.to_path_buf()
+    }
 }
 
 /// src/-Verzeichnis
@@ -177,7 +282,7 @@ pub fn shared_profile_dir() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::is_cargo_test_binary_name;
+    use super::*;
 
     #[test]
     fn testbinary_suffix_ist_unabhaengig_vom_crate_namen() {
@@ -210,5 +315,39 @@ mod tests {
                 "Falsch als Testbinary erkannt: {name}"
             );
         }
+    }
+
+    #[test]
+    fn unc_pfade_werden_erkannt_lokal_nicht() {
+        assert!(is_unc_path(Path::new(r"\\pc1\spielewiese\profiles")));
+        assert!(is_unc_path(Path::new("//pc1/share")));
+        assert!(path_is_remote(Path::new(r"\\pc1\spielewiese\profiles")));
+        assert!(!is_unc_path(Path::new(r"C:\Users\x\webagent\profiles")));
+        assert!(!is_unc_path(Path::new("relativer/pfad")));
+    }
+
+    #[test]
+    fn swarm_base_liegt_bei_remote_base_im_lokalen_root() {
+        let remote = Path::new(r"\\pc1\spielewiese\profiles");
+        let redirected = swarm_base_dir_for(remote);
+        assert!(
+            !path_is_remote(&redirected),
+            "umgelenkte Swarm-Basis muss lokal sein: {redirected:?}"
+        );
+        assert!(redirected.starts_with(local_root_stable().join("profiles")));
+
+        // Lokale Basis bleibt unveraendert (Bestandsverhalten ohne Share).
+        let local = std::env::temp_dir().join("webagent_local_profiles_test");
+        assert_eq!(swarm_base_dir_for(&local), local);
+    }
+
+    #[test]
+    fn current_host_ist_sanitized_und_nicht_leer() {
+        let h = current_host();
+        assert!(!h.is_empty());
+        assert!(h.len() <= 64);
+        assert!(h
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')));
     }
 }
