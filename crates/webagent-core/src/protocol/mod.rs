@@ -44,6 +44,13 @@ pub const BLOCK_PHRASES: &[&str] = &[
     "you have reached",
     "verify you are human",
     "checking your browser",
+    "bestaetigen sie ihr alter",
+    "bestätigen sie ihr alter",
+    "in welchem jahr sind sie geboren",
+    "confirm your age",
+    "verify your age",
+    "age verification",
+    "age gate",
     // Kapazitaets-/Auslastungsmeldungen — anderes Muster als "Limit erreicht":
     // kein persoenliches Kontingent, sondern "der Dienst ist gerade ueberlastet".
     // Ausloeser fuer diese Ergaenzung: kimi zeigt unter Last einen Dialog/Overlay,

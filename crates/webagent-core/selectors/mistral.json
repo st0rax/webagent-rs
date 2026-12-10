@@ -3,7 +3,10 @@
     "div.ProseMirror[contenteditable='true']",
     "textarea[placeholder*='Ask' i]",
     "textarea[aria-label*='message' i]",
-    "div[role='textbox'][contenteditable='true']"
+    "div[role='textbox'][contenteditable='true']",
+    "div[contenteditable=true]",
+    "textarea",
+    "[contenteditable=true]"
   ],
   "send_button": [
     "button[data-testid='send-button']",
@@ -73,7 +76,9 @@
     "div[role='dialog'][data-state='open']:has-text('Terms of Use')",
     "div[role='dialog'][data-state='open']:has-text('Terms and Conditions')"
   ],
-  "send_preflight_guard": ["yes"],
+  "send_preflight_guard": [
+    "yes"
+  ],
   "google_sso_button": [
     "button:has-text('Continue with Google')",
     "button:has-text('Sign in with Google')",
@@ -92,6 +97,10 @@
     "projects",
     "stop_generation"
   ],
-  "attach_trusted_cdp": ["yes"],
-  "attach_clipboard_paste": ["yes"]
+  "attach_trusted_cdp": [
+    "yes"
+  ],
+  "attach_clipboard_paste": [
+    "yes"
+  ]
 }
