@@ -76,6 +76,10 @@ impl WebBrainBackend {
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
                 s.dismiss_consent();
                 s.fill_composer_rich_multiline(js, t) && s.composer_holds_text(js, t)
+            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                s.dismiss_consent();
+                s.fill_composer(js, t);
+                s.composer_holds_text(js, t)
             })
         } else {
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
