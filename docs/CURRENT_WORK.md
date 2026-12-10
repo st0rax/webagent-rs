@@ -1,21 +1,17 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** fix/live-dom-kimi-qwen-mistral — Code-Fixes für Live-DOM-Blocker (noch nicht live-grün belegt).
-- **Status:** Alle 163 Taskboard-Tasks done. Phase-22 abgeschlossen.
-- **Dieser Stand (Code, nicht live belegt):**
-  - Nav/Eval: `webview_recv_timeout` (8s) deckelte bisher jeden `navigate`/`evaluate`-Kanal —
-    echte Ursache vieler „Navigation timeout after 8.0s (limit 30s)“ / mistral page-timeouts.
-  - qwen age-gate: Dialog/Overlay-Scope, DE/EN/CN-Phrasen, Jahr-Chips, Continue-Labels.
-  - kimi: Lexical-Selektoren (`chat-editor`, `data-lexical-editor`), beforeinput-Fill,
-    dom_set-Fallback, ContentCheck-Toleranz nur bei `composer_fill`.
-  - mistral: stärkerer wake_renderer-Pfad, dismiss_consent während Response-Wait,
-    `dismiss_age_gate`-Pfad-Fix (`super::super::operations`).
-- **Live-Befund 2026-12-10:** kimi einmal Ready+composer (encapsulated); danach Shared-/WebView
-  oft 8s-frozen. Spielewiese noch v0.12.5 ohne diese Fixes. Send-Probe nicht grün belegt.
-- **Naechste sichere Aktion:** PR mergen → Release/Deploy Spielewiese → `diagnose --send-probe`
-  für kimi/qwen/mistral (sichtbar, ggf. Shared-Browser neu starten). Age-Gate/Lexical brauchen
-  manuellen WebView-Blick wenn Login/Dialog fehlt.
-- **Gates:** webagent-transport --lib 287 passed.
+- **Master:** `7093105` — **Release v0.12.6** deployed Spielewiese (`DEPLOY_OK`, SHA `1AAAFEAA…B89F`).
+- **PR #187** (live-dom) + **PR #188** (bump) gemergt. CI Release-Run `48632639203` success.
+- **Code-Fixes (in 0.12.6):** Nav/Eval-Kanal wartet auf Budget (nicht mehr hart 8s);
+  qwen age-gate härter; kimi Lexical-Selektoren/beforeinput/dom_set; mistral wake+consent;
+  ContentCheck-Toleranz nur bei `composer_fill`.
+- **Live nach Deploy (ehrlich):**
+  - kimi: diagnose Ready+composer+logged_in einmal OK; Send-Probe / Folgediagnosen → Nav-Timeout 62s (WebView friert weiter ein).
+  - qwen/mistral: diagnose Nav-Timeout 62s (Fix wirkt: wartet volles Budget statt 8s; Seite wird trotzdem nicht ready).
+  - Age-Gate / Lexical-Fill / mistral-Antwort: **nicht** live-grün belegt.
+- **Naechste sichere Aktion:** Sichtbares `webagent brain show` / Login-Fenster für qwen+mistral;
+  Shared-Browser ggf. hart neu (Bridge restart); dann `diagnose --send-probe` je Brain.
+- **Gates:** webagent-transport --lib 287; Deploy Doctor+test-bridge 9/9.
 - **Historie:** alles unterhalb.
 
 ---
