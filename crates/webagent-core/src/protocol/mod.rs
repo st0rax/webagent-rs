@@ -550,7 +550,7 @@ Write-Output ok
         assert!(result.valid);
         assert!(result.actions[0]
             .text
-            .ends_with(r"C:\Users\storax\Desktop\webagent"));
+            .ends_with(r"C:\Users\user\Desktop\webagent"));
     }
 
     #[test]

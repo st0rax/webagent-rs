@@ -1144,7 +1144,7 @@ mod tests {
         let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
         assert_eq!(
             response.tool_calls[0].arguments["path"],
-            r"C:\Users\storax\README.md"
+            r"C:\Users\user\README.md"
         );
     }
 

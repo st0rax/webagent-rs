@@ -4417,10 +4417,10 @@
       "title": "Workspace-Root storax vs lonov Pfad-Bug",
       "type": "fix",
       "phase": "22",
-      "status": "free",
-      "owner": null,
-      "branch": null,
-      "claimed_at": null,
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "feature/T-1056-workspace-root-path",
+      "claimed_at": "2026-12-10",
       "depends_on": [],
       "objective": "Hardcodierte/vererbte Workspace-Roots unter C:/Users/storax/... auf dem lonov-Host beseitigen; Root aus laufendem Prozess/Config ableiten. Intended branch on claim: fix/T-1056-workspace-root-lonov.",
       "dod": "Kein storax-Default auf lonov-Host; Repro aus tagebuch.md weg; Test oder Beweis; CURRENT_WORK; PR gegen master.",
@@ -4441,7 +4441,8 @@
         "crates/webagent-tui/",
         "docs/CURRENT_WORK.md",
         "tagebuch.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1057",
