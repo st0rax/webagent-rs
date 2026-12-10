@@ -311,6 +311,30 @@ fn click_dialog_dismiss_guarded(driver: &mut dyn PageDriver, sel: &Selectors) ->
 }
 
 /// Schliesst Consent- und Werbe-Dialoge; zusätzliche Signale kommen aus dem Profil.
+pub(crate) fn dismiss_age_gate(driver: &mut dyn PageDriver) -> bool {
+    let js = r#"(function(){
+var dialogs=document.querySelectorAll('[role=dialog],[role=alertdialog],dialog[open]');
+for(var i=0;i<dialogs.length;i++){
+  var d=dialogs[i];var r=d.getBoundingClientRect();
+  if(r.width<40||r.height<20)continue;
+  var st=window.getComputedStyle(d);
+  if(st.visibility==='hidden'||st.display==='none')continue;
+  var btns=d.querySelectorAll('button');
+  for(var j=0;j<btns.length;j++){
+    var b=btns[j];var t=(b.innerText||'').trim().toLowerCase();
+    if(t==='fortsetzen'||t==='continue'||t==='submit'||t==='bestaetigen'||t==='confirm'){
+      b.click();return true;
+    }
+  }
+}
+return false;})()"#;
+    driver
+        .eval(js)
+        .ok()
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
 pub(crate) fn dismiss_consent(driver: &mut dyn PageDriver, sel: &Selectors) -> bool {
     // Cookie-Ablehnung / Nur-notwendige-Cookies bleiben unangetastet (non-goal).
     let mut dismissed = click_first(driver, sel, "consent_reject_button");
@@ -324,6 +348,10 @@ pub(crate) fn dismiss_consent(driver: &mut dyn PageDriver, sel: &Selectors) -> b
     dismissed |= dismiss_modal_buttons(driver);
     dismissed |= click_first(driver, sel, "notice_close_button");
     dismissed |= click_first(driver, sel, "profile_block_button");
+    // Altersverifikation (qwen): Dialog "Bestaetigen Sie Ihr Alter ... In welchem
+    // Jahr sind Sie geboren? 2000 Fortsetzen" blockiert den Composer. Den
+    // Fortsetzen-Button klicken, damit der Chat nutzbar wird.
+    dismissed |= dismiss_age_gate(driver);
     dismissed
 }
 
