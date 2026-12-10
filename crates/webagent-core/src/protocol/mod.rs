@@ -545,7 +545,7 @@ Write-Output ok
 
     #[test]
     fn test_repair_unescaped_windows_path_for_message_only() {
-        let rendered = r#"{"protocol":"webagent/1","actions":[{"id":"answer","type":"message","text":"Pfad: C:\Users\storax\Desktop\webagent"}]}"#;
+        let rendered = r#"{"protocol":"webagent/1","actions":[{"id":"answer","type":"message","text":"Pfad: C:\Users\user\Desktop\webagent"}]}"#;
         let result = parse(rendered);
         assert!(result.valid);
         assert!(result.actions[0]
