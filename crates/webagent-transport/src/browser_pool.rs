@@ -100,6 +100,40 @@ fn forget_pooled_tab(tabs: &mut HashMap<String, PooledTab>, brain_id: &str) {
     tabs.remove(brain_id);
 }
 
+/// Nach fehlgeschlagenem `close_page` ist der Shared-UI-Thread typischerweise
+/// in Navigate/Eval stecken geblieben — dann hilft nur Runtime-Verwurf.
+#[cfg(any(feature = "webview", test))]
+pub(crate) fn should_nuke_shared_runtime_after_close(close_page_ok: bool) -> bool {
+    !close_page_ok
+}
+
+/// Gleiche Origin (Scheme+Host+Port): hartes `load_url` auf denselben Chat-
+/// Host friert kimi/qwen/mistral intermittierend ein; Soft-Reuse reicht, weil
+/// der Relay bei CONTINUE=0 ohnehin new_chat anstoesst.
+#[cfg(any(feature = "webview", test))]
+pub(crate) fn same_browser_origin(current: &str, target: &str) -> bool {
+    fn origin(url: &str) -> Option<String> {
+        let url = url.trim();
+        let rest = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))?;
+        let hostport = rest.split('/').next()?.to_ascii_lowercase();
+        if hostport.is_empty() {
+            return None;
+        }
+        let scheme = if url.starts_with("https://") {
+            "https"
+        } else {
+            "http"
+        };
+        Some(format!("{scheme}://{hostport}"))
+    }
+    match (origin(current), origin(target)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
+}
+
 /// Schliesst einen vom Pool besessenen Runtime-Klon, sobald keine laufende
 /// Referenz mehr davon abhaengt. Persistierte Tabs mit `refs == 0` duerfen
 /// waehrend einer noch aktiven Shared-Ausfuehrung offen bleiben; sie duerfen
@@ -211,42 +245,96 @@ impl BrowserPool {
             let brain_id = backend.brain_id().to_lowercase();
             self.ensure_runtime(headless)?;
 
-            let runtime = self
-                .runtime
-                .as_ref()
-                .ok_or("Shared-WebView nicht gestartet")?;
-
             // Ein vom Fenster geschlossener Tab bleibt im Pool eingetragen.
             // Reveal wuerde dann die gecachte View-ID an einen Runtime schicken,
             // der den Page-Slot schon entfernt hat („Tab 2 existiert nicht").
             // Lieber den Eintrag verwerfen und unten neu oeffnen.
-            if let Some(tab) = self.tabs.get(&brain_id) {
-                let stale_view_id = tab.view_id;
-                let live = runtime
-                    .page_exists(stale_view_id)
-                    .map_err(|e| e.to_string());
-                if !pooled_tab_is_live(live) {
-                    forget_pooled_tab(&mut self.tabs, &brain_id);
-                    webagent_core::bench_events::eprint_line(&format!(
-                        "[browser_pool] veralteter Tab {brain_id} (view {stale_view_id}) wird neu geoeffnet"
-                    ));
+            // Borrow bewusst kurz: danach folgt Recycle mit &mut self.
+            {
+                let runtime = self
+                    .runtime
+                    .as_ref()
+                    .ok_or("Shared-WebView nicht gestartet")?;
+                if let Some(tab) = self.tabs.get(&brain_id) {
+                    let stale_view_id = tab.view_id;
+                    let live = runtime
+                        .page_exists(stale_view_id)
+                        .map_err(|e| e.to_string());
+                    if !pooled_tab_is_live(live) {
+                        forget_pooled_tab(&mut self.tabs, &brain_id);
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[browser_pool] veralteter Tab {brain_id} (view {stale_view_id}) wird neu geoeffnet"
+                        ));
+                    }
                 }
             }
 
-            if let Some(tab) = self.tabs.get_mut(&brain_id) {
-                let mut driver = tab.driver_proto.clone();
-                // T-1019: Im Fortsetzungs-Modus ist genau dieses Tab der
-                // Gedaechtnistraeger des Provider-Chats. Ein navigate() wuerde
-                // den Verlauf verwerfen; nur den Driver anhaengen.
-                if !continue_provider_chat() {
-                    let navigated = driver
-                        .navigate(backend.brain_url(), Duration::from_secs(30))
-                        .map_err(|e| e.to_string());
-                    note_navigation(&mut tab.refs, navigated)?;
+            // Persistierte Tabs nach Freeze nicht blind wiederbenutzen:
+            // kurzer Ping, sonst Recycle; Navigate-Fail ebenfalls Recycle
+            // statt denselben toten View 3× zu blockieren (Shared-UI-Thread).
+            if self.tabs.contains_key(&brain_id) {
+                let mut driver = self
+                    .tabs
+                    .get(&brain_id)
+                    .expect("tab just checked")
+                    .driver_proto
+                    .clone();
+                let probe_ok = driver.ping(Duration::from_secs(3));
+                if !probe_ok {
+                    self.recycle_pooled_tab(
+                        &brain_id,
+                        "Liveness-Probe fehlgeschlagen (Renderer tot)",
+                    );
+                } else if continue_provider_chat() {
+                    if let Some(tab) = self.tabs.get_mut(&brain_id) {
+                        tab.refs = tab.refs.saturating_add(1);
+                    }
+                    backend.attach_page_driver(Box::new(driver));
+                    return Ok(());
+                } else {
+                    let target = backend.brain_url();
+                    let soft_reuse = driver
+                        .current_url()
+                        .ok()
+                        .is_some_and(|cur| same_browser_origin(&cur, target));
+                    if soft_reuse {
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[browser_pool] soft-reuse {brain_id} (gleiche Origin, kein Reload)"
+                        ));
+                        if let Some(tab) = self.tabs.get_mut(&brain_id) {
+                            tab.refs = tab.refs.saturating_add(1);
+                        }
+                        backend.attach_page_driver(Box::new(driver));
+                        return Ok(());
+                    }
+                    let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+                    match driver
+                        .navigate(target, nav_timeout)
+                        .map_err(|e| e.to_string())
+                    {
+                        Ok(()) => {
+                            if let Some(tab) = self.tabs.get_mut(&brain_id) {
+                                note_navigation(&mut tab.refs, Ok(()))?;
+                            }
+                            backend.attach_page_driver(Box::new(driver));
+                            return Ok(());
+                        }
+                        Err(e) => {
+                            self.recycle_pooled_tab(
+                                &brain_id,
+                                &format!("Navigation fehlgeschlagen: {e}"),
+                            );
+                        }
+                    }
                 }
-                backend.attach_page_driver(Box::new(driver));
-                return Ok(());
             }
+
+            // Nach Recycle/Nuke Runtime ggf. neu starten.
+            self.ensure_runtime(headless)?;
+            let runtime = self
+                .runtime
+                .as_ref()
+                .ok_or("Shared-WebView nicht gestartet")?;
 
             // Master-Hauptprofil NIE direkt öffnen: der Betrieb arbeitet in
             // einer frischen Laufzeit-Kopie (siehe runtime_pool_profile_dir),
@@ -261,7 +349,8 @@ impl BrowserPool {
             // Der Tab ist offen, aber noch nirgends registriert. Scheitert die
             // Navigation, faende ihn kein `stop_brain` je wieder — er bliebe
             // als Waise im Runtime stehen und haielte sein Profil belegt.
-            if let Err(e) = driver.navigate(backend.brain_url(), Duration::from_secs(30)) {
+            let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+            if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
                 let _ = runtime.close_page(driver.view_id());
                 return Err(e.to_string());
             }
@@ -344,15 +433,46 @@ impl BrowserPool {
         headless: bool,
         brain_id: &str,
     ) -> Result<(), String> {
-        // Vorhandene gekapselte Instanz reuse (Refs++).
-        if let Some(inst) = self.encapsulated.get_mut(brain_id) {
-            let mut driver = inst.driver_proto.clone();
-            let navigated = driver
-                .navigate(backend.brain_url(), Duration::from_secs(30))
-                .map_err(|e| e.to_string());
-            note_navigation(&mut inst.refs, navigated)?;
-            backend.attach_page_driver(Box::new(driver));
-            return Ok(());
+        // Vorhandene gekapselte Instanz: Ping/Navigate, sonst Instanz verwerfen
+        // und unten neu aufbauen (sonst klebt ein eingefrorener Renderer).
+        if self.encapsulated.contains_key(brain_id) {
+            let mut driver = self
+                .encapsulated
+                .get(brain_id)
+                .expect("encapsulated just checked")
+                .driver_proto
+                .clone();
+            let probe_ok = driver.ping(Duration::from_secs(3));
+            if probe_ok {
+                let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+                let navigated = if continue_provider_chat() {
+                    Ok(())
+                } else {
+                    driver
+                        .navigate(backend.brain_url(), nav_timeout)
+                        .map_err(|e| e.to_string())
+                };
+                match navigated {
+                    Ok(()) => {
+                        if let Some(inst) = self.encapsulated.get_mut(brain_id) {
+                            note_navigation(&mut inst.refs, Ok(()))?;
+                        }
+                        backend.attach_page_driver(Box::new(driver));
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[browser_pool] gekapselte Instanz {brain_id} Navigation fehlgeschlagen — neu: {e}"
+                        ));
+                        let _ = self.encapsulated.remove(brain_id);
+                    }
+                }
+            } else {
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser_pool] gekapselte Instanz {brain_id} Ping fehlgeschlagen — neu"
+                ));
+                let _ = self.encapsulated.remove(brain_id);
+            }
         }
 
         let runstamp = webagent_core::now_run_stamp();
@@ -373,7 +493,8 @@ impl BrowserPool {
         let mut driver = rt
             .open_page(guard.path(), backend.brain_url(), headless, brain_id)
             .map_err(|e| e.to_string())?;
-        if let Err(e) = driver.navigate(backend.brain_url(), Duration::from_secs(30)) {
+        let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+        if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
             let _ = rt.close_page(driver.view_id());
             return Err(e.to_string());
         }
@@ -652,6 +773,31 @@ impl BrowserPool {
             .get(&brain_id.to_lowercase())
             .map(|t| t.refs)
             .unwrap_or(0)
+    }
+
+    /// Entfernt einen Pool-Tab und schliesst die View. Scheitert Close (UI
+    /// eingefroren), wird der gesamte Shared-Runtime verworfen — sonst bleibt
+    /// der Thread in Navigate/Eval und blockiert alle Brains dauerhaft.
+    #[cfg(feature = "webview")]
+    fn recycle_pooled_tab(&mut self, brain_id: &str, reason: &str) {
+        let Some(tab) = self.tabs.remove(brain_id) else {
+            return;
+        };
+        webagent_core::bench_events::eprint_line(&format!(
+            "[browser_pool] recycle Tab {brain_id} (view {}): {reason}",
+            tab.view_id
+        ));
+        let close_ok = match self.runtime.as_ref() {
+            Some(rt) => rt.close_page(tab.view_id).is_ok(),
+            None => true,
+        };
+        if should_nuke_shared_runtime_after_close(close_ok) {
+            webagent_core::bench_events::eprint_line(
+                "[browser_pool] close_page timeout — Shared-Runtime wird verworfen (UI eingefroren)",
+            );
+            let _ = self.runtime.take();
+            self.tabs.clear();
+        }
     }
 
     #[cfg(feature = "webview")]
@@ -990,5 +1136,28 @@ mod tests {
         assert!(!fallback_due(2));
         assert!(fallback_due(3));
         assert!(fallback_due(4));
+    }
+
+    #[test]
+    fn close_page_timeout_nukes_shared_runtime() {
+        assert!(should_nuke_shared_runtime_after_close(false));
+        assert!(!should_nuke_shared_runtime_after_close(true));
+    }
+
+    #[test]
+    fn same_origin_ignores_path_and_query() {
+        assert!(same_browser_origin(
+            "https://chat.qwen.ai/c/abc",
+            "https://chat.qwen.ai/"
+        ));
+        assert!(same_browser_origin(
+            "https://www.kimi.com/chat/1",
+            "https://www.kimi.com/"
+        ));
+        assert!(!same_browser_origin(
+            "https://chat.qwen.ai/",
+            "https://chat.mistral.ai/"
+        ));
+        assert!(!same_browser_origin("not-a-url", "https://chat.qwen.ai/"));
     }
 }

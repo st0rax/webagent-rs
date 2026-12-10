@@ -52,7 +52,9 @@ pub trait PageDriver: Send {
             .to_string())
     }
 
-    /// Navigiert zu einer URL und wartet (best effort) auf `document.readyState`.
+    /// Navigiert zu einer URL und wartet auf `document.readyState`
+    /// (`interactive`/`complete`). Timeout → [`PageDriverError::Timeout`],
+    /// kein stilles Ok bei halbfertiger Seite.
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()>;
 
     /// Aktuelle URL der Seite.

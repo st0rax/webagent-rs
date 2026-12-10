@@ -60,6 +60,10 @@ pub(crate) enum RuntimeMessage {
 pub(crate) enum PageMessage {
     Evaluate {
         expression: String,
+        /// UI-seitiges Eval-Budget. Muss <= Kanal-Wartezeit des Drivers sein,
+        /// sonst blockiert ein toter Renderer den Shared-UI-Thread laenger als
+        /// der Aufrufer wartet und ClosePage/Recycle kommt nicht durch.
+        timeout: Duration,
         respond: Sender<Result<Value>>,
     },
     EvaluateAsync {
