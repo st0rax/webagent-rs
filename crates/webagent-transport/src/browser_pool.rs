@@ -112,9 +112,7 @@ pub(crate) fn should_nuke_shared_runtime_after_close(close_page_ok: bool) -> boo
 /// diesen Nudge wartet die Seite oft auf echte Mausbewegung (Fehlerbild 33).
 #[cfg(feature = "webview")]
 fn nudge_pooled_driver(driver: &mut WebViewPageDriver) {
-    let _ = driver.move_pointer(1.0, 1.0);
-    let _ = driver.move_pointer(8.0, 1.0);
-    let _ = driver.move_pointer(12.0, 12.0);
+    driver.nudge_wake();
 }
 
 /// Gleiche Origin (Scheme+Host+Port): hartes `load_url` auf denselben Chat-
@@ -379,7 +377,17 @@ impl BrowserPool {
             // als Waise im Runtime stehen und haielte sein Profil belegt.
             let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
             if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
-                let _ = runtime.close_page(driver.view_id());
+                // UI steckt oft noch in Navigate — ClosePage wuerde 15s haengen.
+                // Sofort nuken, sonst blockieren POOL_FALLBACK_RETRIES denselben
+                // toten Thread (hands-off Live: 3×15s Close-Timeouts).
+                let close_ok = runtime.close_page(driver.view_id()).is_ok();
+                if should_nuke_shared_runtime_after_close(close_ok) {
+                    webagent_core::bench_events::eprint_line(
+                        "[browser_pool] Navigate-Timeout — Shared-Runtime wird verworfen",
+                    );
+                    let _ = self.runtime.take();
+                    self.tabs.clear();
+                }
                 return Err(e.to_string());
             }
             nudge_pooled_driver(&mut driver);

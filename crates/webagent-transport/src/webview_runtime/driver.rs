@@ -74,6 +74,18 @@ impl WebViewPageDriver {
         .and_then(|v| v.as_i64().or_else(|| v.as_u64().map(|n| n as i64)))
         .is_some_and(|n| n == 2)
     }
+
+    /// Compositor-Wake mit kurzem Kanal-Budget (kein 8s-Hang pro Punkt).
+    pub(crate) fn nudge_wake(&self) {
+        let budget = Duration::from_millis(800);
+        for (x, y) in [(1.0, 1.0), (8.0, 1.0), (12.0, 12.0)] {
+            let _ = self.call_with_timeout(budget, |respond| PageMessage::MovePointer {
+                x,
+                y,
+                respond,
+            });
+        }
+    }
 }
 
 impl Drop for WebViewPageDriver {

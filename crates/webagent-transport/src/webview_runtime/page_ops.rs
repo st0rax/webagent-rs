@@ -264,11 +264,21 @@ pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
 }
 
 /// CDP-Pointer-Nudge waehrend Navigation/Wartezeiten — ohne echte Maus.
+/// Budget absichtlich klein: ein toter CDP-Kanal darf den Nav-Loop nicht
+/// laenger blockieren als der Driver-Kanal wartet.
 #[cfg(windows)]
 fn nudge_compositor(webview: &wry::WebView, event_loop: &mut EventLoop<()>) {
-    let _ = super::cdp::move_pointer_cdp(webview, 1.0, 1.0, event_loop);
-    let _ = super::cdp::move_pointer_cdp(webview, 8.0, 2.0, event_loop);
-    let _ = super::cdp::move_pointer_cdp(webview, 12.0, 12.0, event_loop);
+    let budget = Duration::from_millis(400);
+    let _ = super::cdp::move_pointer_cdp_timeout(webview, 1.0, 1.0, event_loop, budget);
+    let _ = super::cdp::move_pointer_cdp_timeout(webview, 8.0, 2.0, event_loop, budget);
+    let _ = super::cdp::move_pointer_cdp_timeout(webview, 12.0, 12.0, event_loop, budget);
+    // JS-Fallback: schnell, auch wenn CDP haengt — weckt zumindest DOM-Listener.
+    let _ = eval_js_with_timeout(
+        webview,
+        "(()=>{try{window.dispatchEvent(new MouseEvent('mousemove',{clientX:3,clientY:3,bubbles:true}));document.dispatchEvent(new MouseEvent('mousemove',{clientX:9,clientY:4,bubbles:true}));return 1;}catch(e){return 0;}})()",
+        event_loop,
+        Duration::from_millis(500),
+    );
 }
 
 #[cfg(not(windows))]
@@ -288,7 +298,7 @@ pub(crate) fn navigate_url(
     while Instant::now() < deadline {
         // Alle ~1s Compositor wecken — sonst bleibt Chromium oft bis zur
         // ersten echten Mausbewegung stehen (kein menschlicher Input noetig).
-        if ticks % 5 == 0 {
+        if ticks.is_multiple_of(5) {
             nudge_compositor(webview, event_loop);
         }
         ticks = ticks.saturating_add(1);
