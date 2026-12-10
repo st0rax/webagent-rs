@@ -4387,7 +4387,7 @@
       "title": "Bash/Tool exit_code-Feld in Observation/Logs",
       "type": "fix",
       "phase": "22",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "feature/T-1055-exit-code-field",
       "claimed_at": "2026-12-10",
@@ -4409,7 +4409,8 @@
         "crates/webagent-core/",
         "crates/webagent-controller/",
         "docs/CURRENT_WORK.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1056",
