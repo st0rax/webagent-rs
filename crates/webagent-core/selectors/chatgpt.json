@@ -4,7 +4,11 @@
     "div[aria-label*='Ask ChatGPT' i]",
     "div#prompt-textarea",
     "textarea[data-id='root']",
-    "div[contenteditable='true']"
+    "div[contenteditable='true']",
+    "div[contenteditable=true]",
+    "textarea",
+    "[contenteditable=true]",
+    "div[role=textbox]"
   ],
   "send_button": [
     "button[aria-label*='Senden' i]",
@@ -84,6 +88,10 @@
     "a:has-text('Projekte')",
     "a:has-text('Projects')"
   ],
-  "image_gen_enabled": ["yes"],
-  "image_gen_provider_name": ["ChatGPT"]
+  "image_gen_enabled": [
+    "yes"
+  ],
+  "image_gen_provider_name": [
+    "ChatGPT"
+  ]
 }
