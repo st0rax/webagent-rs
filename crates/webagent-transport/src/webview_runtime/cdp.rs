@@ -2,8 +2,9 @@
 
 #[cfg(windows)]
 use std::thread;
+use std::time::Duration;
 #[cfg(windows)]
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use serde_json::Value;
 use tao::event_loop::EventLoop;
@@ -36,6 +37,20 @@ pub(crate) fn call_cdp_json(
     params: &str,
     event_loop: &mut EventLoop<()>,
 ) -> Result<Value> {
+    call_cdp_json_timeout(webview, method, params, event_loop, Duration::from_secs(30))
+}
+
+/// Wie [`call_cdp_json`], aber mit explizitem Budget — Wake-Nudges duerfen den
+/// UI-Thread nicht 30s blockieren, sonst gewinnt der Driver-Kanal-Timeout und
+/// ClosePage/Recycle kommt nie durch (hands-off Live 2026-12-10).
+#[cfg(windows)]
+pub(crate) fn call_cdp_json_timeout(
+    webview: &wry::WebView,
+    method: &str,
+    params: &str,
+    event_loop: &mut EventLoop<()>,
+    timeout: Duration,
+) -> Result<Value> {
     use std::sync::mpsc;
     use webview2_com::CallDevToolsProtocolMethodCompletedHandler;
     use windows::core::HSTRING;
@@ -63,7 +78,7 @@ pub(crate) fn call_cdp_json(
         core.CallDevToolsProtocolMethod(&method_wide, &params_wide, &handler)
             .map_err(|e| proto(e.to_string()))?;
 
-        let deadline = Instant::now() + Duration::from_secs(30);
+        let deadline = Instant::now() + timeout;
         loop {
             match rx.try_recv() {
                 Ok((hr, payload)) => {
@@ -377,6 +392,20 @@ pub(crate) fn move_pointer_cdp(
     y: f64,
     event_loop: &mut EventLoop<()>,
 ) -> Result<()> {
+    // Pointer-Moves sind instant oder tot — 30s Default von call_cdp waere
+    // zu lang und blockiert den Shared-UI-Thread hinter einem toten CDP.
+    move_pointer_cdp_timeout(webview, x, y, event_loop, Duration::from_secs(2))
+}
+
+/// Kurzer Pointer-Nudge fuer Compositor-Wake (kein 30s-Hang im Nav-Loop).
+#[cfg(windows)]
+pub(crate) fn move_pointer_cdp_timeout(
+    webview: &wry::WebView,
+    x: f64,
+    y: f64,
+    event_loop: &mut EventLoop<()>,
+    timeout: Duration,
+) -> Result<()> {
     let params = serde_json::json!({
         "type": "mouseMoved",
         "x": x.round(),
@@ -384,12 +413,28 @@ pub(crate) fn move_pointer_cdp(
         "buttons": 0,
         "pointerType": "mouse"
     });
-    call_cdp(
+    call_cdp_json_timeout(
         webview,
         "Input.dispatchMouseEvent",
         &params.to_string(),
         event_loop,
+        timeout,
     )
+    .map(|_| ())
+}
+
+#[cfg(not(windows))]
+pub(crate) fn move_pointer_cdp_timeout(
+    webview: &wry::WebView,
+    x: f64,
+    y: f64,
+    event_loop: &mut EventLoop<()>,
+    timeout: Duration,
+) -> Result<()> {
+    let _ = (webview, x, y, event_loop, timeout);
+    Err(PageDriverError::NotAvailable(
+        "Pointer-Nudge: unter Linux kein CDP in WebKitGTK".into(),
+    ))
 }
 
 /// DevTools-Protokoll ueber WebView2. WebKitGTK bietet keinen In-Prozess-CDP-

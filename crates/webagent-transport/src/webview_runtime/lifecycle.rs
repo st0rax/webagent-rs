@@ -26,7 +26,9 @@ use super::driver::WebViewPageDriver;
 #[cfg(windows)]
 use super::page_ops::browser_args;
 use super::types::{PageMessage, PageSlot, RuntimeMessage, SharedRuntime, ViewId, OFFSCREEN_POS};
-use super::window::{disable_native_script_dialogs, focus_view, set_bounds, set_no_activate};
+use super::window::{
+    disable_native_script_dialogs, focus_view, set_bounds, set_no_activate, wake_hwnd_compositor,
+};
 
 /// Main-Threads (panic in event_loop.rs) — dieser Loop laeuft aber bewusst im
 /// dedizierten `webagent-webview`-Thread, damit die PageDriver-API sync bleibt.
@@ -395,6 +397,9 @@ Object.defineProperty(navigator, 'webdriver', { get: function() { return undefin
     };
 
     rt.web_context = Some(web_context);
+
+    // Frischer Tab: Compositor sofort anstossen (ohne menschliche Maus).
+    wake_hwnd_compositor(&window);
 
     let (page_tx, page_rx) = mpsc::channel();
     rt.pages.insert(

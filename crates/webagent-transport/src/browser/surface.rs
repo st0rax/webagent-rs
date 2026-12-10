@@ -209,7 +209,7 @@ impl WebBrainBackend {
     /// until a full generation timeout on a dead WebView.
     pub(crate) fn ensure_renderer_responsive(&self) -> Result<(), String> {
         self.eval("1").map(|_| ()).map_err(|_| {
-            "renderer_unresponsive: WebView answered no CDP after wake — move mouse or restart brain"
+            "renderer_unresponsive: WebView answered no CDP after wake — recycle tab / restart brain"
                 .to_string()
         })
     }

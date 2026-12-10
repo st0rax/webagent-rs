@@ -36,7 +36,7 @@ pub(crate) fn dispatch_page(slot: &mut PageSlot, msg: PageMessage, event_loop: &
             timeout,
             respond,
         } => {
-            let r = navigate_url(&slot.webview, &url, timeout, event_loop);
+            let r = navigate_url(&slot.webview, &slot.window, &url, timeout, event_loop);
             let _ = respond.send(r);
         }
         PageMessage::CurrentUrl { respond } => {
