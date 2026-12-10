@@ -90,23 +90,21 @@ impl Drop for WebViewPageDriver {
 
 impl PageDriver for WebViewPageDriver {
     fn evaluate(&mut self, expression: &str) -> Result<Value> {
-        self.call_with_timeout(
-            webagent_core::timeouts::webview_eval_timeout(),
-            |respond| PageMessage::Evaluate {
+        self.call_with_timeout(webagent_core::timeouts::webview_eval_timeout(), |respond| {
+            PageMessage::Evaluate {
                 expression: expression.to_string(),
                 respond,
-            },
-        )
+            }
+        })
     }
 
     fn evaluate_async(&mut self, expression: &str) -> Result<Value> {
-        self.call_with_timeout(
-            webagent_core::timeouts::webview_eval_timeout(),
-            |respond| PageMessage::EvaluateAsync {
+        self.call_with_timeout(webagent_core::timeouts::webview_eval_timeout(), |respond| {
+            PageMessage::EvaluateAsync {
                 expression: expression.to_string(),
                 respond,
-            },
-        )
+            }
+        })
     }
 
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()> {

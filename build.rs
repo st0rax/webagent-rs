@@ -122,7 +122,9 @@ fn main() {
         resource.set("FileVersion", env!("CARGO_PKG_VERSION"));
         let compiled = resource.compile().is_ok();
         if !compiled {
-            eprintln!("cargo:warning=Windows version resource compilation skipped (rc.exe not found)");
+            eprintln!(
+                "cargo:warning=Windows version resource compilation skipped (rc.exe not found)"
+            );
         }
         // winres verknuepft das Ergebnis je Toolchain unterschiedlich: unter MSVC
         // erzeugt es resource.lib und meldet es selbst per cargo:rustc-link-lib;
