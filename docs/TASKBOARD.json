@@ -4326,7 +4326,7 @@
       "title": "Chat-Submit Follow-up nach Tool-Results (0 von N / kein Absende-Beweis)",
       "type": "fix",
       "phase": "22",
-      "status": "free",
+      "status": "done",
       "owner": null,
       "branch": null,
       "claimed_at": null,
@@ -4351,14 +4351,15 @@
         "crates/webagent-tui/src/chat_agent.rs",
         "docs/CURRENT_WORK.md",
         "tagebuch.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1054",
       "title": "Truncate-/Composer-Log-Event fuer Browser-Composer sichtbar machen",
       "type": "fix",
       "phase": "22",
-      "status": "free",
+      "status": "done",
       "owner": null,
       "branch": null,
       "claimed_at": null,
@@ -4380,7 +4381,8 @@
         "crates/webagent-transport/",
         "crates/webagent-tui/",
         "docs/CURRENT_WORK.md"
-      ]
+      ],
+      "done_at": "2026-12-10"
     },
     {
       "id": "T-1055",
