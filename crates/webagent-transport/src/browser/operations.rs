@@ -328,11 +328,7 @@ for(var i=0;i<dialogs.length;i++){
   }
 }
 return false;})()"#;
-    driver
-        .eval(js)
-        .ok()
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
+    eval_bool(driver, js)
 }
 
 pub(crate) fn dismiss_consent(driver: &mut dyn PageDriver, sel: &Selectors) -> bool {
