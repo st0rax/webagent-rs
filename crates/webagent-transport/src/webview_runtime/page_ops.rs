@@ -263,6 +263,17 @@ pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
     matches!(state, Some("complete") | Some("interactive"))
 }
 
+/// CDP-Pointer-Nudge waehrend Navigation/Wartezeiten — ohne echte Maus.
+#[cfg(windows)]
+fn nudge_compositor(webview: &wry::WebView, event_loop: &mut EventLoop<()>) {
+    let _ = super::cdp::move_pointer_cdp(webview, 1.0, 1.0, event_loop);
+    let _ = super::cdp::move_pointer_cdp(webview, 8.0, 2.0, event_loop);
+    let _ = super::cdp::move_pointer_cdp(webview, 12.0, 12.0, event_loop);
+}
+
+#[cfg(not(windows))]
+fn nudge_compositor(_webview: &wry::WebView, _event_loop: &mut EventLoop<()>) {}
+
 pub(crate) fn navigate_url(
     webview: &wry::WebView,
     url: &str,
@@ -273,7 +284,14 @@ pub(crate) fn navigate_url(
         .load_url(url)
         .map_err(|e| PageDriverError::Protocol(e.to_string()))?;
     let deadline = Instant::now() + timeout;
+    let mut ticks = 0u32;
     while Instant::now() < deadline {
+        // Alle ~1s Compositor wecken — sonst bleibt Chromium oft bis zur
+        // ersten echten Mausbewegung stehen (kein menschlicher Input noetig).
+        if ticks % 5 == 0 {
+            nudge_compositor(webview, event_loop);
+        }
+        ticks = ticks.saturating_add(1);
         match eval_js_with_timeout(
             webview,
             "document.readyState",
@@ -281,6 +299,7 @@ pub(crate) fn navigate_url(
             Duration::from_secs(1),
         ) {
             Ok(v) if navigation_ready_state(v.as_str()) => {
+                nudge_compositor(webview, event_loop);
                 return Ok(());
             }
             _ => {}

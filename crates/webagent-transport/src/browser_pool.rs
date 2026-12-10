@@ -107,6 +107,16 @@ pub(crate) fn should_nuke_shared_runtime_after_close(close_page_ok: bool) -> boo
     !close_page_ok
 }
 
+/// CDP-Pointer-Nudge bevor ein wiederverwendeter Tab Arbeit annimmt.
+/// Eval/Ping kann auf einem compositor-toten WebView noch gruen sein; ohne
+/// diesen Nudge wartet die Seite oft auf echte Mausbewegung (Fehlerbild 33).
+#[cfg(feature = "webview")]
+fn nudge_pooled_driver(driver: &mut WebViewPageDriver) {
+    let _ = driver.move_pointer(1.0, 1.0);
+    let _ = driver.move_pointer(8.0, 1.0);
+    let _ = driver.move_pointer(12.0, 12.0);
+}
+
 /// Gleiche Origin (Scheme+Host+Port): hartes `load_url` auf denselben Chat-
 /// Host friert kimi/qwen/mistral intermittierend ein; Soft-Reuse reicht, weil
 /// der Relay bei CONTINUE=0 ohnehin new_chat anstoesst.
@@ -286,11 +296,19 @@ impl BrowserPool {
                         "Liveness-Probe fehlgeschlagen (Renderer tot)",
                     );
                 } else if continue_provider_chat() {
-                    if let Some(tab) = self.tabs.get_mut(&brain_id) {
-                        tab.refs = tab.refs.saturating_add(1);
+                    nudge_pooled_driver(&mut driver);
+                    if !driver.ping(Duration::from_secs(3)) {
+                        self.recycle_pooled_tab(
+                            &brain_id,
+                            "nach Wake Ping fehlgeschlagen (Compositor tot)",
+                        );
+                    } else {
+                        if let Some(tab) = self.tabs.get_mut(&brain_id) {
+                            tab.refs = tab.refs.saturating_add(1);
+                        }
+                        backend.attach_page_driver(Box::new(driver));
+                        return Ok(());
                     }
-                    backend.attach_page_driver(Box::new(driver));
-                    return Ok(());
                 } else {
                     let target = backend.brain_url();
                     let soft_reuse = driver
@@ -298,32 +316,42 @@ impl BrowserPool {
                         .ok()
                         .is_some_and(|cur| same_browser_origin(&cur, target));
                     if soft_reuse {
-                        webagent_core::bench_events::eprint_line(&format!(
-                            "[browser_pool] soft-reuse {brain_id} (gleiche Origin, kein Reload)"
-                        ));
-                        if let Some(tab) = self.tabs.get_mut(&brain_id) {
-                            tab.refs = tab.refs.saturating_add(1);
-                        }
-                        backend.attach_page_driver(Box::new(driver));
-                        return Ok(());
-                    }
-                    let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
-                    match driver
-                        .navigate(target, nav_timeout)
-                        .map_err(|e| e.to_string())
-                    {
-                        Ok(()) => {
+                        nudge_pooled_driver(&mut driver);
+                        if !driver.ping(Duration::from_secs(3)) {
+                            self.recycle_pooled_tab(
+                                &brain_id,
+                                "soft-reuse nach Wake tot — recycle",
+                            );
+                        } else {
+                            webagent_core::bench_events::eprint_line(&format!(
+                                "[browser_pool] soft-reuse {brain_id} (gleiche Origin + Wake, kein Reload)"
+                            ));
                             if let Some(tab) = self.tabs.get_mut(&brain_id) {
-                                note_navigation(&mut tab.refs, Ok(()))?;
+                                tab.refs = tab.refs.saturating_add(1);
                             }
                             backend.attach_page_driver(Box::new(driver));
                             return Ok(());
                         }
-                        Err(e) => {
-                            self.recycle_pooled_tab(
-                                &brain_id,
-                                &format!("Navigation fehlgeschlagen: {e}"),
-                            );
+                    } else {
+                        let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+                        match driver
+                            .navigate(target, nav_timeout)
+                            .map_err(|e| e.to_string())
+                        {
+                            Ok(()) => {
+                                nudge_pooled_driver(&mut driver);
+                                if let Some(tab) = self.tabs.get_mut(&brain_id) {
+                                    note_navigation(&mut tab.refs, Ok(()))?;
+                                }
+                                backend.attach_page_driver(Box::new(driver));
+                                return Ok(());
+                            }
+                            Err(e) => {
+                                self.recycle_pooled_tab(
+                                    &brain_id,
+                                    &format!("Navigation fehlgeschlagen: {e}"),
+                                );
+                            }
                         }
                     }
                 }
@@ -354,6 +382,7 @@ impl BrowserPool {
                 let _ = runtime.close_page(driver.view_id());
                 return Err(e.to_string());
             }
+            nudge_pooled_driver(&mut driver);
             let view_id = driver.view_id();
             let driver_proto = driver.clone();
             self.tabs.insert(
