@@ -58,6 +58,22 @@ impl WebViewPageDriver {
             )
         })?
     }
+
+    /// Kurzer Renderer-Ping vor Pool-Reuse. Scheitert der Ping, ist der Tab
+    /// tot — Navigate wuerde den Shared-UI-Thread nur unnötig blockieren.
+    pub(crate) fn ping(&self, timeout: Duration) -> bool {
+        let channel_wait = timeout
+            .checked_add(Duration::from_millis(500))
+            .unwrap_or(timeout);
+        self.call_with_timeout(channel_wait, |respond| PageMessage::Evaluate {
+            expression: "1+1".to_string(),
+            timeout,
+            respond,
+        })
+        .ok()
+        .and_then(|v| v.as_i64().or_else(|| v.as_u64().map(|n| n as i64)))
+        .is_some_and(|n| n == 2)
+    }
 }
 
 impl Drop for WebViewPageDriver {
@@ -90,11 +106,16 @@ impl Drop for WebViewPageDriver {
 
 impl PageDriver for WebViewPageDriver {
     fn evaluate(&mut self, expression: &str) -> Result<Value> {
-        self.call_with_timeout(webagent_core::timeouts::webview_eval_timeout(), |respond| {
-            PageMessage::Evaluate {
-                expression: expression.to_string(),
-                respond,
-            }
+        let timeout = webagent_core::timeouts::webview_eval_timeout();
+        // Kanal >= UI-Budget, sonst antwortet der Thread nach dem Recv-Abbruch
+        // und blockiert ClosePage/Recycle weiterhin.
+        let channel_wait = timeout
+            .checked_add(Duration::from_secs(2))
+            .unwrap_or(timeout);
+        self.call_with_timeout(channel_wait, |respond| PageMessage::Evaluate {
+            expression: expression.to_string(),
+            timeout,
+            respond,
         })
     }
 

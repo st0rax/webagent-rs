@@ -258,6 +258,11 @@ pub(crate) fn eval_js_with_timeout(
     parse_eval_result(raw)
 }
 
+/// `document.readyState` gilt als navigationsbereit.
+pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
+    matches!(state, Some("complete") | Some("interactive"))
+}
+
 pub(crate) fn navigate_url(
     webview: &wry::WebView,
     url: &str,
@@ -275,14 +280,19 @@ pub(crate) fn navigate_url(
             event_loop,
             Duration::from_secs(1),
         ) {
-            Ok(v) if v.as_str() == Some("complete") || v.as_str() == Some("interactive") => {
+            Ok(v) if navigation_ready_state(v.as_str()) => {
                 return Ok(());
             }
             _ => {}
         }
         thread::sleep(Duration::from_millis(200));
     }
-    Ok(())
+    // Frueher: Ok(()) trotz Timeout — Aufrufer hielten eine halbfertige/
+    // eingefrorene Seite fuer navigiert und liessen den Pool-Tab liegen.
+    Err(PageDriverError::Timeout(format!(
+        "Navigation nicht bereit nach {:.1}s (readyState)",
+        timeout.as_secs_f64()
+    )))
 }
 
 pub(crate) fn current_url(webview: &wry::WebView) -> Result<String> {
@@ -384,4 +394,22 @@ return true;}})()"#
     );
     eval_js(webview, &js, event_loop)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod navigation_ready_tests {
+    use super::navigation_ready_state;
+
+    #[test]
+    fn interactive_and_complete_count_as_ready() {
+        assert!(navigation_ready_state(Some("interactive")));
+        assert!(navigation_ready_state(Some("complete")));
+    }
+
+    #[test]
+    fn loading_and_missing_are_not_ready() {
+        assert!(!navigation_ready_state(Some("loading")));
+        assert!(!navigation_ready_state(Some("uninitialized")));
+        assert!(!navigation_ready_state(None));
+    }
 }

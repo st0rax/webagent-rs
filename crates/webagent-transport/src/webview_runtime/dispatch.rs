@@ -8,7 +8,8 @@ use super::cdp::{
 };
 use super::file_input::set_file_input_files_cdp;
 use super::page_ops::{
-    capture_png, click_at_js, current_url, eval_js, insert_text_js, navigate_url, press_key_js,
+    capture_png, click_at_js, current_url, eval_js_with_timeout, insert_text_js, navigate_url,
+    press_key_js,
 };
 use super::paste::paste_image_from_clipboard;
 use super::types::{PageMessage, PageSlot};
@@ -17,9 +18,10 @@ pub(crate) fn dispatch_page(slot: &mut PageSlot, msg: PageMessage, event_loop: &
     match msg {
         PageMessage::Evaluate {
             expression,
+            timeout,
             respond,
         } => {
-            let r = eval_js(&slot.webview, &expression, event_loop);
+            let r = eval_js_with_timeout(&slot.webview, &expression, event_loop, timeout);
             let _ = respond.send(r);
         }
         PageMessage::EvaluateAsync {
