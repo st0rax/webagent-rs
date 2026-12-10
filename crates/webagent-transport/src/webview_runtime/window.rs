@@ -65,6 +65,55 @@ pub(crate) fn show_without_activating(window: &tao::window::Window) {
 #[cfg(not(all(windows, feature = "webview")))]
 pub(crate) fn show_without_activating(_window: &tao::window::Window) {}
 
+/// Win32-Compositor-Wake ohne CDP und ohne menschliche Maus.
+///
+/// Postet `WM_MOUSEMOVE`, toggelt 1px Groesse und invalidiert — Chromium/
+/// WebView2 bleibt sonst oft stehen, bis eine echte Maus das Fenster streift
+/// (hands-off Live 2026-12-10: CDP-Nudges allein reichten nicht).
+#[cfg(all(windows, feature = "webview"))]
+pub(crate) fn wake_hwnd_compositor(window: &tao::window::Window) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows::Win32::Foundation::{HWND, LPARAM, RECT, WPARAM};
+    use windows::Win32::Graphics::Gdi::InvalidateRect;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowRect, PostMessageW, SetWindowPos, HWND_TOP, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOZORDER, WM_MOUSEMOVE,
+    };
+    let hwnd = HWND(window.hwnd() as *mut core::ffi::c_void);
+    unsafe {
+        // lParam: low word = x, high word = y
+        let pos = LPARAM(((4i32) | ((5i32) << 16)) as isize);
+        let _ = PostMessageW(hwnd, WM_MOUSEMOVE, WPARAM(0), pos);
+        let mut rect = RECT::default();
+        if GetWindowRect(hwnd, &mut rect).is_ok() {
+            let w = (rect.right - rect.left).max(2);
+            let h = (rect.bottom - rect.top).max(2);
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOP,
+                0,
+                0,
+                w + 1,
+                h,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_TOP,
+                0,
+                0,
+                w,
+                h,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE,
+            );
+        }
+        let _ = InvalidateRect(hwnd, None, false);
+    }
+}
+
+#[cfg(not(all(windows, feature = "webview")))]
+pub(crate) fn wake_hwnd_compositor(_window: &tao::window::Window) {}
+
 /// Gibt den Fokus aktiv an das Terminalfenster zurueck, in dem die TUI laeuft.
 ///
 /// Ohne diesen Schritt landet der Fokus nach einer Uebernahme irgendwo —

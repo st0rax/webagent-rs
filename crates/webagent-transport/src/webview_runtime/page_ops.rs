@@ -263,33 +263,41 @@ pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
     matches!(state, Some("complete") | Some("interactive"))
 }
 
-/// CDP-Pointer-Nudge waehrend Navigation/Wartezeiten — ohne echte Maus.
-/// Budget absichtlich klein: ein toter CDP-Kanal darf den Nav-Loop nicht
-/// laenger blockieren als der Driver-Kanal wartet.
-#[cfg(windows)]
-fn nudge_compositor(webview: &wry::WebView, event_loop: &mut EventLoop<()>) {
-    let budget = Duration::from_millis(400);
-    let _ = super::cdp::move_pointer_cdp_timeout(webview, 1.0, 1.0, event_loop, budget);
-    let _ = super::cdp::move_pointer_cdp_timeout(webview, 8.0, 2.0, event_loop, budget);
-    let _ = super::cdp::move_pointer_cdp_timeout(webview, 12.0, 12.0, event_loop, budget);
-    // JS-Fallback: schnell, auch wenn CDP haengt — weckt zumindest DOM-Listener.
-    let _ = eval_js_with_timeout(
-        webview,
-        "(()=>{try{window.dispatchEvent(new MouseEvent('mousemove',{clientX:3,clientY:3,bubbles:true}));document.dispatchEvent(new MouseEvent('mousemove',{clientX:9,clientY:4,bubbles:true}));return 1;}catch(e){return 0;}})()",
-        event_loop,
-        Duration::from_millis(500),
-    );
+/// Compositor-Wake ohne menschliche Maus: Win32-HWND zuerst (kein CDP-Hang),
+/// dann kurzes CDP + JS. Budget klein halten.
+fn nudge_compositor(
+    webview: &wry::WebView,
+    window: &tao::window::Window,
+    event_loop: &mut EventLoop<()>,
+) {
+    super::window::wake_hwnd_compositor(window);
+    #[cfg(windows)]
+    {
+        let budget = Duration::from_millis(400);
+        let _ = super::cdp::move_pointer_cdp_timeout(webview, 1.0, 1.0, event_loop, budget);
+        let _ = super::cdp::move_pointer_cdp_timeout(webview, 8.0, 2.0, event_loop, budget);
+        let _ = super::cdp::move_pointer_cdp_timeout(webview, 12.0, 12.0, event_loop, budget);
+        let _ = eval_js_with_timeout(
+            webview,
+            "(()=>{try{window.dispatchEvent(new MouseEvent('mousemove',{clientX:3,clientY:3,bubbles:true}));document.dispatchEvent(new MouseEvent('mousemove',{clientX:9,clientY:4,bubbles:true}));return 1;}catch(e){return 0;}})()",
+            event_loop,
+            Duration::from_millis(500),
+        );
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (webview, event_loop);
+    }
 }
-
-#[cfg(not(windows))]
-fn nudge_compositor(_webview: &wry::WebView, _event_loop: &mut EventLoop<()>) {}
 
 pub(crate) fn navigate_url(
     webview: &wry::WebView,
+    window: &tao::window::Window,
     url: &str,
     timeout: Duration,
     event_loop: &mut EventLoop<()>,
 ) -> Result<()> {
+    nudge_compositor(webview, window, event_loop);
     webview
         .load_url(url)
         .map_err(|e| PageDriverError::Protocol(e.to_string()))?;
@@ -299,7 +307,7 @@ pub(crate) fn navigate_url(
         // Alle ~1s Compositor wecken — sonst bleibt Chromium oft bis zur
         // ersten echten Mausbewegung stehen (kein menschlicher Input noetig).
         if ticks.is_multiple_of(5) {
-            nudge_compositor(webview, event_loop);
+            nudge_compositor(webview, window, event_loop);
         }
         ticks = ticks.saturating_add(1);
         match eval_js_with_timeout(
@@ -309,7 +317,7 @@ pub(crate) fn navigate_url(
             Duration::from_secs(1),
         ) {
             Ok(v) if navigation_ready_state(v.as_str()) => {
-                nudge_compositor(webview, event_loop);
+                nudge_compositor(webview, window, event_loop);
                 return Ok(());
             }
             _ => {}
