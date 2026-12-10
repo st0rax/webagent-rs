@@ -4,8 +4,6 @@ use super::helpers::{protocol_completes_unstable_response, session_state_run_sta
 use super::*;
 use webagent_core::run_store::CrossBrainHandoffEnvelope;
 
-#[test]
-
 fn status_is_external_block(status: &str) -> bool {
     let low = status.to_lowercase();
     [
