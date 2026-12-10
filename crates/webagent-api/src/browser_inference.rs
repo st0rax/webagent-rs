@@ -1139,7 +1139,7 @@ mod tests {
         // Real 2026-09-14 (chatgpt via Pi): "invalid escape" durch C:\Users.
         let raw = concat!(
             "WEBAGENT_INFERENCE/1\n",
-            r#"{"tool_calls":[{"id":"call_1","name":"read_file","arguments":{"path":"C:\Users\storax\README.md"}}]}"#
+            r#"{"tool_calls":[{"id":"call_1","name":"read_file","arguments":{"path":"C:\Users\user\README.md"}}]}"#
         );
         let response = parse_response(raw, &[read_tool()], &BrowserToolChoice::Auto).unwrap();
         assert_eq!(
