@@ -1,15 +1,22 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `c01043c` — Launcher Login/+Account-Spawn-Fix (PR #200). Spielewiese
-  `DEPLOY_OK` SHA `287E60A9…F78766` (`webagent 0.12.10`, lokal gebaut mit cmd-start-Spawn).
-- **Bug:** Doppelklick-Launcher Login und "+ Account" → `os error 50` (ERROR_NOT_SUPPORTED)
-  durch `CreateProcess(CREATE_NEW_CONSOLE)` nach FreeConsole + WebView2-Statusprobes.
-- **Fix:** `spawn_detached` → `cmd /c start` auf Windows.
+- **Master-Arbeit:** Launcher-Spawn Fix v2 (nach PR #200). Binary war schon auf
+  `cmd /c start` (SHA `287E60A9…`), User bekam trotzdem `os error 50` — reproduziert
+  gegen Live-Launcher PID 21740: auch `CREATE_NO_WINDOW` scheitert nach WebView2-
+  Statusprobes (Prozess in Job).
+- **Fix v2:** `spawn_windows_detached` — CreateProcess(0) → DETACHED → ShellExecute
+  (.cmd mit Env) → explorer → Login **in-process** als letzter Ausweg. Version 0.12.11.
 - **Workaround CLI mistral acct-2** (Profile getrennt; acct-1 unangetastet):
   `webagent login --brain mistral --force --timeout 600 --account acct-2 --profile-dir %LOCALAPPDATA%\webagent\profiles\mistral__acct-2`
   mit `WEBAGENT_KEEP_WINDOWS_VISIBLE=1` und `WEBAGENT_USE_SHARED_BROWSER=0`.
-- **Naechste sichere Aktion:** Launcher Doppelklick pruefen; ggf. Release-Bump 0.12.11.
+- **Naechste sichere Aktion:** Launcher neu starten, Login/+Account pruefen; Release-Tag
+  v0.12.11 nach Merge.
 - **Historie:** alles unterhalb.
+
+## 2026-12-11 - Launcher spawn ERROR_NOT_SUPPORTED Fix v2
+
+- PR #200 (`cmd /c start`) unzureichend: CreateProcess nach WebView2-Job weiterhin 50.
+- Live-Repro: `POST /api/login` → `{"error":"… os error 50"}` auf deployed Binary.
 
 ## 2026-12-11 - Launcher spawn ERROR_NOT_SUPPORTED (PR #200)
 
