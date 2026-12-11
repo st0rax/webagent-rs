@@ -46,7 +46,7 @@ fn github_get_text(url: &str) -> Result<String, String> {
             .iter()
             .find(|(k, _)| k.eq_ignore_ascii_case("location"))
             .map(|(_, v)| v.clone())
-            .ok_or_else(|| format!("Redirect ohne Location"))?;
+            .ok_or_else(|| "Redirect ohne Location".to_string())?;
         return github_get_text(&loc);
     }
     if resp.status != 200 {
@@ -243,12 +243,9 @@ pub fn update_check_json(exe: &Path) -> Result<Value, String> {
     let remote_ver = parse_semver_from_text(&rel.tag);
     let update_available = match (&local_ver, &remote_ver) {
         (Some(l), Some(r)) => cmp_semver(l, r) == Some(std::cmp::Ordering::Less),
-        _ => {
-            local_line
-                .to_lowercase()
-                .contains(&rel.tag.trim_start_matches('v').to_lowercase())
-                == false
-        }
+        _ => !local_line
+            .to_lowercase()
+            .contains(&rel.tag.trim_start_matches('v').to_lowercase()),
     };
     Ok(json!({
         "local_version": local_line,
@@ -258,8 +255,9 @@ pub fn update_check_json(exe: &Path) -> Result<Value, String> {
         "update_available": update_available,
         "asset": ASSET_EXE,
         "asset_size": rel.exe_size,
+        "source": format!("https://github.com/{REPO}/releases/latest"),
         "exe_dir": exe.parent().map(|p| p.display().to_string()),
-        "note": "Update ersetzt nur die EXE (+ optional Loader) mit Backup; Profile/Accounts bleiben.",
+        "note": "Quelle der Wahrheit: GitHub-Release-Asset. Update ersetzt nur EXE (+ optional Loader) mit Backup; Profile/Accounts bleiben.",
     }))
 }
 
@@ -463,10 +461,8 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
                 if let Some(s) = ver_re {
                     new_state = s;
                 }
-                if new_state != old {
-                    if fs::write(&state_path, new_state).is_ok() {
-                        state_updated = true;
-                    }
+                if new_state != old && fs::write(&state_path, new_state).is_ok() {
+                    state_updated = true;
                 }
             }
         }
