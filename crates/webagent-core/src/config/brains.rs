@@ -222,7 +222,9 @@ pub const BRAIN_TABLE: &[(&str, &str)] = &[
     ("gemini", "https://gemini.google.com/app"),
     ("qwen", "https://chat.qwen.ai/"),
     ("claude", "https://claude.ai/new"),
-    ("mistral", "https://chat.mistral.ai/chat"),
+    // Live 2026-12-10/11: `/chat` redirected auf `/work`; hard load_url
+    // `/work`→`/chat` friert den Shared-WebView ein. Start-URL = echte SPA.
+    ("mistral", "https://chat.mistral.ai/work"),
     ("zai", "https://chat.z.ai/"),
 ];
 

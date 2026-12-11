@@ -70,6 +70,9 @@ pub(crate) fn dispatch_page(slot: &mut PageSlot, msg: PageMessage, event_loop: &
             let _ = respond.send(r);
         }
         PageMessage::MovePointer { x, y, respond } => {
+            // Soft-reuse / nudge_wake geht nur ueber MovePointer — ohne HWND
+            // zuerst haengt CDP auf compositor-toten mistral-Tabs (hands-off).
+            super::window::wake_hwnd_compositor(&slot.window);
             let r = move_pointer_cdp(&slot.webview, x, y, event_loop);
             let _ = respond.send(r);
         }
