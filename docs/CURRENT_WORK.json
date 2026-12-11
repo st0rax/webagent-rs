@@ -1,14 +1,13 @@
 {
-  "updated": "2026-12-11",
-  "branch": "master",
-  "head": "94a44ae",
-  "status": "PR #204 merged; Spielewiese 0.12.12 DEPLOY_OK EE80F47E; launcher [login][+][switch][run]",
-  "next_action": "Doppelklick-Launcher neu starten; switch bei chatgpt mit 2 Slots pruefen",
+  "updated": "2026-12-12",
+  "branch": "feat/launcher-account-email-plus",
+  "head": "pending",
+  "status": "Launcher 0.12.13: email slots, [+][switch][run], Info/Update GitHub; ready for PR/deploy",
+  "next_action": "PR mergen, Tag v0.12.13, Spielewiese deploy, Launcher neu starten",
   "gates": {
-    "pr_204": "merged 94a44ae",
-    "deploy_spielewiese": "DEPLOY_OK EE80F47E…375744 backup deploy-20261211-223331",
-    "tag": "v0.12.12 @ 7650d02",
-    "version": "webagent 0.12.12 (7650d0200)"
+    "tests": "webagent-core account_slots 7/7; webagent-webui 56/56",
+    "version": "0.12.13",
+    "profiles_safe": true
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

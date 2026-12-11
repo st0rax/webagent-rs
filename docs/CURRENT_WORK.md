@@ -1,14 +1,22 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `94a44ae` PR #204 — Launcher **[login] [+] [switch] [run]**
-  (0.12.12). Spielewiese `DEPLOY_OK` SHA `EE80F47E…375744`
-  (`webagent 0.12.12 (7650d0200)`), Backup `deploy-20261211-223331`.
-- **Switch:** `POST /api/switch` → `cycle_active` (nur Registry-`active`,
-  keine Profile löschen, kein Cooldown).
-- **Tag:** `v0.12.12` @ Feature-Commit `7650d02`.
-- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; bei
-  chatgpt mit 2 Slots `switch` prüfen (Status `acct-N (n/m)` wechselt).
+- **Branch:** `feat/launcher-account-email-plus` → **0.12.13**
+  Launcher: E-Mail je Slot (best-effort DOM), kein [login], Buttons
+  **[+] [switch] [run]**; Toolbar **[Info]** (TASKBOARD/CURRENT_WORK von
+  GitHub) und **[Update]** (GitHub-Release → EXE mit Backup, Profile bleiben).
+  [+] = erster nicht-eingeloggter Slot, sonst neuer Slot.
+- **Vorgaenger:** Master hatte 0.12.12 (`94a44ae` / Spielewiese
+  `EE80F47E…375744`).
+- **Naechste sichere Aktion:** PR mergen, Tag `v0.12.13`, Spielewiese
+  deployen; Launcher neu starten; + bei 5/6 und Info/Update prüfen.
 - **Historie:** alles unterhalb.
+
+## 2026-12-12 - Launcher Email + Info/Update (0.12.13)
+
+- `allocate_or_recycle_slot` bevorzugt leere/ausgeloggte Slots (inkl. acct-1);
+  nur wenn alle grün → append. `email` in Registry; Status-Probe/`--force`/
+  diagnose speichern Label best-effort. Kein [login]-Button. Info/Update über
+  öffentliches GitHub `st0rax/webagent-rs`.
 
 ## 2026-12-11 - Launcher Account-Switch UI (PR #204) + Spielewiese 0.12.12
 

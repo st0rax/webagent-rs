@@ -27,7 +27,7 @@
       background: var(--bg); color: var(--ink);
       font: 14px/1.4 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
     }
-    main { max-width: 440px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
+    main { max-width: 480px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
     h1 { font-size: 1.15rem; font-weight: 650; margin: 0 0 .25rem; letter-spacing: -.01em; }
     .hint { color: var(--muted); font-size: .85rem; margin: 0 0 1rem; }
     .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
@@ -57,43 +57,71 @@
     .status.ok { color: var(--ok); background: var(--ok-bg); }
     .status.no { color: var(--bad); background: var(--bad-bg); }
     .status.wait { color: var(--wait); background: var(--wait-bg); }
+    .emails {
+      font-size: .75rem; color: var(--muted); line-height: 1.35;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      max-width: 100%;
+    }
     .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
     .flash {
       min-height: 1.2rem; color: var(--muted); font-size: .82rem; margin-top: .85rem;
+      white-space: pre-wrap;
     }
     .flash.err { color: var(--bad); }
+    .panel {
+      display: none; margin-top: .75rem; background: var(--card);
+      border: 1px solid var(--line); border-radius: 10px; padding: .75rem .85rem;
+    }
+    .panel.open { display: block; }
+    .panel h2 { font-size: .95rem; margin: 0 0 .4rem; }
+    .panel .meta-line { color: var(--muted); font-size: .8rem; margin: 0 0 .55rem; }
+    .bar {
+      height: 10px; background: #ebe6de; border-radius: 999px; overflow: hidden;
+      margin: .35rem 0 .55rem;
+    }
+    .bar > span {
+      display: block; height: 100%; background: var(--accent); width: 0%;
+      transition: width .25s ease;
+    }
+    .panel pre {
+      margin: 0; white-space: pre-wrap; font: .78rem/1.35 Consolas, ui-monospace, monospace;
+      color: var(--ink); max-height: 12rem; overflow: auto;
+    }
+    .ver-line { font-size: .78rem; color: var(--muted); margin: 0 0 .75rem; }
   </style>
 </head>
 <body>
   <main>
     <h1>WebAgent</h1>
-    <p class="hint">Login je Brain · Agent starten · Intro einmal in die Zwischenablage (danach im Chat einfügen). Bridge :8788 parallel vermeiden.</p>
+    <p class="hint">[+]=erster leerer Slot / neuer Account · switch · run. Profile bleiben. Bridge :8788 parallel vermeiden.</p>
+    <p class="ver-line" id="ver-line">Version wird gelesen…</p>
     <div class="toolbar">
-      <button type="button" class="primary" id="btn-refresh">Status aktualisieren</button>
+      <button type="button" class="primary" id="btn-refresh">Status</button>
       <button type="button" id="btn-login-all">Login all</button>
-      <button type="button" id="btn-intro" title="Intro-Text in die Zwischenablage">Intro</button>
+      <button type="button" id="btn-info" title="Projektstand von GitHub">Info</button>
+      <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
     </div>
     <div class="list" id="brains" aria-live="polite"></div>
+    <div class="panel" id="info-panel" aria-live="polite">
+      <h2>Projektstand</h2>
+      <p class="meta-line" id="info-meta"></p>
+      <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
+      <pre id="info-body"></pre>
+    </div>
     <p class="flash" id="flash" role="status"></p>
   </main>
   <script>
     const brainsEl = document.getElementById('brains');
     const flashEl = document.getElementById('flash');
+    const verEl = document.getElementById('ver-line');
     const btnRefresh = document.getElementById('btn-refresh');
     const btnLoginAll = document.getElementById('btn-login-all');
-    const btnIntro = document.getElementById('btn-intro');
-
-    const INTRO_TEXT =
-      'Kurzkontext — worum es geht:\n' +
-      'Du bist über WebAgent angebunden. Lokal läuft eine Bridge ' +
-      '(OpenAI-kompatibel auf http://127.0.0.1:8788) plus ein Interpreter für ' +
-      'WEBAGENT/1-Toolcalls. Die Bridge ist gebaut; ich will sie jetzt smoke-testen.\n' +
-      '\n' +
-      'Bitte antworte ausschließlich mit genau einem gültigen webagent/1-JSON ' +
-      '(kein Randtext, ideal im ```text```-Block). Probier mal diesen Toolcall ' +
-      '(oder ein gleichwertiges shell-Äquivalent, das `bridge-ok` und den Hostnamen ausgibt):\n' +
-      '\n' +
-      '{"protocol":"webagent/1","actions":[{"id":"bridge-ping","type":"shell","command":"Write-Output \'bridge-ok\'; Write-Output $env:COMPUTERNAME","timeout_seconds":30}]}\n';
+    const btnInfo = document.getElementById('btn-info');
+    const btnUpdate = document.getElementById('btn-update');
+    const infoPanel = document.getElementById('info-panel');
+    const infoMeta = document.getElementById('info-meta');
+    const infoBar = document.getElementById('info-bar');
+    const infoBody = document.getElementById('info-body');
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
@@ -117,6 +145,17 @@
       return 'unbekannt';
     }
 
+    function slotEmailsLine(b) {
+      if (!b.slots || !b.slots.length) return '';
+      const parts = [];
+      for (const s of b.slots) {
+        if (s.status !== 'logged_in') continue;
+        const mail = (s.email || '').trim();
+        if (mail) parts.push(s.id + ': ' + mail);
+      }
+      return parts.join(' · ');
+    }
+
     function render(brains) {
       brainsEl.innerHTML = '';
       for (const b of brains) {
@@ -127,10 +166,10 @@
           '<div class="meta">' +
             '<div class="name"></div>' +
             '<span class="status"></span>' +
+            '<div class="emails"></div>' +
           '</div>' +
           '<div class="actions">' +
-            '<button type="button" data-act="login" title="Aktiven Account anmelden">login</button>' +
-            '<button type="button" data-act="add" title="Weiteren Account anlegen">+</button>' +
+            '<button type="button" data-act="add" title="Ersten leeren Slot öffnen oder neuen Account anlegen">+</button>' +
             '<button type="button" data-act="switch" title="Nächsten Account aktivieren">switch</button>' +
             '<button type="button" class="primary" data-act="chat" title="Agent starten">run</button>' +
           '</div>';
@@ -138,16 +177,17 @@
         const st = row.querySelector('.status');
         st.textContent = statusLabel(b);
         st.classList.add(statusClass(b.status));
+        const emailsEl = row.querySelector('.emails');
+        const emailsLine = slotEmailsLine(b);
+        emailsEl.textContent = emailsLine;
+        emailsEl.title = emailsLine;
         if (b.slots && b.slots.length) {
-          st.title = b.slots.map(function (s) { return s.id + '=' + s.status; }).join(', ');
+          st.title = b.slots.map(function (s) {
+            return s.id + '=' + s.status + (s.email ? ('/' + s.email) : '');
+          }).join(', ');
         } else if (b.detail) {
           st.title = b.detail;
         }
-        row.querySelector('[data-act="login"]').onclick = () => postAction(
-          '/api/login',
-          { brain: b.id, mode: 'relogin' },
-          'login ' + b.id
-        );
         row.querySelector('[data-act="add"]').onclick = () => postAction(
           '/api/login',
           { brain: b.id, mode: 'add' },
@@ -206,30 +246,89 @@
       }
     }
 
-    async function copyIntro() {
+    async function showInfo() {
+      btnInfo.disabled = true;
+      setFlash('Projektstand von GitHub…');
       try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(INTRO_TEXT);
-        } else {
-          const ta = document.createElement('textarea');
-          ta.value = INTRO_TEXT;
-          ta.setAttribute('readonly', '');
-          ta.style.position = 'fixed';
-          ta.style.left = '-9999px';
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand('copy');
-          document.body.removeChild(ta);
+        const r = await fetch('/api/info');
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        if (j.local_version) {
+          verEl.textContent = 'Lokal: ' + j.local_version;
         }
-        setFlash('Intro in Zwischenablage — im Chat einfügen (Strg+V).');
+        const pct = typeof j.progress_pct === 'number' ? j.progress_pct : 0;
+        infoMeta.textContent =
+          (j.source || 'GitHub') +
+          ' · Tasks ' + (j.tasks_done || 0) + '/' + (j.tasks_total || 0) +
+          ' done (' + pct + '%)' +
+          (j.tasks_claimed ? (', claimed ' + j.tasks_claimed) : '') +
+          (j.tasks_free ? (', free ' + j.tasks_free) : '');
+        infoBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+        infoBody.textContent = j.summary || '(keine Zusammenfassung)';
+        infoPanel.classList.add('open');
+        setFlash('Info geladen.');
       } catch (e) {
-        setFlash('Zwischenablage fehlgeschlagen: ' + (e.message || e), true);
+        setFlash(String(e.message || e), true);
+      } finally {
+        btnInfo.disabled = false;
+      }
+    }
+
+    async function runUpdate() {
+      btnUpdate.disabled = true;
+      setFlash('Vergleiche mit GitHub-Release…');
+      try {
+        const c = await fetch('/api/update/check');
+        const check = await c.json();
+        if (!c.ok) throw new Error(check.error || ('HTTP ' + c.status));
+        verEl.textContent =
+          'Lokal: ' + (check.local_version || '?') +
+          ' · Remote: ' + (check.remote_tag || '?');
+        if (!check.update_available) {
+          setFlash(
+            'Kein Update nötig. Lokal ' + (check.local_semver || check.local_version) +
+            ', Remote ' + (check.remote_tag || '?') + '.'
+          );
+          return;
+        }
+        const ok = window.confirm(
+          'Update auf ' + check.remote_tag + ' installieren?\n\n' +
+          'Lokal: ' + check.local_version + '\n' +
+          'Remote: ' + check.remote_tag + '\n\n' +
+          'Nur EXE (+ optional Loader) mit Backup. Profile/Logins bleiben.'
+        );
+        if (!ok) {
+          setFlash('Update abgebrochen.');
+          return;
+        }
+        setFlash('Lade ' + check.remote_tag + '…');
+        const u = await fetch('/api/update', { method: 'POST' });
+        const j = await u.json().catch(() => ({}));
+        if (!u.ok) throw new Error(j.error || ('HTTP ' + u.status));
+        setFlash(j.message || 'Update fertig — Launcher neu starten.');
+        if (j.new_version) {
+          verEl.textContent = 'Neu installiert: ' + j.new_version + ' (Neustart nötig)';
+        }
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      } finally {
+        btnUpdate.disabled = false;
       }
     }
 
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
-    btnIntro.onclick = () => copyIntro();
+    btnInfo.onclick = () => showInfo();
+    btnUpdate.onclick = () => runUpdate();
+    fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
+      if (j.local_version) {
+        verEl.textContent =
+          'Lokal: ' + j.local_version +
+          (j.remote_tag ? (' · Remote: ' + j.remote_tag) : '');
+      }
+    }).catch(function () {
+      verEl.textContent = 'Version unbekannt';
+    });
     loadStatus();
   </script>
 </body>

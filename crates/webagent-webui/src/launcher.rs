@@ -262,6 +262,26 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             ),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("GET", "/api/info") => match crate::launcher_github::project_info_json() {
+            Ok(mut payload) => {
+                payload.as_object_mut().map(|o| {
+                    o.insert(
+                        "local_version".into(),
+                        json!(crate::launcher_github::local_version_line(exe)),
+                    )
+                });
+                write_json(stream, 200, payload)
+            }
+            Err(e) => write_json(stream, 502, json!({ "error": e })),
+        },
+        ("GET", "/api/update/check") => match crate::launcher_github::update_check_json(exe) {
+            Ok(payload) => write_json(stream, 200, payload),
+            Err(e) => write_json(stream, 502, json!({ "error": e })),
+        },
+        ("POST", "/api/update") => match crate::launcher_github::apply_update(exe) {
+            Ok(payload) => write_json(stream, 200, payload),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         _ => write_json(stream, 404, json!({ "error": "not found" })),
     }
 }
@@ -356,17 +376,27 @@ fn probe_brain_status(id: String) -> serde_json::Value {
 
     for slot in reg.slots.clone() {
         let path = std::path::PathBuf::from(&slot.dir);
+        let mut email = slot.email.clone();
         let status = match WebBrainBackend::from_config(&id) {
             Ok(backend) => {
                 let backend = backend.with_profile_override(path);
-                match backend.is_logged_in_quick() {
-                    Ok(true) => {
+                match backend.is_logged_in_quick_detail() {
+                    Ok(detail) if detail.logged_in => {
                         any_logged_in = true;
                         logged_in_count += 1;
-                        let _ = account_slots::set_logged_in(&id, &slot.id, true);
+                        if let Some(ref label) = detail.email {
+                            email = Some(label.clone());
+                        }
+                        let _ = account_slots::set_logged_in_meta(
+                            &id,
+                            &slot.id,
+                            true,
+                            detail.email.as_deref(),
+                        );
                         "logged_in"
                     }
-                    Ok(false) => {
+                    Ok(_) => {
+                        email = None;
                         let _ = account_slots::set_logged_in(&id, &slot.id, false);
                         "logged_out"
                     }
@@ -379,6 +409,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
             "id": slot.id,
             "label": slot.label,
             "status": status,
+            "email": email,
             "dir": slot.dir,
         }));
     }
@@ -848,24 +879,26 @@ mod tests {
         assert!(LAUNCHER_HTML.contains(">run</button>"));
         assert!(LAUNCHER_HTML.contains("/api/status"));
         assert!(LAUNCHER_HTML.contains("/api/switch"));
-        assert!(LAUNCHER_HTML.contains("btn-intro"));
-        assert!(LAUNCHER_HTML.contains("INTRO_TEXT"));
-        assert!(LAUNCHER_HTML.contains("bridge-ping"));
-        assert!(LAUNCHER_HTML.contains("navigator.clipboard"));
+        assert!(LAUNCHER_HTML.contains("/api/info"));
+        assert!(LAUNCHER_HTML.contains("/api/update"));
+        assert!(LAUNCHER_HTML.contains("btn-info"));
+        assert!(LAUNCHER_HTML.contains("btn-update"));
+        assert!(!LAUNCHER_HTML.contains("btn-intro"));
         assert!(
-            LAUNCHER_HTML.contains("data-act=\"login\""),
-            "login = aktiver Slot"
+            !LAUNCHER_HTML.contains("data-act=\"login\""),
+            "kein separater login-Button — + öffnet leeren Slot"
         );
         assert!(
             LAUNCHER_HTML.contains("data-act=\"add\""),
-            "+ = weiteren Account anlegen"
+            "+ = leeren Slot oder neuen Account"
         );
         assert!(
             LAUNCHER_HTML.contains("data-act=\"switch\""),
             "switch = aktiven Slot durchschalten"
         );
         assert!(LAUNCHER_HTML.contains("mode: 'add'"));
-        assert!(LAUNCHER_HTML.contains("mode: 'relogin'"));
+        assert!(LAUNCHER_HTML.contains("slotEmailsLine"));
+        assert!(!LAUNCHER_HTML.contains("mode: 'relogin'"));
     }
 
     #[cfg(windows)]

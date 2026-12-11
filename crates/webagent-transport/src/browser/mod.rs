@@ -55,6 +55,16 @@ pub struct LiveDiagnosis {
     pub composer_found: bool,
     pub assistant_count: i32,
     pub session_state: SessionState,
+    /// Best-effort E-Mail/Anzeigename aus dem DOM (nur wenn eingeloggt).
+    pub email: Option<String>,
+}
+
+/// Ergebnis von [`WebBrainBackend::is_logged_in_quick_detail`].
+#[derive(Debug, Clone, Default)]
+pub struct LoginQuickDetail {
+    pub logged_in: bool,
+    /// Best-effort E-Mail oder Anzeigename aus dem DOM; oft `None`.
+    pub email: Option<String>,
 }
 
 pub struct WebBrainBackend {
@@ -290,6 +300,12 @@ impl WebBrainBackend {
     /// (Preflight) Ready sah. Deshalb kurz settlen bis Ready, LoginRequired
     /// oder Deadline.
     pub fn is_logged_in_quick(&self) -> Result<bool, String> {
+        self.is_logged_in_quick_detail().map(|d| d.logged_in)
+    }
+
+    /// Wie [`Self::is_logged_in_quick`], plus best-effort Account-Label/E-Mail
+    /// aus dem DOM (nur wenn eingeloggt; oft `None` bei Cookie-only-Sessions).
+    pub fn is_logged_in_quick_detail(&self) -> Result<LoginQuickDetail, String> {
         let mut probe = WebBrainBackend::from_config(&self.brain_id)?;
         if let Some(p) = &self.profile_override {
             probe = probe.with_profile_override(p.clone());
@@ -323,8 +339,16 @@ impl WebBrainBackend {
             }
             std::thread::sleep(std::time::Duration::from_millis(500));
         }
+        let email = if logged {
+            probe.account_label().filter(|s| !s.trim().is_empty())
+        } else {
+            None
+        };
         let _ = probe.stop();
-        Ok(logged)
+        Ok(LoginQuickDetail {
+            logged_in: logged,
+            email,
+        })
     }
 
     /// Selektor-Liste zu einem Schlüssel (leere Liste, wenn nicht vorhanden).

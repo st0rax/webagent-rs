@@ -175,6 +175,7 @@ pub(crate) fn live_diagnose_with_shot(
         composer_found: any_visible(driver, sel, "composer"),
         assistant_count: assistant_count(driver, sel),
         session_state,
+        email: None,
     };
     let shot = if with_shot {
         driver.capture_png().ok()
