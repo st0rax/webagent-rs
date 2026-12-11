@@ -1,13 +1,14 @@
 {
   "updated": "2026-12-11",
-  "branch": "feat/launcher-account-switch",
-  "head": "pending",
-  "status": "Launcher [login][+][switch][run] + cycle_active; bump 0.12.12; tests green; PR/deploy pending",
-  "next_action": "PR mergen, Spielewiese deploy 0.12.12, Launcher Switch bei chatgpt 1/2 pruefen",
+  "branch": "master",
+  "head": "94a44ae",
+  "status": "PR #204 merged; Spielewiese 0.12.12 DEPLOY_OK EE80F47E; launcher [login][+][switch][run]",
+  "next_action": "Doppelklick-Launcher neu starten; switch bei chatgpt mit 2 Slots pruefen",
   "gates": {
-    "unit_cycle_active": "pass",
-    "unit_launcher_html": "pass",
-    "version": "0.12.12"
+    "pr_204": "merged 94a44ae",
+    "deploy_spielewiese": "DEPLOY_OK EE80F47E…375744 backup deploy-20261211-223331",
+    "tag": "v0.12.12 @ 7650d02",
+    "version": "webagent 0.12.12 (7650d0200)"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

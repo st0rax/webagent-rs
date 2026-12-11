@@ -1,19 +1,19 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/launcher-account-switch` — Launcher-Zeile
-  **[login] [+] [switch] [run]**, API `POST /api/switch`, `cycle_active`
-  (nur `active` in Registry; keine Profile löschen, kein Cooldown).
-- **Version:** `0.12.12` (Cargo.toml + lock).
-- **Tests:** `cycle_active*` + `launcher_html_is_embedded` grün (WinLibs gcc).
-- **Naechste sichere Aktion:** PR mergen, Release/Tag `v0.12.12` oder
-  lokales `cargo build --release`, Spielewiese `deploy-release.ps1`.
+- **Master:** `94a44ae` PR #204 — Launcher **[login] [+] [switch] [run]**
+  (0.12.12). Spielewiese `DEPLOY_OK` SHA `EE80F47E…375744`
+  (`webagent 0.12.12 (7650d0200)`), Backup `deploy-20261211-223331`.
+- **Switch:** `POST /api/switch` → `cycle_active` (nur Registry-`active`,
+  keine Profile löschen, kein Cooldown).
+- **Tag:** `v0.12.12` @ Feature-Commit `7650d02`.
+- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; bei
+  chatgpt mit 2 Slots `switch` prüfen (Status `acct-N (n/m)` wechselt).
 - **Historie:** alles unterhalb.
 
-## 2026-12-11 - Launcher Account-Switch UI (0.12.12)
+## 2026-12-11 - Launcher Account-Switch UI (PR #204) + Spielewiese 0.12.12
 
-- Pro Brain: getrennte Buttons login / + / switch / run.
-- `switch` → `account_slots::cycle_active` → Rundlauf `acct-N`.
-- Status-Label bleibt `eingeloggt · acct-2 (1/2)` und aktualisiert nach Switch.
+- Merge `94a44ae`; Deploy Backup `deploy-20261211-223331`; Doctor PASS;
+  test-bridge 9/9; Tag `v0.12.12`.
 
 ## 2026-12-11 - Launcher spawn Fix v2 (PR #202) + Spielewiese
 
