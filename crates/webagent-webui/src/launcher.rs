@@ -136,7 +136,7 @@ fn windows_shell_execute(file: &str, params: Option<&str>) -> bool {
 fn free_console_after_open() {
     #[cfg(windows)]
     {
-        // SAFETY: nur dieser Prozess; Kinder nutzen CREATE_NEW_CONSOLE / start.
+        // SAFETY: nur dieser Prozess; Kinder via spawn_detached (Konsole/Fallback).
         #[link(name = "kernel32")]
         extern "system" {
             fn FreeConsole() -> i32;
@@ -493,15 +493,55 @@ fn stop_api_serve_bridge() {
     }
 }
 
-fn spawn_detached(mut cmd: Command) -> Result<(), String> {
+fn spawn_detached(cmd: Command) -> Result<(), String> {
     #[cfg(windows)]
     {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
-        const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
-        cmd.creation_flags(CREATE_NEW_CONSOLE | CREATE_NEW_PROCESS_GROUP);
+        // Nicht CreateProcess(CREATE_NEW_CONSOLE): nach FreeConsole + WebView2-
+        // Statusprobes im Doppelklick-Launcher kommt ERROR_NOT_SUPPORTED (50)
+        // — Login und "+ Account" brechen identisch ab. `cmd /c start` startet
+        // einen entkoppelten Prozess mit neuer Konsole.
+        spawn_via_cmd_start(&cmd)
     }
-    cmd.spawn()
+    #[cfg(not(windows))]
+    {
+        cmd.spawn()
+            .map_err(|e| format!("Prozessstart fehlgeschlagen: {e}"))?;
+        Ok(())
+    }
+}
+
+/// Windows-Detach für Login/Chat: neue Konsole, unabhängig vom Launcher-Job.
+#[cfg(windows)]
+fn spawn_via_cmd_start(cmd: &Command) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+    let program = cmd.get_program();
+    let mut start = Command::new("cmd.exe");
+    // Leerer Titel `""`, sonst frisst `start` den EXE-Pfad als Fenstertitel.
+    start.arg("/c");
+    start.arg("start");
+    start.arg("");
+    start.arg(program);
+    for arg in cmd.get_args() {
+        start.arg(arg);
+    }
+    for (key, value) in cmd.get_envs() {
+        match value {
+            Some(v) => {
+                start.env(key, v);
+            }
+            None => {
+                start.env_remove(key);
+            }
+        }
+    }
+    if let Some(dir) = cmd.get_current_dir() {
+        start.current_dir(dir);
+    }
+    start.creation_flags(CREATE_NO_WINDOW);
+    start
+        .spawn()
         .map_err(|e| format!("Prozessstart fehlgeschlagen: {e}"))?;
     Ok(())
 }
@@ -577,5 +617,43 @@ mod tests {
         );
         assert!(LAUNCHER_HTML.contains("'add'"));
         assert!(LAUNCHER_HTML.contains("'relogin'"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cmd_start_fallback_keeps_program_args_and_env() {
+        let mut cmd = Command::new(r"C:\fake\webagent.exe");
+        cmd.args(["login", "--brain", "mistral", "--account", "acct-2"]);
+        cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+        cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
+
+        // Nur die Kommandozeile prüfen — kein echter Spawn.
+        let program = cmd.get_program().to_string_lossy();
+        let args: Vec<_> = cmd
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(program.replace('/', "\\").ends_with("webagent.exe"));
+        assert_eq!(
+            args,
+            vec!["login", "--brain", "mistral", "--account", "acct-2"]
+        );
+        let envs: Vec<_> = cmd
+            .get_envs()
+            .filter_map(|(k, v)| {
+                v.map(|v| {
+                    (
+                        k.to_string_lossy().into_owned(),
+                        v.to_string_lossy().into_owned(),
+                    )
+                })
+            })
+            .collect();
+        assert!(envs
+            .iter()
+            .any(|(k, v)| k == "WEBAGENT_KEEP_WINDOWS_VISIBLE" && v == "1"));
+        assert!(envs
+            .iter()
+            .any(|(k, v)| k == "WEBAGENT_USE_SHARED_BROWSER" && v == "0"));
     }
 }
