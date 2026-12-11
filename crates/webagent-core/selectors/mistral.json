@@ -1,5 +1,7 @@
 {
   "composer": [
+    "div.rich-text-editor[contenteditable='true']",
+    "div.rich-text-editor",
     "div.ProseMirror[contenteditable='true']",
     "textarea[placeholder*='Ask' i]",
     "textarea[aria-label*='message' i]",
@@ -12,7 +14,11 @@
     "button[data-testid='send-button']",
     "button[aria-label='Send message']",
     "button[aria-label='Send']",
-    "button[aria-label='Senden']"
+    "button[aria-label='Senden']",
+    "button[aria-label*='Nachricht' i]",
+    "button[aria-label*='gesendet werden' i]",
+    "button[aria-label*='Send' i]",
+    "button[aria-label*='Senden' i]"
   ],
   "attach_button": [
     "button[aria-label='Einstellungsmenü öffnen']",
@@ -49,13 +55,23 @@
     "div.markdown-container-style",
     "[data-message-author-role='assistant']",
     "[data-testid='assistant-message']",
-    "article[data-role='assistant']"
+    "article[data-role='assistant']",
+    "div.prose",
+    "[class*='markdown' i]"
   ],
   "new_chat_button": [
+    "a:has-text('Neuer Chat')",
+    "button:has-text('Neuer Chat')",
     "a[href='/chat']",
     "button[aria-label='New chat']",
     "button:has-text('New chat')",
     "button:has-text('Nouvelle discussion')"
+  ],
+  "rate_limit_banner": [
+    "p:has-text('Nachrichten vorerst aufgebraucht')",
+    "p:has-text('Weitere Nachrichten werden')",
+    "p:has-text('Nachrichtenlimit')",
+    "div:has-text('Nachrichten vorerst aufgebraucht')"
   ],
   "login_button": [
     "a[href*='/login']",

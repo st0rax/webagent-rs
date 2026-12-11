@@ -977,6 +977,21 @@ return null;}})()"#,
                 self.brain_id, self.url
             ));
         }
+        // ensure_ready parkt oft sofort; geparkte NOACTIVATE-Tiles zeigen dann
+        // keinen Composer (mistral /work). Vor dem Sichtbarkeits-Snapshot wecken
+        // und kurz auf den Editor warten — sonst ist diagnose dauerhaft rot,
+        // obwohl der spaetere Send-Pfad denselben Composer findet.
+        if !self.any_visible("composer") {
+            for _ in 0..20 {
+                self.wake_renderer();
+                if self.any_visible("composer") {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
+        } else {
+            self.wake_renderer();
+        }
         let result = {
             let mut guard = self.driver.borrow_mut();
             let driver = guard

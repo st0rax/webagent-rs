@@ -86,7 +86,7 @@ fn limit_response_regex() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| {
         Regex::new(
-            r"(?i)(?:usage\s+limit|message\s+limit|rate\s+limit|nachrichtenlimit|limit\s+reached|too\s+many\s+messages|quota\s+exceeded|keine\s+kostenlosen|free\s+messages?\s+(?:used|left|remaining)|you\s+have\s+reached|daily\s+limit|conversation\s+limit|out\s+of\s+(?:free\s+)?messages|send\s+limit)"
+            r"(?i)(?:usage\s+limit|message\s+limit|rate\s+limit|nachrichtenlimit|nachrichten\s+vorerst\s+aufgebraucht|weitere\s+nachrichten\s+werden|limit\s+reached|too\s+many\s+messages|quota\s+exceeded|keine\s+kostenlosen|free\s+messages?\s+(?:used|left|remaining)|you\s+have\s+reached|used\s+up\s+your\s+messages|daily\s+limit|conversation\s+limit|out\s+of\s+(?:free\s+)?messages|send\s+limit)"
         )
         .unwrap()
     })
@@ -687,6 +687,7 @@ mod tests {
             "You have reached your usage limit for today.",
             "Message limit reached. Try again later.",
             "Nachrichtenlimit erreicht",
+            "Sie haben Ihre Nachrichten vorerst aufgebraucht. Weitere Nachrichten werden um 16:42 freigeschaltet.",
             "Rate limit exceeded",
         ];
 

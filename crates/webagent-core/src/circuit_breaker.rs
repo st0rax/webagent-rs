@@ -291,6 +291,10 @@ fn is_message_limit_block(reason: &str) -> bool {
     [
         "nachrichtenlimit",
         "nachrichten limit",
+        "nachrichten vorerst aufgebraucht",
+        "weitere nachrichten werden",
+        "used up your messages",
+        "out of messages",
         "message limit",
         "messages limit",
         "daily usage limit",
@@ -356,6 +360,41 @@ fn implied_window_secs(reason: &str) -> Option<i64> {
         if let Some(n) = number_after_marker(&low, marker, unit) {
             return Some(i64::from(n) * faktor);
         }
+    }
+    // mistral 2026-12: "Weitere Nachrichten werden um 16:42 freigeschaltet."
+    if let Some(secs) = secs_until_local_clock(&low) {
+        return Some(secs);
+    }
+    None
+}
+
+/// Sekunden bis zur naechsten lokalen Uhrzeit `um HH:MM` (oder HH.MM).
+/// Liegt die Uhrzeit heute schon hinter uns, gilt der Folgetag.
+fn secs_until_local_clock(low: &str) -> Option<i64> {
+    use time::{Duration as TimeDuration, OffsetDateTime, Time};
+
+    let offset = time::UtcOffset::current_local_offset().ok()?;
+    let now = OffsetDateTime::now_utc().to_offset(offset);
+    let marker = "um ";
+    let mut from = 0usize;
+    while let Some(rel) = low[from..].find(marker) {
+        from += rel + marker.len();
+        let rest = low[from..].trim_start();
+        let digits: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == ':' || *c == '.')
+            .collect();
+        let (hh, mm) = match digits.split_once([':', '.']) {
+            Some((h, m)) => (h.parse::<u8>().ok()?, m.parse::<u8>().ok()?),
+            None => continue,
+        };
+        let clock = Time::from_hms(hh, mm, 0).ok()?;
+        let mut target = now.replace_time(clock);
+        if (target - now) <= TimeDuration::seconds(60) {
+            target += TimeDuration::days(1);
+        }
+        let delta = (target - now).whole_seconds();
+        return Some(delta.max(60));
     }
     None
 }
@@ -870,6 +909,10 @@ mod tests {
             "daily usage limit, please wait 7 hours"
         ));
         assert!(is_message_limit_block("Daily messages limit reached"));
+        // mistral /work UI 2026-12-11
+        assert!(is_message_limit_block(
+            "Sie haben Ihre Nachrichten vorerst aufgebraucht. Weitere Nachrichten werden um 16:42 freigeschaltet."
+        ));
         for r in ["timeout_no_text", "Login nötig (/login)", "rate_limit"] {
             assert!(
                 !is_message_limit_block(r),
@@ -903,6 +946,15 @@ mod tests {
         assert_eq!(implied_window_secs("Nachrichtenlimit erreicht."), None);
         assert_eq!(implied_window_secs(""), None);
         assert_eq!(implied_window_secs("in 0 Stunden"), None);
+        // mistral /work: Uhrzeit statt relativem Fenster
+        let clock = implied_window_secs(
+            "Sie haben Ihre Nachrichten vorerst aufgebraucht. Weitere Nachrichten werden um 23:59 freigeschaltet.",
+        );
+        let secs = clock.expect("Uhrzeit-Fenster");
+        assert!(
+            (60..24 * 3600 + 60).contains(&secs),
+            "erwartet Sekunden bis 23:59, got {secs}"
+        );
     }
 
     #[test]
