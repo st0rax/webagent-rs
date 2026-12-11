@@ -2,12 +2,12 @@
   "updated": "2026-12-11",
   "branch": "master",
   "head": "59b1c98",
-  "status": "v0.12.8 deployed; v0.12.9 tagged (soft-reuse HWND + mistral /work). kimi/qwen send-probe hands-off gruen; mistral Nav-Freeze behoben, Antwort/composer noch flaky",
-  "next_action": "Deploy v0.12.9 Spielewiese nach Release-Assets; mistral send-Antwort/composer weiter beobachten",
+  "status": "v0.12.9 deployed Spielewiese; kimi/qwen send-probe hands-off gruen; mistral Nav-Freeze behoben, Antwort/composer noch flaky",
+  "next_action": "mistral send-Antwort/composer weiter beobachten; sonst Phase-22 free Tasks",
   "gates": {
-    "webagent_transport_lib": "299 filtered unit ok; arch_layers green",
-    "release": "v0.12.9 in progress (tag 59b1c98)",
-    "deploy_spielewiese": "v0.12.8 DEPLOY_OK D5132454…; 0.12.9 pending",
+    "webagent_transport_lib": "arch_layers green",
+    "release": "v0.12.9 success",
+    "deploy_spielewiese": "DEPLOY_OK 11DFFD71…BE12C73",
     "live_send_probe": "kimi/qwen ok x2; mistral relay DIAGNOSE_OK, diagnose send intermittent"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."

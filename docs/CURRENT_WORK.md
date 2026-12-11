@@ -1,7 +1,7 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `59b1c98` — **v0.12.9** getaggt (Freeze-Recycle + HWND-Wake + mistral `/work`).
-- **v0.12.8** Spielewiese: `DEPLOY_OK` SHA `D5132454…E88E57`, Doctor+test-bridge 9/9.
+- **Master:** `59b1c98` — **v0.12.9** Spielewiese `DEPLOY_OK` SHA `11DFFD71…BE12C73`
+  (`webagent 0.12.9 (59b1c980e)`), Doctor+test-bridge 9/9, Backup `deploy-20261211-014523`.
 - **Ursache Freeze:** Shared-Pool navigierte tote Tabs weiter; Compositor blieb ohne Maus stehen;
   mistral hard-`load_url` `/work`→`/chat` keilte den UI-Thread.
 - **Fixes:** PR #190 recycle/soft-reuse; PR #192 Win32 HWND wake; PR #194 soft-reuse HWND auf
