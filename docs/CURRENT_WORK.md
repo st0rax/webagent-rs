@@ -1,20 +1,25 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `7093105` — **Release v0.12.6** deployed Spielewiese (`DEPLOY_OK`, SHA `1AAAFEAA…B89F`).
-- **PR #187** (live-dom) + **PR #188** (bump) gemergt. CI Release-Run `48632639203` success.
-- **Code-Fixes (in 0.12.6):** Nav/Eval-Kanal wartet auf Budget (nicht mehr hart 8s);
-  qwen age-gate härter; kimi Lexical-Selektoren/beforeinput/dom_set; mistral wake+consent;
-  ContentCheck-Toleranz nur bei `composer_fill`.
-- **Live nach Deploy (ehrlich):**
-  - kimi: diagnose Ready+composer+logged_in einmal OK; Send-Probe / Folgediagnosen → Nav-Timeout 62s (WebView friert weiter ein).
-  - qwen/mistral: diagnose Nav-Timeout 62s (Fix wirkt: wartet volles Budget statt 8s; Seite wird trotzdem nicht ready).
-  - Age-Gate / Lexical-Fill / mistral-Antwort: **nicht** live-grün belegt.
-- **Naechste sichere Aktion:** Sichtbares `webagent brain show` / Login-Fenster für qwen+mistral;
-  Shared-Browser ggf. hart neu (Bridge restart); dann `diagnose --send-probe` je Brain.
-- **Gates:** webagent-transport --lib 287; Deploy Doctor+test-bridge 9/9.
+- **Master:** `59b1c98` — **v0.12.9** getaggt (Freeze-Recycle + HWND-Wake + mistral `/work`).
+- **v0.12.8** Spielewiese: `DEPLOY_OK` SHA `D5132454…E88E57`, Doctor+test-bridge 9/9.
+- **Ursache Freeze:** Shared-Pool navigierte tote Tabs weiter; Compositor blieb ohne Maus stehen;
+  mistral hard-`load_url` `/work`→`/chat` keilte den UI-Thread.
+- **Fixes:** PR #190 recycle/soft-reuse; PR #192 Win32 HWND wake; PR #194 soft-reuse HWND auf
+  MovePointer + mistral Start-URL `/work` + same-origin new_chat skip.
+- **Live hands-off (ohne Maus, Profile unangetastet):**
+  - kimi/qwen: `diagnose --send-probe` Ready+ok in 2 Runden.
+  - mistral: Relay `DIAGNOSE_OK`; diagnose send_probe intermittierend (Antwort/composer),
+    **kein** dauerhafter Nav-Freeze mehr.
+- **Naechste sichere Aktion:** Release-Assets v0.12.9 deployen; mistral Antwortpfad beobachten.
 - **Historie:** alles unterhalb.
 
 ---
+
+## 2026-12-11 - WebView Freeze (Recycle + HWND + mistral /work)
+
+- Prior-Agent starb bei Checkpoint während 0.12.8-Release; Arbeit fortgesetzt.
+- v0.12.7/0.12.8 bereits gemergt (PRs #190–#193). Spielewiese auf 0.12.8 deployed.
+- Follow-up PR #194 + Release bump #195 → Tag `v0.12.9`.
 
 ## 2026-12-10 - Live-DOM Code-Fixes (kimi/qwen/mistral)
 
