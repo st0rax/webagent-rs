@@ -168,6 +168,26 @@ pub fn set_active(brain: &str, slot_id: &str) -> Result<AccountRegistry, String>
     Ok(reg)
 }
 
+/// Aktiven Account-Slot um eins weiter schalten (Rundlauf).
+/// Ändert nur `active` in der Registry — keine Profile löschen, kein Cooldown.
+pub fn cycle_active(brain: &str) -> Result<(AccountRegistry, String, String), String> {
+    let reg = load_or_migrate(brain);
+    if reg.slots.len() < 2 {
+        return Err(format!(
+            "{brain}: nur ein Account-Slot — zuerst + Account anlegen"
+        ));
+    }
+    let from = reg.active.clone();
+    let start = reg.slots.iter().position(|s| s.id == from).unwrap_or(0);
+    let next = &reg.slots[(start + 1) % reg.slots.len()];
+    let to = next.id.clone();
+    if to == from {
+        return Err(format!("{brain}: kein anderer Slot zum Umschalten"));
+    }
+    let reg = set_active(brain, &to)?;
+    Ok((reg, from, to))
+}
+
 pub fn set_logged_in(brain: &str, slot_id: &str, logged_in: bool) -> Result<(), String> {
     let mut reg = load_or_migrate(brain);
     let Some(slot) = reg.slots.iter_mut().find(|s| s.id == slot_id) else {
@@ -401,6 +421,35 @@ mod tests {
         let reg = load_or_migrate(&brain);
         let next = next_after(&reg, "acct-1", true).unwrap();
         assert_eq!(next.id, "acct-3");
+    }
+
+    #[test]
+    fn cycle_active_round_robin_keeps_slots() {
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        reg.active = "acct-1".into();
+        save(&brain, &reg).unwrap();
+
+        let (reg, from, to) = cycle_active(&brain).unwrap();
+        assert_eq!(from, "acct-1");
+        assert_eq!(to, "acct-2");
+        assert_eq!(reg.active, "acct-2");
+        assert_eq!(reg.slots.len(), 2, "Profile/Slots bleiben");
+
+        let (reg, from, to) = cycle_active(&brain).unwrap();
+        assert_eq!(from, "acct-2");
+        assert_eq!(to, "acct-1");
+        assert_eq!(reg.active, "acct-1");
+        assert_eq!(reg.slots.len(), 2);
+    }
+
+    #[test]
+    fn cycle_active_errors_with_single_slot() {
+        let brain = test_brain();
+        let _ = load_or_migrate(&brain);
+        let err = cycle_active(&brain).unwrap_err();
+        assert!(err.contains("nur ein Account-Slot"));
     }
 
     #[test]

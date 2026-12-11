@@ -1,13 +1,13 @@
 {
   "updated": "2026-12-11",
-  "branch": "master",
-  "head": "32b00c1",
-  "status": "PR #202 merged; Spielewiese 0.12.11 DEPLOY_OK E2D7917E; login after WebView2 probes verified create_process_plain",
-  "next_action": "Doppelklick-Launcher neu starten; Login/+Account pruefen; optional Tag v0.12.11",
+  "branch": "feat/launcher-account-switch",
+  "head": "pending",
+  "status": "Launcher [login][+][switch][run] + cycle_active; bump 0.12.12; tests green; PR/deploy pending",
+  "next_action": "PR mergen, Spielewiese deploy 0.12.12, Launcher Switch bei chatgpt 1/2 pruefen",
   "gates": {
-    "pr_202": "merged 32b00c1",
-    "deploy_spielewiese": "DEPLOY_OK E2D7917E…1E6EE9 backup deploy-20261211-215511",
-    "launcher_spawn_smoke": "POST /api/login after status probes -> 200 create_process_plain + mistral acct-2 child"
+    "unit_cycle_active": "pass",
+    "unit_launcher_html": "pass",
+    "version": "0.12.12"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

@@ -1,17 +1,19 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `32b00c1` PR #202 — Launcher-Spawn Fix v2 (0.12.11). Spielewiese
-  `DEPLOY_OK` SHA `E2D7917E…1E6EE9` (`webagent 0.12.11 (300b4fc5c)`).
-- **Warum #200 scheiterte:** Binary war aktuell; `cmd /c start` nutzte
-  `CREATE_NO_WINDOW`, das im WebView2-Job ebenfalls os error 50 liefert.
-- **Fix v2 verifiziert:** nach Statusprobes (`inJob=True`) POST `/api/login`
-  → 200, Methode `create_process_plain`, mistral acct-2 Kindprozess sichtbar.
-- **Workaround CLI mistral acct-2:**
-  `webagent login --brain mistral --force --timeout 600 --account acct-2 --profile-dir %LOCALAPPDATA%\webagent\profiles\mistral__acct-2`
-  mit `WEBAGENT_KEEP_WINDOWS_VISIBLE=1` und `WEBAGENT_USE_SHARED_BROWSER=0`.
-- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Login-Button
-  pruefen; optional Tag `v0.12.11`.
+- **Branch:** `feat/launcher-account-switch` — Launcher-Zeile
+  **[login] [+] [switch] [run]**, API `POST /api/switch`, `cycle_active`
+  (nur `active` in Registry; keine Profile löschen, kein Cooldown).
+- **Version:** `0.12.12` (Cargo.toml + lock).
+- **Tests:** `cycle_active*` + `launcher_html_is_embedded` grün (WinLibs gcc).
+- **Naechste sichere Aktion:** PR mergen, Release/Tag `v0.12.12` oder
+  lokales `cargo build --release`, Spielewiese `deploy-release.ps1`.
 - **Historie:** alles unterhalb.
+
+## 2026-12-11 - Launcher Account-Switch UI (0.12.12)
+
+- Pro Brain: getrennte Buttons login / + / switch / run.
+- `switch` → `account_slots::cycle_active` → Rundlauf `acct-N`.
+- Status-Label bleibt `eingeloggt · acct-2 (1/2)` und aktualisiert nach Switch.
 
 ## 2026-12-11 - Launcher spawn Fix v2 (PR #202) + Spielewiese
 
@@ -78,4 +80,3 @@
 - **Release v0.12.4:** Bump a68cf60, Tag v0.12.4, Release-Workflow Run
   48341292843 alle Jobs success; Assets inkl. webagent-windows-x86_64.exe
   SHA 11565548...AFBD2A (webagent 0.12.4 (a68cf6081)).
-

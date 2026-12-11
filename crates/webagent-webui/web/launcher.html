@@ -122,17 +122,17 @@
       for (const b of brains) {
         const row = document.createElement('div');
         row.className = 'row';
-        const loggedIn = b.status === 'logged_in';
-        const loginLabel = loggedIn ? '+ Account' : 'Login';
-        const loginMode = loggedIn ? 'add' : 'relogin';
+        const canSwitch = (b.slot_count || 1) >= 2;
         row.innerHTML =
           '<div class="meta">' +
             '<div class="name"></div>' +
             '<span class="status"></span>' +
           '</div>' +
           '<div class="actions">' +
-            '<button type="button" data-act="login"></button>' +
-            '<button type="button" class="primary" data-act="chat">Agent starten</button>' +
+            '<button type="button" data-act="login" title="Aktiven Account anmelden">login</button>' +
+            '<button type="button" data-act="add" title="Weiteren Account anlegen">+</button>' +
+            '<button type="button" data-act="switch" title="Nächsten Account aktivieren">switch</button>' +
+            '<button type="button" class="primary" data-act="chat" title="Agent starten">run</button>' +
           '</div>';
         row.querySelector('.name').textContent = b.id;
         const st = row.querySelector('.status');
@@ -143,14 +143,29 @@
         } else if (b.detail) {
           st.title = b.detail;
         }
-        const loginBtn = row.querySelector('[data-act="login"]');
-        loginBtn.textContent = loginLabel;
-        loginBtn.onclick = () => postAction(
+        row.querySelector('[data-act="login"]').onclick = () => postAction(
           '/api/login',
-          { brain: b.id, mode: loginMode },
-          loginLabel + ' ' + b.id
+          { brain: b.id, mode: 'relogin' },
+          'login ' + b.id
         );
-        row.querySelector('[data-act="chat"]').onclick = () => postAction('/api/chat', { brain: b.id }, 'Chat ' + b.id);
+        row.querySelector('[data-act="add"]').onclick = () => postAction(
+          '/api/login',
+          { brain: b.id, mode: 'add' },
+          '+ ' + b.id
+        );
+        const switchBtn = row.querySelector('[data-act="switch"]');
+        switchBtn.disabled = !canSwitch;
+        switchBtn.onclick = () => postAction(
+          '/api/switch',
+          { brain: b.id },
+          'switch ' + b.id,
+          true
+        );
+        row.querySelector('[data-act="chat"]').onclick = () => postAction(
+          '/api/chat',
+          { brain: b.id },
+          'run ' + b.id
+        );
         brainsEl.appendChild(row);
       }
     }
@@ -171,7 +186,7 @@
       }
     }
 
-    async function postAction(path, body, label) {
+    async function postAction(path, body, label, refreshAfter) {
       setFlash(label + '…');
       try {
         const r = await fetch(path, {
@@ -181,7 +196,11 @@
         });
         const j = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-        setFlash(j.message || (label + ' gestartet.'));
+        const msg = j.message || (label + ' gestartet.');
+        if (refreshAfter) {
+          await loadStatus();
+        }
+        setFlash(msg);
       } catch (e) {
         setFlash(String(e.message || e), true);
       }
