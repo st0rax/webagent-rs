@@ -496,11 +496,11 @@ fn stop_api_serve_bridge() {
 fn spawn_detached(cmd: Command) -> Result<(), String> {
     #[cfg(windows)]
     {
-        // Nicht CreateProcess(CREATE_NEW_CONSOLE): nach FreeConsole + WebView2-
-        // Statusprobes im Doppelklick-Launcher kommt ERROR_NOT_SUPPORTED (50)
-        // — Login und "+ Account" brechen identisch ab. `cmd /c start` startet
-        // einen entkoppelten Prozess mit neuer Konsole.
-        spawn_via_cmd_start(&cmd)
+        // Nach FreeConsole + WebView2-Statusprobes steckt der Doppelklick-
+        // Launcher in einem Job. CREATE_NEW_CONSOLE *und* CREATE_NO_WINDOW
+        // (PR #200 `cmd /c start`) liefern dann beide ERROR_NOT_SUPPORTED (50).
+        // Reihenfolge: plain CreateProcess → ShellExecuteW → explorer.
+        spawn_windows_detached(&cmd)
     }
     #[cfg(not(windows))]
     {
@@ -511,40 +511,265 @@ fn spawn_detached(cmd: Command) -> Result<(), String> {
     }
 }
 
-/// Windows-Detach für Login/Chat: neue Konsole, unabhängig vom Launcher-Job.
+/// Windows-Detach ohne Konsolen-Creation-Flags (Job-/WebView2-fest).
 #[cfg(windows)]
-fn spawn_via_cmd_start(cmd: &Command) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+fn spawn_windows_detached(cmd: &Command) -> Result<(), String> {
+    let mut errors = Vec::new();
 
-    let program = cmd.get_program();
-    let mut start = Command::new("cmd.exe");
-    // Leerer Titel `""`, sonst frisst `start` den EXE-Pfad als Fenstertitel.
-    start.arg("/c");
-    start.arg("start");
-    start.arg("");
-    start.arg(program);
-    for arg in cmd.get_args() {
-        start.arg(arg);
+    // 1) Plain CreateProcess — erbt Env, keine CREATE_*_CONSOLE/NO_WINDOW.
+    match spawn_create_process(cmd, 0) {
+        Ok(()) => {
+            log_spawn_method("create_process_plain");
+            return Ok(());
+        }
+        Err(e) => errors.push(format!("CreateProcess(0): {e}")),
     }
-    for (key, value) in cmd.get_envs() {
+
+    // 2) DETACHED_PROCESS (kein Konsolen-Flag, kein neues Fenster-Flag).
+    const DETACHED_PROCESS: u32 = 0x0000_0008;
+    match spawn_create_process(cmd, DETACHED_PROCESS) {
+        Ok(()) => {
+            log_spawn_method("create_process_detached");
+            return Ok(());
+        }
+        Err(e) => errors.push(format!("CreateProcess(DETACHED): {e}")),
+    }
+
+    // 3) ShellExecuteW — gleicher Pfad wie Browser-Open im Launcher.
+    match spawn_via_shell_execute(cmd) {
+        Ok(()) => {
+            log_spawn_method("shell_execute");
+            return Ok(());
+        }
+        Err(e) => errors.push(format!("ShellExecute: {e}")),
+    }
+
+    // 4) explorer.exe als Out-of-Job-Proxy (Parent des Launchers ist explorer).
+    match spawn_via_explorer(cmd) {
+        Ok(()) => {
+            log_spawn_method("explorer");
+            return Ok(());
+        }
+        Err(e) => errors.push(format!("explorer: {e}")),
+    }
+
+    // 5) Login in-process (kein CreateProcess) — greift, wenn der Job jeden
+    //    Child-Start mit ERROR_NOT_SUPPORTED ablehnt.
+    if command_is_login(cmd) {
+        match spawn_login_in_process(cmd) {
+            Ok(()) => {
+                log_spawn_method("in_process_login");
+                return Ok(());
+            }
+            Err(e) => errors.push(format!("in_process: {e}")),
+        }
+    }
+
+    Err(format!(
+        "Prozessstart fehlgeschlagen: {}",
+        errors.join(" | ")
+    ))
+}
+
+#[cfg(windows)]
+fn log_spawn_method(method: &str) {
+    webagent_core::session_log::append_meta(
+        "launcher_spawn_method",
+        json!({ "method": method }),
+    );
+}
+
+#[cfg(windows)]
+fn spawn_create_process(cmd: &Command, flags: u32) -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+
+    let mut child = Command::new(cmd.get_program());
+    child.args(cmd.get_args());
+    apply_cmd_env_and_dir(cmd, &mut child);
+    if flags != 0 {
+        child.creation_flags(flags);
+    }
+    child
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn apply_cmd_env_and_dir(from: &Command, to: &mut Command) {
+    for (key, value) in from.get_envs() {
         match value {
             Some(v) => {
-                start.env(key, v);
+                to.env(key, v);
             }
             None => {
-                start.env_remove(key);
+                to.env_remove(key);
             }
         }
     }
-    if let Some(dir) = cmd.get_current_dir() {
-        start.current_dir(dir);
+    if let Some(dir) = from.get_current_dir() {
+        to.current_dir(dir);
     }
-    start.creation_flags(CREATE_NO_WINDOW);
-    start
-        .spawn()
-        .map_err(|e| format!("Prozessstart fehlgeschlagen: {e}"))?;
+}
+
+/// ShellExecuteW mit Temp-.cmd, damit Env-Vars (KEEP_WINDOWS / SHARED_BROWSER) ankommen.
+#[cfg(windows)]
+fn spawn_via_shell_execute(cmd: &Command) -> Result<(), String> {
+    let script = write_spawn_cmd_script(cmd)?;
+    let path = script.to_string_lossy();
+    if windows_shell_execute(&path, None) {
+        Ok(())
+    } else {
+        let _ = std::fs::remove_file(&script);
+        Err("ShellExecuteW Rueckgabe <= 32".into())
+    }
+}
+
+/// `explorer.exe /root,...` startet nicht zuverlässig mit Args — stattdessen
+/// ShellExecute der .cmd über den bekannten Explorer-Parent-Pfad: `explorer.exe`
+/// als File mit der .cmd als Parameter öffnet die Datei out-of-job.
+#[cfg(windows)]
+fn spawn_via_explorer(cmd: &Command) -> Result<(), String> {
+    let script = write_spawn_cmd_script(cmd)?;
+    let params = format!("\"{}\"", script.to_string_lossy());
+    if windows_shell_execute("explorer.exe", Some(&params)) {
+        Ok(())
+    } else {
+        let _ = std::fs::remove_file(&script);
+        Err("explorer ShellExecute fehlgeschlagen".into())
+    }
+}
+
+#[cfg(windows)]
+fn write_spawn_cmd_script(cmd: &Command) -> Result<std::path::PathBuf, String> {
+    let program = cmd.get_program().to_string_lossy();
+    let mut lines = String::from("@echo off\r\n");
+    for (key, value) in cmd.get_envs() {
+        if let Some(v) = value {
+            let k = key.to_string_lossy();
+            let v = v.to_string_lossy();
+            // Keine Anfuehrung fuer set — Werte hier sind einfache Flags/Zahlen.
+            lines.push_str(&format!("set {k}={v}\r\n"));
+        }
+    }
+    lines.push_str("start \"\" ");
+    lines.push_str(&quote_cmd_arg(&program));
+    for arg in cmd.get_args() {
+        lines.push(' ');
+        lines.push_str(&quote_cmd_arg(&arg.to_string_lossy()));
+    }
+    lines.push_str("\r\n");
+
+    // Eindeutiger Name pro Versuch, sonst kollidieren parallele Klicks.
+    let path = std::env::temp_dir().join(format!(
+        "webagent-launcher-spawn-{}-{}.cmd",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis())
+            .unwrap_or(0)
+    ));
+    std::fs::write(&path, lines).map_err(|e| format!("spawn-cmd schreiben: {e}"))?;
+    Ok(path)
+}
+
+#[cfg(windows)]
+fn quote_cmd_arg(s: &str) -> String {
+    if s.is_empty() {
+        return "\"\"".to_string();
+    }
+    if !s
+        .chars()
+        .any(|c| matches!(c, ' ' | '\t' | '"' | '&' | '|' | '<' | '>' | '^' | '%'))
+    {
+        return s.to_string();
+    }
+    format!("\"{}\"", s.replace('"', "\"\""))
+}
+
+#[cfg(windows)]
+fn command_is_login(cmd: &Command) -> bool {
+    matches!(
+        cmd.get_args().next().map(|a| a.to_string_lossy().into_owned()).as_deref(),
+        Some("login") | Some("login-all")
+    )
+}
+
+/// Startet Login im Launcher-Prozess (Hintergrund-Thread). Kein CreateProcess.
+#[cfg(windows)]
+fn spawn_login_in_process(cmd: &Command) -> Result<(), String> {
+    let args: Vec<String> = cmd
+        .get_args()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    let envs: Vec<(String, String)> = cmd
+        .get_envs()
+        .filter_map(|(k, v)| {
+            v.map(|v| {
+                (
+                    k.to_string_lossy().into_owned(),
+                    v.to_string_lossy().into_owned(),
+                )
+            })
+        })
+        .collect();
+
+    if args.first().map(String::as_str) == Some("login-all") {
+        return Err("login-all in-process nicht unterstützt".into());
+    }
+    if args.first().map(String::as_str) != Some("login") {
+        return Err("kein login-Kommando".into());
+    }
+
+    let brain = flag_value(&args, "--brain").ok_or("login ohne --brain")?;
+    let profile_dir = flag_value(&args, "--profile-dir");
+    let timeout_secs = flag_value(&args, "--timeout")
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(600);
+    let force = args.iter().any(|a| a == "--force");
+
+    thread::spawn(move || {
+        for (k, v) in &envs {
+            // SAFETY: Session-Env nur fuer diesen Login-Thread; Launcher setzt
+            // dieselben Keys ohnehin pro Spawn.
+            std::env::set_var(k, v);
+        }
+        let result = (|| -> Result<(), String> {
+            let mut backend = WebBrainBackend::from_config(&brain)?;
+            if let Some(dir) = profile_dir {
+                let path = std::path::PathBuf::from(&dir);
+                let _ = std::fs::create_dir_all(&path);
+                backend = backend.with_profile_override(path);
+            }
+            let timeout = Duration::from_secs(timeout_secs);
+            if force {
+                backend.hold_window_open(timeout)?;
+            } else {
+                let _ = backend.interactive_login(timeout)?;
+            }
+            Ok(())
+        })();
+        if let Err(e) = result {
+            eprintln!("[launcher] in-process login fehlgeschlagen: {e}");
+            webagent_core::session_log::append_meta(
+                "launcher_in_process_login",
+                json!({ "ok": false, "error": e }),
+            );
+        } else {
+            webagent_core::session_log::append_meta(
+                "launcher_in_process_login",
+                json!({ "ok": true, "brain": brain }),
+            );
+        }
+    });
     Ok(())
+}
+
+#[cfg(windows)]
+fn flag_value(args: &[String], flag: &str) -> Option<String> {
+    args.iter()
+        .position(|a| a == flag)
+        .and_then(|i| args.get(i + 1).cloned())
 }
 
 fn write_json(stream: &mut TcpStream, code: u16, value: serde_json::Value) -> Result<(), String> {
@@ -622,39 +847,21 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn cmd_start_fallback_keeps_program_args_and_env() {
+    fn spawn_script_keeps_program_args_and_env() {
         let mut cmd = Command::new(r"C:\fake\webagent.exe");
         cmd.args(["login", "--brain", "mistral", "--account", "acct-2"]);
         cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
         cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
 
-        // Nur die Kommandozeile prüfen — kein echter Spawn.
-        let program = cmd.get_program().to_string_lossy();
-        let args: Vec<_> = cmd
-            .get_args()
-            .map(|a| a.to_string_lossy().into_owned())
-            .collect();
-        assert!(program.replace('/', "\\").ends_with("webagent.exe"));
-        assert_eq!(
-            args,
-            vec!["login", "--brain", "mistral", "--account", "acct-2"]
-        );
-        let envs: Vec<_> = cmd
-            .get_envs()
-            .filter_map(|(k, v)| {
-                v.map(|v| {
-                    (
-                        k.to_string_lossy().into_owned(),
-                        v.to_string_lossy().into_owned(),
-                    )
-                })
-            })
-            .collect();
-        assert!(envs
-            .iter()
-            .any(|(k, v)| k == "WEBAGENT_KEEP_WINDOWS_VISIBLE" && v == "1"));
-        assert!(envs
-            .iter()
-            .any(|(k, v)| k == "WEBAGENT_USE_SHARED_BROWSER" && v == "0"));
+        let script = write_spawn_cmd_script(&cmd).expect("script");
+        let body = std::fs::read_to_string(&script).expect("read script");
+        let _ = std::fs::remove_file(&script);
+        assert!(body.contains("set WEBAGENT_KEEP_WINDOWS_VISIBLE=1"));
+        assert!(body.contains("set WEBAGENT_USE_SHARED_BROWSER=0"));
+        assert!(body.contains(r#"start "" "C:\fake\webagent.exe""#) || body.contains(r#"start "" C:\fake\webagent.exe"#));
+        assert!(body.contains("login"));
+        assert!(body.contains("mistral"));
+        assert!(body.contains("acct-2"));
+        assert_eq!(quote_cmd_arg(r"C:\path with space\a.exe"), r#""C:\path with space\a.exe""#);
     }
 }
