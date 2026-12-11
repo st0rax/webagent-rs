@@ -28,9 +28,11 @@
 > mit Backup/Rollback. Belege: `docs/CURRENT_WORK.md` und
 > `docs/proofs/release-v0.11.10-2026-11-27/README.md`.
 
-> **Stand 2026-12-08.** Paketversion `0.12.1`. GitHub-Binaries nur über Tag `v*`.
+> **Stand 2026-12-12.** Latest public Tag `v0.12.12`. GitHub-Binaries nur über Tag `v*`.
 > Eigentümer-Policy: nach Merge von release-würdiger Arbeit **zeitnah** bump/tag/publish
-> (nicht Wochen hinter `master` zurückbleiben).
+> (nicht Wochen hinter `master` zurückbleiben). **Ship-Welle** (`AGENTS.md` §5a):
+> CURRENT_WORK.md/.json + Push + Tag/Release-Assets + Spielewiese-Deploy gehören
+> in dieselbe Welle — Doku nicht nachreichen.
 # Release-Vorgang (T-967)
 
 ## Historischer Befund

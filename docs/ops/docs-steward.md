@@ -1,5 +1,6 @@
 **Referenz.** Prozess „Docs-Steward am Quell-Commit“; laufender Stand in
-`docs/CURRENT_WORK.md`. Cursor-Rule: `.cursor/rules/docs-steward.mdc`.
+`docs/CURRENT_WORK.md`. Cursor-Rule: `.cursor/rules/docs-steward.mdc`
+(Ergaenzung Hygiene: `.cursor/rules/ship-wave.mdc`, `AGENTS.md` §5a).
 
 # Docs-Steward am Quell-Commit
 
