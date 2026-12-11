@@ -573,10 +573,7 @@ fn spawn_windows_detached(cmd: &Command) -> Result<(), String> {
 
 #[cfg(windows)]
 fn log_spawn_method(method: &str) {
-    webagent_core::session_log::append_meta(
-        "launcher_spawn_method",
-        json!({ "method": method }),
-    );
+    webagent_core::session_log::append_meta("launcher_spawn_method", json!({ "method": method }));
 }
 
 #[cfg(windows)]
@@ -589,10 +586,7 @@ fn spawn_create_process(cmd: &Command, flags: u32) -> Result<(), String> {
     if flags != 0 {
         child.creation_flags(flags);
     }
-    child
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    child.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]
@@ -690,7 +684,10 @@ fn quote_cmd_arg(s: &str) -> String {
 #[cfg(windows)]
 fn command_is_login(cmd: &Command) -> bool {
     matches!(
-        cmd.get_args().next().map(|a| a.to_string_lossy().into_owned()).as_deref(),
+        cmd.get_args()
+            .next()
+            .map(|a| a.to_string_lossy().into_owned())
+            .as_deref(),
         Some("login") | Some("login-all")
     )
 }
@@ -858,10 +855,16 @@ mod tests {
         let _ = std::fs::remove_file(&script);
         assert!(body.contains("set WEBAGENT_KEEP_WINDOWS_VISIBLE=1"));
         assert!(body.contains("set WEBAGENT_USE_SHARED_BROWSER=0"));
-        assert!(body.contains(r#"start "" "C:\fake\webagent.exe""#) || body.contains(r#"start "" C:\fake\webagent.exe"#));
+        assert!(
+            body.contains(r#"start "" "C:\fake\webagent.exe""#)
+                || body.contains(r#"start "" C:\fake\webagent.exe"#)
+        );
         assert!(body.contains("login"));
         assert!(body.contains("mistral"));
         assert!(body.contains("acct-2"));
-        assert_eq!(quote_cmd_arg(r"C:\path with space\a.exe"), r#""C:\path with space\a.exe""#);
+        assert_eq!(
+            quote_cmd_arg(r"C:\path with space\a.exe"),
+            r#""C:\path with space\a.exe""#
+        );
     }
 }
