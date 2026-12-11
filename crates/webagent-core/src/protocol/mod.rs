@@ -30,6 +30,10 @@ pub fn has_protocol_payload(text: &str) -> bool {
 /// gelesenen Antworttexts), damit beide dieselbe Liste verwenden.
 pub const BLOCK_PHRASES: &[&str] = &[
     "nachrichtenlimit",
+    // mistral /work UI 2026-12-11: "Sie haben Ihre Nachrichten vorerst aufgebraucht.
+    // Weitere Nachrichten werden um 16:42 freigeschaltet."
+    "nachrichten vorerst aufgebraucht",
+    "weitere nachrichten werden",
     "message limit",
     "usage limit",
     "nutzungslimit",
@@ -42,6 +46,8 @@ pub const BLOCK_PHRASES: &[&str] = &[
     "too many requests",
     "quota exceeded",
     "you have reached",
+    "used up your messages",
+    "out of messages",
     "verify you are human",
     "checking your browser",
     "bestaetigen sie ihr alter",

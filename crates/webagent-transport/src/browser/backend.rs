@@ -533,8 +533,26 @@ impl BrainBackend for WebBrainBackend {
                 driver.current_url().ok()
             };
             // Shared-WebView: hard load_url auf dieselbe Origin (mistral /work→/chat)
-            // friert oft ein. Wenn die Seite schon Ready/benutzbar ist, bleiben.
-            let page_usable = self.any_visible("composer") || self.is_logged_in();
+            // friert oft ein. Nur ueberspringen, wenn der Composer wirklich da ist —
+            // "nur eingeloggt" reicht nicht (Live 2026-12-11: /work ohne gemounteten
+            // Editor → diagnose composer_found=false, send dann flaky).
+            let mut page_usable = self.any_visible("composer");
+            let same_origin = match current.as_deref() {
+                Some(cur) => crate::browser_pool::same_browser_origin(cur, &url),
+                // URL-Lookup tot: lieber wecken als hard load_url (Freeze-Risiko).
+                None => true,
+            };
+            if !page_usable && self.is_logged_in() && same_origin {
+                // Programmatischer Wake: Composer mountet oft erst nach Pointer-Nudge.
+                for _ in 0..20 {
+                    self.wake_renderer();
+                    if self.any_visible("composer") {
+                        page_usable = true;
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+            }
             if crate::browser_pool::skip_hard_navigate_for_same_origin_new_chat(
                 current.as_deref(),
                 &url,
