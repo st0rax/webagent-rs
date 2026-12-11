@@ -1,14 +1,23 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `94a44ae` PR #204 — Launcher **[login] [+] [switch] [run]**
-  (0.12.12). Spielewiese `DEPLOY_OK` SHA `EE80F47E…375744`
-  (`webagent 0.12.12 (7650d0200)`), Backup `deploy-20261211-223331`.
-- **Switch:** `POST /api/switch` → `cycle_active` (nur Registry-`active`,
-  keine Profile löschen, kein Cooldown).
-- **Tag:** `v0.12.12` @ Feature-Commit `7650d02`.
-- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; bei
-  chatgpt mit 2 Slots `switch` prüfen (Status `acct-N (n/m)` wechselt).
+- **Branch:** `docs/steward-at-source` — dauerhafter Docs-Steward am
+  Quell-Commit (Rule + Soft-Hook + Ops). Parallel: Feature-Branches
+  (z. B. Launcher E-Mail) unangetastet.
+- **Master-Bezug:** `69a44b8` / Vorgaenger-Produkt 0.12.12 (`94a44ae`,
+  Tag `v0.12.12`).
+- **Produktwahrheit:** GitHub-Release-Asset = downloadbarer Soll-Stand;
+  Spielewiese-only ohne GitHub-Publish = nicht erledigt; kein lokal-only EXE.
+- **Naechste sichere Aktion:** diesen Branch PR+mergen; danach Feature-Ships
+  mit Tag/Release-Asset + CURRENT_WORK in derselben Welle.
 - **Historie:** alles unterhalb.
+
+## 2026-12-12 - Docs-Steward am Quell-Commit (dauerhaft)
+
+- `.cursor/rules/docs-steward.mdc` (alwaysApply): CURRENT_WORK + Push +
+  GitHub-Release-Binary; Done-Checkliste; Handoff vor Merge.
+- Soft-Hook `.cursor/hooks.json` / `docs-steward-check.ps1` (stop, fail-open,
+  loop_limit 1): erinnert wenn Code ohne CURRENT_WORK.
+- Prozess `docs/ops/docs-steward.md`; AGENTS.md §5 + Spielewiese-Ops verweisen.
 
 ## 2026-12-11 - Launcher Account-Switch UI (PR #204) + Spielewiese 0.12.12
 

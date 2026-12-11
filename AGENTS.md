@@ -103,6 +103,14 @@ koennen, ohne dass jemand ihn dafuer erst freigibt. Gruene, abgeschlossene
 Scheiben merged der Integrator selbst nach `master`; Tag, GitHub-Release und
 Deployment fuehrt er ebenfalls aus, sobald die Abnahmebelege vorliegen.
 
+**Docs-Steward am Quell-Commit (dauerhaft):** Sinnvolle Aenderungen sind erst
+fertig, wenn in derselben Welle `docs/CURRENT_WORK` (+ Belege) stehen, nach
+`origin` gepusht ist, und bei Code-Ship das **GitHub-Release-Asset** den
+ausgelieferten Stand traegt. Spielewiese-only ohne GitHub-Publish ist nicht
+erledigt; lokal-only EXE ist kein Produktstand. Regel
+`.cursor/rules/docs-steward.mdc`, Prozess `docs/ops/docs-steward.md`, Soft-Hook
+`.cursor/hooks.json`.
+
 Nicht uebernehmbar ist dagegen alles, was echte Zugangsdaten braucht. Bei der
 Live-Rezertifizierung startet der Integrator die TUI, die WebView-Fenster
 oeffnen sich, und wo eine Sitzung abgelaufen ist, wartet das Fenster auf den
