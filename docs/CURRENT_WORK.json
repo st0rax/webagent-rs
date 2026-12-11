@@ -1,14 +1,15 @@
 {
   "updated": "2026-12-11",
   "branch": "master",
-  "head": "59b1c98",
-  "status": "v0.12.9 deployed Spielewiese; kimi/qwen send-probe hands-off gruen; mistral Nav-Freeze behoben, Antwort/composer noch flaky",
-  "next_action": "mistral send-Antwort/composer weiter beobachten; sonst Phase-22 free Tasks",
+  "head": "50186ee",
+  "status": "v0.12.10 deployed; mistral rate-limit/composer fix; autoresearch-self EXIT=0 clean",
+  "next_action": "Phase-22 free Tasks; mistral send-probe nach Quota-Reset ~16:42",
   "gates": {
-    "webagent_transport_lib": "arch_layers green",
-    "release": "v0.12.9 success",
-    "deploy_spielewiese": "DEPLOY_OK 11DFFD71…BE12C73",
-    "live_send_probe": "kimi/qwen ok x2; mistral relay DIAGNOSE_OK, diagnose send intermittent"
+    "webagent_core_lib": "661/661",
+    "release": "v0.12.10 tag",
+    "deploy_spielewiese": "DEPLOY_OK 6467EF25…1B52CF",
+    "mistral_diagnose": "composer_found=true healthy=true; send_probe blocked (quota bis 16:42)",
+    "autoresearch_self": "EXIT=0 suggestions=3 top=5 consensus=true r1 wiki=self-research-20261211-014449"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
