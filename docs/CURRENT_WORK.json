@@ -1,15 +1,13 @@
 {
   "updated": "2026-12-11",
   "branch": "master",
-  "head": "50186ee",
-  "status": "v0.12.10 deployed; mistral rate-limit/composer fix; autoresearch-self EXIT=0 clean",
-  "next_action": "Phase-22 free Tasks; mistral send-probe nach Quota-Reset ~16:42",
+  "head": "c01043c",
+  "status": "PR #200 launcher spawn os error 50 fixed; Spielewiese DEPLOY_OK 287E60A9",
+  "next_action": "Doppelklick-Launcher Login/+Account pruefen; optional Release-Bump 0.12.11",
   "gates": {
-    "webagent_core_lib": "661/661",
-    "release": "v0.12.10 tag",
-    "deploy_spielewiese": "DEPLOY_OK 6467EF25…1B52CF",
-    "mistral_diagnose": "composer_found=true healthy=true; send_probe blocked (quota bis 16:42)",
-    "autoresearch_self": "EXIT=0 suggestions=3 top=5 consensus=true r1 wiki=self-research-20261211-014449"
+    "pr_200": "merged c01043c",
+    "deploy_spielewiese": "DEPLOY_OK 287E60A9…F78766 backup deploy-20261211-165903",
+    "launcher_spawn_smoke": "POST /api/login -> 200 + login child process"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

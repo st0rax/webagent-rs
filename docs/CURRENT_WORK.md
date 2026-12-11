@@ -1,25 +1,23 @@
-## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
+﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `50186ee` — **v0.12.10** Spielewiese `DEPLOY_OK` SHA `6467EF25…1B52CF`
-  (`webagent 0.12.10 (50186eeb9)`), Doctor+test-bridge 9/9, Backup `deploy-20261211-024050`.
-- **Mistral-Flakiness (PR #198):** `/work`-Quota-Text „Nachrichten vorerst aufgebraucht“ wurde als
-  `timeout_no_message` verbrannt; Composer mountet erst nach Wake. Fix: BLOCK_PHRASES + Breaker-
-  Uhrzeitfenster, `div.rich-text-editor`/DE-Send-Selektoren, Wake vor diagnose/new_chat.
-- **Live nach Deploy:** diagnose `composer_found=true` `healthy=true`; send_probe `blocked`
-  (Quota bis ~16:42, Breaker offen) — Profile unangetastet.
-- **Abnahme:** `webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2`
-  → EXIT=0, Konsens Platz-1 100% in Runde 1, Wiki `self-research-20261211-014449`.
-  mistral/claude via Breaker uebersprungen (Quota bzw. Login-Nachweis); 6 Brains aktiv.
-- **Naechste sichere Aktion:** Phase-22 free Tasks; mistral nach Quota-Reset (~16:42) erneut
-  `diagnose --send-probe`.
+- **Master:** `c01043c` — Launcher Login/+Account-Spawn-Fix (PR #200). Spielewiese
+  `DEPLOY_OK` SHA `287E60A9…F78766` (`webagent 0.12.10`, lokal gebaut mit cmd-start-Spawn).
+- **Bug:** Doppelklick-Launcher Login und "+ Account" → `os error 50` (ERROR_NOT_SUPPORTED)
+  durch `CreateProcess(CREATE_NEW_CONSOLE)` nach FreeConsole + WebView2-Statusprobes.
+- **Fix:** `spawn_detached` → `cmd /c start` auf Windows.
+- **Workaround CLI mistral acct-2** (Profile getrennt; acct-1 unangetastet):
+  `webagent login --brain mistral --force --timeout 600 --account acct-2 --profile-dir %LOCALAPPDATA%\webagent\profiles\mistral__acct-2`
+  mit `WEBAGENT_KEEP_WINDOWS_VISIBLE=1` und `WEBAGENT_USE_SHARED_BROWSER=0`.
+- **Naechste sichere Aktion:** Launcher Doppelklick pruefen; ggf. Release-Bump 0.12.11.
 - **Historie:** alles unterhalb.
+
+## 2026-12-11 - Launcher spawn ERROR_NOT_SUPPORTED (PR #200)
+
+- Merge `c01043c`; Spielewiese Deploy Backup `deploy-20261211-165903`.
 
 ## 2026-12-11 - v0.12.10 mistral rate-limit + composer wake
 
 - PR #198 Merge `50186ee`; Tag `v0.12.10`; Spielewiese Deploy; autoresearch-self clean pass.
-
----
-
 ## 2026-12-11 - WebView Freeze (Recycle + HWND + mistral /work)
 
 - Prior-Agent starb bei Checkpoint während 0.12.8-Release; Arbeit fortgesetzt.
