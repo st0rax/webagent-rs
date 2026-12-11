@@ -524,8 +524,30 @@ impl BrainBackend for WebBrainBackend {
                 return Ok(());
             }
         }
+        let url = self.url.clone();
+        #[cfg(feature = "webview")]
         {
-            let url = self.url.clone();
+            let current = {
+                let mut guard = self.driver.borrow_mut();
+                let driver = guard.as_mut().ok_or("Backend nicht gestartet")?;
+                driver.current_url().ok()
+            };
+            // Shared-WebView: hard load_url auf dieselbe Origin (mistral /work→/chat)
+            // friert oft ein. Wenn die Seite schon Ready/benutzbar ist, bleiben.
+            let page_usable = self.any_visible("composer") || self.is_logged_in();
+            if crate::browser_pool::skip_hard_navigate_for_same_origin_new_chat(
+                current.as_deref(),
+                &url,
+                page_usable,
+            ) {
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[new_chat] gleiche Origin — harte Navigation uebersprungen ({})",
+                    current.as_deref().unwrap_or("?")
+                ));
+                return Ok(());
+            }
+        }
+        {
             let mut guard = self.driver.borrow_mut();
             let driver = guard.as_mut().ok_or("Backend nicht gestartet")?;
             driver

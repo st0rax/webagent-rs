@@ -290,17 +290,12 @@ fn nudge_compositor(
     }
 }
 
-pub(crate) fn navigate_url(
+fn wait_document_ready(
     webview: &wry::WebView,
     window: &tao::window::Window,
-    url: &str,
     timeout: Duration,
     event_loop: &mut EventLoop<()>,
 ) -> Result<()> {
-    nudge_compositor(webview, window, event_loop);
-    webview
-        .load_url(url)
-        .map_err(|e| PageDriverError::Protocol(e.to_string()))?;
     let deadline = Instant::now() + timeout;
     let mut ticks = 0u32;
     while Instant::now() < deadline {
@@ -324,12 +319,44 @@ pub(crate) fn navigate_url(
         }
         thread::sleep(Duration::from_millis(200));
     }
-    // Frueher: Ok(()) trotz Timeout — Aufrufer hielten eine halbfertige/
-    // eingefrorene Seite fuer navigiert und liessen den Pool-Tab liegen.
     Err(PageDriverError::Timeout(format!(
         "Navigation nicht bereit nach {:.1}s (readyState)",
         timeout.as_secs_f64()
     )))
+}
+
+pub(crate) fn navigate_url(
+    webview: &wry::WebView,
+    window: &tao::window::Window,
+    url: &str,
+    timeout: Duration,
+    event_loop: &mut EventLoop<()>,
+) -> Result<()> {
+    nudge_compositor(webview, window, event_loop);
+    // Soft-reuse / open_page: wenn die Origin schon offen UND ready ist,
+    // kein zweites hard load_url (friert mistral). Sonst normal laden —
+    // with_url allein bringt readyState oft nicht zuverlaessig.
+    let already_ready = current_url(webview).ok().is_some_and(|cur| {
+        crate::browser_pool::same_browser_origin(&cur, url)
+            && eval_js_with_timeout(
+                webview,
+                "document.readyState",
+                event_loop,
+                Duration::from_millis(800),
+            )
+            .ok()
+            .is_some_and(|v| navigation_ready_state(v.as_str()))
+    });
+    if already_ready {
+        nudge_compositor(webview, window, event_loop);
+        return Ok(());
+    }
+    webview
+        .load_url(url)
+        .map_err(|e| PageDriverError::Protocol(e.to_string()))?;
+    // Frueher: Ok(()) trotz Timeout — Aufrufer hielten eine halbfertige/
+    // eingefrorene Seite fuer navigiert und liessen den Pool-Tab liegen.
+    wait_document_ready(webview, window, timeout, event_loop)
 }
 
 pub(crate) fn current_url(webview: &wry::WebView) -> Result<String> {

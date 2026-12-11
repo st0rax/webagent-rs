@@ -115,6 +115,26 @@ fn nudge_pooled_driver(driver: &mut WebViewPageDriver) {
     driver.nudge_wake();
 }
 
+/// Hard-`load_url` auf dieselbe Origin (z.B. mistral `/work` → `/chat`) friert
+/// den Shared-WebView oft ein. `new_chat` darf dann nicht fallback-navigieren,
+/// wenn die aktuelle Provider-Seite schon benutzbar ist.
+#[cfg(any(feature = "webview", test))]
+pub(crate) fn skip_hard_navigate_for_same_origin_new_chat(
+    current_url: Option<&str>,
+    target_url: &str,
+    page_usable: bool,
+) -> bool {
+    if !page_usable {
+        return false;
+    }
+    match current_url {
+        Some(cur) => same_browser_origin(cur, target_url),
+        // URL-Lookup tot, Seite aber benutzbar: lieber bleiben als hard load_url
+        // (mistral /work→/chat friert den Shared-UI-Thread).
+        None => true,
+    }
+}
+
 /// Gleiche Origin (Scheme+Host+Port): hartes `load_url` auf denselben Chat-
 /// Host friert kimi/qwen/mistral intermittierend ein; Soft-Reuse reicht, weil
 /// der Relay bei CONTINUE=0 ohnehin new_chat anstoesst.
@@ -309,10 +329,13 @@ impl BrowserPool {
                     }
                 } else {
                     let target = backend.brain_url();
-                    let soft_reuse = driver
-                        .current_url()
-                        .ok()
-                        .is_some_and(|cur| same_browser_origin(&cur, target));
+                    let current = driver.current_url().ok();
+                    // Nach erfolgreichem Ping: fehlende URL darf nicht zu hard
+                    // load_url zwingen — das ist der mistral-Freeze-Pfad.
+                    let soft_reuse = match current.as_deref() {
+                        Some(cur) => same_browser_origin(cur, target),
+                        None => true,
+                    };
                     if soft_reuse {
                         nudge_pooled_driver(&mut driver);
                         if !driver.ping(Duration::from_secs(3)) {
@@ -1196,5 +1219,34 @@ mod tests {
             "https://chat.mistral.ai/"
         ));
         assert!(!same_browser_origin("not-a-url", "https://chat.qwen.ai/"));
+    }
+
+    #[test]
+    fn same_origin_new_chat_skips_hard_navigate_when_usable() {
+        assert!(skip_hard_navigate_for_same_origin_new_chat(
+            Some("https://chat.mistral.ai/work"),
+            "https://chat.mistral.ai/work",
+            true,
+        ));
+        assert!(!skip_hard_navigate_for_same_origin_new_chat(
+            Some("https://chat.mistral.ai/work"),
+            "https://chat.mistral.ai/work",
+            false,
+        ));
+        assert!(!skip_hard_navigate_for_same_origin_new_chat(
+            Some("https://chat.qwen.ai/"),
+            "https://chat.mistral.ai/work",
+            true,
+        ));
+        assert!(skip_hard_navigate_for_same_origin_new_chat(
+            None,
+            "https://chat.mistral.ai/work",
+            true,
+        ));
+        assert!(!skip_hard_navigate_for_same_origin_new_chat(
+            None,
+            "https://chat.mistral.ai/work",
+            false,
+        ));
     }
 }
