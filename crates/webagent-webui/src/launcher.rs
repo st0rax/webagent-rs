@@ -242,6 +242,26 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             ),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("POST", "/api/switch") => match json_brain(&body).and_then(|brain| {
+            let (_reg, from, to) = webagent_core::account_slots::cycle_active(&brain)?;
+            webagent_core::session_log::append_meta(
+                "launcher_switch",
+                json!({ "brain": brain, "from": from, "to": to }),
+            );
+            Ok((brain, from, to))
+        }) {
+            Ok((brain, from, to)) => write_json(
+                stream,
+                200,
+                json!({
+                    "message": format!("{brain}: aktiv {from} → {to} (Profile unverändert)"),
+                    "brain": brain,
+                    "from": from,
+                    "to": to,
+                }),
+            ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         _ => write_json(stream, 404, json!({ "error": "not found" })),
     }
 }
@@ -824,22 +844,28 @@ mod tests {
 
     #[test]
     fn launcher_html_is_embedded() {
-        assert!(LAUNCHER_HTML.contains("Agent starten"));
+        assert!(LAUNCHER_HTML.contains("data-act=\"chat\""));
+        assert!(LAUNCHER_HTML.contains(">run</button>"));
         assert!(LAUNCHER_HTML.contains("/api/status"));
+        assert!(LAUNCHER_HTML.contains("/api/switch"));
         assert!(LAUNCHER_HTML.contains("btn-intro"));
         assert!(LAUNCHER_HTML.contains("INTRO_TEXT"));
         assert!(LAUNCHER_HTML.contains("bridge-ping"));
         assert!(LAUNCHER_HTML.contains("navigator.clipboard"));
         assert!(
-            LAUNCHER_HTML.contains("+ Account"),
-            "eingeloggt → Login-Button wird zu + Account"
+            LAUNCHER_HTML.contains("data-act=\"login\""),
+            "login = aktiver Slot"
         );
         assert!(
-            LAUNCHER_HTML.contains("mode: loginMode") || LAUNCHER_HTML.contains("mode: loginMode"),
-            "Login-POST muss mode add/relogin mitschicken"
+            LAUNCHER_HTML.contains("data-act=\"add\""),
+            "+ = weiteren Account anlegen"
         );
-        assert!(LAUNCHER_HTML.contains("'add'"));
-        assert!(LAUNCHER_HTML.contains("'relogin'"));
+        assert!(
+            LAUNCHER_HTML.contains("data-act=\"switch\""),
+            "switch = aktiven Slot durchschalten"
+        );
+        assert!(LAUNCHER_HTML.contains("mode: 'add'"));
+        assert!(LAUNCHER_HTML.contains("mode: 'relogin'"));
     }
 
     #[cfg(windows)]
