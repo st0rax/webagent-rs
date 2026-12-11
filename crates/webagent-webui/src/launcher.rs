@@ -504,6 +504,7 @@ fn spawn_detached(cmd: Command) -> Result<(), String> {
     }
     #[cfg(not(windows))]
     {
+        let mut cmd = cmd;
         cmd.spawn()
             .map_err(|e| format!("Prozessstart fehlgeschlagen: {e}"))?;
         Ok(())
