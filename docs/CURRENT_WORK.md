@@ -3,8 +3,8 @@
 - **Branch:** `docs/steward-at-source` — dauerhafter Docs-Steward am
   Quell-Commit (Rule + Soft-Hook + Ops). Parallel: Feature-Branches
   (z. B. Launcher E-Mail) unangetastet.
-- **Master-Bezug:** `69a44b8` / Vorgaenger-Produkt 0.12.12 (`94a44ae`,
-  Tag `v0.12.12`).
+- **SHA:** `fcd1ca2` (opencode). **Master-Bezug:** `69a44b8` /
+  Vorgaenger-Produkt 0.12.12 (`94a44ae`, Tag `v0.12.12`).
 - **Produktwahrheit:** GitHub-Release-Asset = downloadbarer Soll-Stand;
   Spielewiese-only ohne GitHub-Publish = nicht erledigt; kein lokal-only EXE.
 - **Naechste sichere Aktion:** diesen Branch PR+mergen; danach Feature-Ships

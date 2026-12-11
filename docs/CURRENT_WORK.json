@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-12",
   "branch": "docs/steward-at-source",
-  "head": "pending",
+  "head": "fcd1ca2",
   "status": "Docs-Steward am Quell-Commit: Rule+Hook+Ops; GitHub-Release-Binary = Produktwahrheit",
   "next_action": "PR mergen; Feature-Ships nur mit CURRENT_WORK + Tag/Release-Asset",
   "gates": {
