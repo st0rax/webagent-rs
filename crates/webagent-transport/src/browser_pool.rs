@@ -138,6 +138,9 @@ pub(crate) fn skip_hard_navigate_for_same_origin_new_chat(
 /// Gleiche Origin (Scheme+Host+Port): hartes `load_url` auf denselben Chat-
 /// Host friert kimi/qwen/mistral intermittierend ein; Soft-Reuse reicht, weil
 /// der Relay bei CONTINUE=0 ohnehin new_chat anstoesst.
+///
+/// Bewusst auch hier (nicht nur in page_ops): webview_runtime ist
+/// feature-gated; Pool-Tests laufen ohne `webview`.
 #[cfg(any(feature = "webview", test))]
 pub(crate) fn same_browser_origin(current: &str, target: &str) -> bool {
     fn origin(url: &str) -> Option<String> {

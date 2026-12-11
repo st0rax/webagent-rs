@@ -263,6 +263,31 @@ pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
     matches!(state, Some("complete") | Some("interactive"))
 }
 
+/// Gleiche Origin (Scheme+Host+Port). Liegt bewusst in page_ops (unter
+/// browser_pool), damit Soft-Reuse/Navigate keinen Aufwaerts-Import brauchen.
+pub(crate) fn same_browser_origin(current: &str, target: &str) -> bool {
+    fn origin(url: &str) -> Option<String> {
+        let url = url.trim();
+        let rest = url
+            .strip_prefix("https://")
+            .or_else(|| url.strip_prefix("http://"))?;
+        let hostport = rest.split('/').next()?.to_ascii_lowercase();
+        if hostport.is_empty() {
+            return None;
+        }
+        let scheme = if url.starts_with("https://") {
+            "https"
+        } else {
+            "http"
+        };
+        Some(format!("{scheme}://{hostport}"))
+    }
+    match (origin(current), origin(target)) {
+        (Some(a), Some(b)) => a == b,
+        _ => false,
+    }
+}
+
 /// Compositor-Wake ohne menschliche Maus: Win32-HWND zuerst (kein CDP-Hang),
 /// dann kurzes CDP + JS. Budget klein halten.
 fn nudge_compositor(
@@ -337,7 +362,7 @@ pub(crate) fn navigate_url(
     // kein zweites hard load_url (friert mistral). Sonst normal laden —
     // with_url allein bringt readyState oft nicht zuverlaessig.
     let already_ready = current_url(webview).ok().is_some_and(|cur| {
-        crate::browser_pool::same_browser_origin(&cur, url)
+        same_browser_origin(&cur, url)
             && eval_js_with_timeout(
                 webview,
                 "document.readyState",
