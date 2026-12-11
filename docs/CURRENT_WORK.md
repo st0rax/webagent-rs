@@ -1,17 +1,22 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `59b1c98` — **v0.12.9** Spielewiese `DEPLOY_OK` SHA `11DFFD71…BE12C73`
-  (`webagent 0.12.9 (59b1c980e)`), Doctor+test-bridge 9/9, Backup `deploy-20261211-014523`.
-- **Ursache Freeze:** Shared-Pool navigierte tote Tabs weiter; Compositor blieb ohne Maus stehen;
-  mistral hard-`load_url` `/work`→`/chat` keilte den UI-Thread.
-- **Fixes:** PR #190 recycle/soft-reuse; PR #192 Win32 HWND wake; PR #194 soft-reuse HWND auf
-  MovePointer + mistral Start-URL `/work` + same-origin new_chat skip.
-- **Live hands-off (ohne Maus, Profile unangetastet):**
-  - kimi/qwen: `diagnose --send-probe` Ready+ok in 2 Runden.
-  - mistral: Relay `DIAGNOSE_OK`; diagnose send_probe intermittierend (Antwort/composer),
-    **kein** dauerhafter Nav-Freeze mehr.
-- **Naechste sichere Aktion:** Release-Assets v0.12.9 deployen; mistral Antwortpfad beobachten.
+- **Master:** `50186ee` — **v0.12.10** Spielewiese `DEPLOY_OK` SHA `6467EF25…1B52CF`
+  (`webagent 0.12.10 (50186eeb9)`), Doctor+test-bridge 9/9, Backup `deploy-20261211-024050`.
+- **Mistral-Flakiness (PR #198):** `/work`-Quota-Text „Nachrichten vorerst aufgebraucht“ wurde als
+  `timeout_no_message` verbrannt; Composer mountet erst nach Wake. Fix: BLOCK_PHRASES + Breaker-
+  Uhrzeitfenster, `div.rich-text-editor`/DE-Send-Selektoren, Wake vor diagnose/new_chat.
+- **Live nach Deploy:** diagnose `composer_found=true` `healthy=true`; send_probe `blocked`
+  (Quota bis ~16:42, Breaker offen) — Profile unangetastet.
+- **Abnahme:** `webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2`
+  → EXIT=0, Konsens Platz-1 100% in Runde 1, Wiki `self-research-20261211-014449`.
+  mistral/claude via Breaker uebersprungen (Quota bzw. Login-Nachweis); 6 Brains aktiv.
+- **Naechste sichere Aktion:** Phase-22 free Tasks; mistral nach Quota-Reset (~16:42) erneut
+  `diagnose --send-probe`.
 - **Historie:** alles unterhalb.
+
+## 2026-12-11 - v0.12.10 mistral rate-limit + composer wake
+
+- PR #198 Merge `50186ee`; Tag `v0.12.10`; Spielewiese Deploy; autoresearch-self clean pass.
 
 ---
 
