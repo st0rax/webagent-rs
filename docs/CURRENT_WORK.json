@@ -1,14 +1,14 @@
 {
-  "updated": "2026-12-11",
-  "branch": "master",
-  "head": "94a44ae",
-  "status": "PR #204 merged; Spielewiese 0.12.12 DEPLOY_OK EE80F47E; launcher [login][+][switch][run]",
-  "next_action": "Doppelklick-Launcher neu starten; switch bei chatgpt mit 2 Slots pruefen",
+  "updated": "2026-12-12",
+  "branch": "docs/steward-at-source",
+  "head": "fcd1ca2",
+  "status": "Docs-Steward am Quell-Commit: Rule+Hook+Ops; GitHub-Release-Binary = Produktwahrheit",
+  "next_action": "PR mergen; Feature-Ships nur mit CURRENT_WORK + Tag/Release-Asset",
   "gates": {
-    "pr_204": "merged 94a44ae",
-    "deploy_spielewiese": "DEPLOY_OK EE80F47E…375744 backup deploy-20261211-223331",
-    "tag": "v0.12.12 @ 7650d02",
-    "version": "webagent 0.12.12 (7650d0200)"
+    "rule": ".cursor/rules/docs-steward.mdc",
+    "hook": ".cursor/hooks.json stop docs-steward-check.ps1",
+    "ops": "docs/ops/docs-steward.md",
+    "binary_truth": "GitHub Release asset; no local-only EXE as product state"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

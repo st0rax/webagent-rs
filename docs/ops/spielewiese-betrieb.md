@@ -24,10 +24,12 @@ Produktiv-`webagent.exe`.
   `backups\deploy-20261206-165615\`. Beleg:
   `docs/proofs/deploy-phase21-spielewiese-2026-12-06/`.
 - Features des Produktiv-Builds: `tui,webview` (GNU).
-- Assets: Release-Workflow an Tag `v*` plus lokal
-  `publish-github-release.ps1` (EXE + `WebView2Loader.dll`).
-- Policy (Owner 2026-12-02): nach sinnvollen Merges auf `master` Spielewiese
-  künftig automatisch mitdeployen.
+- Assets: Release-Workflow an Tag `v*` (EXE + `WebView2Loader.dll`).
+  GitHub-Release-Asset ist Produktwahrheit; Spielewiese-Deploy nur daraus
+  (oder byte-identischer SHA). Siehe `docs/ops/docs-steward.md`.
+- Policy (Owner 2026-12-02, verschaerft 2026-12-12): nach sinnvollen Merges
+  auf `master` zuerst Tag/GitHub-Release, dann Spielewiese mitdeployen.
+  Deploy ohne GitHub-Publish = nicht erledigt.
 - Rollback: Backup-Ordner oben nach `Desktop\spielewiese` zurueckspielen
   bzw. `deploy-release.ps1` mit der gesicherten EXE.
 
