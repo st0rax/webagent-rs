@@ -1,22 +1,22 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master-Arbeit:** Launcher-Spawn Fix v2 (nach PR #200). Binary war schon auf
-  `cmd /c start` (SHA `287E60A9…`), User bekam trotzdem `os error 50` — reproduziert
-  gegen Live-Launcher PID 21740: auch `CREATE_NO_WINDOW` scheitert nach WebView2-
-  Statusprobes (Prozess in Job).
-- **Fix v2:** `spawn_windows_detached` — CreateProcess(0) → DETACHED → ShellExecute
-  (.cmd mit Env) → explorer → Login **in-process** als letzter Ausweg. Version 0.12.11.
-- **Workaround CLI mistral acct-2** (Profile getrennt; acct-1 unangetastet):
+- **Master:** `32b00c1` PR #202 — Launcher-Spawn Fix v2 (0.12.11). Spielewiese
+  `DEPLOY_OK` SHA `E2D7917E…1E6EE9` (`webagent 0.12.11 (300b4fc5c)`).
+- **Warum #200 scheiterte:** Binary war aktuell; `cmd /c start` nutzte
+  `CREATE_NO_WINDOW`, das im WebView2-Job ebenfalls os error 50 liefert.
+- **Fix v2 verifiziert:** nach Statusprobes (`inJob=True`) POST `/api/login`
+  → 200, Methode `create_process_plain`, mistral acct-2 Kindprozess sichtbar.
+- **Workaround CLI mistral acct-2:**
   `webagent login --brain mistral --force --timeout 600 --account acct-2 --profile-dir %LOCALAPPDATA%\webagent\profiles\mistral__acct-2`
   mit `WEBAGENT_KEEP_WINDOWS_VISIBLE=1` und `WEBAGENT_USE_SHARED_BROWSER=0`.
-- **Naechste sichere Aktion:** Launcher neu starten, Login/+Account pruefen; Release-Tag
-  v0.12.11 nach Merge.
+- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Login-Button
+  pruefen; optional Tag `v0.12.11`.
 - **Historie:** alles unterhalb.
 
-## 2026-12-11 - Launcher spawn ERROR_NOT_SUPPORTED Fix v2
+## 2026-12-11 - Launcher spawn Fix v2 (PR #202) + Spielewiese
 
-- PR #200 (`cmd /c start`) unzureichend: CreateProcess nach WebView2-Job weiterhin 50.
-- Live-Repro: `POST /api/login` → `{"error":"… os error 50"}` auf deployed Binary.
+- Merge `32b00c1`; Deploy Backup `deploy-20261211-215511`; Live-Repro vor Fix
+  und Verifikation nach Fix dokumentiert.
 
 ## 2026-12-11 - Launcher spawn ERROR_NOT_SUPPORTED (PR #200)
 
@@ -78,3 +78,4 @@
 - **Release v0.12.4:** Bump a68cf60, Tag v0.12.4, Release-Workflow Run
   48341292843 alle Jobs success; Assets inkl. webagent-windows-x86_64.exe
   SHA 11565548...AFBD2A (webagent 0.12.4 (a68cf6081)).
+

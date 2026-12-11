@@ -1,13 +1,13 @@
 {
   "updated": "2026-12-11",
-  "branch": "fix/launcher-spawn-shell-execute",
-  "head": "pending",
-  "status": "PR #200 unzureichend (cmd start auch os error 50); Fix v2 plain CreateProcess + ShellExecute + in-process login; 0.12.11",
-  "next_action": "Merge + Spielewiese deploy; Launcher neu starten; Login/+Account pruefen",
+  "branch": "master",
+  "head": "32b00c1",
+  "status": "PR #202 merged; Spielewiese 0.12.11 DEPLOY_OK E2D7917E; login after WebView2 probes verified create_process_plain",
+  "next_action": "Doppelklick-Launcher neu starten; Login/+Account pruefen; optional Tag v0.12.11",
   "gates": {
-    "pr_200_repro": "POST /api/login on live 0.12.10 cmd-start binary -> os error 50",
-    "fix_v2": "spawn_windows_detached fallbacks + in_process_login",
-    "deploy_spielewiese": "pending"
+    "pr_202": "merged 32b00c1",
+    "deploy_spielewiese": "DEPLOY_OK E2D7917E…1E6EE9 backup deploy-20261211-215511",
+    "launcher_spawn_smoke": "POST /api/login after status probes -> 200 create_process_plain + mistral acct-2 child"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
