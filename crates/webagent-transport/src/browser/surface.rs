@@ -277,23 +277,16 @@ impl WebBrainBackend {
     /// gefunden wird (z.B. nicht eingeloggt). Erst Sync-DOM (gemini-tauglich), dann
     /// Async: Storage/API/`/me` + kurzes Account-Menü (chatgpt/claude/…).
     pub fn account_label(&self) -> Option<String> {
-        let normalize = |raw: String| -> Option<String> {
-            let raw = raw.trim().to_string();
-            if raw.is_empty() || raw == "null" {
-                return None;
-            }
-            let words: Vec<&str> = raw.split_whitespace().collect();
-            if words.len() == 2 && words[0].eq_ignore_ascii_case(words[1]) {
-                return Some(words[0].to_string());
-            }
-            Some(raw)
+        // Nur plausible Nutzer-Mails (kein support@…, kein „Kontomenü öffnen“).
+        let accept = |raw: String| -> Option<String> {
+            webagent_core::account_slots::plausible_account_email(&raw)
         };
 
         if let Some(raw) = self
             .eval(&self.account_label_js())
             .ok()
             .and_then(|v| v.as_str().map(|s| s.to_string()))
-            .and_then(normalize)
+            .and_then(accept)
         {
             return Some(raw);
         }
@@ -302,7 +295,7 @@ impl WebBrainBackend {
         let mut guard = self.driver.borrow_mut();
         let driver = guard.as_mut()?;
         let value = driver.evaluate_async(&self.account_label_async_js()).ok()?;
-        value.as_str().map(|s| s.to_string()).and_then(normalize)
+        value.as_str().map(|s| s.to_string()).and_then(accept)
     }
 
     /// Kurze Liste der sichtbaren Bedienelemente — als Beweismittel, wenn kein
@@ -373,27 +366,39 @@ return cand.slice(0,12).map(function(c){return c.s;}).join(' ');})()"#;
         format!(
             r#"(function(){{{prelude}
 function clean(t){{return (t||'').replace(/\s+/g,' ').trim();}}
-var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/i;
-function fromText(t){{var m=clean(t).match(EMAIL);return m?m[0]:null;}}
+var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/gi;
+function isJunk(email){{
+  var e=(email||'').toLowerCase();
+  var at=e.indexOf('@');if(at<1)return true;
+  var local=(e.slice(0,at).split('+')[0]),domain=e.slice(at+1);
+  if(/^(noreply|no-reply|mailer-daemon|user|test|example|demo)$/.test(local))return true;
+  if(/^(example\.(com|org|net)|test\.com|localhost|email\.com)$/.test(domain))return true;
+  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|perplexity\.ai)$/.test(domain);
+  if(provider&&/^(support|help|privacy|legal|abuse|security|postmaster|info|contact|admin)$/.test(local))return true;
+  return false;
+}}
+function fromText(t){{
+  var s=clean(t);if(!s)return null;
+  EMAIL.lastIndex=0;
+  var m;
+  while((m=EMAIL.exec(s))){{if(!isJunk(m[0]))return m[0];}}
+  return null;
+}}
 function scanAttrs(root){{
-  var els=(root||document).querySelectorAll('*');
+  var els=(root||document).querySelectorAll('[aria-label],[title],[alt],[data-email],[data-user-email]');
   for(var i=0;i<els.length;i++){{
-    var el=els[i],attrs=el.attributes||[];
-    for(var j=0;j<attrs.length;j++){{
-      var v=attrs[j].value||'';
-      if(v.indexOf('@')<0)continue;
-      var m=fromText(v);if(m)return m;
-    }}
+    var el=els[i];
+    var parts=[el.getAttribute('data-email'),el.getAttribute('data-user-email'),
+      el.getAttribute('aria-label'),el.getAttribute('title'),el.getAttribute('alt')];
+    for(var j=0;j<parts.length;j++){{var m=fromText(parts[j]||'');if(m)return m;}}
   }}
   return null;
 }}
 var cfg={account_sels};
-for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;if(t)return t.slice(0,48);}}}}catch(e){{}}}}
+for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;}}}}catch(e){{}}}}
+var attrHit=scanAttrs(document);if(attrHit)return attrHit;
 var body=clean(document.body?document.body.innerText:'');
 var m=fromText(body);if(m)return m;
-var attrHit=scanAttrs(document);if(attrHit)return attrHit;
-var sa=body.match(/(?:signed in as|angemeldet als|logged in as|account:)\s*([^\s,;|]{{2,40}})/i);
-if(sa)return sa[1];
 return null;}})()"#,
             prelude = Self::JS_SEL_PRELUDE,
             account_sels = account_sels
@@ -407,8 +412,24 @@ return null;}})()"#,
         format!(
             r#"(async function(){{{prelude}
 function clean(t){{return (t||'').replace(/\s+/g,' ').trim();}}
-var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/i;
-function fromText(t){{var m=clean(t).match(EMAIL);return m?m[0]:null;}}
+var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/gi;
+function isJunk(email){{
+  var e=(email||'').toLowerCase();
+  var at=e.indexOf('@');if(at<1)return true;
+  var local=(e.slice(0,at).split('+')[0]),domain=e.slice(at+1);
+  if(/^(noreply|no-reply|mailer-daemon|user|test|example|demo)$/.test(local))return true;
+  if(/^(example\.(com|org|net)|test\.com|localhost|email\.com)$/.test(domain))return true;
+  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|perplexity\.ai)$/.test(domain);
+  if(provider&&/^(support|help|privacy|legal|abuse|security|postmaster|info|contact|admin)$/.test(local))return true;
+  return false;
+}}
+function fromText(t){{
+  var s=clean(t);if(!s)return null;
+  EMAIL.lastIndex=0;
+  var m;
+  while((m=EMAIL.exec(s))){{if(!isJunk(m[0]))return m[0];}}
+  return null;
+}}
 function walk(obj, depth){{
   if(depth>6||obj==null)return null;
   if(typeof obj==='string')return fromText(obj);
@@ -427,18 +448,15 @@ function walk(obj, depth){{
 function scanDom(){{
   var cfg={account_sels};
   for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;}}}}catch(e){{}}}}
-  var body=clean(document.body?document.body.innerText:'');
-  var m=fromText(body);if(m)return m;
-  var els=document.querySelectorAll('*');
-  for(var i=0;i<els.length;i++){{
-    var attrs=els[i].attributes||[];
-    for(var j=0;j<attrs.length;j++){{
-      var v=attrs[j].value||'';
-      if(v.indexOf('@')<0)continue;
-      var hit=fromText(v);if(hit)return hit;
-    }}
+  var focused=document.querySelectorAll('[aria-label],[title],[data-email],[data-user-email]');
+  for(var f=0;f<focused.length;f++){{
+    var el=focused[f];
+    var hit=fromText([el.getAttribute('data-email'),el.getAttribute('data-user-email'),
+      el.getAttribute('aria-label'),el.getAttribute('title')].filter(Boolean).join(' '));
+    if(hit)return hit;
   }}
-  return null;
+  var body=clean(document.body?document.body.innerText:'');
+  return fromText(body);
 }}
 function scanStorage(store){{
   try{{
@@ -458,33 +476,35 @@ var early=scanDom();if(early)return early;
 var ls=scanStorage(localStorage);if(ls)return ls;
 var ss=scanStorage(sessionStorage);if(ss)return ss;
 try{{
-  var scripts=document.querySelectorAll('script');
-  for(var s=0;s<scripts.length&&s<80;s++){{
+  var scripts=document.querySelectorAll('script[type="application/json"],script#__NEXT_DATA__');
+  for(var s=0;s<scripts.length&&s<40;s++){{
     var txt=scripts[s].textContent||'';
     if(txt.indexOf('@')<0)continue;
+    try{{var parsed=JSON.parse(txt);var pw=walk(parsed,0);if(pw)return pw;}}catch(e){{}}
     var hm=fromText(txt);if(hm)return hm;
   }}
 }}catch(e){{}}
 var endpoints=[
   '/backend-api/me','/api/auth/session','/api/auth/session/','/api/user','/api/users/me',
   '/api/v1/me','/api/me','/api/account','/api/accounts/me','/backend-api/accounts/check/v4-2023-04-27',
-  '/api/organizations','/settings/user','/v1/users/me'
+  '/api/organizations','/settings/user','/v1/users/me','/api/auth/user'
 ];
 for(var e=0;e<endpoints.length;e++){{
   try{{
     var resp=await fetch(endpoints[e],{{credentials:'include',headers:{{'accept':'application/json'}}}});
     if(!resp.ok)continue;
     var text=await resp.text();
-    var fe=fromText(text);if(fe)return fe;
     try{{var json=JSON.parse(text);var wj=walk(json,0);if(wj)return wj;}}catch(err){{}}
+    var fe=fromText(text);if(fe)return fe;
   }}catch(err){{}}
 }}
-// Profilmenü kurz öffnen (ChatGPT u.ä. zeigen Mail erst dort).
+// Profilmenü kurz öffnen — nur E-Mail aus dem Menü zählen, nie den Opener-Text.
 var openers=[
   '[data-testid="accounts-profile-button"]',
   'button[data-testid*="profile" i]','button[data-testid*="account" i]',
   'button[aria-label*="Account" i]','button[aria-label*="Profil" i]',
   'button[aria-label*="Profile" i]','button[aria-label*="Konto" i]',
+  'button[aria-label*="Kontomenü" i]',
   '[aria-label*="Google-Konto" i]','[aria-label*="Google Account" i]',
   'button[id*="profile" i]','button[id*="account" i]'
 ];
@@ -501,17 +521,17 @@ for(var o=0;o<openers.length;o++){{
   }}catch(err){{}}
 }}
 if(opened){{
-  await new Promise(function(res){{setTimeout(res,450);}});
+  await new Promise(function(res){{setTimeout(res,500);}});
+  try{{
+    var menus=document.querySelectorAll('[role="menu"],[role="dialog"],[data-radix-menu-content],[data-state="open"]');
+    for(var mi=0;mi<menus.length;mi++){{
+      var mt=fromText(menus[mi].innerText||menus[mi].textContent||'');
+      if(mt){{try{{opened.click();}}catch(err){{}}return mt;}}
+    }}
+  }}catch(err){{}}
   var after=scanDom();
   try{{opened.click();}}catch(err){{}}
   if(after)return after;
-  try{{
-    var menus=document.querySelectorAll('[role="menu"],[role="dialog"],[data-radix-menu-content]');
-    for(var mi=0;mi<menus.length;mi++){{
-      var mt=fromText(menus[mi].innerText||menus[mi].textContent||'');
-      if(mt)return mt;
-    }}
-  }}catch(err){{}}
 }}
 return null;}})()"#,
             prelude = Self::JS_SEL_PRELUDE,

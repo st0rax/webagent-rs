@@ -1,19 +1,17 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "head": "ce167da",
-  "status": "PR #211 merged; v0.12.15 tagged+released; Spielewiese DEPLOY_OK 3725EAFC",
-  "next_action": "Launcher neu starten; Pool-Checkboxen, klick-Login, E-Mail-Anzeige prüfen",
+  "branch": "fix/account-email-false-positives",
+  "head": "pending",
+  "status": "0.12.16: filter support@anthropic / Kontomenü / example.com; clear junk on status probe",
+  "next_action": "Push/PR/Merge → tag v0.12.16 → GitHub asset → Spielewiese; re-run Status",
   "gates": {
-    "pr_211": "merged ce167da",
-    "tag": "v0.12.15 @ ce167da",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.15",
-    "release_asset_sha": "3725EAFC8CE5E2B53B2E1EE5DB78E2121E6CBA36B1ECB6825B7990738AD140CE",
-    "deploy_spielewiese": "DEPLOY_OK backup deploy-20261212-025548",
-    "version": "webagent 0.12.15 (ce167da09)",
+    "version": "0.12.16",
+    "pr": "pending",
+    "tag": "pending v0.12.16",
+    "release": "pending",
+    "deploy_spielewiese": "pending after GitHub asset",
     "profiles_safe": true,
-    "binary_truth": "GitHub Release asset = Spielewiese EXE",
-    "ui": "pool checkboxes, no switch, clickable login, prefer logged-in, email probe"
+    "binary_truth": "GitHub Release asset required before Spielewiese"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
