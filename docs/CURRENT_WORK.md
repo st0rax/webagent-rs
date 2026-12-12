@@ -1,21 +1,22 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `0e51728` (PR #208 Docs-Steward) auf Basis #205/#204 —
-  Launcher **[login] [+] [switch] [run]** (0.12.12). Spielewiese `DEPLOY_OK`
-  SHA `EE80F47E…375744` (`webagent 0.12.12 (7650d0200)`), Backup
-  `deploy-20261211-223331`.
-- **Steward am Quell-Commit:** `.cursor/rules/docs-steward.mdc` + Soft-Hook
-  + `docs/ops/docs-steward.md`; Hygiene ergänzt `.cursor/rules/ship-wave.mdc`
-  + `AGENTS.md` §5a + Inspektor-Punkt. Produktwahrheit = GitHub-Release-Asset.
-- **Tag/Release:** `v0.12.12` @ Feature-Commit `7650d02`; Assets komplett
-  (Win EXE+SHA, Linux, Android, WebView2Loader.dll). Kein Tag `v0.12.11`.
-- **Offen GitHub:** PR #206 Launcher 0.12.13 (Clippy `webagent-webui`) +
-  Hygiene-PR #207 (dieser Branch, rebase auf #208). Keine offenen Issues.
-- **Board/Goals:** TASKBOARD alle `done`; GOALS Phase 21/22 erledigt
-  nachgezogen.
-- **Naechste sichere Aktion:** #207 mergen; dann #206 Clippy → same-wave
-  CURRENT_WORK+Tag `v0.12.13`+GitHub-Asset+Spielewiese.
+- **Ship-Welle PR #206:** Launcher **0.12.13** — E-Mail je Slot (best-effort),
+  kein [login], **[+] [switch] [run]**; Toolbar **[Info]** (TASKBOARD von
+  GitHub) + **[Update]** (Release-Asset mit Backup; Profile bleiben).
+  [+] = erster nicht-eingeloggter Slot, sonst append.
+- **Basis master:** `a699e22` (Steward #208 + Hygiene #207). Vorgänger
+  Spielewiese 0.12.12 `EE80F47E…375744`.
+- **Naechste sichere Aktion:** CI grün → merge → Tag `v0.12.13` → GitHub
+  Release-Assets → Spielewiese aus Asset deployen; Launcher neu starten.
 - **Historie:** alles unterhalb.
+
+## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle
+
+- `allocate_or_recycle_slot` bevorzugt leere/ausgeloggte Slots (inkl. acct-1);
+  nur wenn alle grün → append. `email` in Registry; Status-Probe/`--force`/
+  diagnose speichern Label best-effort. Kein [login]-Button. Info/Update über
+  öffentliches GitHub `st0rax/webagent-rs`. Profile/Logins unberührt.
+- Same-wave: CURRENT_WORK + Tag + Release-Asset + Spielewiese (nicht nur lokal).
 
 ## 2026-12-12 - GitHub-Hygiene HANDOFF + Ship-Welle (align #208)
 
@@ -27,8 +28,7 @@
   „aktuell v0.12.0“, STRUCTURE_BAZAAR historisch.
 - **Ship-wave Gaps auf master (nachträglich):** docs-after-code PRs
   #198→#199, #200→#201, #202→#203, #204→#205; Tag-Lücke `v0.12.11`;
-  #206 ohne abgeschlossene Welle.
-- Nicht gemacht: Launcher-Code, Profile, Spielewiese-Login, Tag 0.12.13.
+  #206 ohne abgeschlossene Welle (diese Welle schließt #206).
 
 ## 2026-12-12 - Docs-Steward am Quell-Commit (dauerhaft)
 
@@ -37,7 +37,7 @@
 - Soft-Hook `.cursor/hooks.json` / `docs-steward-check.ps1` (stop, fail-open,
   loop_limit 1): erinnert wenn Code ohne CURRENT_WORK.
 - Prozess `docs/ops/docs-steward.md`; AGENTS.md §5 + Spielewiese-Ops verweisen.
-- Merge PR #208 → `0e51728`.
+- Merge PR #208 → `0e51728`; Hygiene #207 → `a699e22`.
 
 ## 2026-12-11 - Launcher Account-Switch UI (PR #204) + Spielewiese 0.12.12
 

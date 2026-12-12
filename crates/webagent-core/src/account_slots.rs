@@ -44,6 +44,10 @@ pub struct AccountSlot {
     /// Letzter bekannter Login-Status (Launcher-Probe / nach Login).
     #[serde(default)]
     pub logged_in: Option<bool>,
+    /// Best-effort E-Mail/Anzeigename aus DOM-Probe oder nach Login.
+    /// Fehlt oft (Cookie-only, Provider ohne sichtbare Mail) — kein Fehler.
+    #[serde(default)]
+    pub email: Option<String>,
     /// Unix-Sekunden: Slot bis dahin bei Kontingent ueberspringen.
     #[serde(default)]
     pub cooldown_until: Option<i64>,
@@ -109,6 +113,7 @@ fn make_slot(brain: &str, n: u32) -> AccountSlot {
         label: id,
         dir: dir.to_string_lossy().into_owned(),
         logged_in: None,
+        email: None,
         cooldown_until: None,
     }
 }
@@ -189,6 +194,17 @@ pub fn cycle_active(brain: &str) -> Result<(AccountRegistry, String, String), St
 }
 
 pub fn set_logged_in(brain: &str, slot_id: &str, logged_in: bool) -> Result<(), String> {
+    set_logged_in_meta(brain, slot_id, logged_in, None)
+}
+
+/// Login-Status und optional E-Mail/Label setzen. `email=None` lässt den
+/// gespeicherten Wert unverändert; leerer String löscht ihn.
+pub fn set_logged_in_meta(
+    brain: &str,
+    slot_id: &str,
+    logged_in: bool,
+    email: Option<&str>,
+) -> Result<(), String> {
     let mut reg = load_or_migrate(brain);
     let Some(slot) = reg.slots.iter_mut().find(|s| s.id == slot_id) else {
         return Err(format!("unbekannter Slot {slot_id}"));
@@ -196,7 +212,30 @@ pub fn set_logged_in(brain: &str, slot_id: &str, logged_in: bool) -> Result<(), 
     slot.logged_in = Some(logged_in);
     if logged_in {
         slot.cooldown_until = None;
+    } else {
+        slot.email = None;
     }
+    if let Some(raw) = email {
+        let trimmed = raw.trim();
+        slot.email = if trimmed.is_empty() {
+            None
+        } else {
+            Some(trimmed.to_string())
+        };
+    }
+    save(brain, &reg)
+}
+
+/// Nur E-Mail/Label aktualisieren (nicht-destruktiv, Profile unberührt).
+pub fn set_slot_email(brain: &str, slot_id: &str, email: Option<&str>) -> Result<(), String> {
+    let mut reg = load_or_migrate(brain);
+    let Some(slot) = reg.slots.iter_mut().find(|s| s.id == slot_id) else {
+        return Err(format!("unbekannter Slot {slot_id}"));
+    };
+    slot.email = email
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
     save(brain, &reg)
 }
 
@@ -280,22 +319,18 @@ pub fn resolve_active_profile(brain: &str) -> (AccountRegistry, PathBuf, String)
     (reg, dir, id)
 }
 
-/// Neuen Slot anlegen oder ausgeloggten Slot recyclen (nicht acct-1 leeren).
+/// Ersten nicht-eingeloggten Slot öffnen, sonst neuen anhängen.
+///
+/// Reihenfolge: erster Slot mit `logged_in != Some(true)` (inkl. acct-1 und
+/// `None`/leer) → aktiv setzen und zurückgeben. Nur wenn alle Slots grün sind,
+/// wird `acct-(max+1)` angelegt. Profile werden nicht gelöscht.
 pub fn allocate_or_recycle_slot(brain: &str) -> Result<(AccountRegistry, AccountSlot), String> {
     let mut reg = load_or_migrate(brain);
 
-    // Recycle nur klar ausgeloggte Nicht-Primary-Slots (Launcher-Probe / Logout).
-    // Leere frische Dirs mit logged_in=None nicht anfassen — sonst kollidiert
-    // "+ Account" mit einem gerade angelegten, noch nicht befüllten Slot.
-    if let Some(idx) = reg
-        .slots
-        .iter()
-        .position(|s| s.id != PRIMARY_SLOT_ID && s.logged_in == Some(false))
-    {
-        let slot = reg.slots[idx].clone();
-        // Fuer neuen Login als aktiv setzen.
-        reg.active = slot.id.clone();
-        if let Some(s) = reg.slots.iter_mut().find(|s| s.id == slot.id) {
+    if let Some(idx) = reg.slots.iter().position(|s| s.logged_in != Some(true)) {
+        let slot_id = reg.slots[idx].id.clone();
+        reg.active = slot_id.clone();
+        if let Some(s) = reg.slots.iter_mut().find(|s| s.id == slot_id) {
             s.logged_in = None;
             s.cooldown_until = None;
         }
@@ -392,19 +427,60 @@ mod tests {
     }
 
     #[test]
-    fn allocate_creates_acct_2_then_recycles_logged_out() {
+    fn allocate_prefers_empty_primary_then_logged_out_then_append() {
         let brain = test_brain();
+        // acct-1 existiert, logged_in=None → + öffnet acct-1, legt keinen 2. an.
+        let (_reg, first) = allocate_or_recycle_slot(&brain).unwrap();
+        assert_eq!(first.id, "acct-1", "erster leerer Slot zuerst");
+
+        set_logged_in(&brain, "acct-1", true).unwrap();
         let (_reg, s2) = allocate_or_recycle_slot(&brain).unwrap();
         assert_eq!(s2.id, "acct-2");
         assert!(s2.dir.contains("__acct-2"));
 
-        set_logged_in(&brain, "acct-2", false).unwrap();
-        let (_reg, recycled) = allocate_or_recycle_slot(&brain).unwrap();
-        assert_eq!(recycled.id, "acct-2", "ausgeloggter Slot wird recycelt");
-
+        // 5/6-Fall: alle außer letztem grün → + öffnet den leeren Slot.
         set_logged_in(&brain, "acct-2", true).unwrap();
-        let (_reg, s3) = allocate_or_recycle_slot(&brain).unwrap();
-        assert_eq!(s3.id, "acct-3");
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 3));
+        reg.slots.push(make_slot(&brain, 4));
+        reg.slots.push(make_slot(&brain, 5));
+        reg.slots.push(make_slot(&brain, 6));
+        for s in &mut reg.slots {
+            if s.id != "acct-6" {
+                s.logged_in = Some(true);
+            } else {
+                s.logged_in = None;
+            }
+        }
+        save(&brain, &reg).unwrap();
+        let (_reg, empty) = allocate_or_recycle_slot(&brain).unwrap();
+        assert_eq!(empty.id, "acct-6", "erster leerer Slot, kein acct-7");
+
+        set_logged_in(&brain, "acct-6", true).unwrap();
+        let (_reg, s7) = allocate_or_recycle_slot(&brain).unwrap();
+        assert_eq!(s7.id, "acct-7", "alle grün → neuer Slot");
+
+        set_logged_in(&brain, "acct-1", false).unwrap();
+        let (_reg, recycled) = allocate_or_recycle_slot(&brain).unwrap();
+        assert_eq!(
+            recycled.id, "acct-1",
+            "ausgeloggter Primary wird angesprochen"
+        );
+    }
+
+    #[test]
+    fn set_logged_in_meta_stores_email() {
+        let brain = test_brain();
+        let _ = load_or_migrate(&brain);
+        set_logged_in_meta(&brain, "acct-1", true, Some("a@b.example")).unwrap();
+        let reg = load_or_migrate(&brain);
+        assert_eq!(
+            reg.slot("acct-1").unwrap().email.as_deref(),
+            Some("a@b.example")
+        );
+        set_logged_in(&brain, "acct-1", false).unwrap();
+        let reg = load_or_migrate(&brain);
+        assert!(reg.slot("acct-1").unwrap().email.is_none());
     }
 
     #[test]

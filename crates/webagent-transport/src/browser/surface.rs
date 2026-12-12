@@ -245,16 +245,22 @@ impl WebBrainBackend {
     /// kein Login fehlt, sondern nur ein Dialog zu bestaetigen ist (mistral-AGB).
     ///
     /// Gibt das Tool selbst nichts ein — der Nutzer handelt, wir halten nur das Fenster.
-    pub fn hold_window_open(&mut self, timeout: Duration) -> Result<(), String> {
+    /// Hält das Fenster offen bis Timeout oder manuelles Schließen.
+    /// Rückgabe: best-effort Account-Label/E-Mail, falls im DOM sichtbar.
+    pub fn hold_window_open(&mut self, timeout: Duration) -> Result<Option<String>, String> {
         // Offscreen starten, nur fuer die Nutzeraktion onscreen holen, danach parken.
         self.start(true)?;
         let _ = self.reveal_onscreen();
         let start = Instant::now();
+        let mut last_label: Option<String> = None;
         while start.elapsed() < timeout {
             // Verschwindet der Tab (Nutzer hat das Fenster geschlossen), schlaegt der
             // naechste Eval fehl — das ist unser Fertig-Signal.
             if self.eval("1").is_err() {
                 break;
+            }
+            if let Some(label) = self.account_label() {
+                last_label = Some(label);
             }
             std::thread::sleep(Duration::from_millis(500));
         }
@@ -262,7 +268,7 @@ impl WebBrainBackend {
         std::thread::sleep(Duration::from_secs(2));
         self.park_if_revealed();
         let _ = self.stop();
-        Ok(())
+        Ok(last_label)
     }
 
     /// Liest den eingeloggten Account (E-Mail oder Anzeigename) aus der Seite —
@@ -1005,8 +1011,14 @@ return null;}})()"#,
                 with_shot,
             )
         };
+        let mut result = result?;
+        if result.0.logged_in {
+            if let Some(label) = self.account_label() {
+                result.0.email = Some(label);
+            }
+        }
         let _ = self.stop();
-        result
+        Ok(result)
     }
 }
 

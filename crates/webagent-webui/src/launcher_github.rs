@@ -1,0 +1,566 @@
+//! Launcher-Anbindung an öffentliches GitHub (st0rax/webagent-rs):
+//! Projektstand (TASKBOARD / CURRENT_WORK) und Release-Update der EXE.
+
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde_json::{json, Value};
+use webagent_api::https_client;
+
+const REPO: &str = "st0rax/webagent-rs";
+const ASSET_EXE: &str = "webagent-windows-x86_64.exe";
+const ASSET_SHA: &str = "webagent-windows-x86_64.exe.sha256";
+const ASSET_LOADER: &str = "WebView2Loader.dll";
+
+fn github_get_json(url: &str) -> Result<Value, String> {
+    let resp = https_client::https_get(url)?;
+    if resp.status == 301 || resp.status == 302 || resp.status == 307 || resp.status == 308 {
+        let loc = resp
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("location"))
+            .map(|(_, v)| v.clone())
+            .ok_or_else(|| format!("Redirect {status} ohne Location", status = resp.status))?;
+        return github_get_json(&loc);
+    }
+    if resp.status != 200 {
+        return Err(format!(
+            "HTTP {} von {url}: {}",
+            resp.status,
+            String::from_utf8_lossy(&resp.body)
+                .chars()
+                .take(160)
+                .collect::<String>()
+        ));
+    }
+    serde_json::from_slice(&resp.body).map_err(|e| format!("JSON von {url}: {e}"))
+}
+
+fn github_get_text(url: &str) -> Result<String, String> {
+    let resp = https_client::https_get(url)?;
+    if resp.status == 301 || resp.status == 302 || resp.status == 307 || resp.status == 308 {
+        let loc = resp
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("location"))
+            .map(|(_, v)| v.clone())
+            .ok_or_else(|| "Redirect ohne Location".to_string())?;
+        return github_get_text(&loc);
+    }
+    if resp.status != 200 {
+        return Err(format!("HTTP {} von {url}", resp.status));
+    }
+    String::from_utf8(resp.body).map_err(|e| format!("UTF-8 von {url}: {e}"))
+}
+
+/// Lokale Versionszeile der laufenden EXE (`webagent X.Y.Z (hash)`).
+pub fn local_version_line(exe: &Path) -> String {
+    match Command::new(exe).arg("--version").output() {
+        Ok(out) => {
+            let text = String::from_utf8_lossy(&out.stdout);
+            let err = String::from_utf8_lossy(&out.stderr);
+            let line = format!("{text}{err}")
+                .lines()
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            if line.is_empty() {
+                format!("unbekannt ({})", exe.display())
+            } else {
+                line
+            }
+        }
+        Err(e) => format!("--version fehlgeschlagen: {e}"),
+    }
+}
+
+fn parse_semver_from_text(text: &str) -> Option<String> {
+    // "webagent 0.12.12 (abc)" oder "v0.12.12"
+    let re = regex_lite_semver(text)?;
+    Some(re)
+}
+
+fn regex_lite_semver(text: &str) -> Option<String> {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i + 4 < bytes.len() {
+        if bytes[i].is_ascii_digit() {
+            let start = i;
+            let mut dots = 0;
+            let mut j = i;
+            while j < bytes.len() {
+                let c = bytes[j];
+                if c.is_ascii_digit() {
+                    j += 1;
+                } else if c == b'.' {
+                    dots += 1;
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if dots == 2 && j > start {
+                return Some(text[start..j].to_string());
+            }
+            i = j.max(i + 1);
+        } else {
+            i += 1;
+        }
+    }
+    None
+}
+
+fn cmp_semver(a: &str, b: &str) -> Option<std::cmp::Ordering> {
+    let parse = |s: &str| -> Option<[u64; 3]> {
+        let mut parts = s.trim_start_matches('v').split('.');
+        Some([
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+            parts.next()?.parse().ok()?,
+        ])
+    };
+    let aa = parse(a)?;
+    let bb = parse(b)?;
+    Some(aa.cmp(&bb))
+}
+
+/// Projektstand von GitHub (TASKBOARD + CURRENT_WORK-Kurzfassung).
+pub fn project_info_json() -> Result<Value, String> {
+    let board_url = format!("https://raw.githubusercontent.com/{REPO}/master/docs/TASKBOARD.json");
+    let work_url = format!("https://raw.githubusercontent.com/{REPO}/master/docs/CURRENT_WORK.md");
+
+    let board_raw = github_get_text(&board_url)?;
+    let board: Value =
+        serde_json::from_str(&board_raw).map_err(|e| format!("TASKBOARD.json: {e}"))?;
+    let tasks = board
+        .get("tasks")
+        .and_then(|t| t.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let total = tasks.len();
+    let mut done = 0usize;
+    let mut claimed = 0usize;
+    let mut free = 0usize;
+    let mut other = 0usize;
+    for t in &tasks {
+        match t.get("status").and_then(|s| s.as_str()).unwrap_or("") {
+            "done" => done += 1,
+            "claimed" => claimed += 1,
+            "free" => free += 1,
+            _ => other += 1,
+        }
+    }
+    let pct = if total == 0 {
+        0.0
+    } else {
+        (done as f64) * 100.0 / (total as f64)
+    };
+
+    let work_md =
+        github_get_text(&work_url).unwrap_or_else(|e| format!("(CURRENT_WORK nicht lesbar: {e})"));
+    let summary: String = work_md
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .take(12)
+        .collect::<Vec<_>>()
+        .join("\n");
+
+    Ok(json!({
+        "source": format!("github.com/{REPO} @ master"),
+        "as_of": board.get("as_of").cloned().unwrap_or(Value::Null),
+        "tasks_total": total,
+        "tasks_done": done,
+        "tasks_claimed": claimed,
+        "tasks_free": free,
+        "tasks_other": other,
+        "progress_pct": (pct * 10.0).round() / 10.0,
+        "summary": summary,
+        "taskboard_url": format!("https://github.com/{REPO}/blob/master/docs/TASKBOARD.json"),
+        "current_work_url": format!("https://github.com/{REPO}/blob/master/docs/CURRENT_WORK.md"),
+    }))
+}
+
+#[derive(Debug, Clone)]
+struct ReleaseAsset {
+    tag: String,
+    exe_url: String,
+    sha_url: Option<String>,
+    loader_url: Option<String>,
+    exe_size: Option<u64>,
+}
+
+fn latest_release() -> Result<ReleaseAsset, String> {
+    let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
+    let v = github_get_json(&url)?;
+    let tag = v
+        .get("tag_name")
+        .and_then(|t| t.as_str())
+        .ok_or("Release ohne tag_name")?
+        .to_string();
+    let assets = v
+        .get("assets")
+        .and_then(|a| a.as_array())
+        .ok_or("Release ohne assets")?;
+    let mut exe_url = None;
+    let mut sha_url = None;
+    let mut loader_url = None;
+    let mut exe_size = None;
+    for a in assets {
+        let name = a.get("name").and_then(|n| n.as_str()).unwrap_or("");
+        let dl = a
+            .get("browser_download_url")
+            .and_then(|u| u.as_str())
+            .unwrap_or("");
+        if dl.is_empty() {
+            continue;
+        }
+        if name == ASSET_EXE {
+            exe_url = Some(dl.to_string());
+            exe_size = a.get("size").and_then(|s| s.as_u64());
+        } else if name == ASSET_SHA {
+            sha_url = Some(dl.to_string());
+        } else if name == ASSET_LOADER {
+            loader_url = Some(dl.to_string());
+        }
+    }
+    Ok(ReleaseAsset {
+        tag,
+        exe_url: exe_url.ok_or_else(|| format!("Asset {ASSET_EXE} fehlt im Release"))?,
+        sha_url,
+        loader_url,
+        exe_size,
+    })
+}
+
+/// Vergleich lokale EXE vs. neuestes GitHub-Release.
+pub fn update_check_json(exe: &Path) -> Result<Value, String> {
+    let local_line = local_version_line(exe);
+    let local_ver = parse_semver_from_text(&local_line);
+    let rel = latest_release()?;
+    let remote_ver = parse_semver_from_text(&rel.tag);
+    let update_available = match (&local_ver, &remote_ver) {
+        (Some(l), Some(r)) => cmp_semver(l, r) == Some(std::cmp::Ordering::Less),
+        _ => !local_line
+            .to_lowercase()
+            .contains(&rel.tag.trim_start_matches('v').to_lowercase()),
+    };
+    Ok(json!({
+        "local_version": local_line,
+        "local_semver": local_ver,
+        "remote_tag": rel.tag,
+        "remote_semver": remote_ver,
+        "update_available": update_available,
+        "asset": ASSET_EXE,
+        "asset_size": rel.exe_size,
+        "source": format!("https://github.com/{REPO}/releases/latest"),
+        "exe_dir": exe.parent().map(|p| p.display().to_string()),
+        "note": "Quelle der Wahrheit: GitHub-Release-Asset. Update ersetzt nur EXE (+ optional Loader) mit Backup; Profile/Accounts bleiben.",
+    }))
+}
+
+fn download_url_to_file(url: &str, dest: &Path) -> Result<(), String> {
+    // PowerShell: Redirects + große Binaries (EXE ~12 MB > HTTPS-Client-Limit).
+    let dest_s = dest.to_string_lossy().replace('\'', "''");
+    let url_s = url.replace('\'', "''");
+    let script = format!(
+        "$ProgressPreference='SilentlyContinue'; \
+         Invoke-WebRequest -Uri '{url_s}' -OutFile '{dest_s}' -UseBasicParsing -MaximumRedirection 8"
+    );
+    let out = Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
+        .output()
+        .map_err(|e| format!("powershell download: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "Download fehlgeschlagen: {}",
+            String::from_utf8_lossy(&out.stderr)
+                .chars()
+                .take(240)
+                .collect::<String>()
+        ));
+    }
+    if !dest.is_file() {
+        return Err(format!("Download-Ziel fehlt: {}", dest.display()));
+    }
+    let meta = fs::metadata(dest).map_err(|e| e.to_string())?;
+    if meta.len() < 1024 {
+        return Err(format!(
+            "Download verdächtig klein ({} Bytes): {}",
+            meta.len(),
+            dest.display()
+        ));
+    }
+    Ok(())
+}
+
+fn file_sha256_hex(path: &Path) -> Result<String, String> {
+    // Kein extra Hash-Crate in webui: PowerShell Get-FileHash.
+    let path_s = path.to_string_lossy().replace('\'', "''");
+    let script =
+        format!("(Get-FileHash -LiteralPath '{path_s}' -Algorithm SHA256).Hash.ToLowerInvariant()");
+    let out = Command::new("powershell")
+        .args([
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-Command",
+            &script,
+        ])
+        .output()
+        .map_err(|e| format!("Get-FileHash: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "Get-FileHash fehlgeschlagen: {}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let hash = String::from_utf8_lossy(&out.stdout)
+        .trim()
+        .to_ascii_lowercase();
+    if hash.len() != 64 {
+        return Err(format!("ungültiger SHA-256: {hash}"));
+    }
+    Ok(hash)
+}
+
+fn parse_sha256_file(text: &str) -> Option<String> {
+    // "deadbeef...  webagent-windows-x86_64.exe" oder nur Hex.
+    let first = text.split_whitespace().next()?.trim();
+    if first.len() == 64 && first.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(first.to_ascii_lowercase())
+    } else {
+        None
+    }
+}
+
+fn stamp() -> String {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| {
+            let t = d.as_secs();
+            format!("{t}")
+        })
+        .unwrap_or_else(|_| "0".into())
+}
+
+/// Lädt neuestes Release, prüft SHA, Backup, ersetzt EXE (Profile unberührt).
+pub fn apply_update(exe: &Path) -> Result<Value, String> {
+    let exe_dir = exe
+        .parent()
+        .ok_or("EXE ohne Elternverzeichnis")?
+        .to_path_buf();
+    let rel = latest_release()?;
+    let tmp = std::env::temp_dir().join(format!("webagent-update-{}", stamp()));
+    fs::create_dir_all(&tmp).map_err(|e| format!("temp dir: {e}"))?;
+    let new_exe = tmp.join(ASSET_EXE);
+    let sha_path = tmp.join(ASSET_SHA);
+
+    download_url_to_file(&rel.exe_url, &new_exe)?;
+    if let Some(sha_url) = &rel.sha_url {
+        download_url_to_file(sha_url, &sha_path)?;
+        let expected = fs::read_to_string(&sha_path)
+            .ok()
+            .and_then(|t| parse_sha256_file(&t));
+        if let Some(exp) = expected {
+            let got = file_sha256_hex(&new_exe)?;
+            if got != exp {
+                let _ = fs::remove_dir_all(&tmp);
+                return Err(format!("SHA-256 mismatch: erwartet {exp}, erhalten {got}"));
+            }
+        }
+    }
+
+    // Smoke: neue EXE muss --version antworten (WorkingDirectory=exe_dir für Loader).
+    let ver = Command::new(&new_exe)
+        .arg("--version")
+        .current_dir(&exe_dir)
+        .output()
+        .map_err(|e| format!("neue EXE --version: {e}"))?;
+    if !ver.status.success() {
+        let _ = fs::remove_dir_all(&tmp);
+        return Err(format!(
+            "neue EXE startet nicht (--version Exit {:?})",
+            ver.status.code()
+        ));
+    }
+    let new_ver_line = {
+        let t = String::from_utf8_lossy(&ver.stdout);
+        let e = String::from_utf8_lossy(&ver.stderr);
+        format!("{t}{e}")
+            .lines()
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+
+    let backup_root = exe_dir.join("backups");
+    fs::create_dir_all(&backup_root).map_err(|e| format!("backup dir: {e}"))?;
+    let backup = backup_root.join(format!("launcher-update-{}", stamp()));
+    fs::create_dir_all(&backup).map_err(|e| format!("backup mkdir: {e}"))?;
+    let backup_exe = backup.join("webagent.exe");
+    fs::copy(exe, &backup_exe).map_err(|e| format!("Backup der laufenden EXE: {e}"))?;
+
+    // Windows: laufende EXE umbenennen, dann neue hineinlegen.
+    let previous = exe_dir.join("webagent.exe.previous");
+    let _ = fs::remove_file(&previous);
+    #[cfg(windows)]
+    {
+        fs::rename(exe, &previous).map_err(|e| {
+            format!(
+                "Laufende EXE konnte nicht umbenannt werden ({e}). Launcher/Bridge beenden und erneut versuchen."
+            )
+        })?;
+        fs::copy(&new_exe, exe).map_err(|e| {
+            // Rollback-Versuch
+            let _ = fs::rename(&previous, exe);
+            format!("Neue EXE kopieren fehlgeschlagen: {e}")
+        })?;
+    }
+    #[cfg(not(windows))]
+    {
+        fs::copy(&new_exe, exe).map_err(|e| format!("EXE ersetzen: {e}"))?;
+    }
+
+    let mut loader_updated = false;
+    if let Some(loader_url) = &rel.loader_url {
+        let loader_dest = exe_dir.join(ASSET_LOADER);
+        let loader_tmp = tmp.join(ASSET_LOADER);
+        if download_url_to_file(loader_url, &loader_tmp).is_ok() {
+            if loader_dest.exists() {
+                let _ = fs::copy(&loader_dest, backup.join(ASSET_LOADER));
+            }
+            if fs::copy(&loader_tmp, &loader_dest).is_ok() {
+                loader_updated = true;
+            }
+        }
+    }
+
+    // Spielewiese state.json: SHA/Version anpassen, wenn vorhanden — keine Profile anfassen.
+    let state_path = exe_dir.join("state.json");
+    let mut state_updated = false;
+    if state_path.is_file() {
+        if let Ok(old) = fs::read_to_string(&state_path) {
+            let _ = fs::write(backup.join("state.json"), &old);
+            if let Ok(new_sha) = file_sha256_hex(exe) {
+                let mut new_state = old.clone();
+                let sha_re = regex_replace_json_string(&old, "binary_sha256", &new_sha);
+                if let Some(s) = sha_re {
+                    new_state = s;
+                }
+                let ver_re = regex_replace_json_string(&new_state, "binary_version", &new_ver_line);
+                if let Some(s) = ver_re {
+                    new_state = s;
+                }
+                if new_state != old && fs::write(&state_path, new_state).is_ok() {
+                    state_updated = true;
+                }
+            }
+        }
+    }
+
+    let _ = fs::remove_dir_all(&tmp);
+    webagent_core::session_log::append_meta(
+        "launcher_update",
+        json!({
+            "tag": rel.tag,
+            "backup": backup.display().to_string(),
+            "new_version": new_ver_line,
+            "loader_updated": loader_updated,
+            "state_updated": state_updated,
+        }),
+    );
+
+    Ok(json!({
+        "message": format!(
+            "Update auf {} installiert ({new_ver_line}). Backup: {}. Bitte Launcher neu starten.",
+            rel.tag,
+            backup.display()
+        ),
+        "tag": rel.tag,
+        "new_version": new_ver_line,
+        "backup": backup.display().to_string(),
+        "loader_updated": loader_updated,
+        "state_updated": state_updated,
+        "profiles_touched": false,
+        "restart_required": true,
+    }))
+}
+
+fn regex_replace_json_string(json: &str, key: &str, value: &str) -> Option<String> {
+    let needle = format!("\"{key}\"");
+    let idx = json.find(&needle)?;
+    let after = &json[idx + needle.len()..];
+    let colon = after.find(':')?;
+    let rest = &after[colon + 1..];
+    let start_quote = rest.find('"')?;
+    let value_start = start_quote + 1;
+    let value_rest = &rest[value_start..];
+    let end_quote = value_rest.find('"')?;
+    let abs_start = idx + needle.len() + colon + 1 + value_start;
+    let abs_end = abs_start + end_quote;
+    let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut out = String::with_capacity(json.len() + escaped.len());
+    out.push_str(&json[..abs_start]);
+    out.push_str(&escaped);
+    out.push_str(&json[abs_end..]);
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_semver_from_version_line() {
+        assert_eq!(
+            parse_semver_from_text("webagent 0.12.12 (abc1234)").as_deref(),
+            Some("0.12.12")
+        );
+        assert_eq!(
+            parse_semver_from_text("v0.12.13").as_deref(),
+            Some("0.12.13")
+        );
+    }
+
+    #[test]
+    fn cmp_semver_orders() {
+        assert_eq!(
+            cmp_semver("0.12.12", "0.12.13"),
+            Some(std::cmp::Ordering::Less)
+        );
+        assert_eq!(
+            cmp_semver("0.12.13", "0.12.13"),
+            Some(std::cmp::Ordering::Equal)
+        );
+    }
+
+    #[test]
+    fn parse_sha_file() {
+        assert_eq!(
+            parse_sha256_file(
+                "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899  webagent-windows-x86_64.exe\n"
+            )
+            .as_deref(),
+            Some("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899")
+        );
+    }
+
+    #[test]
+    fn replace_json_string_field() {
+        let j = r#"{ "binary_sha256": "OLD", "binary_version": "webagent 0.1" }"#;
+        let n = regex_replace_json_string(j, "binary_sha256", "NEW").unwrap();
+        assert!(n.contains("\"binary_sha256\": \"NEW\"") || n.contains("\"NEW\""));
+        let n2 = regex_replace_json_string(&n, "binary_version", "webagent 0.2 (x)").unwrap();
+        assert!(n2.contains("webagent 0.2 (x)"));
+    }
+}

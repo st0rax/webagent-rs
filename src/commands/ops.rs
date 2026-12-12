@@ -1172,10 +1172,13 @@ pub fn cmd_login(
              Fenster schliessen, sobald du fertig bist."
         );
         match backend.hold_window_open(timeout) {
-            Ok(()) => {
+            Ok(email) => {
                 println!("[login] {brain}: Fenster geschlossen, Profil geschrieben ({slot_id}).");
+                if let Some(ref e) = email {
+                    println!("[login] {brain}: Account-Label {e}");
+                }
                 webagent::login::clear_breaker(brain);
-                let _ = account_slots::set_logged_in(brain, &slot_id, true);
+                let _ = account_slots::set_logged_in_meta(brain, &slot_id, true, email.as_deref());
                 webagent_core::circuit_breaker::clear(&account_slots::slot_breaker_key(
                     brain, &slot_id,
                 ));
@@ -1400,6 +1403,18 @@ pub fn cmd_diagnose(
                     && d.composer_found
                     && !d.cloudflare;
 
+                // Best-effort: E-Mail/Label in Account-Registry des aktiven Slots.
+                if d.logged_in {
+                    if let Some(ref email) = d.email {
+                        let reg = webagent_core::account_slots::load_or_migrate(brain);
+                        let _ = webagent_core::account_slots::set_slot_email(
+                            brain,
+                            &reg.active,
+                            Some(email.as_str()),
+                        );
+                    }
+                }
+
                 let mut probe_status = if send_probe { "pending" } else { "skipped" };
                 if send_probe {
                     let timeout = if timeout_secs > 0.0 {
@@ -1466,7 +1481,7 @@ pub fn cmd_diagnose(
                 }
 
                 if json {
-                    let payload = diagnose_json_value(
+                    let mut payload = diagnose_json_value(
                         &d.brain_id,
                         &format!("{:?}", d.session_state),
                         d.logged_in,
@@ -1478,6 +1493,11 @@ pub fn cmd_diagnose(
                         probe_status,
                         healthy,
                     );
+                    if let Some(ref email) = d.email {
+                        if let Some(obj) = payload.as_object_mut() {
+                            obj.insert("email".into(), serde_json::json!(email));
+                        }
+                    }
                     println!("{}", serde_json::to_string(&payload).unwrap_or_default());
                 } else {
                     let ok = |b: bool| if b { "ok" } else { "FEHLT" };
@@ -1489,6 +1509,9 @@ pub fn cmd_diagnose(
                     println!("    assistant_msgs: {}", d.assistant_count);
                     println!("    cloudflare:     {}", d.cloudflare);
                     println!("    url:            {}", d.url);
+                    if let Some(ref email) = d.email {
+                        println!("    account:        {email}");
+                    }
                     match probe_status {
                         "ok" => println!("    send_probe:     ok (echter send+wait-Turn)"),
                         "skipped" => {

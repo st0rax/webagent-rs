@@ -131,6 +131,7 @@ modules = [
   "tui_state",
   "tui_widgets",
   "launcher",
+  "launcher_github",
   "web_ui",
   "web_ui_api",
   "startup",

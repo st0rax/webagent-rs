@@ -1,24 +1,18 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "head": "0e51728",
-  "status": "v0.12.12 DEPLOY_OK; steward #208 merged; hygiene ship-wave align; PR #206/#207 open",
-  "next_action": "Merge hygiene #207; then #206 Clippy + same-wave CURRENT_WORK+tag v0.12.13+GitHub asset+deploy",
+  "branch": "feat/launcher-account-email-plus",
+  "head": "pending-merge",
+  "status": "PR #206 launcher 0.12.13 ship-wave: email/+ /Info/Update; merge master a699e22; awaiting CI then tag+release+deploy",
+  "next_action": "CI green → merge #206 → tag v0.12.13 → GitHub Release assets → Spielewiese from asset",
   "gates": {
-    "pr_204": "merged 94a44ae",
-    "pr_205": "merged 69a44b8",
+    "pr_207": "merged a699e22 hygiene+ship-wave",
     "pr_208": "merged 0e51728 docs-steward",
-    "deploy_spielewiese": "DEPLOY_OK EE80F47E…375744 backup deploy-20261211-223331",
-    "tag": "v0.12.12 @ 7650d02",
-    "version": "webagent 0.12.12 (7650d0200)",
-    "release_assets_v0.12.12": "win+linux+android+sha+WebView2Loader.dll OK",
-    "open_prs": "206 launcher clippy; 207 hygiene rebase",
-    "open_issues": 0,
-    "rule": ".cursor/rules/docs-steward.mdc + ship-wave.mdc",
-    "hook": ".cursor/hooks.json stop docs-steward-check.ps1",
-    "ops": "docs/ops/docs-steward.md",
-    "binary_truth": "GitHub Release asset; no local-only EXE as product state",
-    "ship_wave_gaps_master": "docs-after-code PRs #199/#201/#203/#205; no v0.12.11 tag"
+    "pr_206": "open ship-wave in progress",
+    "version": "0.12.13",
+    "profiles_safe": true,
+    "binary_truth": "GitHub Release asset; Spielewiese from that asset",
+    "deploy_spielewiese_prev": "0.12.12 EE80F47E…375744 backup deploy-20261211-223331",
+    "rule": ".cursor/rules/docs-steward.mdc + ship-wave.mdc"
   },
-  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md. Steward+#207 Hygiene 2026-12-12."
+  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
