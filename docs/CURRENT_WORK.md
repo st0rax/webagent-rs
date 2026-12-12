@@ -1,9 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/autoresearch-orchestrator-gates` (parallel-docs Prompt-Fix) auf Basis master `6366324`
-- **Releases:** [v0.12.28](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.28) live; **v0.12.29** Tag — Asset prüfen
-- **Done erst nach Live-Turn:** teamlead autoresearch → coder → (zurück) → reviewer → (zurück) → coder-Nachbesserung **oder** parallel github_pfleger + dokumentator
+- **Ziel:** Live Hub-Turn (nicht nur Merge) — autoresearch → coder → reviewer → parallel github∥dokumentator → **Teamleiter-Zusammenfassung**
+- **Stand:** Autoresearch Top-1 (`save` atomar) da; Coder hat `write_atomic` in `brain_limits.rs` umgesetzt; Turn #3 mit Claude endete **502** (5h-Limit + Logout). Fortsetzung mit ChatGPT-Teamlead läuft.
+- **Fix gepusht:** Tool-Re-Frame nach jeder Runde (`3752046` auf feat/autoresearch-orchestrator-gates)
 
 ## Naechste Aktion
 
-Live-Smoke [live-smoke-autoresearch-ship.md](proofs/T-1062/live-smoke-autoresearch-ship.md) bis `delegations` die volle Kette belegen.
+Live-Turn #4 abwarten; bei Erfolg Summary + Proof; PR für Re-Frame + atomic save.

@@ -59,7 +59,64 @@ pub fn save_at(store: &LimitStore, path: &PathBuf) -> std::io::Result<()> {
     }
     let body = serde_json::to_string_pretty(store)
         .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e.to_string()))?;
-    std::fs::write(path, body)
+    write_atomic(path, body.as_bytes(), |_| Ok(()))
+}
+
+/// Schreibt erst in eine eindeutige tmp-Datei neben dem Ziel und benennt sie dann
+/// um. Das Ziel wird nie vorher geloescht; `rename` ersetzt es auch unter Windows.
+///
+/// `before_rename` laeuft nach dem Schliessen der tmp-Datei und erlaubt Tests,
+/// einen Abbruch genau an dieser Stelle zu simulieren.
+fn write_atomic<F>(path: &std::path::Path, body: &[u8], before_rename: F) -> std::io::Result<()>
+where
+    F: FnOnce(&std::path::Path) -> std::io::Result<()>,
+{
+    use std::io::Write;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => std::path::Path::new("."),
+    };
+    let file_name = path.file_name().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "Zielpfad ohne Dateinamen")
+    })?;
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let mut tmp_name = std::ffi::OsString::from(".");
+    tmp_name.push(file_name);
+    tmp_name.push(format!(
+        ".{}.{}.{}.tmp",
+        std::process::id(),
+        nanos,
+        SEQ.fetch_add(1, Ordering::Relaxed)
+    ));
+    let tmp = parent.join(tmp_name);
+
+    // Scheitert `create_new`, gehoert uns keine Datei: nichts aufzuraeumen.
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)?;
+    let written = file.write_all(body).and_then(|()| file.sync_all());
+    drop(file);
+
+    let result = written
+        .and_then(|()| before_rename(&tmp))
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if let Err(err) = result {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(err);
+    }
+
+    #[cfg(unix)]
+    std::fs::File::open(parent)?.sync_all()?;
+
+    Ok(())
 }
 
 /// Gemessene Annahmegrenze eines Brains, falls vorhanden.
@@ -442,6 +499,31 @@ mod tests {
         let gelesen = load_at(&path);
         assert_eq!(gelesen.brains["deepseek"].accepted_chars, 50_000);
         assert_eq!(gelesen.brains["deepseek"].rejected_chars, Some(100_000));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn atomic_write_laesst_alte_datei_bei_abbruch_unveraendert() {
+        let path = tmp_store();
+        let _ = std::fs::remove_file(&path);
+        let alt = b"{\"brains\":{}}";
+        std::fs::write(&path, alt).expect("alt schreiben");
+        let err = write_atomic(&path, b"{\"brains\":{\"x\":1}}", |_| {
+            Err(std::io::Error::other("injizierter Abbruch vor rename"))
+        })
+        .expect_err("Abbruch muss scheitern");
+        assert!(err.to_string().contains("injizierter Abbruch"));
+        assert_eq!(std::fs::read(&path).expect("lesen"), alt);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn atomic_write_ueberschreibt_vorhandene_datei() {
+        let path = tmp_store();
+        let _ = std::fs::remove_file(&path);
+        std::fs::write(&path, b"alt").expect("alt");
+        write_atomic(&path, b"neu", |_| Ok(())).expect("overwrite");
+        assert_eq!(std::fs::read(&path).expect("lesen"), b"neu");
         let _ = std::fs::remove_file(&path);
     }
 

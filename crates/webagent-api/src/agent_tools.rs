@@ -294,8 +294,18 @@ pub fn run_managed_tool_turn_with_session<F>(
 where
     F: FnMut(&BrowserToolCall) -> Result<String, String>,
 {
-    let choice = BrowserToolChoice::Auto;
-    let mut prompt = frame_prompt_with_tools(user_prompt, tools, &choice)?;
+    // Orchestrator: Tools verpflichtend, bis mindestens ein Custom-Tool lief —
+    // sonst antwortet ChatGPT/Claude oft nur Text („Tools fehlen“) und stoppt.
+    let mut require_tools = custom.is_some();
+    let mut prompt = frame_prompt_with_tools(
+        user_prompt,
+        tools,
+        if require_tools {
+            &BrowserToolChoice::Required
+        } else {
+            &BrowserToolChoice::Auto
+        },
+    )?;
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
     let mut tools_used = Vec::new();
     let mut custom_observations = Vec::new();
@@ -303,6 +313,11 @@ where
     let mut session_url = resume_url.map(str::to_string);
 
     for _round in 0..max_rounds {
+        let choice = if require_tools {
+            BrowserToolChoice::Required
+        } else {
+            BrowserToolChoice::Auto
+        };
         let outcome = relay::relay_agent_turn(brain, &prompt, headless, session_url.as_deref())
             .map_err(|e| e.to_string())?;
         if let Some(url) = outcome.session_url {
@@ -310,9 +325,66 @@ where
         }
         let raw = outcome.text;
 
-        let parsed = parse_tool_response(&raw, tools, &choice)?;
+        let parsed = match parse_tool_response(&raw, tools, &choice) {
+            Ok(p) => p,
+            Err(err) if require_tools && !custom_observations.is_empty() => {
+                // Pipeline schon angelaufen: Text als Abschluss-Zusammenfassung.
+                require_tools = false;
+                let text = raw.trim().to_string();
+                if !text.is_empty() {
+                    return Ok(ManagedTurnResult {
+                        reply: text,
+                        tools_used,
+                        custom_observations,
+                        session_url,
+                    });
+                }
+                prompt = frame_prompt_with_tools(
+                    &format!(
+                        "Die Worker-Schritte sind gelaufen. Antworte jetzt NUR mit der \
+Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub, Docs). Kein Tool-Umschlag.\n\
+Vorheriger Modellfehler: {err}"
+                    ),
+                    tools,
+                    &BrowserToolChoice::Auto,
+                )?;
+                continue;
+            }
+            Err(err) if require_tools => {
+                prompt = frame_prompt_with_tools(
+                    &format!(
+                        "PFLICHT: Rufe jetzt ein Client-Werkzeug auf (message_agent oder \
+autoresearch_history). Reiner Text ohne Umschlag ist ungueltig.\n\
+Fehler: {err}\n\n---\nUrspruengliche Nutzeraufgabe:\n{}",
+                        user_prompt.chars().take(4000).collect::<String>()
+                    ),
+                    tools,
+                    &BrowserToolChoice::Required,
+                )?;
+                continue;
+            }
+            Err(err) => return Err(err),
+        };
         if parsed.tool_calls.is_empty() {
             let text = parsed.text.unwrap_or(raw).trim().to_string();
+            if require_tools {
+                let obs = custom_observations.join("\n").to_ascii_lowercase();
+                let has_gh = obs.contains("github_pfleger") || obs.contains("agent github");
+                let has_doc = obs.contains("dokumentator");
+                if custom_observations.is_empty() || !(has_gh && has_doc) {
+                    prompt = frame_prompt_with_tools(
+                        &format!(
+                            "PFLICHT: Pipeline fortsetzen per message_agent (Coder→Reviewer→nach \
+REVIEW_OK parallel github_pfleger und dokumentator). Keine Text-only Antwort vor Abschluss.\n\
+Bisherige Beobachtungen:\n{}\n---\n{user_prompt}",
+                            custom_observations.join("\n\n")
+                        ),
+                        tools,
+                        &BrowserToolChoice::Required,
+                    )?;
+                    continue;
+                }
+            }
             return Ok(ManagedTurnResult {
                 reply: text,
                 tools_used,
@@ -369,7 +441,12 @@ where
         let follow = tool_results_follow_up(&result_blocks);
         let clipped: String = user_prompt.chars().take(4000).collect();
         let continued = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
-        prompt = frame_prompt_with_tools(&continued, tools, &choice)?;
+        let next_choice = if require_tools {
+            BrowserToolChoice::Required
+        } else {
+            BrowserToolChoice::Auto
+        };
+        prompt = frame_prompt_with_tools(&continued, tools, &next_choice)?;
     }
 
     Err(format!(
