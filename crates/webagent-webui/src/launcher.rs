@@ -391,11 +391,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
         ("POST", "/api/restart") => match spawn_launcher_restart(exe) {
             Ok(()) => {
                 // Antwort zuerst, dann Prozess beenden — neuer Launcher ist schon gestartet.
-                write_json(
-                    stream,
-                    200,
-                    json!({ "message": "Launcher startet neu…" }),
-                )?;
+                write_json(stream, 200, json!({ "message": "Launcher startet neu…" }))?;
                 thread::spawn(|| {
                     thread::sleep(Duration::from_millis(500));
                     std::process::exit(0);
@@ -1108,10 +1104,7 @@ fn spawn_login(
 fn spawn_launcher_restart(exe: &std::path::Path) -> Result<(), String> {
     let mut cmd = Command::new(exe);
     cmd.arg("launcher");
-    webagent_core::session_log::append_meta(
-        "launcher_spawn",
-        json!({ "action": "restart" }),
-    );
+    webagent_core::session_log::append_meta("launcher_spawn", json!({ "action": "restart" }));
     spawn_detached(cmd)?;
     Ok(())
 }
