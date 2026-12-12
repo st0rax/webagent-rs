@@ -819,7 +819,7 @@ fn brain_row_from_registry(id: &str) -> serde_json::Value {
         }));
     }
     // Stabile Reihenfolge nach acct-N (nicht Mail-Index — sonst 1/2/3/6/7/7).
-    slot_rows.sort_by(|a, b| slot_id_ord(a).cmp(&slot_id_ord(b)));
+    slot_rows.sort_by_key(slot_id_ord);
     let pool_count = reg
         .slots
         .iter()
@@ -997,7 +997,7 @@ where
         "unknown"
     };
 
-    slot_rows.sort_by(|a, b| slot_id_ord(a).cmp(&slot_id_ord(b)));
+    slot_rows.sort_by_key(slot_id_ord);
 
     let row = json!({
         "id": id,
