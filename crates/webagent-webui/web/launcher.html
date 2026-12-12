@@ -66,17 +66,17 @@
       border-radius: 6px; min-width: 1.5rem; color: var(--muted);
     }
     button.brain-refresh:hover { color: var(--ink); }
-    label.brain-vis, label.brain-rot {
+    label.brain-vis {
       display: inline-flex; align-items: center; gap: .15rem;
       cursor: pointer; color: var(--muted); font-size: .78rem;
       user-select: none; margin: 0;
     }
-    label.brain-vis:hover, label.brain-rot:hover { color: var(--ink); }
-    label.brain-vis input, label.brain-rot input {
+    label.brain-vis:hover { color: var(--ink); }
+    label.brain-vis input {
       width: .9rem; height: .9rem; margin: 0;
       accent-color: var(--accent); cursor: pointer;
     }
-    label.brain-vis.on, label.brain-rot.on { color: var(--accent); }
+    label.brain-vis.on { color: var(--accent); }
     .status-row {
       display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
     }
@@ -497,10 +497,6 @@
                 '<input type="checkbox" class="vis" data-act="vis" />' +
                 '<span aria-hidden="true">👁</span>' +
               '</label>' +
-              '<label class="brain-rot" title="Autorotation: bei Ausfall zum nächsten Account wechseln">' +
-                '<input type="checkbox" class="rot" data-act="rot" />' +
-                '<span aria-hidden="true">⇄</span>' +
-              '</label>' +
             '</div>' +
             '<div class="status-row">' +
               '<span class="status"></span>' +
@@ -528,22 +524,6 @@
             '/api/visibility',
             { brain: b.id, visible: on },
             (on ? '👁 an ' : '👁 aus ') + b.id,
-            false
-          );
-        };
-        const rotLabel = row.querySelector('label.brain-rot');
-        const rotBox = row.querySelector('[data-act="rot"]');
-        // Default an (Backcompat); nur explizit false = aus.
-        rotBox.checked = b.autorotate !== false;
-        rotLabel.classList.toggle('on', rotBox.checked);
-        rotBox.onchange = function () {
-          const on = !!rotBox.checked;
-          b.autorotate = on;
-          rotLabel.classList.toggle('on', on);
-          postAction(
-            '/api/autorotate',
-            { brain: b.id, enabled: on },
-            (on ? '⇄ an ' : '⇄ aus ') + b.id,
             false
           );
         };

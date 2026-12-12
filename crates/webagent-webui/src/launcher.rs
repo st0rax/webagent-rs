@@ -359,28 +359,6 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             }
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
-        ("POST", "/api/autorotate") => match json_autorotate(&body).and_then(|req| {
-            webagent_core::account_slots::set_autorotate(&req.brain, req.enabled)?;
-            Ok(req)
-        }) {
-            Ok(req) => {
-                let note = if req.enabled {
-                    format!("{}: Autorotation an (Failover zum nächsten Account)", req.brain)
-                } else {
-                    format!("{}: Autorotation aus (kein Account-Wechsel)", req.brain)
-                };
-                write_json(
-                    stream,
-                    200,
-                    json!({
-                        "message": note,
-                        "brain": req.brain,
-                        "enabled": req.enabled,
-                    }),
-                )
-            }
-            Err(e) => write_json(stream, 400, json!({ "error": e })),
-        },
         ("POST", "/api/pool") => match json_pool(&body).and_then(|req| {
             let reg = webagent_core::account_slots::set_pool_slots(&req.brain, &req.slots)?;
             webagent_core::session_log::append_meta(
@@ -628,32 +606,6 @@ fn json_visibility(body: &str) -> Result<VisibilityRequest, String> {
         return Err(format!("Unbekanntes Brain: {brain}"));
     }
     Ok(VisibilityRequest { brain, visible })
-}
-
-#[derive(Deserialize)]
-struct AutorotateBody {
-    brain: Option<String>,
-    enabled: Option<bool>,
-}
-
-struct AutorotateRequest {
-    brain: String,
-    enabled: bool,
-}
-
-fn json_autorotate(body: &str) -> Result<AutorotateRequest, String> {
-    let parsed: AutorotateBody =
-        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
-    let brain = parsed
-        .brain
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
-        .ok_or_else(|| "brain fehlt".to_string())?;
-    let enabled = parsed.enabled.ok_or_else(|| "enabled fehlt".to_string())?;
-    if !available_brain_ids().iter().any(|id| id == &brain) {
-        return Err(format!("Unbekanntes Brain: {brain}"));
-    }
-    Ok(AutorotateRequest { brain, enabled })
 }
 
 fn agents_dir() -> std::path::PathBuf {
@@ -1113,7 +1065,6 @@ fn brain_row_from_registry(id: &str) -> serde_json::Value {
         "pool_count": pool_count,
         "slot_count": slot_rows.len(),
         "slots": slot_rows,
-        "autorotate": account_slots::autorotate_enabled(&reg),
         "primary_slot": PRIMARY_SLOT_ID,
         "email_order": account_slots::load_email_order(),
     })
@@ -1283,7 +1234,6 @@ where
         "pool_count": pool_count,
         "slot_count": slot_rows.len(),
         "slots": slot_rows,
-        "autorotate": account_slots::autorotate_enabled(&reg),
         "primary_slot": PRIMARY_SLOT_ID,
         "email_order": account_slots::load_email_order(),
     });
@@ -2004,12 +1954,8 @@ mod tests {
             LAUNCHER_HTML.contains("brain-vis")
                 && LAUNCHER_HTML.contains("/api/visibility")
                 && LAUNCHER_HTML.contains("visibilityByBrain")
-                && LAUNCHER_HTML.contains("brain-rot")
-                && LAUNCHER_HTML.contains("/api/autorotate")
-                && LAUNCHER_HTML.contains("data-act=\"rot\"")
-                && LAUNCHER_HTML.contains("👁")
-                && LAUNCHER_HTML.contains("⇄"),
-            "Auge+Autorotate-Checkboxen neben Reload"
+                && LAUNCHER_HTML.contains("👁"),
+            "Auge+Checkbox: WebView-Sichtbarkeit neben Reload"
         );
         assert!(
             !LAUNCHER_HTML.contains("Status richtet account-N"),
@@ -2066,6 +2012,33 @@ mod tests {
     fn sanitize_agent_filename_keeps_safe_chars() {
         assert_eq!(sanitize_agent_filename("coder"), "coder");
         assert_eq!(sanitize_agent_filename("my agent!"), "my_agent_");
+    }
+
+    #[test]
+    fn agents_api_persists_name_task_brain_auto() {
+        let name = format!("t1059-{}", std::process::id());
+        let _ = delete_agent(&name);
+        let saved = save_agent_json(&format!(
+            r#"{{"name":"{name}","task":"Bau den Messenger","brain":"auto"}}"#
+        ))
+        .expect("save");
+        assert_eq!(saved, name);
+        let list = list_agents().expect("list");
+        let found = list
+            .iter()
+            .find(|a| a.get("name").and_then(|v| v.as_str()) == Some(name.as_str()))
+            .expect("agent in list");
+        assert_eq!(
+            found.get("task").and_then(|v| v.as_str()),
+            Some("Bau den Messenger")
+        );
+        assert_eq!(found.get("brain").and_then(|v| v.as_str()), Some("auto"));
+        let msg = delete_agent(&name).expect("delete");
+        assert!(msg.contains(&name), "{msg}");
+        let list2 = list_agents().expect("list after delete");
+        assert!(list2
+            .iter()
+            .all(|a| a.get("name").and_then(|v| v.as_str()) != Some(name.as_str())));
     }
 
     #[test]

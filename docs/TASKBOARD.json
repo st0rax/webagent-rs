@@ -4536,8 +4536,8 @@
         "docs/CURRENT_WORK.md",
         "docs/CURRENT_WORK.json"
       ],
-      "proof_path": "docs/CURRENT_WORK.md",
-      "verification": "cargo test -p webagent-webui launcher_html_is_embedded sanitize_agent_filename",
+      "proof_path": "docs/proofs/T-1059/README.md",
+      "verification": "cargo test -p webagent-webui --lib agents_api_persists_name_task_brain_auto; launcher_html_is_embedded",
       "context_files": [
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-webui/src/launcher.rs"
