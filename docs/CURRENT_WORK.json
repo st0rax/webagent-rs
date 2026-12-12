@@ -1,17 +1,15 @@
 {
   "updated": "2026-12-12",
   "branch": "master",
-  "status": "v0.12.26 shipped; messenger relay live-smoke OK on release EXE (chatgpt/auto)",
-  "next_action": "Spielewiese deploy webagent.exe from v0.12.26 asset if still on 0.12.18",
-  "taskboard": "T-1060 done; T-1059 done",
+  "status": "T-1061 free (Grok-Bot orchestrator mesh + tools); v0.12.26 shipped",
+  "next_action": "Claim T-1061 on feat/launcher-agent-mesh-tools (disjoint slices A-D)",
+  "taskboard": "T-1061 free; T-1060 done; T-1059 done",
   "gates": {
-    "pr": 231,
-    "merge_sha": "0973f79",
-    "tag": "v0.12.26",
-    "manifest_version": "0.12.26",
-    "windows_exe_sha256": "29a01899f547a1281b9a41c5019d7554aee3928993f1625ec6cd6fa8608d5323",
-    "ci": "green pre-merge; release workflow 48948536954 success",
-    "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
-    "live_smoke": "docs/proofs/T-1059/live-smoke-v0.12.26.md"
+    "shipped_tag": "v0.12.26",
+    "shipped_merge": "0973f79",
+    "next_task": "T-1061",
+    "design": "docs/proofs/T-1061/README.md",
+    "branch_suggested": "feat/launcher-agent-mesh-tools",
+    "spielewiese": "update to v0.12.26 asset if still old"
   }
 }

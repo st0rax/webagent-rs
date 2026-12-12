@@ -4576,6 +4576,45 @@
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-api/src/relay.rs"
       ]
+    },
+    {
+      "id": "T-1061",
+      "title": "Grok-Bot mesh: Orchestrator + Direktchat + Managed Tools",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "free",
+      "owner": null,
+      "branch": "feat/launcher-agent-mesh-tools",
+      "depends_on": ["T-1060"],
+      "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
+      "dod": "role+primary im Agent-JSON; webagent-api tool-loop (kein tui-Dep); launcher Dispatch + Direktchat; UI Role/Hints/Peer-Zeilen; Unit/HTTP/Embed-Tests; CURRENT_WORK+Proof T-1061; PR; nach Merge Tag/Release.",
+      "non_goals": [
+        "Parallele Worker-Turns gleichzeitig (v1 sequentiell)",
+        "Gruppenkanal-View",
+        "Preset-Templates GitHub/Docs/Coder",
+        "Venice/autorotate-Stash",
+        "Spielewiese-Deploy ohne Freigabe"
+      ],
+      "scope": [
+        "crates/webagent-api/src/agent_tools.rs",
+        "crates/webagent-api/src/lib.rs",
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1061/"
+      ],
+      "proof_path": "docs/proofs/T-1061/README.md",
+      "verification": "Design freigegeben 2026-12-12; Implementierung ausstehend",
+      "context_files": [
+        "docs/proofs/T-1061/README.md",
+        "crates/webagent-tui/src/chat_agent.rs",
+        "crates/webagent-webui/src/group_run.rs",
+        "crates/webagent-webui/src/launcher.rs"
+      ],
+      "handoff": "Parallel: Slice A api/agent_tools, B launcher dispatch, C launcher.html, D docs/tests. Getrennte Worktrees oder disjunkte Dateien. Basis origin/master nach v0.12.26."
     }
   ]
 }
