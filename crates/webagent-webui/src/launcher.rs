@@ -203,15 +203,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             "text/html; charset=utf-8",
             LAUNCHER_HTML.as_bytes(),
         ),
-        ("GET", "/api/status") => {
-            let payload = status_json();
-            write_response(
-                stream,
-                200,
-                "application/json; charset=utf-8",
-                payload.as_bytes(),
-            )
-        }
+        ("GET", "/api/status") => write_status_stream(stream),
         ("POST", "/api/login") => match json_login(&body).and_then(|req| {
             let msg = spawn_login(exe, Some(&req.brain), req.mode.as_deref())?;
             Ok((req.brain, msg))
@@ -254,7 +246,11 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                 stream,
                 200,
                 json!({
-                    "message": format!("{brain}: aktiv {from} → {to} (Profile unverändert)"),
+                    "message": format!(
+                        "{brain}: aktiv {} → {} (Profile unverändert)",
+                        display_slot_id(&from),
+                        display_slot_id(&to)
+                    ),
                     "brain": brain,
                     "from": from,
                     "to": to,
@@ -281,6 +277,14 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
         ("POST", "/api/update") => match crate::launcher_github::apply_update(exe) {
             Ok(payload) => write_json(stream, 200, payload),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        ("POST", "/api/evolve") => match spawn_evolve(exe) {
+            Ok(msg) => write_json(stream, 200, json!({ "message": msg })),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        ("GET", "/api/evolve/history") => match evolve_history_json() {
+            Ok(payload) => write_json(stream, 200, payload),
+            Err(e) => write_json(stream, 502, json!({ "error": e })),
         },
         _ => write_json(stream, 404, json!({ "error": "not found" })),
     }
@@ -346,38 +350,121 @@ fn json_login(body: &str) -> Result<LoginRequest, String> {
     })
 }
 
-fn status_json() -> String {
+/// Nutzer-Anzeige: interne Slot-IDs `acct-N` → `account-N` (Profile bleiben `acct-`).
+fn display_slot_id(id: &str) -> String {
+    if let Some(rest) = id.strip_prefix("acct-") {
+        format!("account-{rest}")
+    } else {
+        id.to_string()
+    }
+}
+
+/// NDJSON-Stream: plan → step* → brain* → done (Concrete Prüfschnitte für die UI).
+fn write_status_stream(stream: &mut TcpStream) -> Result<(), String> {
+    let header = "HTTP/1.1 200 OK\r\n\
+Content-Type: application/x-ndjson; charset=utf-8\r\n\
+Cache-Control: no-cache\r\n\
+Connection: close\r\n\
+Access-Control-Allow-Origin: *\r\n\r\n";
+    stream
+        .write_all(header.as_bytes())
+        .map_err(|e| format!("Status-Header: {e}"))?;
+    stream.flush().map_err(|e| format!("Status-Flush: {e}"))?;
+
+    let brain_ids = available_brain_ids();
+    let mut plan: Vec<(String, String)> = Vec::new();
+    for id in &brain_ids {
+        let reg = webagent_core::account_slots::load_or_migrate(id);
+        for slot in &reg.slots {
+            plan.push((id.clone(), slot.id.clone()));
+        }
+    }
+    let total = plan.len().max(1);
+    write_ndjson_line(
+        stream,
+        &json!({
+            "event": "plan",
+            "total": total,
+            "brain_count": brain_ids.len(),
+            "label": format!("Prüfplan: {total} Slot(s) · {} Brain(s)", brain_ids.len()),
+        }),
+    )?;
+
     // Sequentiell: parallele WebView2-Probes auf dem SFF-Host und gegen
     // SingletonLock/Profil-IO sind unzuverlaessig (falsche logged_out).
-    let mut brains: Vec<serde_json::Value> = available_brain_ids()
-        .into_iter()
-        .map(probe_brain_status)
-        .collect();
+    let mut brains: Vec<serde_json::Value> = Vec::new();
+    let mut step_index = 0usize;
+    for id in brain_ids {
+        let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
+            step_index += 1;
+            let label = format!("{id} · {}", display_slot_id(slot_id));
+            write_ndjson_line(
+                stream,
+                &json!({
+                    "event": "step",
+                    "index": step_index,
+                    "total": total,
+                    "brain": id,
+                    "slot": slot_id,
+                    "label": label,
+                }),
+            )
+        })?;
+        write_ndjson_line(
+            stream,
+            &json!({
+                "event": "brain",
+                "brain": row.clone(),
+            }),
+        )?;
+        brains.push(row);
+    }
+
     brains.sort_by(|a, b| {
         a.get("id")
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
     });
-    json!({
-        "brains": brains,
-        "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
-    })
-    .to_string()
+    write_ndjson_line(
+        stream,
+        &json!({
+            "event": "done",
+            "brains": brains,
+            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
+        }),
+    )?;
+    Ok(())
 }
 
-fn probe_brain_status(id: String) -> serde_json::Value {
+fn write_ndjson_line(stream: &mut TcpStream, value: &serde_json::Value) -> Result<(), String> {
+    let mut line = value.to_string();
+    line.push('\n');
+    stream
+        .write_all(line.as_bytes())
+        .and_then(|_| stream.flush())
+        .map_err(|e| format!("NDJSON schreiben: {e}"))
+}
+
+fn probe_brain_status_with_progress<F>(
+    id: &str,
+    on_slot: &mut F,
+) -> Result<serde_json::Value, String>
+where
+    F: FnMut(&str) -> Result<(), String>,
+{
     use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
 
-    let mut reg = account_slots::load_or_migrate(&id);
+    let mut reg = account_slots::load_or_migrate(id);
     let mut slot_rows: Vec<serde_json::Value> = Vec::new();
     let mut any_logged_in = false;
     let mut logged_in_count = 0usize;
 
     for slot in reg.slots.clone() {
+        on_slot(&slot.id)?;
         let path = std::path::PathBuf::from(&slot.dir);
         let mut email = slot.email.clone();
-        let status = match WebBrainBackend::from_config(&id) {
+        let status = match WebBrainBackend::from_config(id) {
             Ok(backend) => {
                 let backend = backend.with_profile_override(path);
                 match backend.is_logged_in_quick_detail() {
@@ -388,7 +475,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
                             email = Some(label.clone());
                         }
                         let _ = account_slots::set_logged_in_meta(
-                            &id,
+                            id,
                             &slot.id,
                             true,
                             detail.email.as_deref(),
@@ -397,7 +484,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
                     }
                     Ok(_) => {
                         email = None;
-                        let _ = account_slots::set_logged_in(&id, &slot.id, false);
+                        let _ = account_slots::set_logged_in(id, &slot.id, false);
                         "logged_out"
                     }
                     Err(_) => "unknown",
@@ -415,7 +502,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
     }
 
     // Registry nach Probes neu laden (logged_in aktualisiert).
-    reg = account_slots::load_or_migrate(&id);
+    reg = account_slots::load_or_migrate(id);
     let active = reg.active.clone();
     let overall = if any_logged_in {
         "logged_in"
@@ -438,7 +525,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
         "primary_slot": PRIMARY_SLOT_ID,
     });
     webagent_core::session_log::append_meta("launcher_status", row.clone());
-    row
+    Ok(row)
 }
 
 /// Startet Login. Rueckgabe: optionale Erfolgsmeldung (Slot-Hinweis).
@@ -475,10 +562,11 @@ fn spawn_login(
                 "--profile-dir",
                 &profile_dir,
             ]);
+            let slot_label = display_slot_id(&slot_id);
             message = Some(if mode.eq_ignore_ascii_case("add") {
-                format!("+ Account {slot_id} für {b} — Login-Fenster gestartet.")
+                format!("+ {slot_label} für {b} — Login-Fenster gestartet.")
             } else {
-                format!("Login für {b} ({slot_id}) gestartet (sichtbares Fenster).")
+                format!("Login für {b} ({slot_label}) gestartet (sichtbares Fenster).")
             });
         }
         None => {
@@ -516,6 +604,160 @@ fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
     );
     spawn_detached(cmd)?;
     Ok(())
+}
+
+/// Launcher-Default für „start evolving“: leichter als CLI-Defaults (10/10/3),
+/// ohne `--implement` (nur Ranking/Konsens). Spawn über denselben Detach-Pfad
+/// wie Login/Chat (kein ERROR_NOT_SUPPORTED / os error 50).
+const EVOLVE_ARGS: &[&str] = &[
+    "autoresearch-self",
+    "--suggestions",
+    "3",
+    "--top",
+    "5",
+    "--consensus-rounds",
+    "2",
+];
+
+fn spawn_evolve(exe: &std::path::Path) -> Result<String, String> {
+    let mut cmd = Command::new(exe);
+    cmd.args(EVOLVE_ARGS);
+    cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+    cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
+    webagent_core::session_log::append_meta(
+        "launcher_spawn",
+        json!({
+            "action": "evolve",
+            "args": EVOLVE_ARGS,
+        }),
+    );
+    spawn_detached(cmd)?;
+    Ok(
+        "start evolving gestartet: autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2 (ohne --implement; Profile unangetastet)."
+            .into(),
+    )
+}
+
+/// Liest `data/memory/wiki/self-research-*.md` (LokalAppData), neueste zuerst.
+fn evolve_history_json() -> Result<serde_json::Value, String> {
+    use std::time::SystemTime;
+    use webagent_core::config::data_dir;
+    use webagent_core::wiki_memory::WikiMemory;
+
+    let root = data_dir().join("memory").join("wiki");
+    let wiki = WikiMemory::new(&root);
+    let mut runs: Vec<serde_json::Value> = Vec::new();
+
+    for slug in wiki.list_pages()? {
+        if !slug.starts_with("self-research-") {
+            continue;
+        }
+        let page = match wiki.read_page(&slug) {
+            Ok(p) => p,
+            Err(_) => continue,
+        };
+        let path = root.join(format!("{slug}.md"));
+        let mtime = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let stamp = slug
+            .strip_prefix("self-research-")
+            .unwrap_or(&slug)
+            .replace('_', "-");
+        let (outcome, top1) = summarize_self_research_body(&page.body);
+        runs.push(json!({
+            "slug": slug,
+            "stamp": stamp,
+            "mtime": mtime,
+            "title": page.title,
+            "outcome": outcome,
+            "top1": top1,
+        }));
+    }
+
+    runs.sort_by(|a, b| {
+        let ma = a.get("mtime").and_then(|v| v.as_u64()).unwrap_or(0);
+        let mb = b.get("mtime").and_then(|v| v.as_u64()).unwrap_or(0);
+        mb.cmp(&ma)
+    });
+    let total = runs.len();
+    runs.truncate(20);
+
+    let mut lines = Vec::new();
+    if runs.is_empty() {
+        lines.push("(noch keine self-research-* Wiki-Seiten unter data/memory/wiki)".into());
+    } else {
+        for r in &runs {
+            let stamp = r.get("stamp").and_then(|v| v.as_str()).unwrap_or("?");
+            let outcome = r.get("outcome").and_then(|v| v.as_str()).unwrap_or("");
+            let top1 = r.get("top1").and_then(|v| v.as_str()).unwrap_or("");
+            let mut line = format!("• {stamp} — {outcome}");
+            if !top1.is_empty() {
+                line.push_str("\n  Top-1: ");
+                line.push_str(top1);
+            }
+            lines.push(line);
+        }
+    }
+
+    Ok(json!({
+        "source": root.display().to_string(),
+        "count": total,
+        "shown": runs.len(),
+        "runs": runs,
+        "summary": lines.join("\n\n"),
+    }))
+}
+
+/// Kurzfassung aus Wiki-Body: Konsens-Zeile + erster Ranglisten-Eintrag.
+fn summarize_self_research_body(body: &str) -> (String, String) {
+    let mut outcome = String::new();
+    let mut top1 = String::new();
+    let mut in_rank = false;
+    for line in body.lines() {
+        let t = line.trim();
+        if t.starts_with("Abstimmung:") || t.starts_with("Swarm-Selbstbewertung:") {
+            if outcome.is_empty() {
+                outcome = t.to_string();
+            } else if t.starts_with("Abstimmung:") {
+                outcome = format!("{outcome}; {t}");
+            }
+        }
+        if t == "## Rangliste" {
+            in_rank = true;
+            continue;
+        }
+        if in_rank {
+            if t.starts_with('#') {
+                break;
+            }
+            if let Some(rest) = t.strip_prefix("1.") {
+                top1 = rest.trim().to_string();
+                // Punkte-Prefix kürzen: "[30 Punkte, 6 Stimmen] text" → text
+                if let Some(idx) = top1.find(']') {
+                    top1 = top1[idx + 1..].trim().to_string();
+                }
+                break;
+            }
+        }
+    }
+    if outcome.is_empty() {
+        outcome = body
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("(kein Text)")
+            .chars()
+            .take(120)
+            .collect();
+    }
+    if top1.chars().count() > 140 {
+        top1 = format!("{}…", top1.chars().take(139).collect::<String>());
+    }
+    (outcome, top1)
 }
 
 /// Beendet lokale `api serve`-Prozesse derselben EXE (Port 8788), damit der
@@ -899,6 +1141,70 @@ mod tests {
         assert!(LAUNCHER_HTML.contains("mode: 'add'"));
         assert!(LAUNCHER_HTML.contains("slotEmailsLine"));
         assert!(!LAUNCHER_HTML.contains("mode: 'relogin'"));
+        assert!(
+            LAUNCHER_HTML.contains("status-panel") && LAUNCHER_HTML.contains("status-bar"),
+            "Status-Prüfung zeigt Ladebalken"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("status-step") && LAUNCHER_HTML.contains("readStatusStream"),
+            "Status-Prüfung zeigt konkreten Prüfvorgang (NDJSON)"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("displaySlotId") && LAUNCHER_HTML.contains("account-"),
+            "UI zeigt account-N statt acct-N"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("data-act=\"expand\"") && LAUNCHER_HTML.contains("slot-list"),
+            "Accounts aufklappbar unter Statuszeile"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("toggleInfo") && LAUNCHER_HTML.contains("setInfoOpen"),
+            "Info-Button klappt Panel auf und zu"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("btn-evolve")
+                && LAUNCHER_HTML.contains("/api/evolve")
+                && LAUNCHER_HTML.contains("start evolving"),
+            "zweite Toolbar-Zeile: start evolving"
+        );
+        assert!(
+            EVOLVE_ARGS.contains(&"--suggestions")
+                && EVOLVE_ARGS.contains(&"3")
+                && EVOLVE_ARGS.contains(&"--top")
+                && EVOLVE_ARGS.contains(&"5")
+                && EVOLVE_ARGS.contains(&"--consensus-rounds")
+                && EVOLVE_ARGS.contains(&"2"),
+            "evolve: suggestions 3 / top 5 / consensus-rounds 2"
+        );
+        assert!(
+            !EVOLVE_ARGS.iter().any(|a| *a == "--implement"),
+            "evolve ohne --implement"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("btn-evolve-history")
+                && LAUNCHER_HTML.contains("toggleEvolveHistory")
+                && LAUNCHER_HTML.contains("/api/evolve/history"),
+            "Historie-Panel togglable wie Info"
+        );
+    }
+
+    #[test]
+    fn display_slot_id_renames_acct_prefix() {
+        assert_eq!(display_slot_id("acct-1"), "account-1");
+        assert_eq!(display_slot_id("acct-12"), "account-12");
+        assert_eq!(display_slot_id("primary"), "primary");
+    }
+
+    #[test]
+    fn summarize_self_research_extracts_consensus_and_top1() {
+        let body = "Swarm-Selbstbewertung: 6/8 Brains.\n\
+Abstimmung: 1 Runde(n), Konsens=true, Platz-1-Anteil=100%.\n\n\
+## Rangliste\n\
+1. [30 Punkte, 6 Stimmen] Timeout-Gate bauen.\n\
+2. [10 Punkte, 2 Stimmen] Anderes.\n";
+        let (outcome, top1) = summarize_self_research_body(body);
+        assert!(outcome.contains("Konsens=true"), "{outcome}");
+        assert_eq!(top1, "Timeout-Gate bauen.");
     }
 
     #[cfg(windows)]
