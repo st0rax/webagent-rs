@@ -21,3 +21,6 @@ cargo test -p webagent-webui --lib agents_api_persists_name_task_brain_auto
 
 PR: https://github.com/st0rax/webagent-rs/pull/228 (merged `637d881`)  
 Tag: `v0.12.25`
+
+Release: https://github.com/st0rax/webagent-rs/releases/tag/v0.12.25
+
