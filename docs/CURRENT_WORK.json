@@ -1,15 +1,15 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/launcher-agent-mesh-tools",
-  "status": "T-1061 PR #232; bump 0.12.27; merge+tag+live smoke next",
-  "next_action": "Merge #232; tag v0.12.27; live smoke orch→worker",
-  "taskboard": "T-1061 claimed; T-1060 done",
+  "branch": "master",
+  "status": "T-1061 done; v0.12.27 shipped; live smoke orch+tools OK",
+  "next_action": "Spielewiese Update auf v0.12.27",
+  "taskboard": "T-1061 done; T-1060 done",
   "gates": {
-    "task": "T-1061",
-    "branch": "feat/launcher-agent-mesh-tools",
     "pr": 232,
-    "unit_tests": "agent_tools 5 + role/primary/html ok",
-    "shipped_base": "v0.12.26",
-    "design": "docs/proofs/T-1061/README.md"
+    "merge_sha": "f25eb57",
+    "tag": "v0.12.27",
+    "live_smoke": "docs/proofs/T-1061/live-smoke-v0.12.27.md",
+    "tools": "read → 0.12.27",
+    "delegation": "teamlead message_agent → coder 2+2=4"
   }
 }

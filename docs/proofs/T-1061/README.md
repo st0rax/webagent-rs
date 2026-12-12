@@ -39,5 +39,5 @@ Cursor-Plan: `agent_mesh_tools` (Orchestrator + Direktchat + Tools).
 - [x] Slice A: `crates/webagent-api/src/agent_tools.rs` (+ tests)
 - [x] Slice B: launcher role/primary + `message_agent` / `@` dispatch
 - [x] Slice C: launcher.html role UI + peer lines
-- [ ] PR + CI
-- [ ] Live smoke: Teamleiter → Worker reply
+- [x] PR #232 + CI + tag **v0.12.27**
+- [x] Live smoke: `docs/proofs/T-1061/live-smoke-v0.12.27.md`

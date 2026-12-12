@@ -4582,7 +4582,8 @@
       "title": "Grok-Bot mesh: Orchestrator + Direktchat + Managed Tools",
       "type": "enhancement",
       "phase": "22",
-      "status": "claimed",
+      "status": "done",
+      "done_at": "2026-12-12",
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "feat/launcher-agent-mesh-tools",
@@ -4608,7 +4609,7 @@
         "docs/proofs/T-1061/"
       ],
       "proof_path": "docs/proofs/T-1061/README.md",
-      "verification": "WIP on feat/launcher-agent-mesh-tools: agent_tools + launcher role/message_agent; unit tests green; PR pending",
+      "verification": "PR #232 merged f25eb57; tag v0.12.27; live-smoke-v0.12.27.md (read tool + message_agent delegation)",
       "context_files": [
         "docs/proofs/T-1061/README.md",
         "crates/webagent-tui/src/chat_agent.rs",
