@@ -749,10 +749,7 @@ fn save_agent_json(body: &str) -> Result<String, String> {
     let path = dir.join(format!("{}.json", sanitize_agent_filename(&name)));
     // Brain-Wechsel invalidiert die Provider-Session (anderer Account/Thread).
     if let Ok(prev) = load_agent(&name) {
-        let prev_brain = prev
-            .get("brain")
-            .and_then(|v| v.as_str())
-            .unwrap_or("auto");
+        let prev_brain = prev.get("brain").and_then(|v| v.as_str()).unwrap_or("auto");
         if !prev_brain.eq_ignore_ascii_case(&brain) {
             clear_agent_session(&name);
         }
@@ -823,10 +820,7 @@ fn delete_agent(name: &str) -> Result<String, String> {
 }
 
 fn agent_session_path(agent: &str) -> std::path::PathBuf {
-    agents_dir().join(format!(
-        "{}.session.json",
-        sanitize_agent_filename(agent)
-    ))
+    agents_dir().join(format!("{}.session.json", sanitize_agent_filename(agent)))
 }
 
 /// Provider-Thread-URL des Agenten (nur wenn Brain noch passt).
@@ -2568,13 +2562,13 @@ mod tests {
         );
         // list_agents darf *.session.json nicht als Agent lesen
         let listed = list_agents().unwrap();
+        assert!(listed
+            .iter()
+            .any(|a| a.get("name").and_then(|v| v.as_str()) == Some(name.as_str())));
         assert!(
-            listed
+            !listed
                 .iter()
-                .any(|a| a.get("name").and_then(|v| v.as_str()) == Some(name.as_str()))
-        );
-        assert!(
-            !listed.iter().any(|a| a.get("url").and_then(|v| v.as_str()) == Some(durable)),
+                .any(|a| a.get("url").and_then(|v| v.as_str()) == Some(durable)),
             "session.json nicht als Agent-Spec gelistet"
         );
         let _ = delete_agent(&name);
