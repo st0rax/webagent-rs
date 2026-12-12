@@ -4,9 +4,11 @@
 //! unter Windows bevorzugt Edge im App-Modus (`--app=`), damit kein Konflikt
 //! mit der Bridge auf 8788 entsteht.
 
+use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::Command;
+use std::sync::mpsc;
 use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
@@ -563,8 +565,23 @@ fn display_slot_id(id: &str) -> String {
     }
 }
 
+/// Max. gleichzeitig laufende Brain-Status-Probes (Kaskade).
+const STATUS_BRAIN_PARALLEL: usize = 4;
+
+enum StatusProbeEv {
+    Step {
+        brain: String,
+        slot: String,
+    },
+    Brain {
+        row: Result<serde_json::Value, String>,
+    },
+}
+
 /// NDJSON-Stream: plan → step* → brain* → done (Concrete Prüfschnitte für die UI).
 /// `only_brain`: nur dieses Brain prüfen (pro-Brain-Refresh). Kein Auto-Align.
+/// Brains laufen kaskadiert bis zu [`STATUS_BRAIN_PARALLEL`] parallel; Slots
+/// innerhalb eines Brains bleiben sequentiell.
 fn write_status_stream(stream: &mut TcpStream, only_brain: Option<&str>) -> Result<(), String> {
     let header = "HTTP/1.1 200 OK\r\n\
 Content-Type: application/x-ndjson; charset=utf-8\r\n\
@@ -593,45 +610,109 @@ Access-Control-Allow-Origin: *\r\n\r\n";
         }
     }
     let total = plan.len().max(1);
+    let parallel = STATUS_BRAIN_PARALLEL.min(brain_ids.len().max(1));
     write_ndjson_line(
         stream,
         &json!({
             "event": "plan",
             "total": total,
             "brain_count": brain_ids.len(),
-            "label": format!("Prüfplan: {total} Slot(s) · {} Brain(s)", brain_ids.len()),
+            "parallel": parallel,
+            "label": format!(
+                "Prüfplan: {total} Slot(s) · {} Brain(s) · bis {parallel} parallel",
+                brain_ids.len()
+            ),
         }),
     )?;
 
-    // Sequentiell: parallele WebView2-Probes auf dem SFF-Host und gegen
-    // SingletonLock/Profil-IO sind unzuverlaessig (falsche logged_out).
     let mut brains: Vec<serde_json::Value> = Vec::new();
     let mut step_index = 0usize;
-    for id in brain_ids {
-        let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
-            step_index += 1;
-            let label = format!("{id} · {}", display_slot_id(slot_id));
-            write_ndjson_line(
-                stream,
-                &json!({
-                    "event": "step",
-                    "index": step_index,
-                    "total": total,
-                    "brain": id,
-                    "slot": slot_id,
-                    "label": label,
-                }),
-            )
-        })?;
-        write_ndjson_line(
-            stream,
-            &json!({
-                "event": "brain",
-                "brain": row.clone(),
-            }),
-        )?;
-        brains.push(row);
+    let mut queue: VecDeque<String> = brain_ids.into();
+    let (tx, rx) = mpsc::channel::<StatusProbeEv>();
+    let mut inflight = 0usize;
+
+    while inflight < STATUS_BRAIN_PARALLEL {
+        let Some(id) = queue.pop_front() else {
+            break;
+        };
+        let txw = tx.clone();
+        inflight += 1;
+        thread::spawn(move || {
+            let brain_for_step = id.clone();
+            let tx_step = txw.clone();
+            let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
+                let _ = tx_step.send(StatusProbeEv::Step {
+                    brain: brain_for_step.clone(),
+                    slot: slot_id.to_string(),
+                });
+                Ok(())
+            });
+            let _ = txw.send(StatusProbeEv::Brain { row });
+        });
     }
+
+    while inflight > 0 {
+        match rx.recv() {
+            Ok(StatusProbeEv::Step { brain, slot }) => {
+                step_index += 1;
+                let label = format!("{brain} · {}", display_slot_id(&slot));
+                write_ndjson_line(
+                    stream,
+                    &json!({
+                        "event": "step",
+                        "index": step_index,
+                        "total": total,
+                        "brain": brain,
+                        "slot": slot,
+                        "label": label,
+                    }),
+                )?;
+            }
+            Ok(StatusProbeEv::Brain { row }) => {
+                inflight -= 1;
+                match row {
+                    Ok(row) => {
+                        write_ndjson_line(
+                            stream,
+                            &json!({
+                                "event": "brain",
+                                "brain": row.clone(),
+                            }),
+                        )?;
+                        brains.push(row);
+                    }
+                    Err(e) => {
+                        write_ndjson_line(
+                            stream,
+                            &json!({
+                                "event": "error",
+                                "error": e,
+                            }),
+                        )?;
+                    }
+                }
+                // Nächstes Brain nachziehen (Kaskade).
+                if let Some(id) = queue.pop_front() {
+                    let txw = tx.clone();
+                    inflight += 1;
+                    thread::spawn(move || {
+                        let brain_for_step = id.clone();
+                        let tx_step = txw.clone();
+                        let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
+                            let _ = tx_step.send(StatusProbeEv::Step {
+                                brain: brain_for_step.clone(),
+                                slot: slot_id.to_string(),
+                            });
+                            Ok(())
+                        });
+                        let _ = txw.send(StatusProbeEv::Brain { row });
+                    });
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    drop(tx);
 
     brains.sort_by(|a, b| {
         a.get("id")
@@ -646,7 +727,7 @@ Access-Control-Allow-Origin: *\r\n\r\n";
             "event": "done",
             "brains": brains,
             "email_order": webagent_core::account_slots::load_email_order(),
-            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N). Kein Auto-Align — dafür „Accounts ausrichten“.",
+            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N). Bis 4 Brains parallel. Kein Auto-Align — dafür „Accounts ausrichten“.",
         }),
     )?;
     Ok(())
@@ -685,8 +766,18 @@ fn write_accounts_snapshot(stream: &mut TcpStream, only_brain: Option<&str>) -> 
     )
 }
 
+fn slot_id_ord(row: &serde_json::Value) -> u64 {
+    row.get("id")
+        .and_then(|v| v.as_str())
+        .and_then(|s| s.strip_prefix("acct-"))
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(999)
+}
+
 fn brain_row_from_registry(id: &str) -> serde_json::Value {
     use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
+    // DOM-blinde Brains: acct-N aus email_order beschriften; Junk-Mails streichen.
+    let _ = account_slots::fill_missing_emails_from_order(id);
     let reg = account_slots::load_or_migrate(id);
     let mut logged_in_count = 0usize;
     let mut any_logged_in = false;
@@ -727,16 +818,8 @@ fn brain_row_from_registry(id: &str) -> serde_json::Value {
             "dir": slot.dir,
         }));
     }
-    slot_rows.sort_by(|a, b| {
-        let da = a.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
-        let db = b.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
-        da.cmp(&db).then_with(|| {
-            a.get("id")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
-        })
-    });
+    // Stabile Reihenfolge nach acct-N (nicht Mail-Index — sonst 1/2/3/6/7/7).
+    slot_rows.sort_by(|a, b| slot_id_ord(a).cmp(&slot_id_ord(b)));
     let pool_count = reg
         .slots
         .iter()
@@ -868,8 +951,35 @@ where
         }));
     }
 
-    // Registry nach Probes neu laden (logged_in aktualisiert).
+    // DOM ohne Mail (deepseek/kimi/…): acct-N aus email_order nachtragen.
+    let _ = account_slots::fill_missing_emails_from_order(id);
+    // Registry nach Probes neu laden (logged_in + ggf. Order-Mails).
     reg = account_slots::load_or_migrate(id);
+    for row in &mut slot_rows {
+        let Some(sid) = row.get("id").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let Some(slot) = reg.slot(sid) else {
+            continue;
+        };
+        let email = slot
+            .email
+            .as_deref()
+            .and_then(account_slots::plausible_account_email);
+        let display_n = email
+            .as_deref()
+            .and_then(account_slots::email_order_index)
+            .or_else(|| {
+                sid.strip_prefix("acct-")
+                    .and_then(|n| n.parse::<u32>().ok())
+            });
+        if let Some(e) = email {
+            row["email"] = json!(e);
+        }
+        if let Some(n) = display_n {
+            row["display_n"] = json!(n);
+        }
+    }
     let active = reg.active.clone();
     let pool_count = reg
         .slots
@@ -887,17 +997,7 @@ where
         "unknown"
     };
 
-    // Slots nach globaler Mail-Ordnung sortieren (Anzeige), IDs bleiben intern.
-    slot_rows.sort_by(|a, b| {
-        let da = a.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
-        let db = b.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
-        da.cmp(&db).then_with(|| {
-            a.get("id")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
-        })
-    });
+    slot_rows.sort_by(|a, b| slot_id_ord(a).cmp(&slot_id_ord(b)));
 
     let row = json!({
         "id": id,
@@ -1581,6 +1681,7 @@ mod tests {
             LAUNCHER_HTML.contains("status-step") && LAUNCHER_HTML.contains("readStatusStream"),
             "Status-Prüfung zeigt konkreten Prüfvorgang (NDJSON)"
         );
+        assert_eq!(STATUS_BRAIN_PARALLEL, 4, "Status-Kaskade max. 4 Brains");
         assert!(
             LAUNCHER_HTML.contains("displaySlotId") && LAUNCHER_HTML.contains("account-"),
             "UI zeigt account-N statt acct-N"
@@ -1589,13 +1690,15 @@ mod tests {
             LAUNCHER_HTML.contains("btn-align")
                 && LAUNCHER_HTML.contains("/api/align-accounts")
                 && LAUNCHER_HTML.contains("slotDisplayId"),
-            "Accounts ausrichten + Anzeige nach Mail-Ordnung"
+            "Accounts ausrichten + account-N-Anzeige"
         );
         assert!(
             LAUNCHER_HTML.contains("brain-refresh")
                 && LAUNCHER_HTML.contains("loadCachedStatus")
                 && LAUNCHER_HTML.contains("STATUS_TTL_MS")
-                && LAUNCHER_HTML.contains("/api/slot-email"),
+                && LAUNCHER_HTML.contains("/api/slot-email")
+                // Pool-Checkbox: cached refresh, kein loadStatus()-Vollscan.
+                && LAUNCHER_HTML.contains("pool ' + brainId, false"),
             "pro-Brain-Refresh + TTL-Skip + manuelle E-Mail"
         );
         assert!(

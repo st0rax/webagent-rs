@@ -244,18 +244,16 @@
       }
     }
 
-    /** Interne Slot-ID `acct-N` → Anzeige `account-N` (oder display_n aus Mail-Ordnung). */
-    function displaySlotId(id, displayN) {
-      if (displayN != null && displayN !== '' && !isNaN(Number(displayN))) {
-        return 'account-' + Number(displayN);
-      }
+    /** Interne Slot-ID `acct-N` → stabile Anzeige `account-N` (nie Mail-Index:
+     *  sonst Löcher/Duplikate wie 1/2/3/6/7/7 während Status oder bei Junk-Mails). */
+    function displaySlotId(id) {
       const s = String(id || '');
       if (s.indexOf('acct-') === 0) return 'account-' + s.slice(5);
       return s || 'account-1';
     }
 
     function slotDisplayId(s) {
-      return displaySlotId(s && s.id, s && s.display_n);
+      return displaySlotId(s && s.id);
     }
 
     function statusClass(s) {
@@ -308,7 +306,11 @@
         setFlash(brainId + ': mindestens einen Account für den Pool wählen', true);
         return;
       }
-      postAction('/api/pool', { brain: brainId, slots: slots }, 'pool ' + brainId, true);
+      // Nur Registry neu lesen — kein Live-Status-Scan aller Brains.
+      postAction('/api/pool', { brain: brainId, slots: slots }, 'pool ' + brainId, false)
+        .then(function (ok) {
+          if (ok) return loadCachedStatus();
+        });
     }
 
     function loginSlot(brainId, slotId) {

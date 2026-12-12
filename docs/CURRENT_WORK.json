@@ -1,14 +1,15 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/ci-fmt-venice",
-  "status": "v0.12.19 released (venice + update sha gate); fmt CI follow-up",
-  "next_action": "User: once manually install EXE from GitHub; then Update works; no Spielewiese",
+  "branch": "fix/email-order-fill",
+  "status": "0.12.20: email fill+junk, stable account-N, pool no fullscan, status x4 parallel; verified same_N + SMOKE",
+  "next_action": "PR/merge/tag v0.12.20; one-time manual EXE if still on 0.12.17/18",
   "gates": {
-    "version": "0.12.19",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.19",
-    "exe_sha256_bytes": 93,
-    "smoke_sha_exe": "SMOKE_OK",
-    "spielewiese_policy": "no deploy",
-    "venice": "in BRAIN_TABLE + venice.json"
+    "version_wip": "0.12.20",
+    "same_N_logged_in": true,
+    "sha_smoke": "SMOKE_OK v0.12.19 assets (93B)",
+    "pool_checkbox": "cached refresh only",
+    "status_parallel": 4,
+    "venice": "BRAIN_TABLE",
+    "spielewiese_policy": "no deploy"
   }
 }

@@ -164,6 +164,8 @@ pub fn plausible_account_email(raw: &str) -> Option<String> {
         "test.com",
         "localhost",
         "email.com",
+        // Google Workspace / Docs Sample-Accounts (Claude-OAuth-Müll).
+        "workspacesamples.dev",
     ];
     if JUNK_DOMAIN
         .iter()
@@ -575,11 +577,17 @@ fn email_order_path() -> PathBuf {
 }
 
 /// Kanonische Reihenfolge der Nutzer-Mails (account-1 = Index 0).
+/// Junk (z. B. `workspacesamples.dev`) wird verworfen; Datei bei Drift bereinigt.
 pub fn load_email_order() -> Vec<String> {
     let path = email_order_path();
     if let Ok(text) = fs::read_to_string(&path) {
         if let Ok(file) = serde_json::from_str::<EmailOrderFile>(&text) {
-            return normalize_email_list(file.emails);
+            let raw_len = file.emails.len();
+            let cleaned = normalize_email_list(file.emails);
+            if cleaned.len() != raw_len {
+                let _ = save_email_order(&cleaned);
+            }
+            return cleaned;
         }
     }
     Vec::new()
@@ -685,6 +693,70 @@ pub fn email_order_index(email: &str) -> Option<u32> {
         .into_iter()
         .position(|e| e.eq_ignore_ascii_case(&want))
         .map(|i| (i + 1) as u32)
+}
+
+/// Fehlende/Müll-Mails bereinigen und aus `email_order` nach Slot-Nummer füllen.
+///
+/// `acct-N` ↔ `email_order[N-1]` — gleiche Nummer, gleiche Mail über alle Brains.
+/// Nur eingeloggte Slots ohne plausible Mail (DOM oft leer: deepseek/kimi/…).
+pub fn fill_missing_emails_from_order(brain: &str) -> Result<usize, String> {
+    let order = load_email_order();
+    let mut reg = load_or_migrate(brain);
+    let mut changed = 0usize;
+    for slot in reg.slots.iter_mut() {
+        if let Some(raw) = slot.email.clone() {
+            if plausible_account_email(&raw).is_none() {
+                slot.email = None;
+                changed += 1;
+            }
+        }
+        if slot.logged_in != Some(true) {
+            continue;
+        }
+        if slot
+            .email
+            .as_deref()
+            .and_then(plausible_account_email)
+            .is_some()
+        {
+            continue;
+        }
+        if order.is_empty() {
+            continue;
+        }
+        let Some(n) = parse_slot_number(&slot.id) else {
+            continue;
+        };
+        let idx = (n as usize).saturating_sub(1);
+        let Some(email) = order.get(idx) else {
+            continue;
+        };
+        slot.email = Some(email.clone());
+        changed += 1;
+    }
+    if changed > 0 {
+        save(brain, &reg)?;
+    }
+    Ok(changed)
+}
+
+/// Alle Registries: Junk weg, fehlende Mails aus `email_order` setzen.
+pub fn fill_missing_emails_all_brains() -> Result<(Vec<String>, usize), String> {
+    // Ordnung ohne Junk persistieren (z. B. gduser@workspacesamples.dev).
+    let cleaned = load_email_order();
+    if !cleaned.is_empty() {
+        save_email_order(&cleaned)?;
+    }
+    let mut touched = Vec::new();
+    let mut total = 0usize;
+    for brain in list_account_brains() {
+        let n = fill_missing_emails_from_order(&brain)?;
+        if n > 0 {
+            touched.push(brain);
+            total += n;
+        }
+    }
+    Ok((touched, total))
 }
 
 /// Profile eines Brains physisch so umhängen, dass `acct-N` der N-ten Mail
@@ -1074,6 +1146,11 @@ mod tests {
         assert_eq!(plausible_account_email("Kontomenü öffnen"), None);
         assert_eq!(plausible_account_email("noreply@openai.com"), None);
         assert_eq!(
+            plausible_account_email("gduser1@workspacesamples.dev"),
+            None,
+            "Google sample junk"
+        );
+        assert_eq!(
             plausible_account_email("krenzalexander89@gmail.com").as_deref(),
             Some("krenzalexander89@gmail.com")
         );
@@ -1081,6 +1158,48 @@ mod tests {
             plausible_account_email("  alice@company.io  ").as_deref(),
             Some("alice@company.io")
         );
+    }
+
+    #[test]
+    fn fill_missing_emails_from_order_labels_logged_in_slots() {
+        save_email_order(&[
+            "alice@gmail.com".into(),
+            "bob@gmail.com".into(),
+            "carol@gmail.com".into(),
+        ])
+        .unwrap();
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.clear();
+        for n in 1..=3 {
+            let mut s = make_slot(&brain, n);
+            s.logged_in = Some(true);
+            if n == 2 {
+                s.email = Some("gduser1@workspacesamples.dev".into());
+            }
+            reg.slots.push(s);
+        }
+        // acct-3 logged out → keine Inventur-Mail.
+        reg.slots[2].logged_in = Some(false);
+        save(&brain, &reg).unwrap();
+
+        let n = fill_missing_emails_from_order(&brain).unwrap();
+        assert!(n >= 2, "junk clear + fill");
+        let reg = load_or_migrate(&brain);
+        assert_eq!(
+            reg.slot("acct-1").unwrap().email.as_deref(),
+            Some("alice@gmail.com")
+        );
+        assert_eq!(
+            reg.slot("acct-2").unwrap().email.as_deref(),
+            Some("bob@gmail.com"),
+            "junk ersetzt"
+        );
+        assert!(
+            reg.slot("acct-3").unwrap().email.is_none(),
+            "logged_out bleibt leer"
+        );
+        let _ = fs::remove_file(email_order_path());
     }
 
     #[test]
