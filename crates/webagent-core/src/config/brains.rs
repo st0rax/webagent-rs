@@ -226,6 +226,9 @@ pub const BRAIN_TABLE: &[(&str, &str)] = &[
     // `/work`→`/chat` friert den Shared-WebView ein. Start-URL = echte SPA.
     ("mistral", "https://chat.mistral.ai/work"),
     ("zai", "https://chat.z.ai/"),
+    // Live 2026-12-12: SPA unter /chat/*; Classic-Chat hat name=prompt-textarea
+    // + Submit chat. Gast zeigt „Venice Guest“ (Login-Signal).
+    ("venice", "https://venice.ai/chat/classic"),
 ];
 
 /// Brain-Definitionen: ID -> {url, selectors, profile_dir}.

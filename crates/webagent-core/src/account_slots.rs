@@ -184,6 +184,7 @@ pub fn plausible_account_email(raw: &str) -> Option<String> {
             | "moonshot.cn"
             | "qwen.ai"
             | "z.ai"
+            | "venice.ai"
             | "perplexity.ai"
     );
     if provider_support
