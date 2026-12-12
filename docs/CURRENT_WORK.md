@@ -7,7 +7,8 @@
   in `launcher.html`/`launcher.rs` eingebaut; Status-Prompt erst in Settings.
 - **TASKBOARD:** T-1059 claimed (`grok-agent`).
 - **Policy:** kein Spielewiese-Deploy; Ship nur mit GitHub-Asset.
-- **Naechste Aktion:** Tests grün → PR → Merge → Tag `v0.12.25` + Release-Asset.
+- **PR:** https://github.com/st0rax/webagent-rs/pull/228
+- **Naechste Aktion:** Merge → Tag `v0.12.25` + Release-Asset (kein Spielewiese-only).
 
 ## 2026-12-12 - T-1059 Launcher Grok-Bot Messenger — IN PROGRESS
 

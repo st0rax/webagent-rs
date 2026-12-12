@@ -1,11 +1,12 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/T-1059-launcher-grok-bot",
-  "status": "T-1059: messenger default + /api/agents wired; tests/PR next",
-  "next_action": "cargo test webui launcher; PR; tag v0.12.25 + GitHub asset after merge",
+  "status": "T-1059: PR #228 open (messenger default + /api/agents)",
+  "next_action": "Merge #228; tag v0.12.25 + GitHub Release asset",
   "gates": {
     "task": "T-1059",
     "version_wip": "0.12.25",
+    "pr": 228,
     "api": "GET/POST/DELETE /api/agents",
     "spielewiese_policy": "no deploy; GitHub asset required for ship"
   }
