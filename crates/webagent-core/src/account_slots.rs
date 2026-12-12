@@ -633,30 +633,22 @@ where
     Ok(order)
 }
 
-/// Seed: chatgpt-Slot-Reihenfolge, danach fehlende Mails aus anderen Brains.
+/// Seed: nur ChatGPT-Slot-Reihenfolge (kanonisch). Andere Brains/Orphans
+/// erweitern die Ordnung nicht — sonst entstehen Löcher (Claude 5/7).
 pub fn seed_email_order_from_brains() -> Vec<String> {
     let mut order = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    let mut push_brain = |brain: &str| {
-        let reg = load_or_migrate(brain);
-        let mut slots = reg.slots.clone();
-        slots.sort_by_key(|s| parse_slot_number(&s.id).unwrap_or(u32::MAX));
-        for s in slots {
-            let Some(e) = s.email.as_deref().and_then(plausible_account_email) else {
-                continue;
-            };
-            let key = e.to_ascii_lowercase();
-            if seen.insert(key) {
-                order.push(e);
-            }
-        }
-    };
-    push_brain("chatgpt");
-    for brain in list_account_brains() {
-        if brain == "chatgpt" {
+    let reg = load_or_migrate("chatgpt");
+    let mut slots = reg.slots.clone();
+    slots.sort_by_key(|s| parse_slot_number(&s.id).unwrap_or(u32::MAX));
+    for s in slots {
+        let Some(e) = s.email.as_deref().and_then(plausible_account_email) else {
             continue;
+        };
+        let key = e.to_ascii_lowercase();
+        if seen.insert(key) {
+            order.push(e);
         }
-        push_brain(&brain);
     }
     order
 }
@@ -695,7 +687,13 @@ pub fn email_order_index(email: &str) -> Option<u32> {
 }
 
 /// Profile eines Brains physisch so umhängen, dass `acct-N` der N-ten Mail
-/// in `email_order` entspricht. Brains ohne erkannte Mails bleiben unverändert.
+/// in `email_order` entspricht.
+///
+/// - Nur Mails, die **auf diesem Brain** existieren und in der Ordnung stehen.
+/// - Fehlende Ordnungs-Mails erzeugen **keine** leeren Zwischen-Slots mehr
+///   (früher: Claude 5/7 mit Löchern, weil `gduser` Ordnungsindex 7 erzwang).
+/// - Orphan-Mails (nicht in der Ordnung) wandern in freie Löcher, ohne neue
+///   Slots jenseits von `max(bestehende, höchste belegte Ordnungsposition)`.
 pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
     let mut order = load_email_order();
     if order.is_empty() {
@@ -720,14 +718,63 @@ pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
         return Ok(0);
     }
 
-    // (target_n, email_display, source_slot)
+    // (target_n, email_display, source_slot) — nur vorhandene Ordnungs-Mails.
     let mut planned: Vec<(u32, String, AccountSlot)> = Vec::new();
+    let mut ordered_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (i, em) in order.iter().enumerate() {
         let key = em.to_ascii_lowercase();
         if let Some(src) = by_email.get(&key) {
             planned.push(((i + 1) as u32, em.clone(), src.clone()));
+            ordered_keys.insert(key);
         }
     }
+
+    // Orphans → freie Löcher (Slots die keine Ordnungs-Zielnummer sind).
+    let mut occupied: std::collections::HashSet<u32> = planned.iter().map(|(n, _, _)| *n).collect();
+    let mut orphans: Vec<AccountSlot> = by_email
+        .iter()
+        .filter(|(k, _)| !ordered_keys.contains(*k))
+        .map(|(_, s)| s.clone())
+        .collect();
+    orphans.sort_by(|a, b| {
+        parse_slot_number(&a.id)
+            .unwrap_or(u32::MAX)
+            .cmp(&parse_slot_number(&b.id).unwrap_or(u32::MAX))
+    });
+
+    let existing_max = reg
+        .slots
+        .iter()
+        .filter_map(|s| parse_slot_number(&s.id))
+        .max()
+        .unwrap_or(0);
+    let order_max = planned.iter().map(|(n, _, _)| *n).max().unwrap_or(0);
+    // Nicht über die höchste belegte Ordnungsposition / bestehende Slots hinaus
+    // wachsen — Orphans füllen Löcher innerhalb dieses Rahmens.
+    let frame = existing_max.max(order_max).max(1);
+
+    for orphan in orphans {
+        let mut placed = false;
+        for n in 1..=frame {
+            if occupied.contains(&n) {
+                continue;
+            }
+            planned.push((n, orphan.email.clone().unwrap_or_default(), orphan.clone()));
+            occupied.insert(n);
+            placed = true;
+            break;
+        }
+        if !placed {
+            // Kein Loch: Slot behalten (eigene Nummer), nicht expandieren.
+            if let Some(n) = parse_slot_number(&orphan.id) {
+                if !occupied.contains(&n) {
+                    planned.push((n, orphan.email.clone().unwrap_or_default(), orphan.clone()));
+                    occupied.insert(n);
+                }
+            }
+        }
+    }
+
     if planned.is_empty() {
         return Ok(0);
     }
@@ -760,7 +807,6 @@ pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
         relocate_profile_dirs(brain, &moves)?;
     }
 
-    // Metadaten auf Ziel-Slots schreiben.
     let target_ids: std::collections::HashSet<String> = planned
         .iter()
         .map(|(n, _, _)| format!("acct-{n}"))
@@ -769,7 +815,11 @@ pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
         let id = format!("acct-{n}");
         let dir = slot_profile_dir(brain, &id);
         if let Some(slot) = reg.slots.iter_mut().find(|s| s.id == id) {
-            slot.email = Some(em.clone());
+            slot.email = if em.trim().is_empty() {
+                src.email.clone()
+            } else {
+                Some(em.clone())
+            };
             slot.logged_in = src.logged_in;
             slot.in_pool = src.in_pool;
             slot.cooldown_until = src.cooldown_until;
@@ -778,7 +828,22 @@ pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
         }
     }
 
-    // Quell-Slots, deren Inhalt weggezogen wurde und die kein Ziel sind: leeren.
+    // Überzählige Slots (z.B. acct-7 nach fehlgeschlagenem Expand) entfernen,
+    // wenn leer und jenseits der belegten Ziele.
+    let keep_max = target_ids
+        .iter()
+        .filter_map(|id| parse_slot_number(id))
+        .max()
+        .unwrap_or(1);
+    reg.slots.retain(|s| {
+        let n = parse_slot_number(&s.id).unwrap_or(0);
+        if n == 0 || n <= keep_max {
+            return true;
+        }
+        // Nur droppen wenn kein Login/Mail mehr.
+        s.logged_in != Some(true) && s.email.is_none()
+    });
+
     for slot in &mut reg.slots {
         if target_ids.contains(&slot.id) {
             continue;
@@ -787,13 +852,6 @@ pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
             slot.email = None;
             slot.logged_in = Some(false);
             slot.cooldown_until = None;
-        } else if let Some(em) = slot.email.as_deref().and_then(plausible_account_email) {
-            // Mail gehört jetzt einem anderen Slot.
-            if by_email.contains_key(&em.to_ascii_lowercase())
-                && planned.iter().any(|(_, e, _)| e.eq_ignore_ascii_case(&em))
-            {
-                slot.email = None;
-            }
         }
         slot.dir = slot_profile_dir(brain, &slot.id)
             .to_string_lossy()
@@ -1110,6 +1168,60 @@ mod tests {
             ]
         );
         assert_eq!(email_order_index("gamma@gmail.com"), Some(3));
+        let _ = fs::remove_file(email_order_path());
+    }
+
+    #[test]
+    fn align_orphan_fills_hole_not_extra_slot() {
+        let brain = test_brain();
+        // Ordnung hat 3 Mails; Brain hat nur zwei davon + Orphan.
+        save_email_order(&[
+            "alice@gmail.com".into(),
+            "bob@gmail.com".into(),
+            "carol@gmail.com".into(),
+        ])
+        .unwrap();
+
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        reg.slots.push(make_slot(&brain, 3));
+        reg.slots[0].email = Some("bob@gmail.com".into());
+        reg.slots[0].logged_in = Some(true);
+        reg.slots[1].email = Some("dave@gmail.com".into()); // orphan
+        reg.slots[1].logged_in = Some(true);
+        reg.slots[2].email = Some("alice@gmail.com".into());
+        reg.slots[2].logged_in = Some(true);
+        save(&brain, &reg).unwrap();
+
+        for n in 1..=3u32 {
+            let d = slot_profile_dir(&brain, &format!("acct-{n}"));
+            let _ = fs::remove_dir_all(&d);
+            fs::create_dir_all(&d).unwrap();
+            fs::write(d.join("marker.txt"), format!("n{n}")).unwrap();
+        }
+
+        let n = align_brain_to_email_order(&brain).unwrap();
+        assert!(n >= 3);
+        let reg = load_or_migrate(&brain);
+        assert_eq!(reg.slots.len(), 3, "kein acct-4 für Orphan");
+        assert_eq!(
+            reg.slot("acct-1").unwrap().email.as_deref(),
+            Some("alice@gmail.com")
+        );
+        assert_eq!(
+            reg.slot("acct-2").unwrap().email.as_deref(),
+            Some("bob@gmail.com")
+        );
+        assert_eq!(
+            reg.slot("acct-3").unwrap().email.as_deref(),
+            Some("dave@gmail.com"),
+            "Orphan füllt Loch (carol fehlt)"
+        );
+
+        for n in 1..=3u32 {
+            let _ = fs::remove_dir_all(slot_profile_dir(&brain, &format!("acct-{n}")));
+        }
+        let _ = fs::remove_file(registry_path(&brain));
         let _ = fs::remove_file(email_order_path());
     }
 

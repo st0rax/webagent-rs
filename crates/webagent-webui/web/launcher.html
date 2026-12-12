@@ -50,7 +50,15 @@
       border-radius: 10px; padding: .65rem .75rem;
     }
     .meta { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .name-row {
+      display: flex; align-items: center; gap: .35rem;
+    }
     .name { font-weight: 600; text-transform: lowercase; }
+    button.brain-refresh {
+      padding: .05rem .35rem; font-size: .72rem; line-height: 1.2;
+      border-radius: 6px; min-width: 1.5rem; color: var(--muted);
+    }
+    button.brain-refresh:hover { color: var(--ink); }
     .status-row {
       display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
     }
@@ -69,10 +77,12 @@
       font-size: .75rem; color: var(--muted); line-height: 1.35;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       max-width: 100%;
+      /* Zwei Leerzeilen unter Status/→ bevor die Account-Zeile kommt. */
+      margin-top: 2.4em;
     }
     .emails.hidden { display: none; }
     .slot-list {
-      display: none; list-style: none; margin: .35rem 0 0; padding: 0;
+      display: none; list-style: none; margin: 2.4em 0 0; padding: 0;
       font-size: .75rem; line-height: 1.4; color: var(--ink);
     }
     .slot-list.open { display: grid; gap: .2rem; }
@@ -143,7 +153,7 @@
 <body>
   <main>
     <h1>WebAgent</h1>
-    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · [+]=leerer/neuer Slot · run. Status richtet account-N an dieselbe E-Mail (ChatGPT-Reihenfolge). Bridge :8788 parallel vermeiden.</p>
+    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · ↻ = Brain prüfen · [+]=Slot · run. „Accounts ausrichten“ = gleiche Mail→account-N (manuell). Bridge :8788 parallel vermeiden.</p>
     <p class="ver-line" id="ver-line">Version wird gelesen…</p>
     <div class="toolbar">
       <button type="button" class="primary" id="btn-refresh">Status</button>
@@ -199,6 +209,8 @@
     const statusStep = document.getElementById('status-step');
     /** Brain-IDs mit aufgeklappter Account-Liste. */
     const expandedBrains = new Set();
+    /** Letzter bekannter Brain-Stand (für Einzel-Refresh mergen). */
+    let lastBrains = [];
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
@@ -366,6 +378,7 @@
     }
 
     function render(brains) {
+      lastBrains = brains || [];
       brainsEl.innerHTML = '';
       for (const b of brains) {
         const row = document.createElement('div');
@@ -373,7 +386,10 @@
         const expanded = expandedBrains.has(b.id);
         row.innerHTML =
           '<div class="meta">' +
-            '<div class="name"></div>' +
+            '<div class="name-row">' +
+              '<div class="name"></div>' +
+              '<button type="button" class="brain-refresh" data-act="refresh" title="Nur dieses Brain prüfen">↻</button>' +
+            '</div>' +
             '<div class="status-row">' +
               '<span class="status"></span>' +
               '<button type="button" class="expand" data-act="expand" title="Accounts auf-/zuklappen">→</button>' +
@@ -386,6 +402,9 @@
             '<button type="button" class="primary" data-act="chat" title="Agent starten">run</button>' +
           '</div>';
         row.querySelector('.name').textContent = b.id;
+        row.querySelector('[data-act="refresh"]').onclick = function () {
+          loadStatus(b.id);
+        };
         const st = row.querySelector('.status');
         st.textContent = statusLabel(b);
         st.classList.add(statusClass(b.status));
@@ -445,7 +464,8 @@
       }
     }
 
-    async function readStatusStream(response) {
+    async function readStatusStream(response, opts) {
+      const mergeOnly = !!(opts && opts.mergeOnly);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buf = '';
@@ -474,11 +494,13 @@
             brains = brains.slice().sort(function (a, b) {
               return String(a.id || '').localeCompare(String(b.id || ''));
             });
-            render(brains);
+            // Einzel-Brain: nicht die ganze Liste mit einem Eintrag überschreiben.
+            if (!mergeOnly) render(brains);
+            else if (ev.brain) mergeBrain(ev.brain);
           } else if (ev.event === 'done') {
             brains = ev.brains || brains;
             note = ev.note || note;
-            render(brains);
+            if (!mergeOnly) render(brains);
           } else if (ev.error) {
             throw new Error(ev.error);
           }
@@ -487,24 +509,62 @@
       return { brains: brains, note: note };
     }
 
-    async function loadStatus() {
+    function mergeBrain(updated) {
+      if (!updated || !updated.id) return;
+      const next = lastBrains.slice();
+      const i = next.findIndex(function (x) { return x.id === updated.id; });
+      if (i >= 0) next[i] = updated;
+      else next.push(updated);
+      next.sort(function (a, b) {
+        return String(a.id).localeCompare(String(b.id));
+      });
+      render(next);
+    }
+
+    async function loadCachedStatus() {
+      setFlash('Lade letzten Stand…');
+      try {
+        const r = await fetch('/api/status?cached=1');
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        render(j.brains || []);
+        setFlash(j.note || 'Registry-Stand (ohne Prüfung).');
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      }
+    }
+
+    async function loadStatus(brainId) {
       btnRefresh.disabled = true;
       showStatusProgress(true);
-      setStatusStep('Status wird geprüft…', 0, 0);
+      const label = brainId ? ('Prüfe ' + brainId + '…') : 'Status wird geprüft…';
+      setStatusStep(label, 0, 0);
       setFlash('');
       try {
-        const r = await fetch('/api/status');
+        const url = brainId
+          ? ('/api/status?brain=' + encodeURIComponent(brainId))
+          : '/api/status';
+        const r = await fetch(url);
         const ct = (r.headers.get('content-type') || '').toLowerCase();
         if (!r.ok) {
           const j = await r.json().catch(function () { return {}; });
           throw new Error(j.error || ('HTTP ' + r.status));
         }
         if (ct.indexOf('ndjson') >= 0 && r.body) {
-          const result = await readStatusStream(r);
+          const result = await readStatusStream(r, brainId ? { mergeOnly: true } : null);
+          if (brainId && result.brains && result.brains.length === 1) {
+            mergeBrain(result.brains[0]);
+          } else if (!brainId) {
+            render(result.brains || lastBrains);
+          }
           setFlash(result.note || 'Status aktualisiert.');
         } else {
           const j = await r.json();
-          render(j.brains || []);
+          if (brainId && j.brains && j.brains.length === 1) {
+            mergeBrain(j.brains[0]);
+          } else {
+            render(j.brains || []);
+          }
           setFlash(j.note || 'Status aktualisiert.');
         }
       } catch (e) {
@@ -657,7 +717,10 @@
 
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
-    btnAlign.onclick = () => postAction('/api/align-accounts', {}, 'Accounts ausrichten', true);
+    btnAlign.onclick = async function () {
+      await postAction('/api/align-accounts', {}, 'Accounts ausrichten', false);
+      await loadCachedStatus();
+    };
     btnInfo.onclick = () => toggleInfo();
     btnUpdate.onclick = () => runUpdate();
     btnEvolve.onclick = () => postAction(
@@ -675,7 +738,14 @@
     }).catch(function () {
       verEl.textContent = 'Version unbekannt';
     });
-    loadStatus();
+    // Start: fragen, ob die (langsame) Live-Prüfung übersprungen werden soll.
+    if (window.confirm(
+      'Status-Prüfung beim Start überspringen?\n\nOK = überspringen (Registry-Stand)\nAbbrechen = alle Brains jetzt prüfen'
+    )) {
+      loadCachedStatus();
+    } else {
+      loadStatus();
+    }
   </script>
 </body>
 </html>

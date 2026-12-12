@@ -1,18 +1,13 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "head": "f5faf27",
-  "status": "PR #214 merged; v0.12.17 tagged+released; Spielewiese DEPLOY_OK A1FA4A36",
-  "next_action": "Launcher neu starten; Status — account-N↔Mail prüfen; fehlende Mails bei mistral/deepseek/kimi/qwen/zai",
+  "branch": "fix/launcher-status-align-ux",
+  "head": "pending",
+  "status": "0.12.18 ready: no auto-align, brain refresh, start skip; no Spielewiese deploy",
+  "next_action": "PR/Merge/Tag/Release; Owner testet Update-Button",
   "gates": {
-    "pr_214": "merged f5faf27",
-    "tag": "v0.12.17 @ f5faf27",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17",
-    "release_asset_sha": "A1FA4A36C6EF34A1445A1588B2988922288867C5886CB779A5971F3BC6ED2268",
-    "deploy_spielewiese": "DEPLOY_OK backup deploy-20261212-043356",
-    "version": "webagent 0.12.17 (f5faf279d)",
-    "profiles_safe": true,
-    "binary_truth": "GitHub Release asset = Spielewiese EXE"
+    "version_wip": "0.12.18",
+    "spielewiese_policy": "no deploy — owner tests Update",
+    "profiles_safe": true
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
