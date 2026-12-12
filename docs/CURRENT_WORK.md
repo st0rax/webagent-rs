@@ -1,10 +1,10 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/T-1058-cmd-shell-fallback` → **0.12.24** · Task **T-1058** (Issue [#225](https://github.com/st0rax/webagent-rs/issues/225))
-- **Change:** Executor Windows-Kaskade `pwsh → powershell.exe → cmd.exe`; `wrap_cmd_command` (Temp-.cmd, chcp 65001, Marker).
-- **TASKBOARD:** T-1058 claimed (`grok-agent`); JSON + MD-Spiegel aktualisiert.
-- **Release:** v0.12.22/23 live; dieses als 0.12.24.
-- **Policy:** kein Spielewiese-Deploy.
-- **Naechste Aktion:** Tests grün → PR → Merge → Issue schließen → Tag.
+- **Branch:** `fix/T-1058-startup-docs` → Banner-Fix nach Merge **#226** (T-1058 / #225)
+- **Done:** cmd.exe-Fallback gemergt (`07876d0`); TASKBOARD T-1058 → done
+- **Fix:** `docs/proofs/T-1058/README.md` braucht **Referenz**-Banner (`betriebs_markdown_hat_eine_wahrheit`)
+- **Release:** v0.12.23 live; Tag **v0.12.24** nach diesem Docs-Fix
+- **Policy:** kein Spielewiese-Deploy
+- **Naechste Aktion:** PR → Merge → close #225 → Tag v0.12.24
 
-## 2026-12-12 - T-1058 cmd.exe Fallback — IN PROGRESS
+## 2026-12-12 - T-1058 proof banner fix — IN PROGRESS
