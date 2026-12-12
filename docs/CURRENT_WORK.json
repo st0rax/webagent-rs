@@ -1,13 +1,13 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-session-context",
-  "status": "T-1062 session-url context; PR #233 open",
-  "next_action": "CI green → Merge → Tag v0.12.28 + Live-Smoke Kontext",
-  "taskboard": "T-1062 in_progress; T-1061 done",
+  "status": "T-1062 session+pipeline prompts; CI after fmt/lock; live smoke pending",
+  "next_action": "CI green → Merge #233 → Tag v0.12.28 → Live-Smoke Team-Pipeline",
+  "taskboard": "T-1062 in_progress",
   "gates": {
     "pr": 233,
-    "depends_on": "T-1061 / v0.12.27",
-    "unit": "agent_resume_url_skips_new_chat_and_captures_url; agent_session_url_roundtrip_and_brain_gate",
-    "proof": "docs/proofs/T-1062/README.md"
+    "unit": "session + pipeline_worker_hints + orchestrator_prompt",
+    "proof": "docs/proofs/T-1062/README.md",
+    "acceptance": "teamlead→coder→reviewer→github+dokumentator live"
   }
 }

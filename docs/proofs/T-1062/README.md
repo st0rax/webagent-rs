@@ -26,10 +26,18 @@ wiederherstellen (`restore_conversation`), analog zum Chat-Pool.
 - [x] Managed-Tool-Loop setzt Resume über Runden fort
 - [x] Launcher persistiert/lädt Session; Delete/Brain-Wechsel räumt auf
 - [x] Unit: `agent_resume_url_skips_new_chat_and_captures_url`, `agent_session_url_roundtrip_and_brain_gate`
-- [ ] PR + CI; nach Merge Tag/Release + Live: „Montag“ → Folgefrage erinnert sich
+- [x] Orchestrator-Prompt: Team-Pipeline Coder→Reviewer→(REVIEW_OK)→GitHub+Dokumentator
+- [ ] PR + CI; nach Merge Tag/Release
+- [ ] Live-Smoke: Session-Kontext + volle Team-Pipeline (`live-smoke-pipeline.md`)
+
+## Team-Pipeline (Abnahme)
+
+Messenger-Szenario: Teamleiter erhält Taskboard-Auftrag, delegiert seriell
+Coder → Reviewer; nach REVIEW_OK an GitHub-Pfleger und Dokumentator.
 
 ## Non-Goals
 
 - Transcript in den Prompt stopfen
 - Parallele Turns auf demselben Shared-Tab gleichzeitig
 - Forced Re-Login bei False-Negative Login-Probe
+- Cloud-VM / Vault / Always-on wie Original-Grok-Bot

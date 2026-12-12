@@ -940,14 +940,43 @@ fn resolve_agent_brain(wanted: &str) -> Result<String, String> {
 
 fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
     let task = task.trim();
-    if task.is_empty() {
+    let role_hint = pipeline_worker_hint(agent_name);
+    if task.is_empty() && role_hint.is_empty() {
         return user_text.to_string();
     }
-    format!(
-        "Du bist der WebAgent-Assistent „{agent_name}\".\n\
-Deine Aufgabe:\n{task}\n\n\
-Nutzer-Nachricht:\n{user_text}"
-    )
+    let mut out = format!("Du bist der WebAgent-Assistent „{agent_name}\".\n");
+    if !task.is_empty() {
+        out.push_str("Deine Aufgabe:\n");
+        out.push_str(task);
+        out.push_str("\n\n");
+    }
+    if !role_hint.is_empty() {
+        out.push_str(role_hint);
+        out.push_str("\n\n");
+    }
+    out.push_str("Nutzer-Nachricht:\n");
+    out.push_str(user_text);
+    out
+}
+
+/// Rollenhinweise fuer bekannte Pipeline-Spezialisten (Name-basiert).
+fn pipeline_worker_hint(agent_name: &str) -> &'static str {
+    let n = agent_name.trim().to_ascii_lowercase();
+    if n.contains("coder") || n.contains("entwickl") || n == "dev" {
+        "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
+Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
+    } else if n.contains("review") {
+        "Rolle Reviewer: pruefe Diff/Risiko/Tests. Kein Commit, kein Push. \
+Antworte mit Findings oder klar mit REVIEW_OK wenn ship-ready."
+    } else if n.contains("github") || n.contains("git-") || n.contains("releas") {
+        "Rolle GitHub-Pfleger: nur nach expliziter Freigabe (REVIEW_OK / Teamleiter-OK) \
+committen, pushen, PR mergen, Tag/Release. Keine Secrets in Chat. Docs-Steward beachten."
+    } else if n.contains("dokumen") || n.contains("docs") || n == "dokumentator" {
+        "Rolle Dokumentator: aktualisiere docs/CURRENT_WORK (+ .json), TASKBOARD und \
+docs/proofs bei Bedarf. Kein Force-Push, keine Secrets."
+    } else {
+        ""
+    }
 }
 
 fn build_orchestrator_prompt(
@@ -958,8 +987,16 @@ fn build_orchestrator_prompt(
 ) -> String {
     let mut base = build_agent_prompt(agent_name, task, user_text);
     base.push_str(
-        "\n\nDu bist der Teamleiter (Orchestrator). Du kannst Aufgaben an andere Agenten \
-delegieren mit dem Tool message_agent (agent=Name, text=Auftrag) oder indem du @Name erwähnst.\n",
+        "\n\nDu bist der Teamleiter (Orchestrator / Primary). Delegiere mit dem Tool \
+message_agent (agent=Name, text=Auftrag) oder indem du @Name erwähnst.\n\
+\n\
+Team-Pipeline (seriell, Ownership pro Stufe):\n\
+1) Coder: Umsetzung + Beleg (Tools).\n\
+2) Reviewer: Review der Coder-Antwort; warte auf dessen Reply.\n\
+3) Nur wenn Reviewer REVIEW_OK (oder klares OK) meldet: parallel oder nacheinander\n\
+   GitHub-Pfleger (push/merge/release) und Dokumentator (CURRENT_WORK/Proofs).\n\
+4) Ohne Review-OK: kein Ship. Fasse am Ende fuer den Nutzer zusammen.\n\
+Gib jedem Worker den konkreten Scope (Task-ID, Pfade, DoD) im message_agent-Text mit.\n",
     );
     if !peers.is_empty() {
         base.push_str("Verfügbare Agenten: ");
@@ -2515,7 +2552,32 @@ mod tests {
         assert!(p.contains("coder"), "{p}");
         assert!(p.contains("Schreib Rust"), "{p}");
         assert!(p.contains("ping"), "{p}");
+        assert!(p.contains("Rolle Coder"), "{p}");
         assert_eq!(build_agent_prompt("x", "", "nur text"), "nur text");
+    }
+
+    #[test]
+    fn pipeline_worker_hints_by_name() {
+        assert!(pipeline_worker_hint("coder").contains("Coder"));
+        assert!(pipeline_worker_hint("Reviewer").contains("REVIEW_OK"));
+        assert!(pipeline_worker_hint("github-pfleger").contains("GitHub"));
+        assert!(pipeline_worker_hint("dokumentator").contains("CURRENT_WORK"));
+        assert!(pipeline_worker_hint("random").is_empty());
+    }
+
+    #[test]
+    fn orchestrator_prompt_enforces_review_before_ship() {
+        let p = build_orchestrator_prompt(
+            "teamlead",
+            "orchestriere",
+            "T-1062 umsetzen",
+            &["coder".into(), "reviewer".into(), "github".into()],
+        );
+        assert!(p.contains("Team-Pipeline"), "{p}");
+        assert!(p.contains("REVIEW_OK"), "{p}");
+        assert!(p.contains("Ohne Review-OK"), "{p}");
+        assert!(p.contains("coder"), "{p}");
+        assert!(p.contains("message_agent"), "{p}");
     }
 
     #[test]
