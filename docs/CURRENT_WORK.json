@@ -1,13 +1,13 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-chat-layout",
-  "status": "PR #231 open mergeable; HTTP+relay tests; live smoke after merge/v0.12.26",
+  "status": "PR #231 messenger+relay+HTTP tests; steward-Luecke 2026-12-12 (md hinter c1e6bd8) nachgezogen; live smoke nach merge",
   "next_action": "Merge PR #231; tag v0.12.26; manual chat smoke",
   "gates": {
     "pr": 231,
-    "head": "6bfaa56",
+    "head": "cd3e711",
     "feature_sha": "bd08584",
-    "ci": "green on messenger commits; re-run for doc-only tips",
+    "ci": "green on bd08584; doc-only commits re-trigger CI",
     "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
     "live_smoke": "blocked until release after merge (local 0.12.25 = 637d881)",
     "next_tag": "v0.12.26"
