@@ -4479,6 +4479,36 @@
       ],
       "proof_path": "docs/proofs/release-v0.12.3-2026-12-08/README.md",
       "verification": "PR #173 merged (779844c); tag v0.12.3 @1c7cc90 + Release https://github.com/st0rax/webagent-rs/releases/tag/v0.12.3 (EXE SHA 9D734BF9...B6DB57); DEPLOY_OK 2026-12-08 13:53 (Doctor PASS 23/23, test-bridge 9/9); tests tool_runner 6/6 + chat_agent 6/6; Launcher-Smoke HTTP 200."
+    },
+    {
+      "id": "T-1058",
+      "title": "Legacy fallback: cmd.exe wenn pwsh/powershell fehlen (Windows XP)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "fix/T-1058-cmd-shell-fallback",
+      "claimed_at": "2026-12-12",
+      "depends_on": [],
+      "objective": "GitHub #225: shell_launch_spec auf Windows pwsh → powershell.exe → cmd.exe; shell_available(cmd /c ver); wrap_cmd_command mit Temp-.cmd, chcp 65001 und Marker __W2T_DONE_{nonce}__%ERRORLEVEL%__; wrap_command dispatch; Tests.",
+      "dod": "Executor startet ohne PowerShell über cmd; Marker-Exit-Code bleibt; UTF-8 via chcp 65001; Unit-Tests für cmd-Wrapper grün; CURRENT_WORK + TASKBOARD; Issue #225 geschlossen; PR gegen master.",
+      "non_goals": [
+        "Kein XP-CI-Runner.",
+        "Kein Spielewiese-Deploy ohne Freigabe."
+      ],
+      "scope": [
+        "crates/webagent-core/src/executor.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md"
+      ],
+      "proof_path": "docs/proofs/T-1058/README.md",
+      "verification": "cargo test -p webagent-core --lib executor::",
+      "context_files": [
+        "crates/webagent-core/src/executor.rs",
+        "https://github.com/st0rax/webagent-rs/issues/225"
+      ],
+      "github_issue": 225
     }
   ]
 }
