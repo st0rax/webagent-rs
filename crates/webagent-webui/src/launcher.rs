@@ -409,8 +409,7 @@ fn json_login(body: &str) -> Result<LoginRequest, String> {
 }
 
 fn json_pool(body: &str) -> Result<PoolRequest, String> {
-    let parsed: PoolBody =
-        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let parsed: PoolBody = serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
     let brain = parsed
         .brain
         .map(|s| s.trim().to_string())

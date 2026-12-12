@@ -301,13 +301,8 @@ impl WebBrainBackend {
         // Viele Anbieter zeigen die Mail erst im Profilmenü oder nur in /me.
         let mut guard = self.driver.borrow_mut();
         let driver = guard.as_mut()?;
-        let value = driver
-            .evaluate_async(&self.account_label_async_js())
-            .ok()?;
-        value
-            .as_str()
-            .map(|s| s.to_string())
-            .and_then(normalize)
+        let value = driver.evaluate_async(&self.account_label_async_js()).ok()?;
+        value.as_str().map(|s| s.to_string()).and_then(normalize)
     }
 
     /// Kurze Liste der sichtbaren Bedienelemente — als Beweismittel, wenn kein

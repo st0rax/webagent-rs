@@ -187,18 +187,18 @@ pub fn set_active(brain: &str, slot_id: &str) -> Result<AccountRegistry, String>
 /// Mindestens ein Slot nötig. Liegt `active` außerhalb, wird der erste Pool-Slot aktiv.
 pub fn set_pool_slots(brain: &str, pool_ids: &[String]) -> Result<AccountRegistry, String> {
     if pool_ids.is_empty() {
-        return Err(format!("{brain}: mindestens einen Account für den Pool wählen"));
+        return Err(format!(
+            "{brain}: mindestens einen Account für den Pool wählen"
+        ));
     }
     let mut reg = load_or_migrate(brain);
-    let known: std::collections::HashSet<&str> =
-        reg.slots.iter().map(|s| s.id.as_str()).collect();
+    let known: std::collections::HashSet<&str> = reg.slots.iter().map(|s| s.id.as_str()).collect();
     for id in pool_ids {
         if !known.contains(id.as_str()) {
             return Err(format!("unbekannter Slot {id} fuer {brain}"));
         }
     }
-    let selected: std::collections::HashSet<&str> =
-        pool_ids.iter().map(|s| s.as_str()).collect();
+    let selected: std::collections::HashSet<&str> = pool_ids.iter().map(|s| s.as_str()).collect();
     for slot in &mut reg.slots {
         slot.in_pool = Some(selected.contains(slot.id.as_str()));
     }
@@ -208,11 +208,7 @@ pub fn set_pool_slots(brain: &str, pool_ids: &[String]) -> Result<AccountRegistr
             .slots
             .iter()
             .find(|s| selected.contains(s.id.as_str()) && s.logged_in == Some(true))
-            .or_else(|| {
-                reg.slots
-                    .iter()
-                    .find(|s| selected.contains(s.id.as_str()))
-            })
+            .or_else(|| reg.slots.iter().find(|s| selected.contains(s.id.as_str())))
             .map(|s| s.id.clone())
             .ok_or_else(|| format!("{brain}: Pool ohne gültigen Slot"))?;
         reg.active = next;
