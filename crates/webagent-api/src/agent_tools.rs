@@ -397,7 +397,7 @@ pub fn autoresearch_history_wait_seconds(call: &BrowserToolCall) -> u64 {
         return 0;
     }
     number_arg(&call.arguments, &["wait_seconds", "wait", "timeout"])
-        .map(|n| n.max(0.0).min(3600.0) as u64)
+        .map(|n| n.clamp(0.0, 3600.0) as u64)
         .unwrap_or(0)
 }
 

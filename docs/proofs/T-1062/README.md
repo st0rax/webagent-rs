@@ -28,7 +28,7 @@ wiederherstellen (`restore_conversation`), analog zum Chat-Pool.
 - [x] Unit: `agent_resume_url_skips_new_chat_and_captures_url`, `agent_session_url_roundtrip_and_brain_gate`
 - [x] Orchestrator-Prompt: Team-Pipeline Coder→Reviewer→(REVIEW_OK)→GitHub+Dokumentator
 - [x] PR #233 + CI (merged `72a88c7`)
-- [ ] Tag/Release `v0.12.28` + GitHub-Asset (Steward-Welle)
+- [x] Tag/Release `v0.12.28` + GitHub-Asset (`webagent-windows-x86_64.exe`, 2026-12-12)
 - [ ] Live-Smoke: Session-Kontext + volle Team-Pipeline (→ `0.12.29`, `live-smoke-autoresearch-ship.md`)
 
 ## Team-Pipeline (Abnahme)

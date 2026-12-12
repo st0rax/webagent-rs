@@ -7,7 +7,7 @@
   "taskboard": "T-1062 in_progress",
   "gates": {
     "pr_merged": 233,
-    "github_release": "v0.12.28 tag pushed — asset verify pending",
+    "github_release": "v0.12.28 published 2026-12-12 (webagent-windows-x86_64.exe)",
     "unit": "orchestrator_prompt + autoresearch tools + session URL",
     "proof": "docs/proofs/T-1062/live-smoke-autoresearch-ship.md",
     "acceptance": "teamlead gates: autoresearch→coder→reviewer→github→dokumentator"
