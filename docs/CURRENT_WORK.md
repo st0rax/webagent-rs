@@ -1,12 +1,10 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/launcher-agent-chat-layout` (PR #231)
-- **Goal:** Grok-Bot-Messenger funktional — viele Agenten, je Chat → WebAgent-Relay.
-- **API:** `POST /api/agents/message` (brain=auto → erster eingeloggter Pool-Brain).
-- **Layout:** Chat oben, Form unten; Transcript pro Agent.
-- **Naechste Aktion:** Push #231; Venice-Stash separat; Tag `v0.12.26` nach Merge.
+- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — **CI grün**
+  (Linux/Windows/WebView/aarch64/audit)
+- **Messenger:** Chat → `POST /api/agents/message` → `relay_single_turn` → Antwort
+- **UI:** Sidebar · Chat oben · Form unten · Settings Pool/Login
+- **Blocker Live-Smoke lokal:** gnu-Override ohne dlltool / kein MSVC link.exe
+- **Naechste Aktion:** Owner mergen + einmal Chat mit eingeloggtem Brain; dann Tag v0.12.26
 
-## 2026-12-12 - Grok-Bot Messenger Relay — IN PROGRESS
-
-Mehrere Agenten = mehrere parallele Relay-Turns (Launcher-Thread pro Request).
-Aufgabe steckt im Prompt; Auge steuert sichtbares WebView.
+## 2026-12-12 - Grok-Bot Messenger — CI GREEN, Live-Smoke pending

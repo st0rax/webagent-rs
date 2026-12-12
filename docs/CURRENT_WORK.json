@@ -1,13 +1,13 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-chat-layout",
-  "status": "Grok-Bot messenger: multi-agent → /api/agents/message → relay",
-  "next_action": "Push PR #231; venice PR; tag v0.12.26 after merge",
+  "status": "PR #231 CI green; messenger relay wired; local live smoke blocked by toolchain",
+  "next_action": "Owner merge #231; live chat smoke; tag v0.12.26",
   "gates": {
     "pr": 231,
+    "ci": "green",
     "endpoint": "/api/agents/message",
-    "concurrency": "one TCP thread per message (multi-agent parallel OK)",
-    "stash": "venice wip again",
+    "live_smoke": "pending (no local EXE build: dlltool/link.exe)",
     "next_tag": "v0.12.26"
   }
 }
