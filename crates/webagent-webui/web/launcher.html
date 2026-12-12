@@ -98,6 +98,10 @@
     .slot-list .mail {
       color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
+    .slot-list .mail.clickable {
+      cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .slot-list .mail.clickable:hover { color: var(--ink); }
     .slot-list .st { font-weight: 600; white-space: nowrap; }
     .slot-list .st.ok { color: var(--ok); }
     .slot-list .st.no { color: var(--bad); }
@@ -347,10 +351,36 @@
         sid.textContent = slotDisplayId(s);
 
         const mail = document.createElement('span');
-        mail.className = 'mail';
+        mail.className = 'mail clickable';
         const mailText = (s.email || '').trim();
         mail.textContent = mailText || '—';
-        mail.title = mailText;
+        mail.title = mailText
+          ? ('E-Mail ändern: ' + mailText)
+          : 'E-Mail setzen (Klick) — nötig wenn die Seite keine Mail zeigt';
+        mail.setAttribute('role', 'button');
+        mail.tabIndex = 0;
+        mail.onclick = function () {
+          var next = window.prompt(
+            'E-Mail für ' + b.id + ' / ' + slotDisplayId(s) + ':',
+            mailText || ''
+          );
+          if (next === null) return;
+          next = String(next).trim();
+          postAction(
+            '/api/slot-email',
+            { brain: b.id, slot: s.id, email: next },
+            'E-Mail ' + b.id,
+            false
+          ).then(function (ok) {
+            if (ok) return loadCachedStatus();
+          });
+        };
+        mail.onkeydown = function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            mail.click();
+          }
+        };
 
         const st = document.createElement('span');
         st.className = 'st ' + statusClass(s.status);
@@ -590,8 +620,10 @@
           await loadStatus();
         }
         setFlash(msg);
+        return true;
       } catch (e) {
         setFlash(String(e.message || e), true);
+        return false;
       }
     }
 
@@ -738,13 +770,32 @@
     }).catch(function () {
       verEl.textContent = 'Version unbekannt';
     });
-    // Start: fragen, ob die (langsame) Live-Prüfung übersprungen werden soll.
-    if (window.confirm(
-      'Status-Prüfung beim Start überspringen?\n\nOK = überspringen (Registry-Stand)\nAbbrechen = alle Brains jetzt prüfen'
-    )) {
+    // Start: frischer Check (<3 Tage) → Registry; sonst nachfragen.
+    var STATUS_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+    var LAST_STATUS_KEY = 'webagent.launcher.lastStatusAt';
+    function markStatusDone() {
+      try { localStorage.setItem(LAST_STATUS_KEY, String(Date.now())); } catch (_) {}
+    }
+    function statusIsFresh() {
+      try {
+        var t = Number(localStorage.getItem(LAST_STATUS_KEY) || 0);
+        return t > 0 && (Date.now() - t) < STATUS_TTL_MS;
+      } catch (_) { return false; }
+    }
+    var _loadStatus = loadStatus;
+    loadStatus = async function (brainId) {
+      await _loadStatus(brainId);
+      if (!brainId) markStatusDone();
+    };
+    if (statusIsFresh()) {
       loadCachedStatus();
-    } else {
+      setFlash('Status <3 Tage alt — Registry-Stand. Status oder ↻ für Live-Prüfung.');
+    } else if (window.confirm(
+      'Status-Prüfung jetzt ausführen?\n\n(Letzte Live-Prüfung >3 Tage oder nie.)\n\nOK = alle Brains prüfen\nAbbrechen = nur Registry-Stand'
+    )) {
       loadStatus();
+    } else {
+      loadCachedStatus();
     }
   </script>
 </body>

@@ -255,6 +255,45 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                 Err(e) => write_json(stream, 400, json!({ "error": e })),
             }
         }
+        ("POST", "/api/slot-email") => match json_slot_email(&body).and_then(|req| {
+            let email = match req
+                .email
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                None => None,
+                Some(raw) => Some(
+                    webagent_core::account_slots::plausible_account_email(raw)
+                        .ok_or_else(|| format!("keine plausible E-Mail: {raw}"))?,
+                ),
+            };
+            webagent_core::account_slots::set_slot_email(&req.brain, &req.slot, email.as_deref())?;
+            // Nur bekannte Nutzer-Mails in die kanonische Ordnung aufnehmen.
+            if let Some(ref e) = email {
+                let _ = webagent_core::account_slots::upsert_email_order([e.as_str()]);
+            }
+            webagent_core::session_log::append_meta(
+                "launcher_slot_email",
+                json!({ "brain": req.brain, "slot": req.slot, "email": email }),
+            );
+            Ok((req.brain, req.slot, email))
+        }) {
+            Ok((brain, slot, email)) => write_json(
+                stream,
+                200,
+                json!({
+                    "message": format!(
+                        "{brain}/{slot}: {}",
+                        email.as_deref().unwrap_or("(E-Mail gelöscht)")
+                    ),
+                    "brain": brain,
+                    "slot": slot,
+                    "email": email,
+                }),
+            ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         ("POST", "/api/chat") => match json_brain(&body).and_then(|brain| {
             spawn_chat(exe, &brain)?;
             Ok(brain)
@@ -421,6 +460,42 @@ struct PoolBody {
 struct PoolRequest {
     brain: String,
     slots: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct SlotEmailBody {
+    brain: Option<String>,
+    slot: Option<String>,
+    email: Option<String>,
+}
+
+struct SlotEmailRequest {
+    brain: String,
+    slot: String,
+    email: Option<String>,
+}
+
+fn json_slot_email(body: &str) -> Result<SlotEmailRequest, String> {
+    let parsed: SlotEmailBody =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let brain = parsed
+        .brain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "brain fehlt".to_string())?;
+    if !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    let slot = parsed
+        .slot
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "slot fehlt".to_string())?;
+    Ok(SlotEmailRequest {
+        brain,
+        slot,
+        email: parsed.email,
+    })
 }
 
 fn json_brain(body: &str) -> Result<String, String> {
@@ -1519,8 +1594,9 @@ mod tests {
         assert!(
             LAUNCHER_HTML.contains("brain-refresh")
                 && LAUNCHER_HTML.contains("loadCachedStatus")
-                && LAUNCHER_HTML.contains("Status-Prüfung beim Start überspringen"),
-            "pro-Brain-Refresh + Start-Abfrage Skip"
+                && LAUNCHER_HTML.contains("STATUS_TTL_MS")
+                && LAUNCHER_HTML.contains("/api/slot-email"),
+            "pro-Brain-Refresh + TTL-Skip + manuelle E-Mail"
         );
         assert!(
             !LAUNCHER_HTML.contains("Status richtet account-N"),
