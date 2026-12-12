@@ -1,15 +1,11 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/venice-login-edge-spam",
-  "status": "goal 1-7 verified on v0.12.20/21; PR #223 = 0.12.22 tui+eye+venice-spam",
-  "next_action": "Merge #223 → tag v0.12.22 (fixes run/tui)",
+  "branch": "fix/update-exe-lock",
+  "status": "0.12.23: stop sibling webagent before EXE rename on Update (os error 5)",
+  "next_action": "PR/merge/tag v0.12.23 after v0.12.22 assets live",
   "gates": {
-    "goal_1_7": "verified",
-    "version_wip": "0.12.22",
-    "pr": 223,
-    "tui_in_default": true,
-    "release_live": "v0.12.21 (Windows still without tui until 0.12.22)",
-    "spielewiese": "0.12.20 — no deploy ordered",
-    "ship_wave_gap": "v0.12.19-21 Windows EXE without tui"
+    "version_wip": "0.12.23",
+    "v0_12_22": "tagged releasing",
+    "spielewiese_policy": "no deploy"
   }
 }
