@@ -1,15 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/autoresearch-orchestrator-gates` (PR offen) — Basis `master` @ `56c90ac` + Tag **v0.12.28**
-- **Version:** `0.12.29` in dieser Welle (Orchestrator autoresearch + Freigabe-Gates)
-- **#233 (v0.12.28):** Provider-Session-URL, Slot-Bind, URL-Pin; Ship-Wave-Gap geschlossen auf `master`
+- **Branch:** `master` @ `97c295e` — [#233](https://github.com/st0rax/webagent-rs/pull/233) + [#234](https://github.com/st0rax/webagent-rs/pull/234) gemergt
+- **Releases:** [v0.12.28](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.28) (Session #233), **v0.12.29** Tag gepusht (Orchestrator autoresearch/Gates)
+- **Naechste Aktion:** v0.12.29 Release-Asset verifizieren; Live-Smoke [live-smoke-autoresearch-ship.md](proofs/T-1062/live-smoke-autoresearch-ship.md)
 
-## Naechste Aktion
+## T-1062
 
-- GitHub Release **v0.12.28** Asset verifizieren
-- PR mergen → Tag **v0.12.29** → Live-Smoke [live-smoke-autoresearch-ship.md](proofs/T-1062/live-smoke-autoresearch-ship.md)
-
-## 2026-12-12 — T-1062 + Team-Pipeline
-
-Teamleiter: `start_autoresearch_self` → Historie → **Freigabe-Gates** → Coder → Reviewer → GitHub (Release-EXE) → Dokumentator.
-Proof: [docs/proofs/T-1062/README.md](proofs/T-1062/README.md)
+Session-Kontext: [session-context-smoke.md](proofs/T-1062/session-context-smoke.md). Team-Pipeline: PR #234, Abnahme offen.

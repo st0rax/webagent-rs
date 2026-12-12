@@ -1,16 +1,15 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/autoresearch-orchestrator-gates",
-  "sha": "pending",
-  "status": "PR 0.12.29 autoresearch orchestrator + gates; v0.12.28 tag pushed",
-  "next_action": "Verify v0.12.28 GitHub asset; merge PR; tag v0.12.29; live smoke",
+  "branch": "master",
+  "sha": "97c295ee71a59b9d8edda04580da5b86b8d4725d",
+  "status": "T-1062 core shipped v0.12.28; orchestrator v0.12.29 merged; release asset pending",
+  "next_action": "Verify v0.12.29 GitHub asset; live autoresearch ship smoke",
   "taskboard": "T-1062 in_progress",
   "gates": {
-    "pr_merged": 233,
-    "github_release": "v0.12.28 published 2026-12-12 (webagent-windows-x86_64.exe)",
-    "unit": "orchestrator_prompt + autoresearch tools + session URL",
-    "proof": "docs/proofs/T-1062/live-smoke-autoresearch-ship.md",
-    "acceptance": "teamlead gates: autoresearch→coder→reviewer→github→dokumentator"
-  },
-  "ship_wave_gap": "PR #233 — closed steward-wave28 on master"
+    "pr_merged": [233, 234],
+    "github_release": "v0.12.28 live; v0.12.29 tag pushed",
+    "unit": "orchestrator + autoresearch tools + session URL",
+    "proof": "docs/proofs/T-1062/",
+    "acceptance": "session smoke done; pipeline smoke pending"
+  }
 }
