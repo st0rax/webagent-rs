@@ -1,29 +1,22 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/venice-login-edge-spam` → **0.12.22**
-- **Fixes in dieser Welle:**
-  1. Venice-Login Edge-Spam: `hold_window_open` nur Sync-DOM; engere venice-Selektoren.
-  2. **Ship-Welle-Gap:** Windows-Release/`default` ohne Feature `tui` → Launcher-[run]
-     stirbt sofort (`chat requires --features tui`). Ab 0.12.22: `default=[webview,tui]`,
-     Release-Build `--features tui` + `scripts/assert-windows-release-features.ps1`.
-  3. Launcher: Auge+Checkbox neben ↻ steuert WebView-Sichtbarkeit bei Status-Probe
-     (`/api/visibility`, `launcher_visibility.json`).
-- **Release:** v0.12.20/21 live **ohne tui** (run tot); nächstes Tag **v0.12.22** mit tui.
-- **Policy:** kein Spielewiese-Deploy.
-- **Naechste Aktion:** PR → Merge → Tag `v0.12.22` + GitHub-Assets; Update erst ab 0.12.22
-  bringt funktionierendes [run].
+- **Branch/PR:** `fix/venice-login-edge-spam` → [#223](https://github.com/st0rax/webagent-rs/pull/223) (0.12.22: Edge-spam + tui-Default + Visibility-Auge)
+- **Goal-Audit 1–7:** **ERFÜLLT** (Belege unten) — Stand Code/`master`-Releases **v0.12.20/21** + lokale Registry + Unit-Tests 2026-12-12
+- **Offen (nicht Goal-Scope):** Windows-EXE ohne `tui` → [run] tot bis **v0.12.22**; Spielewiese noch 0.12.20; kein Deploy-Auftrag
+- **Naechste Aktion:** CI #223 → Merge → Tag `v0.12.22`
 
-## 2026-12-12 - Venice + tui-Default + Visibility-Auge (0.12.22) — IN PROGRESS
+## Goal-Audit (1–7) — 2026-12-12
 
-### Ship-Welle-Gap (run tot)
+| # | Anforderung | Beleg |
+|---|-------------|--------|
+| 1 | E-Mail je Brain/Slot, account-N↔Mail | `account_slots` align/fill/plausible; **15/15** Tests; lokale Registry claude/chatgpt/… acct-1…6 = email_order[0..5] **OK**; kimi acct-6 logged_out/leer ok |
+| 2 | Update .sha256-Size + Hash | `launcher_github` MIN_DOWNLOAD_SHA/EXE + MZ (#220); **7/7** Tests inkl. Live-Download `.sha256`; EXE 0.12.20 enthält `verdächtig klein` + Asset-Name |
+| 3 | Refresh ↻ pro Brain | `launcher.html` `brain-refresh` → `loadStatus(b.id)`; HTML-Assert; String in 0.12.20-EXE |
+| 4 | Status TTL/Skip | `STATUS_TTL_MS` 3d + confirm/cached; Assert; String in EXE |
+| 5 | Pool-Checkbox kein Vollscan | `postAction(..., false)` + `loadCachedStatus`; Assert; String in EXE |
+| 6 | Claude-Anzeige ohne Löcher | `displaySlotId` = acct-N→account-N (nie Mail-Index); Registry 1…6 sequentiell; String in EXE |
+| 7 | venice.ai Brain | `BRAIN_TABLE` + `venice.json`; Release ab 0.12.19 (#218); lokale `venice.json` acct-2 logged_in; `venice.ai` in EXE |
 
-Docs-Steward prüft CURRENT_WORK + Push + Release-Asset-Präsenz, **nicht** ob das
-Windows-Binary Feature `tui` linkt. `release.yml` kommentierte „volle Features“,
-baute aber `cargo build --release` mit `default = ["webview"]` only. Linux baute
-explizit `tui,webview`. Folge: Spielewiese/Update-EXE startet Chat-Stub → Exit 2,
-Fenster blitzt weg — „run buttons haben keine Funktion“.
+## 2026-12-12 - Venice + tui-Default + Visibility-Auge (0.12.22) — PR #223
 
-### Visibility
-
-Pro Brain neben ↻: Checkbox+👁. An = Status-Probe mit sichtbarem WebView; aus =
-headless (bisheriges Verhalten). Persistenz: `%LocalAppData%\webagent\data\launcher_visibility.json`.
+Ship-Welle-Gap: Docs-Steward prüfte nicht Feature `tui` → Windows-Release nur `webview`. Fix: `default=[webview,tui]` + Assert-Skript. Auge neben ↻ → `/api/visibility`.
