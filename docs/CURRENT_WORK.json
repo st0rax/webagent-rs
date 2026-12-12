@@ -1,15 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "status": "T-1059 done + v0.12.25 Release assets published",
-  "next_action": "none — Spielewiese only if Owner asks",
+  "branch": "feat/launcher-agent-chat-layout",
+  "status": "Messenger: chat pane main, agent form docked below",
+  "next_action": "Tests then Commit/PR; venice stash separate",
   "gates": {
-    "task": "T-1059",
-    "version": "0.12.25",
-    "pr": 228,
-    "docs_pr": 229,
-    "tag": "v0.12.25",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.25",
-    "spielewiese_policy": "no deploy unless Owner asks"
+    "base": "v0.12.25",
+    "ui": "agents-chat + agents-form-dock",
+    "stash": "venice wip",
+    "spielewiese_policy": "no deploy until GitHub asset"
   }
 }

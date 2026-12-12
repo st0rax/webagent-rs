@@ -2003,8 +2003,12 @@ mod tests {
                 && LAUNCHER_HTML.contains("/api/agents")
                 && LAUNCHER_HTML.contains("Neuer Agent")
                 && LAUNCHER_HTML.contains("ag-task")
-                && LAUNCHER_HTML.contains("value=\"auto\" selected"),
-            "T-1059: Messenger default + Settings + Neuer Agent Name/Aufgabe/Brain=auto"
+                && LAUNCHER_HTML.contains("agents-form-dock")
+                && LAUNCHER_HTML.contains("agents-chat")
+                && LAUNCHER_HTML.contains("chat-log")
+                && LAUNCHER_HTML.contains("agentFormFields({ brain: 'auto' })")
+                && LAUNCHER_HTML.contains("ag-brain"),
+            "T-1059: Messenger Chat oben + Agent-Form unten (Name/Aufgabe/Brain=auto)"
         );
     }
 

@@ -1,10 +1,14 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `637d881` + docs PR #229 · Tag/Release **`v0.12.25`**
-- **T-1059:** done — Messenger-Default im Launcher (Sidebar, Neuer Agent Name/Aufgabe/Brain=auto; Settings = Pool/Login/Update).
-- **GitHub-Asset:** https://github.com/st0rax/webagent-rs/releases/tag/v0.12.25
-  (`webagent-windows-x86_64.exe` u. a.)
-- **Policy:** kein Spielewiese-Deploy.
-- **Naechste Aktion:** frei / nächster TASKBOARD-Task.
+- **Branch:** `feat/launcher-agent-chat-layout` (auf `origin/master` / v0.12.25)
+- **Änderung:** Messenger — Chatfenster im Hauptbereich; Name/Aufgabe/Brain-Form
+  als Dock **unten** (nicht mehr als Ersatz für die Main-Pane).
+- **Naechste Aktion:** Tests → Commit/PR; Venice-WIP liegt separat in stash
+  (`venice wip`).
+
+## 2026-12-12 - Messenger Chat oben / Form unten — IN PROGRESS
+
+`+` und Bearbeiten öffnen das Formular unter dem Chat. Agent-Auswahl füllt
+Chat-Kopf + Verlauf; Compose bleibt im Hauptfenster.
 
 ## 2026-12-12 - T-1059 Launcher Grok-Bot Messenger — DONE + RELEASED
