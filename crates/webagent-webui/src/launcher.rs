@@ -995,6 +995,10 @@ mod tests {
             LAUNCHER_HTML.contains("data-act=\"expand\"") && LAUNCHER_HTML.contains("slot-list"),
             "Accounts aufklappbar unter Statuszeile"
         );
+        assert!(
+            LAUNCHER_HTML.contains("toggleInfo") && LAUNCHER_HTML.contains("setInfoOpen"),
+            "Info-Button klappt Panel auf und zu"
+        );
     }
 
     #[test]

@@ -18,7 +18,8 @@
   WebView-Probes unverändert (kein paralleles Probing).
 - Zusätzlich: Statuszeile **[→]/Expand listet Accounts untereinander
   (account-N · E-Mail · Zustand); Anzeige `acct`→`account` (Profile/IDs intern
-  unverändert). E-Mails (z. B. gemini) bleiben.
+  unverändert). E-Mails (z. B. gemini) bleiben. Aufgeklapptes (Info-Panel,
+  Account-Liste) per **demselben Button** wieder einklappbar.
 
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 

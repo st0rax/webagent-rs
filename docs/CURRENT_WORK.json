@@ -3,13 +3,13 @@
   "branch": "feat/launcher-status-progress",
   "head": "pending",
   "pr": 209,
-  "status": "Launcher 0.12.14: status progress + expand accounts + account- label",
+  "status": "Launcher 0.12.14: status progress + toggle Info/accounts + account- label",
   "next_action": "CI green → merge → tag v0.12.14 → GitHub Release assets → Spielewiese from asset",
   "gates": {
     "version": "0.12.14",
     "base": "0.12.13 / c76ec9a",
     "profiles_safe": true,
-    "ui": "progress bar, live step, expand [→], account-N display, emails kept",
+    "ui": "progress bar, live step, toggle Info/[→] accounts, account-N, emails kept",
     "binary_truth": "GitHub Release asset; Spielewiese from that asset",
     "rule": ".cursor/rules/docs-steward.mdc + ship-wave.mdc"
   },

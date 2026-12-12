@@ -138,7 +138,7 @@
     <div class="toolbar">
       <button type="button" class="primary" id="btn-refresh">Status</button>
       <button type="button" id="btn-login-all">Login all</button>
-      <button type="button" id="btn-info" title="Projektstand von GitHub">Info</button>
+      <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
       <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
     </div>
     <div class="list" id="brains" aria-live="polite"></div>
@@ -283,7 +283,7 @@
             '<div class="name"></div>' +
             '<div class="status-row">' +
               '<span class="status"></span>' +
-              '<button type="button" class="expand" data-act="expand" title="Accounts aufklappen/zuklappen">→</button>' +
+              '<button type="button" class="expand" data-act="expand" title="Accounts auf-/zuklappen">→</button>' +
             '</div>' +
             '<div class="emails"></div>' +
             '<ul class="slot-list"></ul>' +
@@ -436,7 +436,21 @@
       }
     }
 
-    async function showInfo() {
+    function setInfoOpen(open) {
+      infoPanel.classList.toggle('open', !!open);
+      btnInfo.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btnInfo.title = open
+        ? 'Projektstand einklappen'
+        : 'Projektstand von GitHub';
+    }
+
+    async function toggleInfo() {
+      // Gleicher Button klappt auf und zu (kein zweites Fetch nötig zum Schließen).
+      if (infoPanel.classList.contains('open')) {
+        setInfoOpen(false);
+        setFlash('Info eingeklappt.');
+        return;
+      }
       btnInfo.disabled = true;
       setFlash('Projektstand von GitHub…');
       try {
@@ -455,9 +469,10 @@
           (j.tasks_free ? (', free ' + j.tasks_free) : '');
         infoBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
         infoBody.textContent = j.summary || '(keine Zusammenfassung)';
-        infoPanel.classList.add('open');
-        setFlash('Info geladen.');
+        setInfoOpen(true);
+        setFlash('Info geladen — erneut Info zum Einklappen.');
       } catch (e) {
+        setInfoOpen(false);
         setFlash(String(e.message || e), true);
       } finally {
         btnInfo.disabled = false;
@@ -508,7 +523,7 @@
 
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
-    btnInfo.onclick = () => showInfo();
+    btnInfo.onclick = () => toggleInfo();
     btnUpdate.onclick = () => runUpdate();
     fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
       if (j.local_version) {
