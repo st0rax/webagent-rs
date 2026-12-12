@@ -1,17 +1,15 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/account-email-align` → 0.12.17 (Email-Probe + globale
-  account-N↔Mail-Ausrichtung; Qwen/Deepseek LoginRequired-False-Positives).
-- **Basis:** master `f361eb1` (nach 0.12.16 / PR #213 docs).
+- **Branch:** `fix/account-email-align` `7533fb3` → PR
+  https://github.com/st0rax/webagent-rs/pull/214 (0.12.17).
 - **Aenderung:** `email_order.json`; Status richtet Profile so aus, dass
   `account-N` überall dieselbe Mail hat (Seed: ChatGPT-Reihenfolge); bessere
-  Async-Mail-Extraktion (Clerk/`auth`, mehr Openers/Endpoints); Qwen/Deepseek
-  `login_button` ohne breites `text=Log in`/`Sign up`.
-- **Naechste sichere Aktion:** Commit → Push → PR → Merge → Tag `v0.12.17` →
-  Release-Asset → Spielewiese. Danach Launcher neu → **Status**.
+  Async-Mail-Extraktion; Qwen/Deepseek ohne breites `text=Log in`/`Sign up`.
+- **Naechste sichere Aktion:** CI grün → Merge → Tag `v0.12.17` →
+  Release-Asset → Spielewiese. Launcher neu → **Status**.
 - **Historie:** 0.12.16 unterhalb.
 
-## 2026-12-12 - Account-Email Align + Probe (0.12.17) — IN PROGRESS
+## 2026-12-12 - Account-Email Align + Probe (0.12.17) — PR #214
 
 - Globale `data/accounts/email_order.json` (Seed aus ChatGPT-Slots).
 - Status-Ende: `align_all_brains_to_email_order` (Profil-Dirs umhängen).

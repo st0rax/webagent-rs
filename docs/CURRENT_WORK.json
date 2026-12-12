@@ -1,9 +1,9 @@
 {
   "updated": "2026-12-12",
   "branch": "fix/account-email-align",
-  "head": "f361eb1",
-  "status": "0.12.17 WIP: email_order + align + qwen/deepseek login harden + richer email probe",
-  "next_action": "Commit/push/PR; nach Merge Tag v0.12.17 + Release + Spielewiese; Launcher Status",
+  "head": "7533fb3",
+  "status": "PR #214 open: email_order + align + qwen/deepseek harden (0.12.17)",
+  "next_action": "CI → Merge → Tag v0.12.17 + Release + Spielewiese; Launcher Status",
   "gates": {
     "pr_212": "merged b5d950e",
     "tag": "v0.12.16 @ b5d950e (vorgänger)",
