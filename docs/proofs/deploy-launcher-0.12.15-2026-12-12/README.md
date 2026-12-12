@@ -1,5 +1,7 @@
 # Deploy Spielewiese — Launcher 0.12.15 (2026-12-12)
 
+**Referenz.** Ship-Welle nach PR #211 (Launcher 0.12.15).
+
 ## GitHub
 
 - Merge: `ce167da` (PR #211)
