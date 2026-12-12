@@ -1,17 +1,18 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/account-email-false-positives",
-  "head": "pending",
-  "status": "0.12.16: filter support@anthropic / Kontomenü / example.com; clear junk on status probe",
-  "next_action": "Push/PR/Merge → tag v0.12.16 → GitHub asset → Spielewiese; re-run Status",
+  "branch": "master",
+  "head": "b5d950e",
+  "status": "PR #212 merged; v0.12.16 tagged+released; Spielewiese DEPLOY_OK E3AABE6E",
+  "next_action": "Launcher neu starten; Status — Claude/Mistral ohne Fake-Mails prüfen",
   "gates": {
-    "version": "0.12.16",
-    "pr": "pending",
-    "tag": "pending v0.12.16",
-    "release": "pending",
-    "deploy_spielewiese": "pending after GitHub asset",
+    "pr_212": "merged b5d950e",
+    "tag": "v0.12.16 @ b5d950e",
+    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.16",
+    "release_asset_sha": "E3AABE6E7177A7883298359BA35994E0F7E683AA5BBAEF8B05BD8B59E260F029",
+    "deploy_spielewiese": "DEPLOY_OK backup deploy-20261212-035355",
+    "version": "webagent 0.12.16 (b5d950e33)",
     "profiles_safe": true,
-    "binary_truth": "GitHub Release asset required before Spielewiese"
+    "binary_truth": "GitHub Release asset = Spielewiese EXE"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
