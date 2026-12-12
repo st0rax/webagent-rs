@@ -2222,6 +2222,18 @@ mod tests {
     }
 
     #[test]
+    fn agent_message_turn_validates_before_relay() {
+        let err = agent_message_turn("{}").unwrap_err();
+        assert!(err.contains("agent"), "{err}");
+        let err = agent_message_turn(r#"{"agent":"x"}"#).unwrap_err();
+        assert!(err.contains("text"), "{err}");
+        let missing = format!("no-agent-{}", std::process::id());
+        let err =
+            agent_message_turn(&format!(r#"{{"agent":"{missing}","text":"hi"}}"#)).unwrap_err();
+        assert!(err.contains("nicht gefunden"), "{err}");
+    }
+
+    #[test]
     fn sanitize_agent_filename_keeps_safe_chars() {
         assert_eq!(sanitize_agent_filename("coder"), "coder");
         assert_eq!(sanitize_agent_filename("my agent!"), "my_agent_");
