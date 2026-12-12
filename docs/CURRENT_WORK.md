@@ -1,6 +1,6 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — CI grün (HEAD `faa8830` (Feature `bd08584`);
+- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — CI grün (HEAD Branch-Tip (siehe `docs/CURRENT_WORK.json` → `gates.head`; Feature-Code `bd08584`)
   Feature `bd08584`: HTTP-Tests Message/Transcript)
 - **Messenger:** `POST /api/agents/message` → Relay; Chat-UI wartet auf Antwort;
   HTTP-Tests für Message/Transcript auf Loopback
