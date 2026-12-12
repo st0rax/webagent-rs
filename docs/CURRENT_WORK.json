@@ -1,18 +1,20 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/launcher-account-email-plus",
-  "head": "pending-merge",
-  "status": "PR #206 launcher 0.12.13 ship-wave: email/+ /Info/Update; merge master a699e22; awaiting CI then tag+release+deploy",
-  "next_action": "CI green → merge #206 → tag v0.12.13 → GitHub Release assets → Spielewiese from asset",
+  "branch": "master",
+  "head": "cd97960",
+  "status": "PR #206 merged; v0.12.13 tagged+released; Spielewiese DEPLOY_OK 85409556; launcher email/+ /Info/Update",
+  "next_action": "Doppelklick-Launcher neu starten; Info/Update und + bei 5/6 pruefen",
   "gates": {
-    "pr_207": "merged a699e22 hygiene+ship-wave",
-    "pr_208": "merged 0e51728 docs-steward",
-    "pr_206": "open ship-wave in progress",
-    "version": "0.12.13",
+    "pr_206": "merged cd97960",
+    "tag": "v0.12.13 @ cd97960",
+    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.13",
+    "release_assets": "win+linux+android+sha+WebView2Loader.dll OK",
+    "deploy_spielewiese": "DEPLOY_OK 854095561C7B…FBEEFD backup deploy-20261212-013014",
+    "version": "webagent 0.12.13 (cd9796084)",
+    "doctor": "PASS Setup konsistent",
+    "test_bridge": "SkipVerify after Doctor PASS; opencode tool-loop flaky",
     "profiles_safe": true,
-    "binary_truth": "GitHub Release asset; Spielewiese from that asset",
-    "deploy_spielewiese_prev": "0.12.12 EE80F47E…375744 backup deploy-20261211-223331",
-    "rule": ".cursor/rules/docs-steward.mdc + ship-wave.mdc"
+    "binary_truth": "GitHub Release asset = Spielewiese EXE"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

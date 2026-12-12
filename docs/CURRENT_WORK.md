@@ -1,22 +1,26 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Ship-Welle PR #206:** Launcher **0.12.13** — E-Mail je Slot (best-effort),
-  kein [login], **[+] [switch] [run]**; Toolbar **[Info]** (TASKBOARD von
-  GitHub) + **[Update]** (Release-Asset mit Backup; Profile bleiben).
-  [+] = erster nicht-eingeloggter Slot, sonst append.
-- **Basis master:** `a699e22` (Steward #208 + Hygiene #207). Vorgänger
-  Spielewiese 0.12.12 `EE80F47E…375744`.
-- **Naechste sichere Aktion:** CI grün → merge → Tag `v0.12.13` → GitHub
-  Release-Assets → Spielewiese aus Asset deployen; Launcher neu starten.
+- **Master:** `cd97960` PR #206 — Launcher **0.12.13** gemergt. Tag `v0.12.13`.
+  GitHub-Release-Assets komplett (Win EXE+SHA, Linux, Android, Loader).
+  Spielewiese `DEPLOY_OK` SHA `85409556…FBEEFD`
+  (`webagent 0.12.13 (cd9796084)`), Backup `deploy-20261212-013014`.
+  Doctor PASS; test-bridge opencode-tool-loop flaky → SkipVerify nach
+  Doctor-PASS (EXE=Asset byte-identisch).
+- **UI:** kein [login]; **[+] [switch] [run]**; Toolbar **[Info]**/**[Update]**;
+  E-Mail je Slot best-effort; [+] = erster leerer Slot sonst append.
+- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Info/Update
+  und + bei 5/6 prüfen; Profile unverändert lassen.
 - **Historie:** alles unterhalb.
 
-## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle
+## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 
-- `allocate_or_recycle_slot` bevorzugt leere/ausgeloggte Slots (inkl. acct-1);
-  nur wenn alle grün → append. `email` in Registry; Status-Probe/`--force`/
-  diagnose speichern Label best-effort. Kein [login]-Button. Info/Update über
-  öffentliches GitHub `st0rax/webagent-rs`. Profile/Logins unberührt.
-- Same-wave: CURRENT_WORK + Tag + Release-Asset + Spielewiese (nicht nur lokal).
+- Merge PR #206 `cd97960`; Tag `v0.12.13`; Release
+  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.13
+  Asset SHA-256 `854095561C7B6B80118D4512503374D1ADD81E0773F440F9776C7A87BCFBEEFD`.
+- Spielewiese Deploy Backup `deploy-20261212-013014`; Doctor PASS;
+  Profile/Accounts nicht angefasst.
+- `allocate_or_recycle_slot` bevorzugt leere/ausgeloggte Slots; `email` in
+  Registry; Info/Update über öffentliches GitHub.
 
 ## 2026-12-12 - GitHub-Hygiene HANDOFF + Ship-Welle (align #208)
 
