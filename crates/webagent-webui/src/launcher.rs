@@ -194,7 +194,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
         return Ok(());
     }
     let raw = String::from_utf8_lossy(&buf[..n]);
-    let (method, path, body) = parse_request(&raw)?;
+    let (method, path, query, body) = parse_request(&raw)?;
 
     match (method.as_str(), path.as_str()) {
         ("GET", "/") | ("GET", "/index.html") => write_response(
@@ -203,7 +203,16 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             "text/html; charset=utf-8",
             LAUNCHER_HTML.as_bytes(),
         ),
-        ("GET", "/api/status") => write_status_stream(stream),
+        ("GET", "/api/status") => {
+            let brain = query_param(&query, "brain");
+            let cached = query_param(&query, "cached").as_deref() == Some("1")
+                || query_param(&query, "cached").as_deref() == Some("true");
+            if cached {
+                write_accounts_snapshot(stream, brain.as_deref())
+            } else {
+                write_status_stream(stream, brain.as_deref())
+            }
+        }
         ("POST", "/api/login") => match json_login(&body).and_then(|req| {
             let msg = spawn_login(
                 exe,
@@ -350,16 +359,36 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
     }
 }
 
-fn parse_request(raw: &str) -> Result<(String, String, String), String> {
+fn parse_request(raw: &str) -> Result<(String, String, String, String), String> {
     let mut parts = raw.split("\r\n\r\n");
     let head = parts.next().unwrap_or("");
     let body = parts.next().unwrap_or("").to_string();
     let line = head.lines().next().ok_or("leere Anfrage")?;
     let mut sp = line.split_whitespace();
     let method = sp.next().ok_or("Methode fehlt")?.to_string();
-    let path = sp.next().ok_or("Pfad fehlt")?.to_string();
-    let path = path.split('?').next().unwrap_or(&path).to_string();
-    Ok((method, path, body))
+    let raw_path = sp.next().ok_or("Pfad fehlt")?.to_string();
+    let (path, query) = match raw_path.split_once('?') {
+        Some((p, q)) => (p.to_string(), q.to_string()),
+        None => (raw_path, String::new()),
+    };
+    Ok((method, path, query, body))
+}
+
+fn query_param(query: &str, key: &str) -> Option<String> {
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let (k, v) = match pair.split_once('=') {
+            Some((k, v)) => (k, v),
+            None => (pair, ""),
+        };
+        if k == key {
+            let decoded = v.replace('+', " ");
+            return Some(decoded);
+        }
+    }
+    None
 }
 
 #[derive(Deserialize)]
@@ -460,7 +489,8 @@ fn display_slot_id(id: &str) -> String {
 }
 
 /// NDJSON-Stream: plan → step* → brain* → done (Concrete Prüfschnitte für die UI).
-fn write_status_stream(stream: &mut TcpStream) -> Result<(), String> {
+/// `only_brain`: nur dieses Brain prüfen (pro-Brain-Refresh). Kein Auto-Align.
+fn write_status_stream(stream: &mut TcpStream, only_brain: Option<&str>) -> Result<(), String> {
     let header = "HTTP/1.1 200 OK\r\n\
 Content-Type: application/x-ndjson; charset=utf-8\r\n\
 Cache-Control: no-cache\r\n\
@@ -471,7 +501,15 @@ Access-Control-Allow-Origin: *\r\n\r\n";
         .map_err(|e| format!("Status-Header: {e}"))?;
     stream.flush().map_err(|e| format!("Status-Flush: {e}"))?;
 
-    let brain_ids = available_brain_ids();
+    let brain_ids: Vec<String> = match only_brain {
+        Some(b) => {
+            if !available_brain_ids().iter().any(|id| id == b) {
+                return Err(format!("Unbekanntes Brain: {b}"));
+            }
+            vec![b.to_string()]
+        }
+        None => available_brain_ids(),
+    };
     let mut plan: Vec<(String, String)> = Vec::new();
     for id in &brain_ids {
         let reg = webagent_core::account_slots::load_or_migrate(id);
@@ -527,48 +565,57 @@ Access-Control-Allow-Origin: *\r\n\r\n";
             .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
     });
 
-    // Kurz warten: WebView2 gibt Profil-Locks nach stop() nicht sofort frei.
-    std::thread::sleep(std::time::Duration::from_millis(1200));
-
-    // Nach allen Probes: Profile an globale Mail-Ordnung hängen (acct-N = gleiche Mail).
-    let align_note = match webagent_core::account_slots::align_all_brains_to_email_order() {
-        Ok((touched, n)) if n > 0 => {
-            for row in &mut brains {
-                refresh_brain_row_after_align(row);
-            }
-            format!(
-                "Accounts ausgerichtet ({} Match(es) in {}).",
-                n,
-                touched.join(", ")
-            )
-        }
-        Ok(_) => "Keine Profil-Umänderung nötig.".to_string(),
-        Err(e) => format!("Ausrichten übersprungen: {e}"),
-    };
-
     write_ndjson_line(
         stream,
         &json!({
             "event": "done",
             "brains": brains,
             "email_order": webagent_core::account_slots::load_email_order(),
-            "note": format!(
-                "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N). {align_note}"
-            ),
+            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N). Kein Auto-Align — dafür „Accounts ausrichten“.",
         }),
     )?;
     Ok(())
 }
 
-/// Nach physischem Align: Slot-Zeilen aus der Registry neu aufbauen (ohne Re-Probe).
-fn refresh_brain_row_after_align(row: &mut serde_json::Value) {
-    use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
-    let Some(id) = row.get("id").and_then(|v| v.as_str()).map(str::to_string) else {
-        return;
+/// Registry-Snapshot ohne Browser-Probe (Start mit übersprungener Prüfung).
+fn write_accounts_snapshot(stream: &mut TcpStream, only_brain: Option<&str>) -> Result<(), String> {
+    let brain_ids: Vec<String> = match only_brain {
+        Some(b) => {
+            if !available_brain_ids().iter().any(|id| id == b) {
+                return Err(format!("Unbekanntes Brain: {b}"));
+            }
+            vec![b.to_string()]
+        }
+        None => available_brain_ids(),
     };
-    let reg = account_slots::load_or_migrate(&id);
+    let mut brains: Vec<serde_json::Value> = brain_ids
+        .iter()
+        .map(|id| brain_row_from_registry(id))
+        .collect();
+    brains.sort_by(|a, b| {
+        a.get("id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
+    });
+    write_json(
+        stream,
+        200,
+        json!({
+            "brains": brains,
+            "email_order": webagent_core::account_slots::load_email_order(),
+            "note": "Registry-Stand ohne Live-Prüfung.",
+            "cached": true,
+        }),
+    )
+}
+
+fn brain_row_from_registry(id: &str) -> serde_json::Value {
+    use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
+    let reg = account_slots::load_or_migrate(id);
     let mut logged_in_count = 0usize;
     let mut any_logged_in = false;
+    let mut any_logged_out = false;
     let mut slot_rows: Vec<serde_json::Value> = Vec::new();
     for slot in &reg.slots {
         let status = match slot.logged_in {
@@ -577,7 +624,10 @@ fn refresh_brain_row_after_align(row: &mut serde_json::Value) {
                 logged_in_count += 1;
                 "logged_in"
             }
-            Some(false) => "logged_out",
+            Some(false) => {
+                any_logged_out = true;
+                "logged_out"
+            }
             None => "unknown",
         };
         let email = slot
@@ -619,15 +669,12 @@ fn refresh_brain_row_after_align(row: &mut serde_json::Value) {
         .count();
     let overall = if any_logged_in {
         "logged_in"
-    } else if slot_rows
-        .iter()
-        .any(|s| s.get("status") == Some(&json!("logged_out")))
-    {
+    } else if any_logged_out {
         "logged_out"
     } else {
         "unknown"
     };
-    *row = json!({
+    json!({
         "id": id,
         "status": overall,
         "active_slot": reg.active,
@@ -637,7 +684,7 @@ fn refresh_brain_row_after_align(row: &mut serde_json::Value) {
         "slots": slot_rows,
         "primary_slot": PRIMARY_SLOT_ID,
         "email_order": account_slots::load_email_order(),
-    });
+    })
 }
 
 fn write_ndjson_line(stream: &mut TcpStream, value: &serde_json::Value) -> Result<(), String> {
@@ -663,7 +710,6 @@ where
     let mut any_logged_in = false;
     let mut logged_in_count = 0usize;
 
-    let mut found_emails: Vec<String> = Vec::new();
     for slot in reg.slots.clone() {
         on_slot(&slot.id)?;
         let path = std::path::PathBuf::from(&slot.dir);
@@ -694,15 +740,14 @@ where
                             .and_then(account_slots::plausible_account_email);
                         // Neue plausible Mail übernehmen; Schrott (support@…,
                         // „Kontomenü öffnen“) löschen; gute Alt-Mail behalten.
+                        // email_order wird hier bewusst NICHT erweitert (Orphans
+                        // wie gduser@… dürfen keine account-7-Löcher erzeugen).
                         let (next_email, meta_email) = match (&probed, &stored_ok) {
                             (Some(p), _) => (Some(p.clone()), Some(p.as_str())),
                             (None, Some(s)) => (Some(s.clone()), None),
                             (None, None) => (None, Some("")),
                         };
                         email = next_email;
-                        if let Some(e) = email.as_deref() {
-                            found_emails.push(e.to_string());
-                        }
                         let _ = account_slots::set_logged_in_meta(id, &slot.id, true, meta_email);
                         "logged_in"
                     }
@@ -717,9 +762,6 @@ where
                             .email
                             .as_deref()
                             .and_then(account_slots::plausible_account_email);
-                        if let Some(e) = email.as_deref() {
-                            found_emails.push(e.to_string());
-                        }
                         "logged_in"
                     }
                     Ok(_) => {
@@ -749,11 +791,6 @@ where
             "in_pool": account_slots::slot_in_pool(&slot),
             "dir": slot.dir,
         }));
-    }
-
-    if !found_emails.is_empty() {
-        let refs: Vec<&str> = found_emails.iter().map(String::as_str).collect();
-        let _ = account_slots::upsert_email_order(refs);
     }
 
     // Registry nach Probes neu laden (logged_in aktualisiert).
@@ -1416,7 +1453,7 @@ mod tests {
 
     #[test]
     fn parse_get_root() {
-        let (m, p, b) = parse_request("GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+        let (m, p, _q, b) = parse_request("GET / HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
         assert_eq!(m, "GET");
         assert_eq!(p, "/");
         assert!(b.is_empty());
@@ -1425,7 +1462,7 @@ mod tests {
     #[test]
     fn parse_post_json() {
         let raw = "POST /api/chat HTTP/1.1\r\nContent-Length: 18\r\n\r\n{\"brain\":\"chatgpt\"}";
-        let (m, p, b) = parse_request(raw).unwrap();
+        let (m, p, _q, b) = parse_request(raw).unwrap();
         assert_eq!(m, "POST");
         assert_eq!(p, "/api/chat");
         assert!(b.contains("chatgpt"));
@@ -1478,6 +1515,16 @@ mod tests {
                 && LAUNCHER_HTML.contains("/api/align-accounts")
                 && LAUNCHER_HTML.contains("slotDisplayId"),
             "Accounts ausrichten + Anzeige nach Mail-Ordnung"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("brain-refresh")
+                && LAUNCHER_HTML.contains("loadCachedStatus")
+                && LAUNCHER_HTML.contains("Status-Prüfung beim Start überspringen"),
+            "pro-Brain-Refresh + Start-Abfrage Skip"
+        );
+        assert!(
+            !LAUNCHER_HTML.contains("Status richtet account-N"),
+            "kein Auto-Align-Hinweis mehr im Hint"
         );
         assert!(
             LAUNCHER_HTML.contains("data-act=\"expand\"") && LAUNCHER_HTML.contains("slot-list"),

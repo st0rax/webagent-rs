@@ -1,32 +1,22 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `f5faf27` PR #214. Tag **`v0.12.17`**. Asset SHA-256
-  `A1FA4A36C6EF34A1445A1588B2988922288867C5886CB779A5971F3BC6ED2268`
-  (`webagent 0.12.17 (f5faf279d)`).
-  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17
-- **Spielewiese:** `DEPLOY_OK` Backup `deploy-20261212-043356`.
-- **Fix:** `email_order` + Profil-Ausrichtung (gleiche Mail = gleiches
-  account-N); reichere Mail-Probe; Qwen/Deepseek ohne false 6→0.
-- **Naechste sichere Aktion:** Launcher neu starten → **Status** (richtet
-  chatgpt/claude/gemini aus; Mails bei mistral/… nachziehen).
-- **Historie:** 0.12.16 unterhalb.
+- **Branch:** `fix/launcher-status-align-ux` → **0.12.18**
+- **Fix:** kein Auto-Align am Status-Ende (Claude-Sprung); Orphans füllen
+  Löcher; ↻ pro Brain; Start-Abfrage Skip; Abstand nach → vor Accounts.
+- **Claude:** lokal restored (eranderax aus Park → acct-4).
+- **Policy:** **kein Spielewiese-Deploy** — Owner testet Launcher-**Update**.
+- **Naechste Aktion:** PR → Merge → Tag `v0.12.18` → GitHub Release → Owner
+  klickt Update.
+- **Historie:** 0.12.17 unterhalb.
 
-## 2026-12-12 - Account-Email Align + Probe (0.12.17) — Ship-Welle DONE
+## 2026-12-12 - Launcher Status/Align UX (0.12.18) — IN PROGRESS
 
-- Merge PR #214 `f5faf27`; Tag `v0.12.17`; Release
-  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17
-- Spielewiese `DEPLOY_OK` `deploy-20261212-043356`; Profile nur per Align
-  umgehängt (kein Wipe).
-- Globale `email_order.json`; Status-Ende richtet Profile; Qwen/Deepseek
-  Login-Selektoren gehärtet.
+- Auto-Align aus Status entfernt.
+- Align: Orphans in freie Löcher, kein acct-7-Expand.
+- UI: Brain-↻; Start-Confirm Skip; zwei Leerzeilen nach →.
+- Claude lokal restored.
 
-## 2026-12-12 - Account-Email False-Positives (0.12.16) — Ship-Welle DONE
+## 2026-12-12 - Account-Email Align + Probe (0.12.17) — DONE (+ Gap)
 
-- Merge PR #212 `b5d950e`; Tag `v0.12.16`; Release
-  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.16
-- Spielewiese `DEPLOY_OK` `deploy-20261212-035355`; Profile unangetastet.
-- `plausible_account_email` + JS-Junk-Filter; Status räumt unplausible Mails.
-
-## 2026-12-12 - Launcher Account-Pool + Prefer-logged-in (0.12.15) — DONE
-
-- Merge PR #211 `ce167da`; Tag `v0.12.15`; Spielewiese `deploy-20261212-025548`.
+- Merge PR #214 `f5faf27`; Tag `v0.12.17`; Spielewiese deploy damals.
+- **Gap:** Auto-Align am Status-Ende → Claude 5/7 (behoben in 0.12.18).
