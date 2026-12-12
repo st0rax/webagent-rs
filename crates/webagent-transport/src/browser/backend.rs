@@ -44,6 +44,29 @@ fn draft_is_dirty(backend: &WebBrainBackend) -> bool {
 }
 
 impl WebBrainBackend {
+    /// Agent-Resume: wenn die SPA beim Composer-Fokus eine neue Thread-URL
+    /// aufmacht, zurueck zur gepinnten URL navigieren.
+    pub(crate) fn reanchor_pinned_conversation(&mut self) -> Result<(), String> {
+        let Some(want) = webagent_core::session_log::pinned_agent_conversation() else {
+            return Ok(());
+        };
+        let now = self.get_conversation_ref();
+        if now.as_deref() == Some(want.as_str()) {
+            return Ok(());
+        }
+        webagent_core::bench_events::eprint_line(&format!(
+            "[relay] {}: Session-Drift {} -> pin {}, re-navigate",
+            self.brain_id,
+            now.as_deref().unwrap_or("(none)"),
+            want
+        ));
+        let ok = BrainBackend::restore_conversation(self, &want)?;
+        if !ok {
+            return Err(format!("Agent-Session-Pin nicht wiederherstellbar: {want}"));
+        }
+        Ok(())
+    }
+
     /// Wie [`BrainBackend::wait_response_streaming`], aber `cancelled` wird
     /// in beiden Poll-Phasen geprueft. Ein verwaisster Aufrufer (T-946)
     /// beendet den Turn mit `backend_status=client_disconnected`, statt den

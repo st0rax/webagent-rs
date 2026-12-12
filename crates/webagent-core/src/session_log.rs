@@ -7,6 +7,7 @@
 //! Default: **an**. Abschalten mit `WEBAGENT_SESSION_LOG=0`.
 //! Unter `cargo test` bleibt es aus (kein Produktiv-Datenmüll).
 
+use std::cell::RefCell;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -226,6 +227,28 @@ pub fn is_under_sessions(path: &Path) -> bool {
     path.starts_with(crate::config::sessions_dir())
 }
 
+thread_local! {
+    /// Launcher-Agent: Pin der wiederhergestellten Thread-URL. ChatGPT (u.a.)
+    /// erzeugt beim Composer-Fokus oft eine neue `/c/<uuid>` — ohne Re-Anker
+    /// landet die Nachricht in einem frischen Chat und der Kontext ist weg.
+    static PINNED_AGENT_CONVERSATION: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// Pin setzen/loeschen (None = kein Pin). Nur durable URLs werden gepinnt.
+pub fn pin_agent_conversation(url: Option<&str>) {
+    PINNED_AGENT_CONVERSATION.with(|c| {
+        *c.borrow_mut() = url
+            .map(str::trim)
+            .filter(|u| !u.is_empty() && is_durable_conversation_url(u))
+            .map(str::to_string);
+    });
+}
+
+/// Aktuell gepinnte Agent-Session-URL, falls gesetzt.
+pub fn pinned_agent_conversation() -> Option<String> {
+    PINNED_AGENT_CONVERSATION.with(|c| c.borrow().clone())
+}
+
 /// True, wenn die URL schon eine fortsetzbare Thread-ID trägt (nicht `/new` / Landing).
 pub fn is_durable_conversation_url(url: &str) -> bool {
     let url = url.trim();
@@ -251,6 +274,22 @@ pub fn is_durable_conversation_url(url: &str) -> bool {
         return false;
     }
     last.len() >= 8
+}
+
+#[cfg(test)]
+mod pin_tests {
+    use super::*;
+
+    #[test]
+    fn pin_rejects_landing_and_clears() {
+        pin_agent_conversation(Some("https://chatgpt.com/"));
+        assert!(pinned_agent_conversation().is_none());
+        let durable = "https://chatgpt.com/c/abcdef12-3456-7890-abcd-ef1234567890";
+        pin_agent_conversation(Some(durable));
+        assert_eq!(pinned_agent_conversation().as_deref(), Some(durable));
+        pin_agent_conversation(None);
+        assert!(pinned_agent_conversation().is_none());
+    }
 }
 
 /// Provider-Thread-URL ins Session-Log schreiben (Pool, Relay, Chat).

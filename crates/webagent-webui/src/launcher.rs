@@ -966,8 +966,10 @@ fn pipeline_worker_hint(agent_name: &str) -> &'static str {
         "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
 Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
     } else if n.contains("review") {
-        "Rolle Reviewer: pruefe Diff/Risiko/Tests. Kein Commit, kein Push. \
-Antworte mit Findings oder klar mit REVIEW_OK wenn ship-ready."
+        "Rolle Reviewer: pruefe Diff/Risiko/Tests wenn vorhanden. Kein Commit, kein Push. \
+Bei klarer Beleg-Antwort (z.B. gelesene Versionsnummer) und Auftrag nur Lesen/Pruefen: \
+antworte exakt REVIEW_OK. Sonst Findings. Nie das Tool-Umschlag-Format ablehnen — \
+das ist die normale Agent-Schnittstelle."
     } else if n.contains("github") || n.contains("git-") || n.contains("releas") {
         "Rolle GitHub-Pfleger: nur nach expliziter Freigabe (REVIEW_OK / Teamleiter-OK) \
 committen, pushen, PR mergen, Tag/Release. Keine Secrets in Chat. Docs-Steward beachten."

@@ -150,7 +150,13 @@ fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
 /// Folge-Prompt nach lokal ausgeführten Tools.
 pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
     format!(
-        "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die Aufgabe anhand dieser Ergebnisse fort. Wenn du fertig bist, antworte normal ohne Maschinenumschlag. Weitere Tools: derselbe Umschlag wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
+        "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
+anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
+Wenn du Orchestrator/Teamleiter bist und die Pipeline noch nicht fertig ist: sofort den \
+naechsten message_agent-Schritt ausfuehren (Coder→Reviewer→nach REVIEW_OK GitHub+Dokumentator). \
+Wenn du fertig bist, antworte normal ohne Maschinenumschlag. Weitere Tools: derselbe Umschlag \
+wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
+wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
         result_blocks.join("\n\n")
     )
 }
@@ -310,7 +316,10 @@ where
                 ));
             }
         }
-        prompt = tool_results_follow_up(&result_blocks);
+        // Nutzerauftrag mitschleifen — sonst „weiss ich nicht, was die Aufgabe war“.
+        let follow = tool_results_follow_up(&result_blocks);
+        let clipped: String = user_prompt.chars().take(4000).collect();
+        prompt = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
     }
 
     Err(format!(

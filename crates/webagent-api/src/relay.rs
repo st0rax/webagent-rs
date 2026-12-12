@@ -22,6 +22,7 @@ impl AgentRelayGuard {
     fn enter(resume: Option<&str>) -> Self {
         AGENT_RESUME_URL.with(|c| *c.borrow_mut() = resume.map(str::to_string));
         AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = None);
+        webagent_core::session_log::pin_agent_conversation(None);
         Self
     }
 
@@ -33,6 +34,7 @@ impl AgentRelayGuard {
 impl Drop for AgentRelayGuard {
     fn drop(&mut self) {
         AGENT_RESUME_URL.with(|c| *c.borrow_mut() = None);
+        webagent_core::session_log::pin_agent_conversation(None);
     }
 }
 
@@ -715,6 +717,7 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
         match backend.relay_restore_conversation(&url) {
             Ok(true) => {
                 agent_restored = true;
+                webagent_core::session_log::pin_agent_conversation(Some(&url));
                 webagent_core::bench_events::eprint_line(&format!(
                     "[relay] {brain_id}: Agent-Session wiederhergestellt ({url})"
                 ));
