@@ -1,3 +1,5 @@
+> **Referenz** — Abnahme-Run Teamleiter-Pipeline (autoresearch → Ship), geplant ab v0.12.29.
+
 # Live-Smoke: ein Teamleiter-Turn bis GitHub-Release-Binary
 
 ## Voraussetzungen

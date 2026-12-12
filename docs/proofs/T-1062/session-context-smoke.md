@@ -1,3 +1,5 @@
+> **Referenz** — Live-Beleg Session-Kontext T-1062 (v0.12.28).
+
 # Live-Smoke: Provider-Session-Kontext (v0.12.28)
 
 **Build:** GitHub Release [v0.12.28](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.28) `webagent-windows-x86_64.exe` (lokal auch `target\release` nach 0292d94+).
