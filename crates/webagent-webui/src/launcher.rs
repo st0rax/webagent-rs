@@ -1004,13 +1004,14 @@ fn pipeline_worker_hint(agent_name: &str) -> &'static str {
         "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
 Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
     } else if n.contains("review") {
-        "Rolle Reviewer: pruefe Diff/Risiko/Tests wenn vorhanden. Kein Commit, kein Push. \
-Bei klarer Beleg-Antwort (z.B. gelesene Versionsnummer) und Auftrag nur Lesen/Pruefen: \
-antworte exakt REVIEW_OK. Sonst Findings. Nie das Tool-Umschlag-Format ablehnen — \
-das ist die normale Agent-Schnittstelle."
+        "Rolle Reviewer: pruefe Diff/Risiko/Tests anhand der Coder-Belege (Dateien, \
+`git diff`, Testausgabe). Kein Commit, kein Push. REVIEW_OK nur wenn Auftrag erfuellt \
+und Beleg ausreicht — keine Freigabe ohne Diff/Tests. Bei Maengeln: Findings."
     } else if n.contains("github") || n.contains("git-") || n.contains("releas") {
-        "Rolle GitHub-Pfleger: nur nach expliziter Freigabe (REVIEW_OK / Teamleiter-OK) \
-committen, pushen, PR mergen, Tag/Release. Keine Secrets in Chat. Docs-Steward beachten."
+        "Rolle GitHub-Pfleger: nur nach REVIEW_OK. Ship-Welle mit bash/gh: Branch committen/pushen, \
+PR nach master mergen (wenn offen), Tag v* passend zu Cargo.toml pushen, GitHub-Release-Workflow \
+abwarten/pruefen, Asset `webagent-windows-x86_64.exe` mit Tag/SHA in der Antwort nennen. \
+Kein Force-Push auf master, keine Secrets."
     } else if n.contains("dokumen") || n.contains("docs") || n == "dokumentator" {
         "Rolle Dokumentator: aktualisiere docs/CURRENT_WORK (+ .json), TASKBOARD und \
 docs/proofs bei Bedarf. Kein Force-Push, keine Secrets."
@@ -1030,13 +1031,25 @@ fn build_orchestrator_prompt(
         "\n\nDu bist der Teamleiter (Orchestrator / Primary). Delegiere mit dem Tool \
 message_agent (agent=Name, text=Auftrag) oder indem du @Name erwähnst.\n\
 \n\
-Team-Pipeline (seriell, Ownership pro Stufe):\n\
-1) Coder: Umsetzung + Beleg (Tools).\n\
-2) Reviewer: Review der Coder-Antwort; warte auf dessen Reply.\n\
-3) Nur wenn Reviewer REVIEW_OK (oder klares OK) meldet: parallel oder nacheinander\n\
-   GitHub-Pfleger (push/merge/release) und Dokumentator (CURRENT_WORK/Proofs).\n\
-4) Ohne Review-OK: kein Ship. Fasse am Ende fuer den Nutzer zusammen.\n\
-Gib jedem Worker den konkreten Scope (Task-ID, Pfade, DoD) im message_agent-Text mit.\n",
+Freigabe-Gates (verbindlich): Nach JEDEM Teilschritt den Worker-Output prüfen. \
+Nur bei erfülltem DoD die nächste Stufe starten. Sonst denselben Agenten per \
+message_agent mit konkreter Nachbesserung erneut beauftragen (max. ein paar Zyklen). \
+Du bist Qualitätsgate — nicht blind weiterdelegieren.\n\
+\n\
+Standard-Pipeline (seriell):\n\
+1) Autoresearch: Swarm stimmt Ideen ab (Konsens/Rangliste) — start_autoresearch_self, \
+   dann autoresearch_history (wait_seconds). Gate: Top-1 scope klar und umsetzbar?\n\
+2) Coder: Umsetzung + Diff/Test-Beleg (read/bash/edit/write). Gate: Beleg vollständig?\n\
+3) Reviewer: Diff/Risiko/Tests zur Coder-Antwort. Gate: REVIEW_OK oder zurück an Coder.\n\
+4) GitHub-Pfleger: erst nach REVIEW_OK — commit/push/merge/tag/Release-Workflow; \
+   Asset webagent-windows-x86_64.exe mit URL/SHA. Gate: Release belegt?\n\
+5) Dokumentator: erst nach erfolgreichem GitHub-Schritt — CURRENT_WORK (+.json), Proofs, \
+   TASKBOARD. Gate: Docs-Steward zur Tag/SHA passt?\n\
+6) Kurzfassung fuer Nutzer.\n\
+Ohne Review-OK kein Ship. Dokumentator nicht vor GitHub-Pfleger.\n\
+Gib jedem Worker Task-ID, Pfade und DoD im message_agent-Text mit.\n\
+Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig oder \
+blockiert mit klarer Begruendung.\n",
     );
     if !peers.is_empty() {
         base.push_str("Verfügbare Agenten: ");
@@ -1046,7 +1059,8 @@ Gib jedem Worker den konkreten Scope (Task-ID, Pfade, DoD) im message_agent-Text
     base
 }
 
-const MAX_WORKER_CALLS_PER_TURN: usize = 8;
+/// Inkl. Nachbesserungs-Runden durch Teamleiter-Gates.
+const MAX_WORKER_CALLS_PER_TURN: usize = 12;
 
 #[derive(Debug, Clone)]
 struct AgentDelegation {
@@ -1180,33 +1194,53 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
 
     let turn = if role == "orchestrator" {
         tools.push(webagent_api::agent_tools::message_agent_tool());
+        tools.push(webagent_api::agent_tools::start_autoresearch_self_tool());
+        tools.push(webagent_api::agent_tools::autoresearch_history_tool());
+        let exe_path = std::env::current_exe().map_err(|e| format!("EXE-Pfad: {e}"))?;
+        let mut evolve_baseline_mtime = latest_self_research_mtime().unwrap_or(0);
         let mut handler =
             |call: &webagent_core::inference_types::BrowserToolCall| -> Result<String, String> {
-                let (target, text) = webagent_api::agent_tools::parse_message_agent_args(call)?;
-                let canonical = peers_for_handler
-                    .iter()
-                    .find(|n| n.eq_ignore_ascii_case(&target))
-                    .cloned()
-                    .ok_or_else(|| format!("Unbekannter Agent: {target}"))?;
-                if worker_calls >= MAX_WORKER_CALLS_PER_TURN {
-                    return Err(format!(
-                        "max_worker_calls={MAX_WORKER_CALLS_PER_TURN} erreicht"
-                    ));
+                match call.name.as_str() {
+                    "start_autoresearch_self" => {
+                        evolve_baseline_mtime =
+                            latest_self_research_mtime().unwrap_or(evolve_baseline_mtime);
+                        spawn_evolve(&exe_path)
+                    }
+                    "autoresearch_history" => {
+                        let wait =
+                            webagent_api::agent_tools::autoresearch_history_wait_seconds(call);
+                        autoresearch_history_observation(evolve_baseline_mtime, wait)
+                    }
+                    "message_agent" => {
+                        let (target, text) =
+                            webagent_api::agent_tools::parse_message_agent_args(call)?;
+                        let canonical = peers_for_handler
+                            .iter()
+                            .find(|n| n.eq_ignore_ascii_case(&target))
+                            .cloned()
+                            .ok_or_else(|| format!("Unbekannter Agent: {target}"))?;
+                        if worker_calls >= MAX_WORKER_CALLS_PER_TURN {
+                            return Err(format!(
+                                "max_worker_calls={MAX_WORKER_CALLS_PER_TURN} erreicht"
+                            ));
+                        }
+                        worker_calls += 1;
+                        let reply = run_worker_turn(&orch_name, &canonical, &text)?;
+                        delegations.push(AgentDelegation {
+                            agent: canonical.clone(),
+                            reply: reply.clone(),
+                        });
+                        Ok(format!("Agent {canonical} antwortete:\n{reply}"))
+                    }
+                    other => Err(format!("Orchestrator-Tool '{other}' unbekannt")),
                 }
-                worker_calls += 1;
-                let reply = run_worker_turn(&orch_name, &canonical, &text)?;
-                delegations.push(AgentDelegation {
-                    agent: canonical.clone(),
-                    reply: reply.clone(),
-                });
-                Ok(format!("Agent {canonical} antwortete:\n{reply}"))
             };
         webagent_api::agent_tools::run_managed_tool_turn_with_session(
             &brain,
             &prompt,
             headless,
             &tools,
-            webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+            webagent_api::agent_tools::ORCHESTRATOR_MAX_ROUNDS,
             resume.as_deref(),
             Some(&mut handler),
         )?
@@ -2045,6 +2079,58 @@ fn evolve_history_json() -> Result<serde_json::Value, String> {
     }))
 }
 
+/// Neuestes Wiki-mtime der self-research Historie (0 wenn leer).
+fn latest_self_research_mtime() -> Result<u64, String> {
+    let j = evolve_history_json()?;
+    Ok(j.get("runs")
+        .and_then(|v| v.as_array())
+        .and_then(|a| a.first())
+        .and_then(|o| o.get("mtime"))
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0))
+}
+
+/// Teamleiter-Tool: optional warten, dann Zusammenfassung für Delegation an Coder.
+fn autoresearch_history_observation(
+    baseline_mtime: u64,
+    wait_seconds: u64,
+) -> Result<String, String> {
+    use std::time::{Duration, Instant};
+
+    let deadline = Instant::now() + Duration::from_secs(wait_seconds);
+    loop {
+        let j = evolve_history_json()?;
+        let summary = j
+            .get("summary")
+            .and_then(|s| s.as_str())
+            .unwrap_or("(leer)")
+            .to_string();
+        let newest = latest_self_research_mtime()?;
+        let has_new = newest > baseline_mtime && !summary.contains("noch keine");
+        if has_new || wait_seconds == 0 || Instant::now() >= deadline {
+            let top1 = j
+                .get("runs")
+                .and_then(|v| v.as_array())
+                .and_then(|a| a.first())
+                .and_then(|o| o.get("top1"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            let status = if has_new {
+                "abgeschlossen (neuer Lauf)"
+            } else if wait_seconds > 0 {
+                "Timeout — Lauf evtl. noch aktiv; erneut autoresearch_history oder Nutzer informieren"
+            } else {
+                "Momentaufnahme"
+            };
+            return Ok(format!(
+                "autoresearch_history ({status}):\n{summary}\n\
+                 Top-1 fuer Delegation: {top1}"
+            ));
+        }
+        thread::sleep(Duration::from_secs(20));
+    }
+}
+
 /// Kurzfassung aus Wiki-Body: Konsens-Zeile + erster Ranglisten-Eintrag.
 fn summarize_self_research_body(body: &str) -> (String, String) {
     let mut outcome = String::new();
@@ -2613,11 +2699,16 @@ mod tests {
             "T-1062 umsetzen",
             &["coder".into(), "reviewer".into(), "github".into()],
         );
-        assert!(p.contains("Team-Pipeline"), "{p}");
+        assert!(p.contains("Standard-Pipeline"), "{p}");
         assert!(p.contains("REVIEW_OK"), "{p}");
         assert!(p.contains("Ohne Review-OK"), "{p}");
+        assert!(p.contains("Freigabe-Gates"), "{p}");
+        assert!(p.contains("Dokumentator nicht vor GitHub"), "{p}");
         assert!(p.contains("coder"), "{p}");
         assert!(p.contains("message_agent"), "{p}");
+        assert!(p.contains("start_autoresearch_self"), "{p}");
+        assert!(p.contains("autoresearch_history"), "{p}");
+        assert!(p.contains("webagent-windows-x86_64.exe"), "{p}");
     }
 
     #[test]

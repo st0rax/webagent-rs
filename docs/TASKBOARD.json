@@ -4626,7 +4626,7 @@
       "status": "in_progress",
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
-      "branch": "feat/launcher-agent-session-context",
+      "branch": "feat/autoresearch-orchestrator-gates",
       "depends_on": ["T-1061"],
       "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
       "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",

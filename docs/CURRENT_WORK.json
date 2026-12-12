@@ -1,16 +1,16 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "sha": "72a88c7aed0c84db43234eed4c502c1227f04dc1",
-  "status": "T-1062 merged on master; tagging v0.12.28",
-  "next_action": "Verify GitHub Release v0.12.28 asset; then PR autoresearch orchestrator as v0.12.29",
+  "branch": "feat/autoresearch-orchestrator-gates",
+  "sha": "pending",
+  "status": "PR 0.12.29 autoresearch orchestrator + gates; v0.12.28 tag pushed",
+  "next_action": "Verify v0.12.28 GitHub asset; merge PR; tag v0.12.29; live smoke",
   "taskboard": "T-1062 in_progress",
   "gates": {
     "pr_merged": 233,
-    "github_release": "v0.12.28 pending push",
-    "unit": "session URL + orchestrator pipeline prompts",
-    "proof": "docs/proofs/T-1062/README.md",
-    "acceptance": "session context live; full autoresearch ship pipeline → 0.12.29"
+    "github_release": "v0.12.28 published 2026-12-12 (webagent-windows-x86_64.exe)",
+    "unit": "orchestrator_prompt + autoresearch tools + session URL",
+    "proof": "docs/proofs/T-1062/live-smoke-autoresearch-ship.md",
+    "acceptance": "teamlead gates: autoresearch→coder→reviewer→github→dokumentator"
   },
-  "ship_wave_gap": "PR #233 merged without CURRENT_WORK — closed in steward-wave28 commit"
+  "ship_wave_gap": "PR #233 — closed steward-wave28 on master"
 }

@@ -15,6 +15,9 @@ use crate::relay;
 /// Maximale Brain↔Tool-Runden pro Nutzerprompt.
 pub const DEFAULT_MAX_ROUNDS: usize = 12;
 
+/// Teamleiter: autoresearch-self starten, Historie pollen, mehrere `message_agent`.
+pub const ORCHESTRATOR_MAX_ROUNDS: usize = 24;
+
 /// Die vier Pi-ähnlichen Werkzeuge als Browser-Tool-Schemas.
 pub fn managed_browser_tools() -> Vec<BrowserTool> {
     vec![
@@ -72,6 +75,45 @@ pub fn managed_browser_tools() -> Vec<BrowserTool> {
             }),
         },
     ]
+}
+
+/// Startet `webagent autoresearch-self` (Hintergrund, wie Launcher „start evolving“).
+pub fn start_autoresearch_self_tool() -> BrowserTool {
+    BrowserTool {
+        name: "start_autoresearch_self".to_string(),
+        description: Some(
+            "Spawn autoresearch-self: multi-brain idea alignment (suggestions, ranking, consensus); \
+no --implement. Pair with autoresearch_history before delegating Top-1 to coder."
+                .into(),
+        ),
+        parameters: json!({
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+        }),
+    }
+}
+
+/// Liest Wiki-Historie der self-research Läufe; optional warten auf neuen Abschluss.
+pub fn autoresearch_history_tool() -> BrowserTool {
+    BrowserTool {
+        name: "autoresearch_history".to_string(),
+        description: Some(
+            "Read autoresearch-self results from local wiki history (newest first). \
+Optional wait_seconds: poll until a run newer than the last start_autoresearch_self finishes."
+                .into(),
+        ),
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "wait_seconds": {
+                    "type": "number",
+                    "description": "Max seconds to poll for a new completed run (0 = immediate snapshot)"
+                }
+            },
+            "additionalProperties": false
+        }),
+    }
 }
 
 /// Schema fuer Orchestrator→Worker-Dispatch.
@@ -152,8 +194,9 @@ pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
     format!(
         "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
 anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
-Wenn du Orchestrator/Teamleiter bist und die Pipeline noch nicht fertig ist: sofort den \
-naechsten message_agent-Schritt ausfuehren (Coder→Reviewer→nach REVIEW_OK GitHub+Dokumentator). \
+Wenn du Orchestrator/Teamleiter bist: zuerst letzten Worker-Output gegen DoD pruefen (Freigabe \
+oder Nachbesserung per message_agent an denselben Agenten). Erst danach naechste Stufe \
+(autoresearch-Konsens → Coder → Reviewer → github_pfleger → dokumentator). \
 Wenn du fertig bist, antworte normal ohne Maschinenumschlag. Weitere Tools: derselbe Umschlag \
 wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
 wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
@@ -347,6 +390,15 @@ pub fn execute_parsed_calls_for_test(
         results.push(runner.run(&inv));
     }
     Ok((None, results))
+}
+
+pub fn autoresearch_history_wait_seconds(call: &BrowserToolCall) -> u64 {
+    if call.name != "autoresearch_history" {
+        return 0;
+    }
+    number_arg(&call.arguments, &["wait_seconds", "wait", "timeout"])
+        .map(|n| n.clamp(0.0, 3600.0) as u64)
+        .unwrap_or(0)
 }
 
 /// Extrahiert agent/text aus einem `message_agent`-Call.
