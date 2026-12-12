@@ -244,14 +244,16 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                 ),
                 Err(e) => write_json(stream, 502, json!({ "error": e })),
             }
-        },
+        }
         ("GET", "/api/agents/transcript") => {
             let agent = query_param(&query, "agent").unwrap_or_default();
             match load_transcript(&agent) {
-                Ok(messages) => write_json(stream, 200, json!({ "agent": agent, "messages": messages })),
+                Ok(messages) => {
+                    write_json(stream, 200, json!({ "agent": agent, "messages": messages }))
+                }
                 Err(e) => write_json(stream, 400, json!({ "error": e })),
             }
-        },
+        }
         ("GET", "/api/status") => {
             let brain = query_param(&query, "brain");
             let cached = query_param(&query, "cached").as_deref() == Some("1")
@@ -853,10 +855,7 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
-    let wanted_brain = spec
-        .get("brain")
-        .and_then(|v| v.as_str())
-        .unwrap_or("auto");
+    let wanted_brain = spec.get("brain").and_then(|v| v.as_str()).unwrap_or("auto");
     let brain = resolve_agent_brain(wanted_brain)?;
     let prompt = build_agent_prompt(&agent_name, &task, &user_text);
     let headless = !webview_visible(&brain);
@@ -872,14 +871,8 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
         }),
     );
 
-    let reply = webagent_api::relay::relay_single_turn(
-        &brain,
-        &prompt,
-        headless,
-        None,
-        None,
-    )
-    .map_err(|e| e.to_string())?;
+    let reply = webagent_api::relay::relay_single_turn(&brain, &prompt, headless, None, None)
+        .map_err(|e| e.to_string())?;
     let reply = reply.trim().to_string();
     let _ = append_transcript(&agent_name, "agent", &reply);
     Ok(AgentMessageResult {
