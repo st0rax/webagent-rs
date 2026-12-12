@@ -1,21 +1,24 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/account-email-align` `7533fb3` → PR
-  https://github.com/st0rax/webagent-rs/pull/214 (0.12.17).
-- **Aenderung:** `email_order.json`; Status richtet Profile so aus, dass
-  `account-N` überall dieselbe Mail hat (Seed: ChatGPT-Reihenfolge); bessere
-  Async-Mail-Extraktion; Qwen/Deepseek ohne breites `text=Log in`/`Sign up`.
-- **Naechste sichere Aktion:** CI grün → Merge → Tag `v0.12.17` →
-  Release-Asset → Spielewiese. Launcher neu → **Status**.
+- **Master:** `f5faf27` PR #214. Tag **`v0.12.17`**. Asset SHA-256
+  `A1FA4A36C6EF34A1445A1588B2988922288867C5886CB779A5971F3BC6ED2268`
+  (`webagent 0.12.17 (f5faf279d)`).
+  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17
+- **Spielewiese:** `DEPLOY_OK` Backup `deploy-20261212-043356`.
+- **Fix:** `email_order` + Profil-Ausrichtung (gleiche Mail = gleiches
+  account-N); reichere Mail-Probe; Qwen/Deepseek ohne false 6→0.
+- **Naechste sichere Aktion:** Launcher neu starten → **Status** (richtet
+  chatgpt/claude/gemini aus; Mails bei mistral/… nachziehen).
 - **Historie:** 0.12.16 unterhalb.
 
-## 2026-12-12 - Account-Email Align + Probe (0.12.17) — PR #214
+## 2026-12-12 - Account-Email Align + Probe (0.12.17) — Ship-Welle DONE
 
-- Globale `data/accounts/email_order.json` (Seed aus ChatGPT-Slots).
-- Status-Ende: `align_all_brains_to_email_order` (Profil-Dirs umhängen).
-- Launcher: Button „Accounts ausrichten“, Anzeige `display_n`.
-- Qwen/Deepseek: Login-Selektoren gehärtet; Sticky+Retry gegen 6→0.
-- Probe: Storage/`auth` nicht mehr blind überspringen; mehr Profil-Openers.
+- Merge PR #214 `f5faf27`; Tag `v0.12.17`; Release
+  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17
+- Spielewiese `DEPLOY_OK` `deploy-20261212-043356`; Profile nur per Align
+  umgehängt (kein Wipe).
+- Globale `email_order.json`; Status-Ende richtet Profile; Qwen/Deepseek
+  Login-Selektoren gehärtet.
 
 ## 2026-12-12 - Account-Email False-Positives (0.12.16) — Ship-Welle DONE
 
