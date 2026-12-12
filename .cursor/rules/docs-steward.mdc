@@ -1,0 +1,43 @@
+---
+description: Docs-Steward am Quell-Commit — CURRENT_WORK, Push, GitHub-Release-Binary als Produktwahrheit
+alwaysApply: true
+---
+
+# Docs-Steward am Quell-Commit
+
+Nach jeder **sinnvollen** Aenderung (Feature/Fix/Release-relevant) gilt die
+Arbeit erst als fertig, wenn Docs **und** oeffentliches Binary mit der Quelle
+uebereinstimmen. Einmalige GitHub-Pflege ersetzt diesen Mechanismus nicht.
+
+## Harte Produktwahrheit (Binary)
+
+**Kein lokal-only EXE als Produktstand.** Was getestet/ausgeliefert wird, muss
+von GitHub herunterladbar sein (Release-Asset, typisch
+`webagent-windows-x86_64.exe` nach Tag `v*`).
+
+1. Meaningful code ship → Commit **und** Push nach `origin` (Arbeitsbranch/PR).
+2. Nach Merge auf `master` (Owner-Policy): Tag `v*` → Release-Workflow
+   (`.github/workflows/release.yml`) so dass das GitHub-Asset zum Ship passt.
+3. Spielewiese-Deploy **nur** aus dem GitHub-Release-Asset (oder byte-identisch
+   gleicher SHA). Deploy ohne GitHub-Publish = **nicht erledigt**.
+4. Launcher-**[Update]** bezieht die Wahrheit von GitHub Releases — lokale
+   `target\`-Builds sind Werkbank, kein Download-Soll.
+
+## Docs in derselben Welle
+
+In derselben PR-/Commit-Welle wie der Code:
+
+- `docs/CURRENT_WORK.md` (+ `.json` wenn Kurzfassung aendert)
+- Belege unter `docs/proofs/` wenn Gate/Deploy/Release betroffen
+- Kein „spaeter Docs“ vor „fertig“-Behauptung
+
+## Done-Checkliste (vor „fertig“)
+
+- [ ] CURRENT_WORK beschreibt Branch/SHA, was sich aenderte, naechste Aktion
+- [ ] Push auf origin; PR offen oder gemergt
+- [ ] Bei Code-Ship: GitHub Release/Asset aktualisiert; SHA/Tag in CURRENT_WORK
+- [ ] Spielewiese erst **nach** GitHub-Asset (Policy), Profile unangetastet
+- [ ] Feature-Agent hat Docs selbst erledigt **oder** Docs-Steward-Handoff
+      vor Merge (`docs/ops/docs-steward.md`)
+
+Wer nur lokal baut/deployt und Docs/Release auslaesst, hat nicht abgeschlossen.

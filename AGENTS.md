@@ -103,6 +103,33 @@ koennen, ohne dass jemand ihn dafuer erst freigibt. Gruene, abgeschlossene
 Scheiben merged der Integrator selbst nach `master`; Tag, GitHub-Release und
 Deployment fuehrt er ebenfalls aus, sobald die Abnahmebelege vorliegen.
 
+**Docs-Steward am Quell-Commit (dauerhaft):** Sinnvolle Aenderungen sind erst
+fertig, wenn in derselben Welle `docs/CURRENT_WORK` (+ Belege) stehen, nach
+`origin` gepusht ist, und bei Code-Ship das **GitHub-Release-Asset** den
+ausgelieferten Stand traegt. Spielewiese-only ohne GitHub-Publish ist nicht
+erledigt; lokal-only EXE ist kein Produktstand. Regel
+`.cursor/rules/docs-steward.mdc`, Prozess `docs/ops/docs-steward.md`, Soft-Hook
+`.cursor/hooks.json`. Ergaenzung Hygiene: `.cursor/rules/ship-wave.mdc`.
+
+### 5a. Ship-Welle (Standing Policy, 2026-12-12)
+
+Doku wird **nicht** nachgereicht. Jeder release-/deploy-wuerdige Code-Ship
+gehoert in **dieselbe Welle** (Details/Done-Liste: Docs-Steward oben):
+
+1. Code gruen (Tests/clippy) + PR/Push,
+2. `docs/CURRENT_WORK.md` **und** `docs/CURRENT_WORK.json` im selben Merge
+   (oder unmittelbar davor auf demselben Branch — kein spaeteres docs-only
+   Follow-up als Normalfall),
+3. bei Produktwirkung: Tag/`v*` + GitHub-Release-Assets + Spielewiese-Deploy
+   in derselben Welle (Policy Owner: zeitnah nach Merge; Deploy nur aus
+   GitHub-Asset),
+4. Steward/Hygiene faengt Luecken **an der Quelle** ab (Rules + Soft-Hook),
+   nicht erst Wochen spaeter als Aufraeumen.
+
+Nachgelagerte reine Docs-PRs (`docs/current-work-*` nach Feature-Merge) gelten
+als Policy-Verstoss und sind in CURRENT_WORK als Gap zu notieren, bis die
+Welle wieder geschlossen ist. Binary/Release ohne CURRENT_WORK-Zeile: ebenfalls Gap.
+
 Nicht uebernehmbar ist dagegen alles, was echte Zugangsdaten braucht. Bei der
 Live-Rezertifizierung startet der Integrator die TUI, die WebView-Fenster
 oeffnen sich, und wo eine Sitzung abgelaufen ist, wartet das Fenster auf den
