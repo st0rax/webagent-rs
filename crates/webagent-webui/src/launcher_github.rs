@@ -261,6 +261,61 @@ pub fn update_check_json(exe: &Path) -> Result<Value, String> {
     }))
 }
 
+/// Beendet andere `webagent.exe` mit gleichem Pfad (api serve, Zweit-Launcher).
+/// Eigene PID bleibt. Gibt die Zahl gestoppter Prozesse zurück.
+#[cfg(windows)]
+fn stop_other_instances_of_exe(exe: &Path) -> usize {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let self_pid = std::process::id();
+    let exe_lit = exe.to_string_lossy().replace('\'', "''");
+    let ps = format!(
+        "$self={self_pid}; \
+         $want=(Resolve-Path -LiteralPath '{exe_lit}' -EA SilentlyContinue | %% {{ $_.Path }}); \
+         if (-not $want) {{ $want='{exe_lit}' }}; \
+         $want=$want.ToLowerInvariant(); $n=0; \
+         Get-CimInstance Win32_Process -Filter \"Name='webagent.exe'\" | ForEach-Object {{ \
+           if ($_.ProcessId -eq $self) {{ return }}; \
+           $path=$_.ExecutablePath; \
+           if (-not $path) {{ try {{ $path=(Get-Process -Id $_.ProcessId -EA Stop).Path }} catch {{}} }}; \
+           $hit=$false; \
+           if ($path -and $path.ToLowerInvariant() -eq $want) {{ $hit=$true }}; \
+           if (-not $hit -and $_.CommandLine -like '*api serve*') {{ $hit=$true }}; \
+           if ($hit) {{ Stop-Process -Id $_.ProcessId -Force -EA SilentlyContinue; $n++ }} \
+         }}; Write-Output $n"
+    );
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &ps])
+        .creation_flags(CREATE_NO_WINDOW)
+        .output();
+    match out {
+        Ok(o) => String::from_utf8_lossy(&o.stdout)
+            .trim()
+            .parse::<usize>()
+            .unwrap_or(0),
+        Err(_) => 0,
+    }
+}
+
+#[cfg(windows)]
+fn rename_running_exe_with_retry(from: &Path, to: &Path) -> Result<(), String> {
+    let mut last = String::new();
+    for attempt in 1..=8 {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                last = e.to_string();
+                // Kurz warten, bis Kernel/AV den Handle der gestoppten Kinder freigibt.
+                std::thread::sleep(std::time::Duration::from_millis(150 * attempt));
+                if attempt == 3 || attempt == 6 {
+                    let _ = stop_other_instances_of_exe(from);
+                }
+            }
+        }
+    }
+    Err(last)
+}
+
 /// Mindestgröße nach Download. `.sha256` ist bewusst ~70–100 Bytes (nur Hex+Name).
 const MIN_DOWNLOAD_EXE: u64 = 1_000_000;
 const MIN_DOWNLOAD_SHA: u64 = 64;
@@ -501,13 +556,18 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
     fs::copy(exe, &backup_exe).map_err(|e| format!("Backup der laufenden EXE: {e}"))?;
 
     // Windows: laufende EXE umbenennen, dann neue hineinlegen.
+    // Mehrere webagent.exe (api serve + Doppel-Launcher) halten die Datei —
+    // ACCESS_DENIED (os error 5). Zuerst Geschwister beenden, dann Retry.
     let previous = exe_dir.join("webagent.exe.previous");
     let _ = fs::remove_file(&previous);
     #[cfg(windows)]
     {
-        fs::rename(exe, &previous).map_err(|e| {
+        let stopped = stop_other_instances_of_exe(exe);
+        rename_running_exe_with_retry(exe, &previous).map_err(|e| {
             format!(
-                "Laufende EXE konnte nicht umbenannt werden ({e}). Launcher/Bridge beenden und erneut versuchen."
+                "Laufende EXE konnte nicht umbenannt werden ({e}). \
+                 Andere Instanzen gestoppt: {stopped}. \
+                 Launcher/Bridge beenden und erneut versuchen."
             )
         })?;
         fs::copy(&new_exe, exe).map_err(|e| {
