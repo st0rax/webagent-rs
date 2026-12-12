@@ -1,11 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/update-exe-lock",
-  "status": "0.12.23: stop sibling webagent before EXE rename on Update (os error 5)",
-  "next_action": "PR/merge/tag v0.12.23 after v0.12.22 assets live",
+  "branch": "fix/T-1058-cmd-shell-fallback",
+  "status": "T-1058 claimed: cmd.exe fallback when no PowerShell (#225)",
+  "next_action": "PR/merge/tag v0.12.24; close #225; mark T-1058 done",
   "gates": {
-    "version_wip": "0.12.23",
-    "v0_12_22": "tagged releasing",
+    "task": "T-1058",
+    "github_issue": 225,
+    "version_wip": "0.12.24",
     "spielewiese_policy": "no deploy"
   }
 }

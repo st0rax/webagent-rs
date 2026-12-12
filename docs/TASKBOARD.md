@@ -262,9 +262,9 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1051 | 21 | Workspace member webagent-webui | refactor | done | PR #165 |
 | T-1052 | 21 | Workspace member webagent-tui | refactor | done | PR #167 |
 
-## Phase 22 - Dogfood harness follow-ups (T-1053..T-1056)
+## Phase 22 - Dogfood harness follow-ups (T-1053..T-1058)
 
-Source: CURRENT_WORK Handoff 2026-12-08 (Spielewiese chat dogfood).
+Source: CURRENT_WORK Handoff 2026-12-08 (Spielewiese chat dogfood) + GitHub #225.
 One free task per contributor. Footer-strip landed separately (PR for fix/shell-envelope-trailing-ui-footer).
 
 | ID | Phase | Task | Type | Status | Notes |
@@ -273,6 +273,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1054 | 22 | Truncate-/Composer-Log-Event | fix | done | Browser-Composer Marker |
 | T-1055 | 22 | Bash/Tool exit_code-Feld | fix | done | Observation/Logs |
 | T-1056 | 22 | Workspace-Root storax vs lonov | fix | done | Host-Pfad-Bug |
+| T-1058 | 22 | cmd.exe Fallback ohne pwsh/powershell | enhancement | claimed | GitHub #225 · grok-agent |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -442,5 +443,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1055 | done |
 | T-1056 | done |
 | T-1057 | done |
+| T-1058 | claimed |
 <!-- TASKBOARD-MIRROR-END -->
 

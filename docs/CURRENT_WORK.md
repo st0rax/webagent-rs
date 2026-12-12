@@ -1,11 +1,10 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/update-exe-lock` → **0.12.23**
-- **Fix:** Update schlug mit os error 5 fehl, wenn `api serve` / Zweit-Launcher die
-  EXE sperrten. Vor Rename: Geschwister-Prozesse stoppen + Retry.
-- **v0.12.22:** getaggt/releasing (tui + venice Edge + Auge) — Spielewiese noch 0.12.20
-- **Jetzt:** Sperrer lokal beendet → Update erneut klicken (21 oder 22).
+- **Branch:** `fix/T-1058-cmd-shell-fallback` → **0.12.24** · Task **T-1058** (Issue [#225](https://github.com/st0rax/webagent-rs/issues/225))
+- **Change:** Executor Windows-Kaskade `pwsh → powershell.exe → cmd.exe`; `wrap_cmd_command` (Temp-.cmd, chcp 65001, Marker).
+- **TASKBOARD:** T-1058 claimed (`grok-agent`); JSON + MD-Spiegel aktualisiert.
+- **Release:** v0.12.22/23 live; dieses als 0.12.24.
 - **Policy:** kein Spielewiese-Deploy.
-- **Naechste Aktion:** PR → Merge → Tag `v0.12.23`.
+- **Naechste Aktion:** Tests grün → PR → Merge → Issue schließen → Tag.
 
-## 2026-12-12 - Update EXE lock (0.12.23) — IN PROGRESS
+## 2026-12-12 - T-1058 cmd.exe Fallback — IN PROGRESS
