@@ -549,15 +549,23 @@ where
                     Ok(detail) if detail.logged_in => {
                         any_logged_in = true;
                         logged_in_count += 1;
-                        if let Some(ref label) = detail.email {
-                            email = Some(label.clone());
-                        }
-                        let _ = account_slots::set_logged_in_meta(
-                            id,
-                            &slot.id,
-                            true,
-                            detail.email.as_deref(),
-                        );
+                        let probed = detail
+                            .email
+                            .as_deref()
+                            .and_then(account_slots::plausible_account_email);
+                        let stored_ok = slot
+                            .email
+                            .as_deref()
+                            .and_then(account_slots::plausible_account_email);
+                        // Neue plausible Mail übernehmen; Schrott (support@…,
+                        // „Kontomenü öffnen“) löschen; gute Alt-Mail behalten.
+                        let (next_email, meta_email) = match (&probed, &stored_ok) {
+                            (Some(p), _) => (Some(p.clone()), Some(p.as_str())),
+                            (None, Some(s)) => (Some(s.clone()), None),
+                            (None, None) => (None, Some("")),
+                        };
+                        email = next_email;
+                        let _ = account_slots::set_logged_in_meta(id, &slot.id, true, meta_email);
                         "logged_in"
                     }
                     Ok(_) => {

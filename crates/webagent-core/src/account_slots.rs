@@ -128,6 +128,84 @@ pub fn slot_in_pool(slot: &AccountSlot) -> bool {
     slot.in_pool != Some(false)
 }
 
+/// Nur echte Nutzer-Mails — keine UI-Labels, keine Provider-Support-Adressen.
+///
+/// Verwirft z. B. `support@anthropic.com`, `user@example.com`, „Kontomenü öffnen“.
+pub fn plausible_account_email(raw: &str) -> Option<String> {
+    let s = raw.trim();
+    if s.is_empty() || s.eq_ignore_ascii_case("null") {
+        return None;
+    }
+    // Genau eine E-Mail, kein UI-Satz drumherum.
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| {
+        regex::Regex::new(r"(?i)^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$").expect("email regex")
+    });
+    let m = re.find(s)?;
+    if m.as_str().len() != s.len() {
+        // Zusätzlicher Text neben der Mail → oft Footer/Chrome, nicht speichern.
+        return None;
+    }
+    let email = m.as_str();
+    let lower = email.to_ascii_lowercase();
+    let (local, domain) = lower.split_once('@')?;
+    let local_base = local.split('+').next().unwrap_or(local);
+    // Platzhalter / System-Absender immer verwerfen.
+    if matches!(
+        local_base,
+        "noreply" | "no-reply" | "mailer-daemon" | "user" | "test" | "example" | "demo"
+    ) {
+        return None;
+    }
+    const JUNK_DOMAIN: &[&str] = &[
+        "example.com",
+        "example.org",
+        "example.net",
+        "test.com",
+        "localhost",
+        "email.com",
+    ];
+    if JUNK_DOMAIN
+        .iter()
+        .any(|d| domain == *d || domain.ends_with(&format!(".{d}")))
+    {
+        return None;
+    }
+    // Support/Help im Footer der Chat-Oberflächen (claude → support@anthropic.com).
+    let provider_support = matches!(
+        domain,
+        "anthropic.com"
+            | "openai.com"
+            | "chatgpt.com"
+            | "google.com"
+            | "microsoft.com"
+            | "mistral.ai"
+            | "deepseek.com"
+            | "moonshot.cn"
+            | "qwen.ai"
+            | "z.ai"
+            | "perplexity.ai"
+    );
+    if provider_support
+        && matches!(
+            local_base,
+            "support"
+                | "help"
+                | "privacy"
+                | "legal"
+                | "abuse"
+                | "security"
+                | "postmaster"
+                | "info"
+                | "contact"
+                | "admin"
+        )
+    {
+        return None;
+    }
+    Some(email.to_string())
+}
+
 /// Lädt Registry oder migriert: ein Slot `acct-1` auf kanonischem Profil.
 pub fn load_or_migrate(brain: &str) -> AccountRegistry {
     let path = registry_path(brain);
@@ -614,6 +692,26 @@ mod tests {
 
         let err = set_pool_slots(&brain, &[]).unwrap_err();
         assert!(err.contains("mindestens"));
+    }
+
+    #[test]
+    fn plausible_account_email_rejects_support_and_ui() {
+        assert_eq!(
+            plausible_account_email("support@anthropic.com"),
+            None,
+            "claude-Footer"
+        );
+        assert_eq!(plausible_account_email("user@example.com"), None);
+        assert_eq!(plausible_account_email("Kontomenü öffnen"), None);
+        assert_eq!(plausible_account_email("noreply@openai.com"), None);
+        assert_eq!(
+            plausible_account_email("krenzalexander89@gmail.com").as_deref(),
+            Some("krenzalexander89@gmail.com")
+        );
+        assert_eq!(
+            plausible_account_email("  alice@company.io  ").as_deref(),
+            Some("alice@company.io")
+        );
     }
 
     #[test]
