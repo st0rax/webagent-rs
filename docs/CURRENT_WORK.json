@@ -1,13 +1,14 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/T-1059-launcher-grok-bot",
-  "status": "T-1059: PR #228 open (messenger default + /api/agents)",
-  "next_action": "Merge #228; tag v0.12.25 + GitHub Release asset",
+  "branch": "master",
+  "status": "T-1059 done: PR #228 merged; tag v0.12.25 pushed; await Release assets",
+  "next_action": "Confirm GitHub Release assets for v0.12.25 (no Spielewiese deploy)",
   "gates": {
     "task": "T-1059",
-    "version_wip": "0.12.25",
+    "version": "0.12.25",
     "pr": 228,
-    "api": "GET/POST/DELETE /api/agents",
+    "merge": "637d881",
+    "tag": "v0.12.25",
     "spielewiese_policy": "no deploy; GitHub asset required for ship"
   }
 }

@@ -19,4 +19,5 @@ cargo test -p webagent-webui --lib sanitize_agent_filename_keeps_safe_chars
 cargo test -p webagent-webui --lib agents_api_persists_name_task_brain_auto
 ```
 
-PR: https://github.com/st0rax/webagent-rs/pull/228
+PR: https://github.com/st0rax/webagent-rs/pull/228 (merged `637d881`)  
+Tag: `v0.12.25`
