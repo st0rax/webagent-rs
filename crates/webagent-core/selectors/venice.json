@@ -36,24 +36,21 @@
     "button:has-text('Venice Guest')",
     "menuitem:has-text('Sign in / Sign up')",
     "menuitem:has-text('Sign in')",
-    "a[href*='sign-in' i]",
-    "a[href*='sign-up' i]",
-    "button:has-text('Sign in')",
-    "button:has-text('Log in')"
+    "button:has-text('Sign in / Sign up')",
+    "a[href*='venice.ai'][href*='sign-in' i]",
+    "a[href*='venice.ai'][href*='login' i]"
   ],
   "login_indicator": [
-    "textarea[name='prompt-textarea']",
-    "button[aria-label='Submit chat']",
-    "a[href='/chat/classic']"
+    "button:has-text('@')",
+    "button.chakra-menu__menu-button:has-text('@')"
   ],
   "google_sso_button": [
     "button:has-text('Continue with Google')",
     "button:has-text('Sign in with Google')",
-    "button:has-text('Google')",
-    "button[aria-label*='Google' i]"
+    "button:has-text('Mit Google fortfahren')"
   ],
   "account": [
-    "button.chakra-menu__menu-button",
+    "button.chakra-menu__menu-button:has-text('@')",
     "button:has-text('@')"
   ],
   "model_menu": [

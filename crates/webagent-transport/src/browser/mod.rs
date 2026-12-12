@@ -315,12 +315,24 @@ impl WebBrainBackend {
 
     /// Wie [`Self::is_logged_in_quick`], plus best-effort Account-Label/E-Mail
     /// aus dem DOM (nur wenn eingeloggt; oft `None` bei Cookie-only-Sessions).
+    /// Status-Probe: standardmäßig headless (keine Fenster-Flut).
     pub fn is_logged_in_quick_detail(&self) -> Result<LoginQuickDetail, String> {
+        self.is_logged_in_quick_detail_headless(true)
+    }
+
+    /// Status-Probe mit wählbarer Fenster-Sichtbarkeit (Launcher-Auge).
+    pub fn is_logged_in_quick_detail_headless(
+        &self,
+        headless: bool,
+    ) -> Result<LoginQuickDetail, String> {
         let mut probe = WebBrainBackend::from_config(&self.brain_id)?;
         if let Some(p) = &self.profile_override {
             probe = probe.with_profile_override(p.clone());
         }
-        probe.start(true)?;
+        probe.start(headless)?;
+        if !headless {
+            let _ = probe.reveal_onscreen();
+        }
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
         let mut logged;
         loop {

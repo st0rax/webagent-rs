@@ -59,6 +59,17 @@
       border-radius: 6px; min-width: 1.5rem; color: var(--muted);
     }
     button.brain-refresh:hover { color: var(--ink); }
+    label.brain-vis {
+      display: inline-flex; align-items: center; gap: .15rem;
+      cursor: pointer; color: var(--muted); font-size: .78rem;
+      user-select: none; margin: 0;
+    }
+    label.brain-vis:hover { color: var(--ink); }
+    label.brain-vis input {
+      width: .9rem; height: .9rem; margin: 0;
+      accent-color: var(--accent); cursor: pointer;
+    }
+    label.brain-vis.on { color: var(--accent); }
     .status-row {
       display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
     }
@@ -216,6 +227,8 @@
     const expandedBrains = new Set();
     /** Letzter bekannter Brain-Stand (für Einzel-Refresh mergen). */
     let lastBrains = [];
+    /** Pro Brain: WebView bei Status-↻ sichtbar (Server: launcher_visibility.json). */
+    const visibilityByBrain = Object.create(null);
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
@@ -411,6 +424,10 @@
             '<div class="name-row">' +
               '<div class="name"></div>' +
               '<button type="button" class="brain-refresh" data-act="refresh" title="Nur dieses Brain prüfen">↻</button>' +
+              '<label class="brain-vis" title="WebView bei Status prüfen sichtbar">' +
+                '<input type="checkbox" class="vis" data-act="vis" />' +
+                '<span aria-hidden="true">👁</span>' +
+              '</label>' +
             '</div>' +
             '<div class="status-row">' +
               '<span class="status"></span>' +
@@ -425,6 +442,21 @@
         row.querySelector('.name').textContent = b.id;
         row.querySelector('[data-act="refresh"]').onclick = function () {
           loadStatus(b.id);
+        };
+        const visLabel = row.querySelector('label.brain-vis');
+        const visBox = row.querySelector('[data-act="vis"]');
+        visBox.checked = !!visibilityByBrain[b.id];
+        visLabel.classList.toggle('on', visBox.checked);
+        visBox.onchange = function () {
+          const on = !!visBox.checked;
+          visibilityByBrain[b.id] = on;
+          visLabel.classList.toggle('on', on);
+          postAction(
+            '/api/visibility',
+            { brain: b.id, visible: on },
+            (on ? '👁 an ' : '👁 aus ') + b.id,
+            false
+          );
         };
         const st = row.querySelector('.status');
         st.textContent = statusLabel(b);
@@ -797,16 +829,27 @@
       await _loadStatus(brainId);
       if (!brainId) markStatusDone();
     };
-    if (statusIsFresh()) {
-      loadCachedStatus();
-      setFlash('Status <3 Tage alt — Registry-Stand. Status oder ↻ für Live-Prüfung.');
-    } else if (window.confirm(
-      'Status-Prüfung jetzt ausführen?\n\n(Letzte Live-Prüfung >3 Tage oder nie.)\n\nOK = alle Brains prüfen\nAbbrechen = nur Registry-Stand'
-    )) {
-      loadStatus();
-    } else {
-      loadCachedStatus();
+    async function boot() {
+      try {
+        const r = await fetch('/api/visibility');
+        const j = await r.json().catch(function () { return {}; });
+        const map = (j && j.webview_visible) || {};
+        Object.keys(map).forEach(function (k) {
+          visibilityByBrain[k] = !!map[k];
+        });
+      } catch (_) {}
+      if (statusIsFresh()) {
+        loadCachedStatus();
+        setFlash('Status <3 Tage alt — Registry-Stand. Status oder ↻ für Live-Prüfung.');
+      } else if (window.confirm(
+        'Status-Prüfung jetzt ausführen?\n\n(Letzte Live-Prüfung >3 Tage oder nie.)\n\nOK = alle Brains prüfen\nAbbrechen = nur Registry-Stand'
+      )) {
+        loadStatus();
+      } else {
+        loadCachedStatus();
+      }
     }
+    boot();
   </script>
 </body>
 </html>

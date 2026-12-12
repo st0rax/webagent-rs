@@ -5,7 +5,7 @@ default-members = ["."]
 
 [package]
 name = "webagent"
-version = "0.12.21"
+version = "0.12.22"
 edition = "2021"
 description = "WebAgent — lokaler, browserbasierter Agent (Rust-Port). Web-Chats als Gehirn, lokale Shell als Werkzeug."
 license = "MIT"
@@ -49,16 +49,18 @@ ratatui = { version = "0.29", optional = true }
 crossterm = { version = "0.28", optional = true }
 
 [features]
-default = ["webview"]
+# Produkt-Default: WebView + TUI. Launcher-[run] startet `chat`; ohne `tui`
+# beendet die Windows-EXE sofort mit Exit 2 (Gap v0.12.19–0.12.21).
+# Linux-CI bleibt `--no-default-features` (kein WebKit noetig fuer Kern-Tests).
+default = ["webview", "tui"]
 # `webview` traegt die plattformfreien Crates und, auf Windows, die GUI-Bindings
 # aus der `cfg(windows)`-Sektion unten. Alle sind `optional = true`, damit
 # `--no-default-features` auch auf Windows keine GUI-Crates linkt. Derselbe
 # Featurename gilt auf Linux (WebKitGTK ueber wry) und auf Windows (WebView2),
 # ohne dass Linux an windows-only Crates scheitert.
 webview = ["webagent-core/webview", "webagent-transport/webview", "webagent-webui/webview", "webagent-tui/webview", "dep:wry", "dep:tao", "dep:webview2-com", "dep:windows", "dep:arboard", "dep:clipboard-win", "dep:image"]
-# TUI bleibt hinter ihrem Feature als Legacy-Subcommand baubar
-# (docs/WEB_UI_API_TOOL_RESET.md, Phase 0 + 2), ist aber nicht mehr der
-# Defaultstart. Angelegter Stand: archive/tui-ui + tui-ui-preservation-2026-09-01.
+# Chat-/TUI-Subcommands (Launcher run, `webagent chat`, `webagent tui`).
+# Feature bleibt schaltbar fuer schlanke Builds; Produkt-Release muss es haben.
 tui = ["webagent-core/tui", "webagent-tui/tui", "dep:ratatui", "dep:crossterm"]
 
 # Nur unter Windows aufgeloest. Die GUI-Crates sind optional und haengen am

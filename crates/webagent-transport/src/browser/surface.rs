@@ -253,13 +253,24 @@ impl WebBrainBackend {
         let _ = self.reveal_onscreen();
         let start = Instant::now();
         let mut last_label: Option<String> = None;
+        // Nur Sync-DOM lesen. account_label()'s Async-Pfad klickt Profilmenüs /
+        // Openers (inkl. Google-SSO) — alle ~500 ms → endlos Edge-Tabs
+        // (support.google.com / OAuth), gemessen venice Login 2026-12-12.
+        let accept = |raw: String| -> Option<String> {
+            webagent_core::account_slots::plausible_account_email(&raw)
+        };
         while start.elapsed() < timeout {
             // Verschwindet der Tab (Nutzer hat das Fenster geschlossen), schlaegt der
             // naechste Eval fehl — das ist unser Fertig-Signal.
             if self.eval("1").is_err() {
                 break;
             }
-            if let Some(label) = self.account_label() {
+            if let Some(label) = self
+                .eval(&self.account_label_js())
+                .ok()
+                .and_then(|v| v.as_str().map(|s| s.to_string()))
+                .and_then(accept)
+            {
                 last_label = Some(label);
             }
             std::thread::sleep(Duration::from_millis(500));

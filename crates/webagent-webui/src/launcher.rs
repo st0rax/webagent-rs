@@ -311,6 +311,33 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             ),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("GET", "/api/visibility") => write_json(
+            stream,
+            200,
+            json!({ "webview_visible": load_visibility_map() }),
+        ),
+        ("POST", "/api/visibility") => match json_visibility(&body).and_then(|req| {
+            set_webview_visible(&req.brain, req.visible)?;
+            Ok(req)
+        }) {
+            Ok(req) => {
+                let note = if req.visible {
+                    format!("{}: WebView bei Status sichtbar", req.brain)
+                } else {
+                    format!("{}: WebView bei Status versteckt", req.brain)
+                };
+                write_json(
+                    stream,
+                    200,
+                    json!({
+                        "message": note,
+                        "brain": req.brain,
+                        "visible": req.visible,
+                    }),
+                )
+            }
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         ("POST", "/api/pool") => match json_pool(&body).and_then(|req| {
             let reg = webagent_core::account_slots::set_pool_slots(&req.brain, &req.slots)?;
             webagent_core::session_log::append_meta(
@@ -391,11 +418,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
         ("POST", "/api/restart") => match spawn_launcher_restart(exe) {
             Ok(()) => {
                 // Antwort zuerst, dann Prozess beenden — neuer Launcher ist schon gestartet.
-                write_json(
-                    stream,
-                    200,
-                    json!({ "message": "Launcher startet neu…" }),
-                )?;
+                write_json(stream, 200, json!({ "message": "Launcher startet neu…" }))?;
                 thread::spawn(|| {
                     thread::sleep(Duration::from_millis(500));
                     std::process::exit(0);
@@ -491,6 +514,77 @@ struct SlotEmailRequest {
     brain: String,
     slot: String,
     email: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct VisibilityBody {
+    brain: Option<String>,
+    visible: Option<bool>,
+}
+
+struct VisibilityRequest {
+    brain: String,
+    visible: bool,
+}
+
+fn visibility_prefs_path() -> std::path::PathBuf {
+    webagent_core::config::data_dir().join("launcher_visibility.json")
+}
+
+fn load_visibility_map() -> serde_json::Map<String, serde_json::Value> {
+    let path = visibility_prefs_path();
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return serde_json::Map::new();
+    };
+    serde_json::from_str::<serde_json::Value>(&raw)
+        .ok()
+        .and_then(|v| v.as_object().cloned())
+        .unwrap_or_default()
+}
+
+fn webview_visible(brain: &str) -> bool {
+    load_visibility_map()
+        .get(brain)
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+fn set_webview_visible(brain: &str, visible: bool) -> Result<(), String> {
+    if !available_brain_ids().iter().any(|id| id == brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    let mut map = load_visibility_map();
+    map.insert(brain.to_string(), json!(visible));
+    let path = visibility_prefs_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let body = serde_json::Value::Object(map);
+    std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("visibility speichern: {e}"))?;
+    webagent_core::session_log::append_meta(
+        "launcher_visibility",
+        json!({ "brain": brain, "visible": visible }),
+    );
+    Ok(())
+}
+
+fn json_visibility(body: &str) -> Result<VisibilityRequest, String> {
+    let parsed: VisibilityBody =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let brain = parsed
+        .brain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "brain fehlt".to_string())?;
+    let visible = parsed.visible.ok_or_else(|| "visible fehlt".to_string())?;
+    if !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    Ok(VisibilityRequest { brain, visible })
 }
 
 fn json_slot_email(body: &str) -> Result<SlotEmailRequest, String> {
@@ -891,12 +985,14 @@ where
         let status = match WebBrainBackend::from_config(id) {
             Ok(backend) => {
                 let backend = backend.with_profile_override(path);
-                let mut detail = backend.is_logged_in_quick_detail();
+                // Auge neben ↻: Status-Probe mit sichtbarem WebView (sonst headless).
+                let headless = !webview_visible(id);
+                let mut detail = backend.is_logged_in_quick_detail_headless(headless);
                 // Flaky LoginRequired (qwen/deepseek text=-Selektoren): einmal
                 // nachsetzen, bevor ein zuvor grüner Slot auf logged_out fällt.
                 if matches!(&detail, Ok(d) if !d.logged_in) && slot.logged_in == Some(true) {
                     std::thread::sleep(std::time::Duration::from_millis(700));
-                    if let Ok(retry) = backend.is_logged_in_quick_detail() {
+                    if let Ok(retry) = backend.is_logged_in_quick_detail_headless(headless) {
                         detail = Ok(retry);
                     }
                 }
@@ -1108,10 +1204,7 @@ fn spawn_login(
 fn spawn_launcher_restart(exe: &std::path::Path) -> Result<(), String> {
     let mut cmd = Command::new(exe);
     cmd.arg("launcher");
-    webagent_core::session_log::append_meta(
-        "launcher_spawn",
-        json!({ "action": "restart" }),
-    );
+    webagent_core::session_log::append_meta("launcher_spawn", json!({ "action": "restart" }));
     spawn_detached(cmd)?;
     Ok(())
 }
@@ -1741,6 +1834,13 @@ mod tests {
                 // Pool-Checkbox: cached refresh, kein loadStatus()-Vollscan.
                 && LAUNCHER_HTML.contains("pool ' + brainId, false"),
             "pro-Brain-Refresh + TTL-Skip + manuelle E-Mail"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("brain-vis")
+                && LAUNCHER_HTML.contains("/api/visibility")
+                && LAUNCHER_HTML.contains("visibilityByBrain")
+                && LAUNCHER_HTML.contains("👁"),
+            "Auge+Checkbox: WebView-Sichtbarkeit neben Reload"
         );
         assert!(
             !LAUNCHER_HTML.contains("Status richtet account-N"),
