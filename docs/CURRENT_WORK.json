@@ -1,16 +1,18 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/account-email-align",
-  "head": "7533fb3",
-  "status": "PR #214 open: email_order + align + qwen/deepseek harden (0.12.17)",
-  "next_action": "CI → Merge → Tag v0.12.17 + Release + Spielewiese; Launcher Status",
+  "branch": "master",
+  "head": "f5faf27",
+  "status": "PR #214 merged; v0.12.17 tagged+released; Spielewiese DEPLOY_OK A1FA4A36",
+  "next_action": "Launcher neu starten; Status — account-N↔Mail prüfen; fehlende Mails bei mistral/deepseek/kimi/qwen/zai",
   "gates": {
-    "pr_212": "merged b5d950e",
-    "tag": "v0.12.16 @ b5d950e (vorgänger)",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.16",
-    "version_wip": "0.12.17",
+    "pr_214": "merged f5faf27",
+    "tag": "v0.12.17 @ f5faf27",
+    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.17",
+    "release_asset_sha": "A1FA4A36C6EF34A1445A1588B2988922288867C5886CB779A5971F3BC6ED2268",
+    "deploy_spielewiese": "DEPLOY_OK backup deploy-20261212-043356",
+    "version": "webagent 0.12.17 (f5faf279d)",
     "profiles_safe": true,
-    "binary_truth": "noch lokal — Release nach Merge"
+    "binary_truth": "GitHub Release asset = Spielewiese EXE"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
