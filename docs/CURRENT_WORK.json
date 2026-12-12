@@ -1,13 +1,14 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-chat-layout",
-  "status": "PR #231 CI green; messenger relay wired; local live smoke blocked by toolchain",
-  "next_action": "Owner merge #231; live chat smoke; tag v0.12.26",
+  "status": "PR #231 CI green; relay messenger wired; live smoke after merge/v0.12.26",
+  "next_action": "Merge PR #231; tag v0.12.26; manual chat smoke",
   "gates": {
     "pr": 231,
+    "head": "f2f041d",
     "ci": "green",
-    "endpoint": "/api/agents/message",
-    "live_smoke": "pending (no local EXE build: dlltool/link.exe)",
+    "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
+    "live_smoke": "blocked until release after merge (local 0.12.25 = 637d881)",
     "next_tag": "v0.12.26"
   }
 }
