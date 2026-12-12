@@ -5,9 +5,9 @@
   "next_action": "Merge PR #231; tag v0.12.26; manual chat smoke",
   "gates": {
     "pr": 231,
-    "head": "5df656e",
+    "head": "faa8830",
     "feature_sha": "bd08584",
-    "ci": "green (core jobs; aarch64/audit may lag on fd0ec1e)",
+    "ci": "green on messenger commits; re-run for doc-only tips",
     "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
     "live_smoke": "blocked until release after merge (local 0.12.25 = 637d881)",
     "next_tag": "v0.12.26"
