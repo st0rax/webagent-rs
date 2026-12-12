@@ -7,7 +7,8 @@
 - **Beleg:** `docs/proofs/T-1059/messenger-relay-pr231.md`
 - **Live-Smoke:** erst nach Merge/Release > 0.12.25 (aktuelle Spielewiese-EXE =
   `637d881`, ohne Message-API)
-- **Naechste Aktion:** Merge #231 → Tag `v0.12.26` → einmal Chat mit eingeloggtem Brain
+- **Naechste Aktion:** Merge #231 (Manifest bereits `0.12.26`) → Tag `v0.12.26` →
+  dann Launcher-[Update] / Release-EXE
 
 ## 2026-12-12 - Grok-Bot Messenger Relay — PR READY
 
