@@ -219,7 +219,10 @@
     }
     .chat-log .msg.user { background: #e8f0ff; margin-left: auto; }
     .chat-log .msg.agent { background: #fff; border: 1px solid var(--line); }
+    .chat-log .msg.peer { background: #f3faf3; border: 1px solid #c5e0c5; font-size: .85rem; }
     .chat-log .msg.sys { color: var(--muted); font-size: .8rem; background: transparent; padding-left: 0; }
+    .sb-item .role-tag { color: var(--muted); font-size: .72rem; margin-left: .35rem; }
+    .sb-item .role-tag.orch { color: #1a5f2a; font-weight: 600; }
     .chat-compose {
       display: flex; gap: .4rem; margin-top: .5rem; align-items: flex-end;
     }
@@ -272,7 +275,7 @@
             <p class="chat-head-meta" id="chat-head-meta">Agent auswählen oder „+“ für neuen Agent.</p>
             <div class="chat-log" id="chat-log" aria-live="polite"></div>
             <div class="chat-compose">
-              <textarea id="chat-input" rows="2" placeholder="Nachricht…" disabled></textarea>
+              <textarea id="chat-input" rows="2" placeholder="Nachricht… (@Name = Delegation beim Teamleiter)" disabled></textarea>
               <button type="button" class="primary" id="chat-send" disabled title="Nachricht senden">Senden</button>
             </div>
           </div>
@@ -987,7 +990,13 @@
         const j = await r.json();
         agentsData = j.agents || [];
         renderAgentsList();
-        if (selectedAgentName) selectAgent(selectedAgentName);
+        if (selectedAgentName) {
+          selectAgent(selectedAgentName);
+        } else {
+          const prim = agentsData.find(function (a) { return a.primary; })
+            || agentsData.find(function (a) { return a.role === 'orchestrator'; });
+          if (prim && prim.name) selectAgent(prim.name);
+        }
       } catch (e) { setFlash(String(e.message || e), true); }
     }
     async function saveAgent(spec) {
@@ -1023,7 +1032,15 @@
       for (const a of agentsData) {
         const item = document.createElement('div');
         item.className = 'sb-item' + (a.name === selectedAgentName ? ' active' : '');
-        item.textContent = a.name || '(unnamed)';
+        const label = document.createElement('span');
+        label.textContent = a.name || '(unnamed)';
+        item.appendChild(label);
+        if (a.role === 'orchestrator' || a.primary) {
+          const tag = document.createElement('span');
+          tag.className = 'role-tag orch';
+          tag.textContent = a.primary ? 'lead' : 'orch';
+          item.appendChild(tag);
+        }
         item.onclick = function () { selectAgent(a.name); };
         agentsList.appendChild(item);
       }
@@ -1036,9 +1053,12 @@
       renderAgentsList();
       chatHead.textContent = a.name;
       const taskOne = ((a.task || '').trim() || '(keine Aufgabe)').replace(/\s+/g, ' ');
+      const roleLabel = a.role === 'orchestrator'
+        ? (a.primary ? 'Teamleiter (primary)' : 'Teamleiter')
+        : 'Bot';
       chatHeadMeta.textContent =
-        'Brain: ' + (a.brain || 'auto') + ' · ' +
-        (taskOne.length > 120 ? taskOne.slice(0, 117) + '…' : taskOne);
+        roleLabel + ' · Brain: ' + (a.brain || 'auto') + ' · ' +
+        (taskOne.length > 100 ? taskOne.slice(0, 97) + '…' : taskOne);
       setChatEnabled(false);
       await loadTranscript(name);
       renderChatLog(name);
@@ -1061,6 +1081,8 @@
     }
     function agentFormFields(spec) {
       const brain = (spec && spec.brain) || 'auto';
+      const role = (spec && spec.role) === 'orchestrator' ? 'orchestrator' : 'worker';
+      const primary = !!(spec && spec.primary);
       const brains = ['auto','chatgpt','claude','deepseek','gemini','kimi','mistral','perplexity','qwen','venice','zai'];
       let opts = '';
       for (const b of brains) {
@@ -1072,6 +1094,12 @@
         '<div class="form-row"><label>Aufgabe</label><textarea id="ag-task" placeholder="Was soll der Agent tun?">' +
           String((spec && spec.task) || '').replace(/</g, '&lt;') + '</textarea></div>' +
         '<div class="form-row"><label>Brain</label><select id="ag-brain">' + opts + '</select></div>' +
+        '<div class="form-row"><label>Rolle</label><select id="ag-role">' +
+          '<option value="worker"' + (role === 'worker' ? ' selected' : '') + '>Bot / Worker</option>' +
+          '<option value="orchestrator"' + (role === 'orchestrator' ? ' selected' : '') + '>Teamleiter</option>' +
+        '</select></div>' +
+        '<div class="form-row"><label><input id="ag-primary" type="checkbox"' +
+          (primary ? ' checked' : '') + '> Primärer Teamleiter (Default-Chat)</label></div>' +
         '<div class="form-actions">' +
           '<button type="button" class="primary" id="ag-save">Speichern</button>' +
           '<button type="button" id="ag-cancel">Abbrechen</button>' +
@@ -1083,10 +1111,14 @@
         const name = (document.getElementById('ag-name').value || '').trim();
         if (!name) { setFlash('Name erforderlich', true); return; }
         try {
+          const role = document.getElementById('ag-role').value || 'worker';
+          const primary = !!(document.getElementById('ag-primary') && document.getElementById('ag-primary').checked);
           const saved = await saveAgent({
             name: name,
             task: document.getElementById('ag-task').value || '',
-            brain: document.getElementById('ag-brain').value || 'auto'
+            brain: document.getElementById('ag-brain').value || 'auto',
+            role: role,
+            primary: primary && role === 'orchestrator'
           });
           hideAgentForm();
           selectedAgentName = saved;
@@ -1143,7 +1175,7 @@
       chatInput.value = '';
       renderChatLog(selectedAgentName);
       setChatEnabled(false);
-      appendChatMsg('sys', '… ' + (a.brain || 'auto') + ' denkt (WebAgent-Relay) …');
+      appendChatMsg('sys', '… ' + (a.brain || 'auto') + ' denkt (Tools/Relay) …');
       try {
         const r = await fetch('/api/agents/message', {
           method: 'POST',
@@ -1154,13 +1186,26 @@
         if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
         const reply = (j.reply || '').trim() || '(leere Antwort)';
         const via = j.brain ? ('via ' + j.brain) : '';
+        const tools = (j.tools_used || []).join(', ');
         // Placeholder-Zeile entfernen, echte Antwort speichern.
         chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
           return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
         });
+        (j.delegations || []).forEach(function (d) {
+          if (d && d.agent && d.reply) {
+            chatByAgent[selectedAgentName].push({
+              role: 'peer',
+              text: '[' + d.agent + '] ' + d.reply
+            });
+          }
+        });
         chatByAgent[selectedAgentName].push({ role: 'agent', text: reply });
         renderChatLog(selectedAgentName);
-        setFlash('Antwort von ' + selectedAgentName + (via ? (' (' + via + ')') : '') + '.');
+        setFlash(
+          'Antwort von ' + selectedAgentName +
+          (via ? (' (' + via + ')') : '') +
+          (tools ? ('; Tools: ' + tools) : '') + '.'
+        );
       } catch (e) {
         const err = String(e.message || e);
         chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {

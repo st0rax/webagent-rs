@@ -1,15 +1,15 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "status": "T-1061 free (Grok-Bot orchestrator mesh + tools); v0.12.26 shipped",
-  "next_action": "Claim T-1061 on feat/launcher-agent-mesh-tools (disjoint slices A-D)",
-  "taskboard": "T-1061 free; T-1060 done; T-1059 done",
+  "branch": "feat/launcher-agent-mesh-tools",
+  "status": "T-1061 PR #232; bump 0.12.27; merge+tag+live smoke next",
+  "next_action": "Merge #232; tag v0.12.27; live smoke orch→worker",
+  "taskboard": "T-1061 claimed; T-1060 done",
   "gates": {
-    "shipped_tag": "v0.12.26",
-    "shipped_merge": "0973f79",
-    "next_task": "T-1061",
-    "design": "docs/proofs/T-1061/README.md",
-    "branch_suggested": "feat/launcher-agent-mesh-tools",
-    "spielewiese": "update to v0.12.26 asset if still old"
+    "task": "T-1061",
+    "branch": "feat/launcher-agent-mesh-tools",
+    "pr": 232,
+    "unit_tests": "agent_tools 5 + role/primary/html ok",
+    "shipped_base": "v0.12.26",
+    "design": "docs/proofs/T-1061/README.md"
   }
 }

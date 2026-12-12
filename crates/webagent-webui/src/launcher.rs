@@ -239,6 +239,11 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                         "agent": res.agent,
                         "brain": res.brain,
                         "reply": res.reply,
+                        "tools_used": res.tools_used,
+                        "delegations": res.delegations.iter().map(|d| json!({
+                            "agent": d.agent,
+                            "reply": d.reply,
+                        })).collect::<Vec<_>>(),
                         "message": format!("{} antwortete via {}", res.agent, res.brain),
                     }),
                 ),
@@ -669,9 +674,27 @@ fn list_agents() -> Result<Vec<serde_json::Value>, String> {
         }
     }
     out.sort_by(|a, b| {
-        let an = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        let bn = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
-        an.cmp(bn)
+        let ap = a.get("primary").and_then(|v| v.as_bool()).unwrap_or(false);
+        let bp = b.get("primary").and_then(|v| v.as_bool()).unwrap_or(false);
+        match (ap, bp) {
+            (true, false) => std::cmp::Ordering::Less,
+            (false, true) => std::cmp::Ordering::Greater,
+            _ => {
+                let ar = a.get("role").and_then(|v| v.as_str()).unwrap_or("worker");
+                let br = b.get("role").and_then(|v| v.as_str()).unwrap_or("worker");
+                let ao = ar == "orchestrator";
+                let bo = br == "orchestrator";
+                match (ao, bo) {
+                    (true, false) => std::cmp::Ordering::Less,
+                    (false, true) => std::cmp::Ordering::Greater,
+                    _ => {
+                        let an = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                        let bn = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                        an.cmp(bn)
+                    }
+                }
+            }
+        }
     });
     Ok(out)
 }
@@ -694,15 +717,31 @@ fn save_agent_json(body: &str) -> Result<String, String> {
     if brain != "auto" && !available_brain_ids().iter().any(|id| id == &brain) {
         return Err(format!("Unbekanntes Brain: {brain}"));
     }
+    let role = normalize_agent_role(spec.get("role").and_then(|v| v.as_str()));
+    let mut primary = spec
+        .get("primary")
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if primary && role != "orchestrator" {
+        return Err("primary nur fuer role=orchestrator".into());
+    }
     if let Some(obj) = spec.as_object_mut() {
         obj.insert("name".into(), json!(name));
         obj.insert("brain".into(), json!(brain));
+        obj.insert("role".into(), json!(role));
         if !obj.contains_key("task") {
             obj.insert("task".into(), json!(""));
         }
+        if role != "orchestrator" {
+            primary = false;
+        }
+        obj.insert("primary".into(), json!(primary));
     }
     let dir = agents_dir();
     std::fs::create_dir_all(&dir).map_err(|e| format!("agents dir: {e}"))?;
+    if primary {
+        clear_other_primary_flags(&name)?;
+    }
     let path = dir.join(format!("{}.json", sanitize_agent_filename(&name)));
     std::fs::write(
         &path,
@@ -711,9 +750,45 @@ fn save_agent_json(body: &str) -> Result<String, String> {
     .map_err(|e| format!("agent speichern: {e}"))?;
     webagent_core::session_log::append_meta(
         "launcher_agent_save",
-        json!({ "name": name, "brain": brain }),
+        json!({ "name": name, "brain": brain, "role": role, "primary": primary }),
     );
     Ok(name)
+}
+
+fn normalize_agent_role(raw: Option<&str>) -> String {
+    match raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+        Some("orchestrator") | Some("lead") | Some("teamlead") | Some("leader") => {
+            "orchestrator".into()
+        }
+        _ => "worker".into(),
+    }
+}
+
+fn clear_other_primary_flags(keep: &str) -> Result<(), String> {
+    for mut agent in list_agents()? {
+        let Some(name) = agent
+            .get("name")
+            .and_then(|v| v.as_str())
+            .map(|s| s.to_string())
+        else {
+            continue;
+        };
+        if name == keep {
+            continue;
+        }
+        if agent.get("primary").and_then(|v| v.as_bool()) != Some(true) {
+            continue;
+        }
+        if let Some(obj) = agent.as_object_mut() {
+            obj.insert("primary".into(), json!(false));
+        }
+        let path = agents_dir().join(format!("{}.json", sanitize_agent_filename(&name)));
+        let _ = std::fs::write(
+            &path,
+            serde_json::to_string_pretty(&agent).unwrap_or_default(),
+        );
+    }
+    Ok(())
 }
 
 fn delete_agent(name: &str) -> Result<String, String> {
@@ -817,11 +892,40 @@ Nutzer-Nachricht:\n{user_text}"
     )
 }
 
+fn build_orchestrator_prompt(
+    agent_name: &str,
+    task: &str,
+    user_text: &str,
+    peers: &[String],
+) -> String {
+    let mut base = build_agent_prompt(agent_name, task, user_text);
+    base.push_str(
+        "\n\nDu bist der Teamleiter (Orchestrator). Du kannst Aufgaben an andere Agenten \
+delegieren mit dem Tool message_agent (agent=Name, text=Auftrag) oder indem du @Name erwähnst.\n",
+    );
+    if !peers.is_empty() {
+        base.push_str("Verfügbare Agenten: ");
+        base.push_str(&peers.join(", "));
+        base.push('.');
+    }
+    base
+}
+
+const MAX_WORKER_CALLS_PER_TURN: usize = 8;
+
+#[derive(Debug, Clone)]
+struct AgentDelegation {
+    agent: String,
+    reply: String,
+}
+
 #[derive(Debug)]
 struct AgentMessageResult {
     agent: String,
     brain: String,
     reply: String,
+    tools_used: Vec<String>,
+    delegations: Vec<AgentDelegation>,
 }
 
 #[derive(Deserialize)]
@@ -831,6 +935,52 @@ struct AgentMessageBody {
     name: Option<String>,
     text: Option<String>,
     message: Option<String>,
+}
+
+fn agent_names() -> Vec<String> {
+    list_agents()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|a| {
+            a.get("name")
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string())
+        })
+        .collect()
+}
+
+fn agent_role(spec: &serde_json::Value) -> String {
+    normalize_agent_role(spec.get("role").and_then(|v| v.as_str()))
+}
+
+fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, String> {
+    if worker_name.eq_ignore_ascii_case(from) {
+        return Err("message_agent: kein Self-Dispatch".into());
+    }
+    let spec = load_agent(worker_name)?;
+    let task = spec
+        .get("task")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let wanted_brain = spec.get("brain").and_then(|v| v.as_str()).unwrap_or("auto");
+    let brain = resolve_agent_brain(wanted_brain)?;
+    let headless = !webview_visible(&brain);
+    let peer_line = format!("Nachricht von Agent „{from}“:\n{text}");
+    let prompt = build_agent_prompt(worker_name, &task, &peer_line);
+    let _ = append_transcript(worker_name, "peer", &format!("von {from}: {text}"));
+    let tools = webagent_api::agent_tools::managed_browser_tools();
+    let turn = webagent_api::agent_tools::run_managed_tool_turn_plain(
+        &brain,
+        &prompt,
+        headless,
+        &tools,
+        webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+    )?;
+    let reply = turn.reply.trim().to_string();
+    let _ = append_transcript(worker_name, "agent", &reply);
+    let _ = append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}"));
+    Ok(reply)
 }
 
 fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
@@ -855,10 +1005,19 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
         .and_then(|v| v.as_str())
         .unwrap_or("")
         .to_string();
+    let role = agent_role(&spec);
     let wanted_brain = spec.get("brain").and_then(|v| v.as_str()).unwrap_or("auto");
     let brain = resolve_agent_brain(wanted_brain)?;
-    let prompt = build_agent_prompt(&agent_name, &task, &user_text);
     let headless = !webview_visible(&brain);
+    let peers: Vec<String> = agent_names()
+        .into_iter()
+        .filter(|n| !n.eq_ignore_ascii_case(&agent_name))
+        .collect();
+    let prompt = if role == "orchestrator" {
+        build_orchestrator_prompt(&agent_name, &task, &user_text, &peers)
+    } else {
+        build_agent_prompt(&agent_name, &task, &user_text)
+    };
 
     let _ = append_transcript(&agent_name, "user", &user_text);
     webagent_core::session_log::append_meta(
@@ -866,19 +1025,103 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
         json!({
             "agent": agent_name,
             "brain": brain,
+            "role": role,
             "headless": headless,
             "chars": user_text.chars().count(),
         }),
     );
 
-    let reply = webagent_api::relay::relay_single_turn(&brain, &prompt, headless, None, None)
-        .map_err(|e| e.to_string())?;
-    let reply = reply.trim().to_string();
+    let mut tools = webagent_api::agent_tools::managed_browser_tools();
+    let mut delegations: Vec<AgentDelegation> = Vec::new();
+    let mut worker_calls = 0usize;
+    let orch_name = agent_name.clone();
+    let peers_for_handler = peers.clone();
+
+    let turn = if role == "orchestrator" {
+        tools.push(webagent_api::agent_tools::message_agent_tool());
+        let mut handler =
+            |call: &webagent_core::inference_types::BrowserToolCall| -> Result<String, String> {
+                let (target, text) = webagent_api::agent_tools::parse_message_agent_args(call)?;
+                let canonical = peers_for_handler
+                    .iter()
+                    .find(|n| n.eq_ignore_ascii_case(&target))
+                    .cloned()
+                    .ok_or_else(|| format!("Unbekannter Agent: {target}"))?;
+                if worker_calls >= MAX_WORKER_CALLS_PER_TURN {
+                    return Err(format!(
+                        "max_worker_calls={MAX_WORKER_CALLS_PER_TURN} erreicht"
+                    ));
+                }
+                worker_calls += 1;
+                let reply = run_worker_turn(&orch_name, &canonical, &text)?;
+                delegations.push(AgentDelegation {
+                    agent: canonical.clone(),
+                    reply: reply.clone(),
+                });
+                Ok(format!("Agent {canonical} antwortete:\n{reply}"))
+            };
+        webagent_api::agent_tools::run_managed_tool_turn(
+            &brain,
+            &prompt,
+            headless,
+            &tools,
+            webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+            Some(&mut handler),
+        )?
+    } else {
+        webagent_api::agent_tools::run_managed_tool_turn_plain(
+            &brain,
+            &prompt,
+            headless,
+            &tools,
+            webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+        )?
+    };
+
+    let mut reply = turn.reply.trim().to_string();
+
+    // Convenience: @Name in Orchestrator-Antwort ohne Tool-Call → ein Hop, wenn Budget bleibt.
+    if role == "orchestrator" {
+        if let Some(mentioned) = crate::group_run::parse_at_mention(&reply, &peers) {
+            if worker_calls < MAX_WORKER_CALLS_PER_TURN
+                && !delegations
+                    .iter()
+                    .any(|d| d.agent.eq_ignore_ascii_case(&mentioned))
+            {
+                match run_worker_turn(&agent_name, &mentioned, &reply) {
+                    Ok(wreply) => {
+                        worker_calls += 1;
+                        delegations.push(AgentDelegation {
+                            agent: mentioned.clone(),
+                            reply: wreply.clone(),
+                        });
+                        let _ = append_transcript(
+                            &agent_name,
+                            "sys",
+                            &format!("→ delegiert an {mentioned}"),
+                        );
+                        reply = format!("{reply}\n\n[{mentioned}]\n{wreply}");
+                    }
+                    Err(e) => {
+                        let _ = append_transcript(
+                            &agent_name,
+                            "sys",
+                            &format!("Delegation @{mentioned} fehlgeschlagen: {e}"),
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     let _ = append_transcript(&agent_name, "agent", &reply);
+    let _ = worker_calls;
     Ok(AgentMessageResult {
         agent: agent_name,
         brain,
         reply,
+        tools_used: turn.tools_used,
+        delegations,
     })
 }
 
@@ -2189,8 +2432,11 @@ mod tests {
                 && LAUNCHER_HTML.contains("agentFormFields({ brain: 'auto' })")
                 && LAUNCHER_HTML.contains("ag-brain")
                 && LAUNCHER_HTML.contains("/api/agents/message")
-                && LAUNCHER_HTML.contains("denkt (WebAgent-Relay)"),
-            "Grok-Bot-Messenger: Chat oben, Form unten, Relay-Message-Pfad"
+                && LAUNCHER_HTML.contains("denkt (Tools/Relay)")
+                && LAUNCHER_HTML.contains("ag-role")
+                && LAUNCHER_HTML.contains("ag-primary")
+                && LAUNCHER_HTML.contains("Teamleiter"),
+            "Grok-Bot-Messenger: Chat oben, Form unten, Tools + Role/Orchestrator"
         );
     }
 
@@ -2308,12 +2554,50 @@ mod tests {
             Some("Bau den Messenger")
         );
         assert_eq!(found.get("brain").and_then(|v| v.as_str()), Some("auto"));
+        assert_eq!(found.get("role").and_then(|v| v.as_str()), Some("worker"));
         let msg = delete_agent(&name).expect("delete");
         assert!(msg.contains(&name), "{msg}");
         let list2 = list_agents().expect("list after delete");
         assert!(list2
             .iter()
             .all(|a| a.get("name").and_then(|v| v.as_str()) != Some(name.as_str())));
+    }
+
+    #[test]
+    fn agents_api_persists_orchestrator_primary() {
+        let lead = format!("lead-{}", std::process::id());
+        let other = format!("lead2-{}", std::process::id());
+        let _ = delete_agent(&lead);
+        let _ = delete_agent(&other);
+        save_agent_json(&format!(
+            r#"{{"name":"{lead}","task":"orchestriere","brain":"auto","role":"orchestrator","primary":true}}"#
+        ))
+        .unwrap();
+        save_agent_json(&format!(
+            r#"{{"name":"{other}","task":"auch lead","brain":"auto","role":"orchestrator","primary":true}}"#
+        ))
+        .unwrap();
+        let list = list_agents().unwrap();
+        let a = list
+            .iter()
+            .find(|x| x.get("name").and_then(|v| v.as_str()) == Some(lead.as_str()))
+            .unwrap();
+        let b = list
+            .iter()
+            .find(|x| x.get("name").and_then(|v| v.as_str()) == Some(other.as_str()))
+            .unwrap();
+        assert_eq!(a.get("role").and_then(|v| v.as_str()), Some("orchestrator"));
+        assert_eq!(a.get("primary").and_then(|v| v.as_bool()), Some(false));
+        assert_eq!(b.get("primary").and_then(|v| v.as_bool()), Some(true));
+        let _ = delete_agent(&lead);
+        let _ = delete_agent(&other);
+    }
+
+    #[test]
+    fn normalize_agent_role_aliases() {
+        assert_eq!(normalize_agent_role(Some("TeamLead")), "orchestrator");
+        assert_eq!(normalize_agent_role(Some("worker")), "worker");
+        assert_eq!(normalize_agent_role(None), "worker");
     }
 
     #[test]
