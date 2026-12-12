@@ -77,9 +77,12 @@
     }
     .slot-list.open { display: grid; gap: .2rem; }
     .slot-list li {
-      display: grid; grid-template-columns: auto 1fr auto; gap: .35rem .5rem;
-      align-items: baseline; padding: .2rem .35rem; border-radius: 6px;
+      display: grid; grid-template-columns: auto auto 1fr auto; gap: .35rem .5rem;
+      align-items: center; padding: .2rem .35rem; border-radius: 6px;
       background: #f7f3ec;
+    }
+    .slot-list .pool {
+      width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer;
     }
     .slot-list .sid { font-weight: 600; font-family: Consolas, ui-monospace, monospace; }
     .slot-list .mail {
@@ -89,6 +92,12 @@
     .slot-list .st.ok { color: var(--ok); }
     .slot-list .st.no { color: var(--bad); }
     .slot-list .st.wait { color: var(--wait); }
+    .slot-list .st.clickable,
+    .status.clickable {
+      cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .slot-list .st.clickable:hover,
+    .status.clickable:hover { filter: brightness(0.92); }
     .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
     .flash {
       min-height: 1.2rem; color: var(--muted); font-size: .82rem; margin-top: .85rem;
@@ -134,7 +143,7 @@
 <body>
   <main>
     <h1>WebAgent</h1>
-    <p class="hint">[+]=erster leerer Slot / neuer Account · switch · run. Profile bleiben. Bridge :8788 parallel vermeiden.</p>
+    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · [+]=leerer/neuer Slot · run. Profile bleiben. Bridge :8788 parallel vermeiden.</p>
     <p class="ver-line" id="ver-line">Version wird gelesen…</p>
     <div class="toolbar">
       <button type="button" class="primary" id="btn-refresh">Status</button>
@@ -236,11 +245,12 @@
     }
     function statusLabel(b) {
       const s = b.status;
+      const pool = b.pool_count != null ? b.pool_count : (b.slot_count || 1);
       if (s === 'logged_in') {
         const active = displaySlotId(b.active_slot || 'acct-1');
         const n = b.logged_in_count || 0;
         const total = b.slot_count || 1;
-        return 'eingeloggt · ' + active + ' (' + n + '/' + total + ')';
+        return 'eingeloggt · ' + active + ' (' + n + '/' + total + ', Pool ' + pool + ')';
       }
       if (s === 'logged_out') return 'nicht angemeldet';
       return 'unbekannt';
@@ -257,6 +267,31 @@
       return parts.join(' · ');
     }
 
+    function collectPoolSlots(listEl) {
+      const out = [];
+      listEl.querySelectorAll('input.pool').forEach(function (cb) {
+        if (cb.checked && cb.dataset.slot) out.push(cb.dataset.slot);
+      });
+      return out;
+    }
+
+    function savePool(brainId, listEl) {
+      const slots = collectPoolSlots(listEl);
+      if (!slots.length) {
+        setFlash(brainId + ': mindestens einen Account für den Pool wählen', true);
+        return;
+      }
+      postAction('/api/pool', { brain: brainId, slots: slots }, 'pool ' + brainId, true);
+    }
+
+    function loginSlot(brainId, slotId) {
+      postAction(
+        '/api/login',
+        { brain: brainId, mode: 'slot', slot: slotId },
+        'login ' + brainId + ' ' + displaySlotId(slotId)
+      );
+    }
+
     function fillSlotList(listEl, b) {
       listEl.innerHTML = '';
       const slots = b.slots || [];
@@ -268,17 +303,50 @@
       }
       for (const s of slots) {
         const li = document.createElement('li');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'pool';
+        cb.dataset.slot = s.id;
+        cb.checked = s.in_pool !== false;
+        cb.title = 'Zum Pool für ' + b.id;
+        cb.setAttribute('aria-label', 'Pool ' + displaySlotId(s.id));
+        cb.onchange = function () {
+          if (!collectPoolSlots(listEl).length) {
+            cb.checked = true;
+            setFlash(b.id + ': mindestens einen Account für den Pool wählen', true);
+            return;
+          }
+          savePool(b.id, listEl);
+        };
+
         const sid = document.createElement('span');
         sid.className = 'sid';
         sid.textContent = displaySlotId(s.id);
+
         const mail = document.createElement('span');
         mail.className = 'mail';
         const mailText = (s.email || '').trim();
         mail.textContent = mailText || '—';
         mail.title = mailText;
+
         const st = document.createElement('span');
         st.className = 'st ' + statusClass(s.status);
         st.textContent = slotStateLabel(s.status);
+        if (s.status !== 'logged_in') {
+          st.classList.add('clickable');
+          st.title = 'Login für ' + displaySlotId(s.id);
+          st.setAttribute('role', 'button');
+          st.tabIndex = 0;
+          st.onclick = function () { loginSlot(b.id, s.id); };
+          st.onkeydown = function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              loginSlot(b.id, s.id);
+            }
+          };
+        }
+
+        li.appendChild(cb);
         li.appendChild(sid);
         li.appendChild(mail);
         li.appendChild(st);
@@ -291,7 +359,6 @@
       for (const b of brains) {
         const row = document.createElement('div');
         row.className = 'row';
-        const canSwitch = (b.slot_count || 1) >= 2;
         const expanded = expandedBrains.has(b.id);
         row.innerHTML =
           '<div class="meta">' +
@@ -305,13 +372,27 @@
           '</div>' +
           '<div class="actions">' +
             '<button type="button" data-act="add" title="Ersten leeren Slot öffnen oder neuen Account anlegen">+</button>' +
-            '<button type="button" data-act="switch" title="Nächsten Account aktivieren">switch</button>' +
             '<button type="button" class="primary" data-act="chat" title="Agent starten">run</button>' +
           '</div>';
         row.querySelector('.name').textContent = b.id;
         const st = row.querySelector('.status');
         st.textContent = statusLabel(b);
         st.classList.add(statusClass(b.status));
+        if (b.status !== 'logged_in') {
+          st.classList.add('clickable');
+          const targetSlot = (b.active_slot || (b.slots && b.slots[0] && b.slots[0].id) || 'acct-1');
+          st.title = 'Login für ' + displaySlotId(targetSlot);
+          st.setAttribute('role', 'button');
+          st.tabIndex = 0;
+          const doLogin = function () { loginSlot(b.id, targetSlot); };
+          st.onclick = doLogin;
+          st.onkeydown = function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              doLogin();
+            }
+          };
+        }
         const emailsEl = row.querySelector('.emails');
         const emailsLine = slotEmailsLine(b);
         emailsEl.textContent = emailsLine;
@@ -333,7 +414,7 @@
           expandBtn.setAttribute('aria-expanded', now ? 'true' : 'false');
         };
         if (b.slots && b.slots.length) {
-          st.title = b.slots.map(function (s) {
+          st.title = (st.title ? st.title + ' · ' : '') + b.slots.map(function (s) {
             return displaySlotId(s.id) + '=' + s.status + (s.email ? ('/' + s.email) : '');
           }).join(', ');
         } else if (b.detail) {
@@ -343,14 +424,6 @@
           '/api/login',
           { brain: b.id, mode: 'add' },
           '+ ' + b.id
-        );
-        const switchBtn = row.querySelector('[data-act="switch"]');
-        switchBtn.disabled = !canSwitch;
-        switchBtn.onclick = () => postAction(
-          '/api/switch',
-          { brain: b.id },
-          'switch ' + b.id,
-          true
         );
         row.querySelector('[data-act="chat"]').onclick = () => postAction(
           '/api/chat',

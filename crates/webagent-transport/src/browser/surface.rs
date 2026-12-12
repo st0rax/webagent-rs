@@ -274,21 +274,35 @@ impl WebBrainBackend {
     /// Liest den eingeloggten Account (E-Mail oder Anzeigename) aus der Seite —
     /// fuer den REPL-Startbanner (pi.dev-Stil). Bevorzugt eine E-Mail; sonst den
     /// Text/Titel eines User-/Account-/Avatar-Elements. `None`, wenn nichts Plausibles
-    /// gefunden wird (z.B. nicht eingeloggt). Erst ein optionaler per-Brain-`account`-
-    /// Selektor, dann generische Heuristik.
+    /// gefunden wird (z.B. nicht eingeloggt). Erst Sync-DOM (gemini-tauglich), dann
+    /// Async: Storage/API/`/me` + kurzes Account-Menü (chatgpt/claude/…).
     pub fn account_label(&self) -> Option<String> {
-        let js = self.account_label_js();
-        let raw = self
-            .eval(&js)
+        let normalize = |raw: String| -> Option<String> {
+            let raw = raw.trim().to_string();
+            if raw.is_empty() || raw == "null" {
+                return None;
+            }
+            let words: Vec<&str> = raw.split_whitespace().collect();
+            if words.len() == 2 && words[0].eq_ignore_ascii_case(words[1]) {
+                return Some(words[0].to_string());
+            }
+            Some(raw)
+        };
+
+        if let Some(raw) = self
+            .eval(&self.account_label_js())
             .ok()
-            .and_then(|v| v.as_str().map(|s| s.trim().to_string()))
-            .filter(|s| !s.is_empty() && s != "null")?;
-        // Dedup doppelter Namen wie „storax storax" -> „storax".
-        let words: Vec<&str> = raw.split_whitespace().collect();
-        if words.len() == 2 && words[0].eq_ignore_ascii_case(words[1]) {
-            return Some(words[0].to_string());
+            .and_then(|v| v.as_str().map(|s| s.to_string()))
+            .and_then(normalize)
+        {
+            return Some(raw);
         }
-        Some(raw)
+
+        // Viele Anbieter zeigen die Mail erst im Profilmenü oder nur in /me.
+        let mut guard = self.driver.borrow_mut();
+        let driver = guard.as_mut()?;
+        let value = driver.evaluate_async(&self.account_label_async_js()).ok()?;
+        value.as_str().map(|s| s.to_string()).and_then(normalize)
     }
 
     /// Kurze Liste der sichtbaren Bedienelemente — als Beweismittel, wenn kein
@@ -353,24 +367,152 @@ return cand.slice(0,12).map(function(c){return c.s;}).join(' ');})()"#;
     ///
     /// Hohe Praezision statt Vollstaendigkeit: lieber `None` als ein
     /// Avatar-Alt-Text. (1) konfigurierter per-Brain-`account`-Selektor, (2) eine
-    /// E-Mail irgendwo, (3) ein „angemeldet als X"/„signed in as X"-Muster.
-    /// Sonst nichts.
+    /// E-Mail irgendwo im DOM/Attributen/data-*, (3) „angemeldet als X".
     pub(crate) fn account_label_js(&self) -> String {
         let account_sels = self.sel_js("account", &[]);
         format!(
             r#"(function(){{{prelude}
 function clean(t){{return (t||'').replace(/\s+/g,' ').trim();}}
 var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/i;
+function fromText(t){{var m=clean(t).match(EMAIL);return m?m[0]:null;}}
+function scanAttrs(root){{
+  var els=(root||document).querySelectorAll('*');
+  for(var i=0;i<els.length;i++){{
+    var el=els[i],attrs=el.attributes||[];
+    for(var j=0;j<attrs.length;j++){{
+      var v=attrs[j].value||'';
+      if(v.indexOf('@')<0)continue;
+      var m=fromText(v);if(m)return m;
+    }}
+  }}
+  return null;
+}}
 var cfg={account_sels};
-for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);if(t)return t.slice(0,48);}}}}catch(e){{}}}}
+for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;if(t)return t.slice(0,48);}}}}catch(e){{}}}}
 var body=clean(document.body?document.body.innerText:'');
-var m=body.match(EMAIL);
-if(m)return m[0];
-// E-Mail auch in Attributen (gemini: im aria-label des Konto-Links, nicht im Text).
-var attrEls=document.querySelectorAll('[aria-label],[title],[alt]');
-for(var a=0;a<attrEls.length;a++){{var s=(attrEls[a].getAttribute('aria-label')||'')+' '+(attrEls[a].getAttribute('title')||'')+' '+(attrEls[a].getAttribute('alt')||'');var mm=s.match(EMAIL);if(mm)return mm[0];}}
+var m=fromText(body);if(m)return m;
+var attrHit=scanAttrs(document);if(attrHit)return attrHit;
 var sa=body.match(/(?:signed in as|angemeldet als|logged in as|account:)\s*([^\s,;|]{{2,40}})/i);
 if(sa)return sa[1];
+return null;}})()"#,
+            prelude = Self::JS_SEL_PRELUDE,
+            account_sels = account_sels
+        )
+    }
+
+    /// Async-Fallback: Storage + same-origin `/me`-APIs + kurzes Profilmenü.
+    /// Gemini braucht das selten; chatgpt/claude/mistral oft schon.
+    pub(crate) fn account_label_async_js(&self) -> String {
+        let account_sels = self.sel_js("account", &[]);
+        format!(
+            r#"(async function(){{{prelude}
+function clean(t){{return (t||'').replace(/\s+/g,' ').trim();}}
+var EMAIL=/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{{2,}}/i;
+function fromText(t){{var m=clean(t).match(EMAIL);return m?m[0]:null;}}
+function walk(obj, depth){{
+  if(depth>6||obj==null)return null;
+  if(typeof obj==='string')return fromText(obj);
+  if(typeof obj!=='object')return null;
+  if(typeof obj.email==='string'){{var e=fromText(obj.email);if(e)return e;}}
+  if(typeof obj.user_email==='string'){{var e2=fromText(obj.user_email);if(e2)return e2;}}
+  if(obj.user&&typeof obj.user==='object'){{var u=walk(obj.user, depth+1);if(u)return u;}}
+  if(Array.isArray(obj)){{for(var i=0;i<obj.length&&i<40;i++){{var a=walk(obj[i], depth+1);if(a)return a;}}}}
+  else {{var keys=Object.keys(obj);for(var k=0;k<keys.length&&k<60;k++){{
+    var key=keys[k];
+    if(/pass|token|secret|cookie|auth/i.test(key))continue;
+    var v=walk(obj[key], depth+1);if(v)return v;
+  }}}}
+  return null;
+}}
+function scanDom(){{
+  var cfg={account_sels};
+  for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;}}}}catch(e){{}}}}
+  var body=clean(document.body?document.body.innerText:'');
+  var m=fromText(body);if(m)return m;
+  var els=document.querySelectorAll('*');
+  for(var i=0;i<els.length;i++){{
+    var attrs=els[i].attributes||[];
+    for(var j=0;j<attrs.length;j++){{
+      var v=attrs[j].value||'';
+      if(v.indexOf('@')<0)continue;
+      var hit=fromText(v);if(hit)return hit;
+    }}
+  }}
+  return null;
+}}
+function scanStorage(store){{
+  try{{
+    for(var i=0;i<store.length;i++){{
+      var key=store.key(i)||'';
+      if(/pass|token|secret|cookie/i.test(key))continue;
+      var val=store.getItem(key)||'';
+      var hit=fromText(val);if(hit)return hit;
+      if(val.length>8&&(val.charAt(0)==='{{'||val.charAt(0)==='[')){{
+        try{{var j=JSON.parse(val);var w=walk(j,0);if(w)return w;}}catch(e){{}}
+      }}
+    }}
+  }}catch(e){{}}
+  return null;
+}}
+var early=scanDom();if(early)return early;
+var ls=scanStorage(localStorage);if(ls)return ls;
+var ss=scanStorage(sessionStorage);if(ss)return ss;
+try{{
+  var scripts=document.querySelectorAll('script');
+  for(var s=0;s<scripts.length&&s<80;s++){{
+    var txt=scripts[s].textContent||'';
+    if(txt.indexOf('@')<0)continue;
+    var hm=fromText(txt);if(hm)return hm;
+  }}
+}}catch(e){{}}
+var endpoints=[
+  '/backend-api/me','/api/auth/session','/api/auth/session/','/api/user','/api/users/me',
+  '/api/v1/me','/api/me','/api/account','/api/accounts/me','/backend-api/accounts/check/v4-2023-04-27',
+  '/api/organizations','/settings/user','/v1/users/me'
+];
+for(var e=0;e<endpoints.length;e++){{
+  try{{
+    var resp=await fetch(endpoints[e],{{credentials:'include',headers:{{'accept':'application/json'}}}});
+    if(!resp.ok)continue;
+    var text=await resp.text();
+    var fe=fromText(text);if(fe)return fe;
+    try{{var json=JSON.parse(text);var wj=walk(json,0);if(wj)return wj;}}catch(err){{}}
+  }}catch(err){{}}
+}}
+// Profilmenü kurz öffnen (ChatGPT u.ä. zeigen Mail erst dort).
+var openers=[
+  '[data-testid="accounts-profile-button"]',
+  'button[data-testid*="profile" i]','button[data-testid*="account" i]',
+  'button[aria-label*="Account" i]','button[aria-label*="Profil" i]',
+  'button[aria-label*="Profile" i]','button[aria-label*="Konto" i]',
+  '[aria-label*="Google-Konto" i]','[aria-label*="Google Account" i]',
+  'button[id*="profile" i]','button[id*="account" i]'
+];
+var opened=null;
+for(var o=0;o<openers.length;o++){{
+  try{{
+    var btn=document.querySelector(openers[o]);
+    if(!btn)continue;
+    var r=btn.getBoundingClientRect();
+    if(r.width<=0||r.height<=0)continue;
+    btn.click();
+    opened=btn;
+    break;
+  }}catch(err){{}}
+}}
+if(opened){{
+  await new Promise(function(res){{setTimeout(res,450);}});
+  var after=scanDom();
+  try{{opened.click();}}catch(err){{}}
+  if(after)return after;
+  try{{
+    var menus=document.querySelectorAll('[role="menu"],[role="dialog"],[data-radix-menu-content]');
+    for(var mi=0;mi<menus.length;mi++){{
+      var mt=fromText(menus[mi].innerText||menus[mi].textContent||'');
+      if(mt)return mt;
+    }}
+  }}catch(err){{}}
+}}
 return null;}})()"#,
             prelude = Self::JS_SEL_PRELUDE,
             account_sels = account_sels

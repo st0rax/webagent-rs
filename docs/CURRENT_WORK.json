@@ -1,21 +1,19 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "head": "cc1be56",
-  "status": "PR #209 merged; v0.12.14 tagged+released; Spielewiese DEPLOY_OK AEB03653; launcher progress/toggle/evolve/Historie",
-  "next_action": "Doppelklick-Launcher neu starten; Status-Balken, [→], Info/Historie-Toggle, start evolving prüfen",
+  "branch": "feat/launcher-account-checkboxes",
+  "head": "pending",
+  "status": "PR #211: arch fix (no config→account_slots); prefer-logged-in via prepare_swarm_profile_from at callers; 0.12.15 ship-wave",
+  "next_action": "CI green → merge #211 → tag v0.12.15 → GitHub Release asset → Spielewiese from asset",
   "gates": {
-    "pr_209": "merged cc1be56",
-    "tag": "v0.12.14 @ cc1be56",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.14",
-    "release_assets": "win+linux+android+sha+WebView2Loader.dll OK",
-    "deploy_spielewiese": "DEPLOY_OK AEB036531666…AFA13AA backup deploy-20261212-015911",
-    "version": "webagent 0.12.14 (cc1be5635)",
-    "doctor": "PASS Setup konsistent",
-    "test_bridge": "SkipVerify after Doctor PASS",
+    "version": "0.12.15",
+    "pr": "https://github.com/st0rax/webagent-rs/pull/211",
+    "tag": "pending v0.12.15",
+    "release": "pending",
+    "deploy_spielewiese": "pending after GitHub asset",
     "profiles_safe": true,
-    "binary_truth": "GitHub Release asset = Spielewiese EXE",
-    "ui": "status progress NDJSON, account expand toggle, acct→account, Info/Historie toggle, start evolving 3/5/2"
+    "binary_truth": "GitHub Release asset required before Spielewiese",
+    "arch": "prefer-logged-in without config→account_slots edge",
+    "ui": "pool checkboxes, no switch, clickable nicht-angemeldet, prefer first logged-in, email DOM+/me/menu"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

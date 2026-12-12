@@ -205,7 +205,12 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
         ),
         ("GET", "/api/status") => write_status_stream(stream),
         ("POST", "/api/login") => match json_login(&body).and_then(|req| {
-            let msg = spawn_login(exe, Some(&req.brain), req.mode.as_deref())?;
+            let msg = spawn_login(
+                exe,
+                Some(&req.brain),
+                req.mode.as_deref(),
+                req.slot.as_deref(),
+            )?;
             Ok((req.brain, msg))
         }) {
             Ok((brain, msg)) => write_json(
@@ -215,7 +220,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             ),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
-        ("POST", "/api/login-all") => match spawn_login(exe, None, None) {
+        ("POST", "/api/login-all") => match spawn_login(exe, None, None, None) {
             Ok(_) => write_json(stream, 200, json!({ "message": "Login all gestartet." })),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
@@ -232,6 +237,39 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                     )
                 }),
             ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
+        ("POST", "/api/pool") => match json_pool(&body).and_then(|req| {
+            let reg = webagent_core::account_slots::set_pool_slots(&req.brain, &req.slots)?;
+            webagent_core::session_log::append_meta(
+                "launcher_pool",
+                json!({ "brain": req.brain, "slots": req.slots, "active": reg.active }),
+            );
+            Ok((req.brain, reg))
+        }) {
+            Ok((brain, reg)) => {
+                let pool: Vec<String> = reg
+                    .slots
+                    .iter()
+                    .filter(|s| webagent_core::account_slots::slot_in_pool(s))
+                    .map(|s| s.id.clone())
+                    .collect();
+                let labels: Vec<String> = pool.iter().map(|id| display_slot_id(id)).collect();
+                write_json(
+                    stream,
+                    200,
+                    json!({
+                        "message": format!(
+                            "{brain}: Pool {} (aktiv {})",
+                            labels.join(", "),
+                            display_slot_id(&reg.active)
+                        ),
+                        "brain": brain,
+                        "slots": pool,
+                        "active": reg.active,
+                    }),
+                )
+            }
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
         ("POST", "/api/switch") => match json_brain(&body).and_then(|brain| {
@@ -310,13 +348,28 @@ struct BrainBody {
 #[derive(Deserialize)]
 struct LoginBody {
     brain: Option<String>,
-    /// `add` = neuer/recycelter Slot; `relogin` = aktiver Slot; Default: add wenn schon eingeloggt.
+    /// `add` = neuer/recycelter Slot; `relogin` = aktiver Slot; `slot` = gezielter Slot;
+    /// Default: add wenn schon eingeloggt.
     mode: Option<String>,
+    /// Bei `mode=slot`: interne Slot-ID (`acct-N`).
+    slot: Option<String>,
 }
 
 struct LoginRequest {
     brain: String,
     mode: Option<String>,
+    slot: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct PoolBody {
+    brain: Option<String>,
+    slots: Option<Vec<String>>,
+}
+
+struct PoolRequest {
+    brain: String,
+    slots: Vec<String>,
 }
 
 fn json_brain(body: &str) -> Result<String, String> {
@@ -344,10 +397,35 @@ fn json_login(body: &str) -> Result<LoginRequest, String> {
     if !available_brain_ids().iter().any(|id| id == &brain) {
         return Err(format!("Unbekanntes Brain: {brain}"));
     }
+    let slot = parsed
+        .slot
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
     Ok(LoginRequest {
         brain,
         mode: parsed.mode,
+        slot,
     })
+}
+
+fn json_pool(body: &str) -> Result<PoolRequest, String> {
+    let parsed: PoolBody = serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let brain = parsed
+        .brain
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "brain fehlt".to_string())?;
+    if !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    let slots = parsed
+        .slots
+        .unwrap_or_default()
+        .into_iter()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>();
+    Ok(PoolRequest { brain, slots })
 }
 
 /// Nutzer-Anzeige: interne Slot-IDs `acct-N` → `account-N` (Profile bleiben `acct-`).
@@ -497,6 +575,7 @@ where
             "label": slot.label,
             "status": status,
             "email": email,
+            "in_pool": account_slots::slot_in_pool(&slot),
             "dir": slot.dir,
         }));
     }
@@ -504,6 +583,11 @@ where
     // Registry nach Probes neu laden (logged_in aktualisiert).
     reg = account_slots::load_or_migrate(id);
     let active = reg.active.clone();
+    let pool_count = reg
+        .slots
+        .iter()
+        .filter(|s| account_slots::slot_in_pool(s))
+        .count();
     let overall = if any_logged_in {
         "logged_in"
     } else if slot_rows
@@ -520,6 +604,7 @@ where
         "status": overall,
         "active_slot": active,
         "logged_in_count": logged_in_count,
+        "pool_count": pool_count,
         "slot_count": slot_rows.len(),
         "slots": slot_rows,
         "primary_slot": PRIMARY_SLOT_ID,
@@ -533,6 +618,7 @@ fn spawn_login(
     exe: &std::path::Path,
     brain: Option<&str>,
     mode: Option<&str>,
+    slot: Option<&str>,
 ) -> Result<Option<String>, String> {
     use webagent_core::account_slots;
 
@@ -543,7 +629,17 @@ fn spawn_login(
             let reg = account_slots::load_or_migrate(b);
             let any_in = reg.slots.iter().any(|s| s.logged_in == Some(true));
             let mode = mode.unwrap_or(if any_in { "add" } else { "relogin" });
-            let (slot_id, profile_dir) = if mode.eq_ignore_ascii_case("add") {
+            let (slot_id, profile_dir) = if mode.eq_ignore_ascii_case("slot") {
+                let slot_id = slot
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| format!("{b}: slot fehlt für gezieltes Login"))?;
+                let Some(found) = reg.slot(slot_id) else {
+                    return Err(format!("unbekannter Slot {slot_id} fuer {b}"));
+                };
+                let _ = account_slots::set_active(b, slot_id);
+                (found.id.clone(), found.dir.clone())
+            } else if mode.eq_ignore_ascii_case("add") {
                 let (_reg, slot) = account_slots::allocate_or_recycle_slot(b)?;
                 (slot.id, slot.dir)
             } else {
@@ -579,7 +675,13 @@ fn spawn_login(
     cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
     webagent_core::session_log::append_meta(
         "launcher_spawn",
-        json!({ "action": "login", "brain": brain, "mode": mode, "message": message }),
+        json!({
+            "action": "login",
+            "brain": brain,
+            "mode": mode,
+            "slot": slot,
+            "message": message
+        }),
     );
     spawn_detached(cmd)?;
     Ok(message)
@@ -590,6 +692,7 @@ fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
     // Bridge mit SHARED_BROWSER haelt oft den WebView-Thread — Chat bekommt
     // dann Navigation-Timeouts ("Page-Befehl timeout"). Deshalb api-serve
     // stoppen und Shared-Browser fuer den Chat ausdruecklich aus.
+    let reg = webagent_core::account_slots::ensure_active_in_pool(brain)?;
     stop_api_serve_bridge();
     let mut cmd = Command::new(exe);
     cmd.args(["chat", "--brain", brain]);
@@ -600,7 +703,17 @@ fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
     cmd.env("WEBAGENT_BROWSER_NAV_TIMEOUT_MS", "60000");
     webagent_core::session_log::append_meta(
         "launcher_spawn",
-        json!({ "action": "chat", "brain": brain }),
+        json!({
+            "action": "chat",
+            "brain": brain,
+            "active": reg.active,
+            "pool": reg
+                .slots
+                .iter()
+                .filter(|s| webagent_core::account_slots::slot_in_pool(s))
+                .map(|s| s.id.clone())
+                .collect::<Vec<_>>(),
+        }),
     );
     spawn_detached(cmd)?;
     Ok(())
@@ -620,6 +733,19 @@ const EVOLVE_ARGS: &[&str] = &[
 ];
 
 fn spawn_evolve(exe: &std::path::Path) -> Result<String, String> {
+    // Vorher active auf ersten eingeloggten Pool-Slot je Brain setzen —
+    // Swarm-Clone/autoresearch liest sonst oft blind profiles/<brain> (= acct-1).
+    let mut preferred = serde_json::Map::new();
+    for brain in available_brain_ids() {
+        match webagent_core::account_slots::ensure_active_in_pool(&brain) {
+            Ok(reg) => {
+                preferred.insert(brain, json!(reg.active));
+            }
+            Err(e) => {
+                preferred.insert(brain, json!({ "error": e }));
+            }
+        }
+    }
     let mut cmd = Command::new(exe);
     cmd.args(EVOLVE_ARGS);
     cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
@@ -629,6 +755,7 @@ fn spawn_evolve(exe: &std::path::Path) -> Result<String, String> {
         json!({
             "action": "evolve",
             "args": EVOLVE_ARGS,
+            "preferred_active": preferred,
         }),
     );
     spawn_detached(cmd)?;
@@ -1120,7 +1247,8 @@ mod tests {
         assert!(LAUNCHER_HTML.contains("data-act=\"chat\""));
         assert!(LAUNCHER_HTML.contains(">run</button>"));
         assert!(LAUNCHER_HTML.contains("/api/status"));
-        assert!(LAUNCHER_HTML.contains("/api/switch"));
+        assert!(LAUNCHER_HTML.contains("/api/pool"));
+        assert!(!LAUNCHER_HTML.contains("data-act=\"switch\""));
         assert!(LAUNCHER_HTML.contains("/api/info"));
         assert!(LAUNCHER_HTML.contains("/api/update"));
         assert!(LAUNCHER_HTML.contains("btn-info"));
@@ -1128,15 +1256,18 @@ mod tests {
         assert!(!LAUNCHER_HTML.contains("btn-intro"));
         assert!(
             !LAUNCHER_HTML.contains("data-act=\"login\""),
-            "kein separater login-Button — + öffnet leeren Slot"
+            "kein separater login-Button — Status/Zeile öffnet Slot-Login"
         );
         assert!(
             LAUNCHER_HTML.contains("data-act=\"add\""),
             "+ = leeren Slot oder neuen Account"
         );
         assert!(
-            LAUNCHER_HTML.contains("data-act=\"switch\""),
-            "switch = aktiven Slot durchschalten"
+            LAUNCHER_HTML.contains("collectPoolSlots")
+                && LAUNCHER_HTML.contains("mode: 'slot'")
+                && LAUNCHER_HTML.contains("className = 'pool'")
+                && LAUNCHER_HTML.contains("type = 'checkbox'"),
+            "Checkboxen für Pool + klickbares Slot-Login"
         );
         assert!(LAUNCHER_HTML.contains("mode: 'add'"));
         assert!(LAUNCHER_HTML.contains("slotEmailsLine"));
