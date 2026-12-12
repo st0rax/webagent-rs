@@ -2,7 +2,8 @@
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-chat-layout",
   "status": "PR #231 READY: CI green on 724e50c, manifest 0.12.26; merge+tag blockiert Update",
-  "next_action": "Merge PR #231; push tag v0.12.26 (version bumped in branch); manual chat smoke",
+  "next_action": "Owner: merge PR #231; tag v0.12.26; manual messenger chat smoke",
+  "taskboard": "T-1060 in_progress (relay); T-1059 done (shell UI v0.12.25)",
   "gates": {
     "pr": 231,
     "head": "724e50c",

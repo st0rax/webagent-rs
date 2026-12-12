@@ -4543,6 +4543,38 @@
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-webui/src/launcher.rs"
       ]
+    },
+    {
+      "id": "T-1060",
+      "title": "Launcher Grok-Bot messenger relay (functional chat)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "in_progress",
+      "owner": "grok-agent",
+      "branch": "feat/launcher-agent-chat-layout",
+      "claimed_at": "2026-12-12",
+      "depends_on": ["T-1059"],
+      "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
+      "dod": "POST /api/agents/message + transcript API; Launcher-HTML Chat-Pfad; Unit/HTTP-Tests gruen; PR #231 gemergt; Tag v0.12.26 + GitHub-Release-Asset; Live-Smoke mit eingeloggtem Brain.",
+      "non_goals": [
+        "Venice/autorotate-Stash in diesem Ticket",
+        "Spielewiese-Deploy ohne GitHub-Release"
+      ],
+      "scope": [
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
+        "Cargo.toml",
+        "Cargo.lock",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1059/messenger-relay-pr231.md"
+      ],
+      "proof_path": "docs/proofs/T-1059/messenger-relay-pr231.md",
+      "verification": "PR #231 open mergeable; CI green on 724e50c; manifest 0.12.26; merge+tag ausstehend",
+      "context_files": [
+        "crates/webagent-webui/web/launcher.html",
+        "crates/webagent-api/src/relay.rs"
+      ]
     }
   ]
 }
