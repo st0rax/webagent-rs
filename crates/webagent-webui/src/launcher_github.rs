@@ -433,9 +433,8 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
     let sha_path = tmp.join(ASSET_SHA);
 
     // EXE zuerst: Größe + MZ-Header (nie die .sha256 als „EXE“ akzeptieren).
-    download_url_to_file(&rel.exe_url, &new_exe, MIN_DOWNLOAD_EXE).map_err(|e| {
+    download_url_to_file(&rel.exe_url, &new_exe, MIN_DOWNLOAD_EXE).inspect_err(|_| {
         let _ = fs::remove_dir_all(&tmp);
-        e
     })?;
     if let Err(e) = assert_downloaded_exe(&new_exe) {
         let _ = fs::remove_dir_all(&tmp);
@@ -454,9 +453,8 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
                 return Err(e);
             }
         };
-        let got = file_sha256_hex(&new_exe).map_err(|e| {
+        let got = file_sha256_hex(&new_exe).inspect_err(|_| {
             let _ = fs::remove_dir_all(&tmp);
-            e
         })?;
         if got != exp {
             let _ = fs::remove_dir_all(&tmp);
