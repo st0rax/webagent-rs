@@ -33,8 +33,10 @@ wiederherstellen (`restore_conversation`), analog zum Chat-Pool.
 
 ## Team-Pipeline (Abnahme)
 
-Messenger-Szenario: Teamleiter erhält Taskboard-Auftrag, delegiert seriell
-Coder → Reviewer; nach REVIEW_OK an GitHub-Pfleger und Dokumentator.
+Messenger-Szenario: Teamleiter startet **autoresearch-self** (Ideen-Konsens), prüft jeden
+Schritt (**Freigabe-Gate** oder Nachbesserung), dann seriell Coder → Reviewer →
+GitHub-Pfleger (Ship/Release-EXE) → Dokumentator (CURRENT_WORK). Siehe
+[`live-smoke-autoresearch-ship.md`](live-smoke-autoresearch-ship.md).
 
 ## Non-Goals
 

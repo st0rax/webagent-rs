@@ -1,19 +1,15 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `master` @ `72a88c7` — PR [#233](https://github.com/st0rax/webagent-rs/pull/233) **gemergt**
-- **Version:** `0.12.28` (`Cargo.toml`); GitHub-Release: Tag `v0.12.28` + Asset (Steward-Welle)
-- **Inhalt #233:** Provider-Session-URL, Slot-Bind, URL-Pin; Orchestrator Team-Pipeline-Prompts
-
-## Ship-Wave-Gap
-
-PR #233 merge ohne `CURRENT_WORK` im Merge-Commit — Nachzug + Tag/Release in dieser Welle.
+- **Branch:** `feat/autoresearch-orchestrator-gates` (PR offen) — Basis `master` @ `56c90ac` + Tag **v0.12.28**
+- **Version:** `0.12.29` in dieser Welle (Orchestrator autoresearch + Freigabe-Gates)
+- **#233 (v0.12.28):** Provider-Session-URL, Slot-Bind, URL-Pin; Ship-Wave-Gap geschlossen auf `master`
 
 ## Naechste Aktion
 
-- Release-Asset `webagent-windows-x86_64.exe` fuer `v0.12.28` verifizieren
-- Autoresearch-Orchestrator + Freigabe-Gates → **0.12.29** (eigene PR)
+- GitHub Release **v0.12.28** Asset verifizieren
+- PR mergen → Tag **v0.12.29** → Live-Smoke [live-smoke-autoresearch-ship.md](proofs/T-1062/live-smoke-autoresearch-ship.md)
 
-## 2026-12-12 — T-1062
+## 2026-12-12 — T-1062 + Team-Pipeline
 
-Session-Kontext lokal belegt (Zwei-Turn Pin); volle Autoresearch-Pipeline → 0.12.29.
+Teamleiter: `start_autoresearch_self` → Historie → **Freigabe-Gates** → Coder → Reviewer → GitHub (Release-EXE) → Dokumentator.
 Proof: [docs/proofs/T-1062/README.md](proofs/T-1062/README.md)
