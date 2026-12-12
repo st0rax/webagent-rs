@@ -2,7 +2,7 @@
 
 - **Ship-Welle PR #209:** Launcher **0.12.14** — Status-**Ladebalken** +
   konkreter Prüfschnitt (`chatgpt · account-1`); Statuszeile **[→]** klappt
-  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.
+  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln.
 - **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
   `85409556…FBEEFD`. Profile unangetastet.
 - **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
