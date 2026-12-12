@@ -296,7 +296,7 @@ where
 {
     // Orchestrator: Tools verpflichtend, bis mindestens ein Custom-Tool lief —
     // sonst antwortet ChatGPT/Claude oft nur Text („Tools fehlen“) und stoppt.
-    let mut require_tools = custom.is_some();
+    let require_tools = custom.is_some();
     let mut prompt = frame_prompt_with_tools(
         user_prompt,
         tools,
@@ -328,10 +328,11 @@ where
         let parsed = match parse_tool_response(&raw, tools, &choice) {
             Ok(p) => p,
             Err(err) if require_tools && !custom_observations.is_empty() => {
-                // Pipeline schon angelaufen: Text als Abschluss-Zusammenfassung.
-                require_tools = false;
+                let obs = custom_observations.join("\n").to_ascii_lowercase();
+                let has_gh = obs.contains("github_pfleger") || obs.contains("agent github");
+                let has_doc = obs.contains("dokumentator");
                 let text = raw.trim().to_string();
-                if !text.is_empty() {
+                if has_gh && has_doc && !text.is_empty() {
                     return Ok(ManagedTurnResult {
                         reply: text,
                         tools_used,
@@ -341,12 +342,13 @@ where
                 }
                 prompt = frame_prompt_with_tools(
                     &format!(
-                        "Die Worker-Schritte sind gelaufen. Antworte jetzt NUR mit der \
-Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub, Docs). Kein Tool-Umschlag.\n\
-Vorheriger Modellfehler: {err}"
+                        "Noch nicht fertig (github_pfleger und dokumentator fehlen oder Text ohne \
+Tools). PFLICHT: weiter message_agent. Fehler: {err}\n\
+Bisher:\n{}\n---\n{user_prompt}",
+                        custom_observations.join("\n\n")
                     ),
                     tools,
-                    &BrowserToolChoice::Auto,
+                    &BrowserToolChoice::Required,
                 )?;
                 continue;
             }

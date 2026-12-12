@@ -504,15 +504,27 @@ mod tests {
 
     #[test]
     fn atomic_write_laesst_alte_datei_bei_abbruch_unveraendert() {
-        let path = tmp_store();
+        let path = std::env::temp_dir().join(format!(
+            "webagent_limits_abort_{}_{}.json",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
         let _ = std::fs::remove_file(&path);
         let alt = b"{\"brains\":{}}";
         std::fs::write(&path, alt).expect("alt schreiben");
+        assert!(path.is_file(), "Zieldatei muss vor dem Abbruch existieren");
         let err = write_atomic(&path, b"{\"brains\":{\"x\":1}}", |_| {
-            Err(std::io::Error::other("injizierter Abbruch vor rename"))
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "injizierter Abbruch vor rename",
+            ))
         })
         .expect_err("Abbruch muss scheitern");
         assert!(err.to_string().contains("injizierter Abbruch"));
+        assert!(path.is_file(), "Ziel darf nach Abbruch nicht fehlen");
         assert_eq!(std::fs::read(&path).expect("lesen"), alt);
         let _ = std::fs::remove_file(&path);
     }
