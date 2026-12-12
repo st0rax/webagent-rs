@@ -203,15 +203,7 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             "text/html; charset=utf-8",
             LAUNCHER_HTML.as_bytes(),
         ),
-        ("GET", "/api/status") => {
-            let payload = status_json();
-            write_response(
-                stream,
-                200,
-                "application/json; charset=utf-8",
-                payload.as_bytes(),
-            )
-        }
+        ("GET", "/api/status") => write_status_stream(stream),
         ("POST", "/api/login") => match json_login(&body).and_then(|req| {
             let msg = spawn_login(exe, Some(&req.brain), req.mode.as_deref())?;
             Ok((req.brain, msg))
@@ -346,38 +338,112 @@ fn json_login(body: &str) -> Result<LoginRequest, String> {
     })
 }
 
-fn status_json() -> String {
+/// NDJSON-Stream: plan → step* → brain* → done (Concrete Prüfschnitte für die UI).
+fn write_status_stream(stream: &mut TcpStream) -> Result<(), String> {
+    let header = "HTTP/1.1 200 OK\r\n\
+Content-Type: application/x-ndjson; charset=utf-8\r\n\
+Cache-Control: no-cache\r\n\
+Connection: close\r\n\
+Access-Control-Allow-Origin: *\r\n\r\n";
+    stream
+        .write_all(header.as_bytes())
+        .map_err(|e| format!("Status-Header: {e}"))?;
+    stream.flush().map_err(|e| format!("Status-Flush: {e}"))?;
+
+    let brain_ids = available_brain_ids();
+    let mut plan: Vec<(String, String)> = Vec::new();
+    for id in &brain_ids {
+        let reg = webagent_core::account_slots::load_or_migrate(id);
+        for slot in &reg.slots {
+            plan.push((id.clone(), slot.id.clone()));
+        }
+    }
+    let total = plan.len().max(1);
+    write_ndjson_line(
+        stream,
+        &json!({
+            "event": "plan",
+            "total": total,
+            "brain_count": brain_ids.len(),
+            "label": format!("Prüfplan: {total} Slot(s) · {} Brain(s)", brain_ids.len()),
+        }),
+    )?;
+
     // Sequentiell: parallele WebView2-Probes auf dem SFF-Host und gegen
     // SingletonLock/Profil-IO sind unzuverlaessig (falsche logged_out).
-    let mut brains: Vec<serde_json::Value> = available_brain_ids()
-        .into_iter()
-        .map(probe_brain_status)
-        .collect();
+    let mut brains: Vec<serde_json::Value> = Vec::new();
+    let mut step_index = 0usize;
+    for id in brain_ids {
+        let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
+            step_index += 1;
+            let label = format!("{id} · {slot_id}");
+            write_ndjson_line(
+                stream,
+                &json!({
+                    "event": "step",
+                    "index": step_index,
+                    "total": total,
+                    "brain": id,
+                    "slot": slot_id,
+                    "label": label,
+                }),
+            )
+        })?;
+        write_ndjson_line(
+            stream,
+            &json!({
+                "event": "brain",
+                "brain": row.clone(),
+            }),
+        )?;
+        brains.push(row);
+    }
+
     brains.sort_by(|a, b| {
         a.get("id")
             .and_then(|v| v.as_str())
             .unwrap_or("")
             .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
     });
-    json!({
-        "brains": brains,
-        "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
-    })
-    .to_string()
+    write_ndjson_line(
+        stream,
+        &json!({
+            "event": "done",
+            "brains": brains,
+            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
+        }),
+    )?;
+    Ok(())
 }
 
-fn probe_brain_status(id: String) -> serde_json::Value {
+fn write_ndjson_line(stream: &mut TcpStream, value: &serde_json::Value) -> Result<(), String> {
+    let mut line = value.to_string();
+    line.push('\n');
+    stream
+        .write_all(line.as_bytes())
+        .and_then(|_| stream.flush())
+        .map_err(|e| format!("NDJSON schreiben: {e}"))
+}
+
+fn probe_brain_status_with_progress<F>(
+    id: &str,
+    on_slot: &mut F,
+) -> Result<serde_json::Value, String>
+where
+    F: FnMut(&str) -> Result<(), String>,
+{
     use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
 
-    let mut reg = account_slots::load_or_migrate(&id);
+    let mut reg = account_slots::load_or_migrate(id);
     let mut slot_rows: Vec<serde_json::Value> = Vec::new();
     let mut any_logged_in = false;
     let mut logged_in_count = 0usize;
 
     for slot in reg.slots.clone() {
+        on_slot(&slot.id)?;
         let path = std::path::PathBuf::from(&slot.dir);
         let mut email = slot.email.clone();
-        let status = match WebBrainBackend::from_config(&id) {
+        let status = match WebBrainBackend::from_config(id) {
             Ok(backend) => {
                 let backend = backend.with_profile_override(path);
                 match backend.is_logged_in_quick_detail() {
@@ -388,7 +454,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
                             email = Some(label.clone());
                         }
                         let _ = account_slots::set_logged_in_meta(
-                            &id,
+                            id,
                             &slot.id,
                             true,
                             detail.email.as_deref(),
@@ -397,7 +463,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
                     }
                     Ok(_) => {
                         email = None;
-                        let _ = account_slots::set_logged_in(&id, &slot.id, false);
+                        let _ = account_slots::set_logged_in(id, &slot.id, false);
                         "logged_out"
                     }
                     Err(_) => "unknown",
@@ -415,7 +481,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
     }
 
     // Registry nach Probes neu laden (logged_in aktualisiert).
-    reg = account_slots::load_or_migrate(&id);
+    reg = account_slots::load_or_migrate(id);
     let active = reg.active.clone();
     let overall = if any_logged_in {
         "logged_in"
@@ -438,7 +504,7 @@ fn probe_brain_status(id: String) -> serde_json::Value {
         "primary_slot": PRIMARY_SLOT_ID,
     });
     webagent_core::session_log::append_meta("launcher_status", row.clone());
-    row
+    Ok(row)
 }
 
 /// Startet Login. Rueckgabe: optionale Erfolgsmeldung (Slot-Hinweis).
@@ -899,6 +965,14 @@ mod tests {
         assert!(LAUNCHER_HTML.contains("mode: 'add'"));
         assert!(LAUNCHER_HTML.contains("slotEmailsLine"));
         assert!(!LAUNCHER_HTML.contains("mode: 'relogin'"));
+        assert!(
+            LAUNCHER_HTML.contains("status-panel") && LAUNCHER_HTML.contains("status-bar"),
+            "Status-Prüfung zeigt Ladebalken"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("status-step") && LAUNCHER_HTML.contains("readStatusStream"),
+            "Status-Prüfung zeigt konkreten Prüfvorgang (NDJSON)"
+        );
     }
 
     #[cfg(windows)]

@@ -1,16 +1,21 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `cd97960` PR #206 — Launcher **0.12.13** gemergt. Tag `v0.12.13`.
-  GitHub-Release-Assets komplett (Win EXE+SHA, Linux, Android, Loader).
-  Spielewiese `DEPLOY_OK` SHA `85409556…FBEEFD`
-  (`webagent 0.12.13 (cd9796084)`), Backup `deploy-20261212-013014`.
-  Doctor PASS; test-bridge opencode-tool-loop flaky → SkipVerify nach
-  Doctor-PASS (EXE=Asset byte-identisch).
-- **UI:** kein [login]; **[+] [switch] [run]**; Toolbar **[Info]**/**[Update]**;
-  E-Mail je Slot best-effort; [+] = erster leerer Slot sonst append.
-- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Info/Update
-  und + bei 5/6 prüfen; Profile unverändert lassen.
+- **Ship-Welle:** Launcher **0.12.14** — bei Status-Prüfung **Ladebalken** +
+  darunter der **konkrete Prüfvorgang** (z. B. `chatgpt · acct-1`, `mistral ·
+  acct-2`). `/api/status` streamt NDJSON (`plan`/`step`/`brain`/`done`).
+- **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
+  `85409556…FBEEFD`. Profile unangetastet.
+- **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
+  Spielewiese aus Asset; Launcher neu starten und Status-Klick prüfen.
 - **Historie:** alles unterhalb.
+
+## 2026-12-12 - Launcher Status-Progress (0.12.14)
+
+- UI: Panel „Status wird geprüft“ mit Fortschrittsbalken (Schritt-basiert) und
+  Live-Label des aktuellen Slot-Probes. Generisches „Status wird geprüft…“
+  allein reicht nicht mehr.
+- Backend: `write_status_stream` (NDJSON) statt einem Block-JSON; Sequenz der
+  WebView-Probes unverändert (kein paralleles Probing).
 
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 

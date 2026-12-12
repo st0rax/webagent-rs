@@ -83,11 +83,25 @@
       display: block; height: 100%; background: var(--accent); width: 0%;
       transition: width .25s ease;
     }
+    .bar.indeterminate > span {
+      width: 36%;
+      transition: none;
+      animation: status-indeterminate 1.1s ease-in-out infinite;
+    }
+    @keyframes status-indeterminate {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(280%); }
+    }
     .panel pre {
       margin: 0; white-space: pre-wrap; font: .78rem/1.35 Consolas, ui-monospace, monospace;
       color: var(--ink); max-height: 12rem; overflow: auto;
     }
     .ver-line { font-size: .78rem; color: var(--muted); margin: 0 0 .75rem; }
+    #status-panel h2 { font-size: .9rem; font-weight: 650; margin: 0 0 .15rem; }
+    #status-step {
+      margin: 0; color: var(--ink); font-size: .82rem; font-family: Consolas, ui-monospace, monospace;
+      min-height: 1.2rem;
+    }
   </style>
 </head>
 <body>
@@ -102,6 +116,11 @@
       <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
     </div>
     <div class="list" id="brains" aria-live="polite"></div>
+    <div class="panel" id="status-panel" aria-live="polite">
+      <h2>Status wird geprüft</h2>
+      <div class="bar indeterminate" id="status-bar-wrap" aria-hidden="true"><span id="status-bar"></span></div>
+      <p class="meta-line" id="status-step">…</p>
+    </div>
     <div class="panel" id="info-panel" aria-live="polite">
       <h2>Projektstand</h2>
       <p class="meta-line" id="info-meta"></p>
@@ -122,10 +141,37 @@
     const infoMeta = document.getElementById('info-meta');
     const infoBar = document.getElementById('info-bar');
     const infoBody = document.getElementById('info-body');
+    const statusPanel = document.getElementById('status-panel');
+    const statusBarWrap = document.getElementById('status-bar-wrap');
+    const statusBar = document.getElementById('status-bar');
+    const statusStep = document.getElementById('status-step');
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
       flashEl.classList.toggle('err', !!isErr);
+    }
+
+    function showStatusProgress(on) {
+      statusPanel.classList.toggle('open', !!on);
+      if (!on) {
+        statusBarWrap.classList.add('indeterminate');
+        statusBar.style.width = '';
+        statusStep.textContent = '';
+      }
+    }
+
+    function setStatusStep(label, index, total) {
+      const n = Number(total) || 0;
+      const i = Number(index) || 0;
+      if (n > 0 && i > 0) {
+        statusBarWrap.classList.remove('indeterminate');
+        statusBar.style.width = Math.max(2, Math.min(100, (i / n) * 100)) + '%';
+        statusStep.textContent = i + '/' + n + ' · ' + (label || '…');
+      } else {
+        statusBarWrap.classList.add('indeterminate');
+        statusBar.style.width = '';
+        statusStep.textContent = label || '…';
+      }
     }
 
     function statusClass(s) {
@@ -210,18 +256,72 @@
       }
     }
 
+    async function readStatusStream(response) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let brains = [];
+      let note = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          let ev;
+          try { ev = JSON.parse(line); } catch (_) { continue; }
+          if (ev.event === 'plan') {
+            setStatusStep(ev.label || 'Prüfplan…', 0, ev.total || 0);
+          } else if (ev.event === 'step') {
+            setStatusStep(ev.label || (ev.brain || '…'), ev.index, ev.total);
+          } else if (ev.event === 'brain' && ev.brain) {
+            const id = ev.brain.id;
+            const idx = brains.findIndex(function (b) { return b.id === id; });
+            if (idx >= 0) brains[idx] = ev.brain;
+            else brains.push(ev.brain);
+            brains = brains.slice().sort(function (a, b) {
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+            render(brains);
+          } else if (ev.event === 'done') {
+            brains = ev.brains || brains;
+            note = ev.note || note;
+            render(brains);
+          } else if (ev.error) {
+            throw new Error(ev.error);
+          }
+        }
+      }
+      return { brains: brains, note: note };
+    }
+
     async function loadStatus() {
       btnRefresh.disabled = true;
-      setFlash('Status wird geprüft…');
+      showStatusProgress(true);
+      setStatusStep('Status wird geprüft…', 0, 0);
+      setFlash('');
       try {
         const r = await fetch('/api/status');
-        const j = await r.json();
-        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-        render(j.brains || []);
-        setFlash(j.note || 'Status aktualisiert.');
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok) {
+          const j = await r.json().catch(function () { return {}; });
+          throw new Error(j.error || ('HTTP ' + r.status));
+        }
+        if (ct.indexOf('ndjson') >= 0 && r.body) {
+          const result = await readStatusStream(r);
+          setFlash(result.note || 'Status aktualisiert.');
+        } else {
+          const j = await r.json();
+          render(j.brains || []);
+          setFlash(j.note || 'Status aktualisiert.');
+        }
       } catch (e) {
         setFlash(String(e.message || e), true);
       } finally {
+        showStatusProgress(false);
         btnRefresh.disabled = false;
       }
     }
