@@ -50,6 +50,9 @@
     }
     .meta { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
     .name { font-weight: 600; text-transform: lowercase; }
+    .status-row {
+      display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
+    }
     .status {
       font-size: .78rem; font-weight: 600; width: fit-content;
       padding: .1rem .45rem; border-radius: 999px;
@@ -57,11 +60,34 @@
     .status.ok { color: var(--ok); background: var(--ok-bg); }
     .status.no { color: var(--bad); background: var(--bad-bg); }
     .status.wait { color: var(--wait); background: var(--wait-bg); }
+    button.expand {
+      padding: .05rem .4rem; font-size: .78rem; line-height: 1.2;
+      border-radius: 6px; min-width: 1.6rem;
+    }
     .emails {
       font-size: .75rem; color: var(--muted); line-height: 1.35;
       overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       max-width: 100%;
     }
+    .emails.hidden { display: none; }
+    .slot-list {
+      display: none; list-style: none; margin: .35rem 0 0; padding: 0;
+      font-size: .75rem; line-height: 1.4; color: var(--ink);
+    }
+    .slot-list.open { display: grid; gap: .2rem; }
+    .slot-list li {
+      display: grid; grid-template-columns: auto 1fr auto; gap: .35rem .5rem;
+      align-items: baseline; padding: .2rem .35rem; border-radius: 6px;
+      background: #f7f3ec;
+    }
+    .slot-list .sid { font-weight: 600; font-family: Consolas, ui-monospace, monospace; }
+    .slot-list .mail {
+      color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .slot-list .st { font-weight: 600; white-space: nowrap; }
+    .slot-list .st.ok { color: var(--ok); }
+    .slot-list .st.no { color: var(--bad); }
+    .slot-list .st.wait { color: var(--wait); }
     .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
     .flash {
       min-height: 1.2rem; color: var(--muted); font-size: .82rem; margin-top: .85rem;
@@ -145,6 +171,8 @@
     const statusBarWrap = document.getElementById('status-bar-wrap');
     const statusBar = document.getElementById('status-bar');
     const statusStep = document.getElementById('status-step');
+    /** Brain-IDs mit aufgeklappter Account-Liste. */
+    const expandedBrains = new Set();
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
@@ -174,15 +202,27 @@
       }
     }
 
+    /** Interne Slot-ID `acct-N` → Anzeige `account-N`. */
+    function displaySlotId(id) {
+      const s = String(id || '');
+      if (s.indexOf('acct-') === 0) return 'account-' + s.slice(5);
+      return s || 'account-1';
+    }
+
     function statusClass(s) {
       if (s === 'logged_in') return 'ok';
       if (s === 'logged_out') return 'no';
       return 'wait';
     }
+    function slotStateLabel(s) {
+      if (s === 'logged_in') return 'eingeloggt';
+      if (s === 'logged_out') return 'nicht angemeldet';
+      return 'unbekannt';
+    }
     function statusLabel(b) {
       const s = b.status;
       if (s === 'logged_in') {
-        const active = b.active_slot || 'acct-1';
+        const active = displaySlotId(b.active_slot || 'acct-1');
         const n = b.logged_in_count || 0;
         const total = b.slot_count || 1;
         return 'eingeloggt · ' + active + ' (' + n + '/' + total + ')';
@@ -197,9 +237,38 @@
       for (const s of b.slots) {
         if (s.status !== 'logged_in') continue;
         const mail = (s.email || '').trim();
-        if (mail) parts.push(s.id + ': ' + mail);
+        if (mail) parts.push(displaySlotId(s.id) + ': ' + mail);
       }
       return parts.join(' · ');
+    }
+
+    function fillSlotList(listEl, b) {
+      listEl.innerHTML = '';
+      const slots = b.slots || [];
+      if (!slots.length) {
+        const li = document.createElement('li');
+        li.textContent = 'keine Accounts';
+        listEl.appendChild(li);
+        return;
+      }
+      for (const s of slots) {
+        const li = document.createElement('li');
+        const sid = document.createElement('span');
+        sid.className = 'sid';
+        sid.textContent = displaySlotId(s.id);
+        const mail = document.createElement('span');
+        mail.className = 'mail';
+        const mailText = (s.email || '').trim();
+        mail.textContent = mailText || '—';
+        mail.title = mailText;
+        const st = document.createElement('span');
+        st.className = 'st ' + statusClass(s.status);
+        st.textContent = slotStateLabel(s.status);
+        li.appendChild(sid);
+        li.appendChild(mail);
+        li.appendChild(st);
+        listEl.appendChild(li);
+      }
     }
 
     function render(brains) {
@@ -208,11 +277,16 @@
         const row = document.createElement('div');
         row.className = 'row';
         const canSwitch = (b.slot_count || 1) >= 2;
+        const expanded = expandedBrains.has(b.id);
         row.innerHTML =
           '<div class="meta">' +
             '<div class="name"></div>' +
-            '<span class="status"></span>' +
+            '<div class="status-row">' +
+              '<span class="status"></span>' +
+              '<button type="button" class="expand" data-act="expand" title="Accounts aufklappen/zuklappen">→</button>' +
+            '</div>' +
             '<div class="emails"></div>' +
+            '<ul class="slot-list"></ul>' +
           '</div>' +
           '<div class="actions">' +
             '<button type="button" data-act="add" title="Ersten leeren Slot öffnen oder neuen Account anlegen">+</button>' +
@@ -227,9 +301,25 @@
         const emailsLine = slotEmailsLine(b);
         emailsEl.textContent = emailsLine;
         emailsEl.title = emailsLine;
+        emailsEl.classList.toggle('hidden', expanded);
+        const listEl = row.querySelector('.slot-list');
+        fillSlotList(listEl, b);
+        listEl.classList.toggle('open', expanded);
+        const expandBtn = row.querySelector('[data-act="expand"]');
+        expandBtn.textContent = expanded ? '↓' : '→';
+        expandBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        expandBtn.onclick = function () {
+          if (expandedBrains.has(b.id)) expandedBrains.delete(b.id);
+          else expandedBrains.add(b.id);
+          const now = expandedBrains.has(b.id);
+          listEl.classList.toggle('open', now);
+          emailsEl.classList.toggle('hidden', now);
+          expandBtn.textContent = now ? '↓' : '→';
+          expandBtn.setAttribute('aria-expanded', now ? 'true' : 'false');
+        };
         if (b.slots && b.slots.length) {
           st.title = b.slots.map(function (s) {
-            return s.id + '=' + s.status + (s.email ? ('/' + s.email) : '');
+            return displaySlotId(s.id) + '=' + s.status + (s.email ? ('/' + s.email) : '');
           }).join(', ');
         } else if (b.detail) {
           st.title = b.detail;

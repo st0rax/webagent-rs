@@ -1,12 +1,12 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Ship-Welle:** Launcher **0.12.14** — bei Status-Prüfung **Ladebalken** +
-  darunter der **konkrete Prüfvorgang** (z. B. `chatgpt · acct-1`, `mistral ·
-  acct-2`). `/api/status` streamt NDJSON (`plan`/`step`/`brain`/`done`).
+- **Ship-Welle PR #209:** Launcher **0.12.14** — Status-**Ladebalken** +
+  konkreter Prüfschnitt (`chatgpt · account-1`); Statuszeile **[→]** klappt
+  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.
 - **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
   `85409556…FBEEFD`. Profile unangetastet.
 - **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
-  Spielewiese aus Asset; Launcher neu starten und Status-Klick prüfen.
+  Spielewiese aus Asset; Launcher: Status + Expand prüfen.
 - **Historie:** alles unterhalb.
 
 ## 2026-12-12 - Launcher Status-Progress (0.12.14)
@@ -16,6 +16,9 @@
   allein reicht nicht mehr.
 - Backend: `write_status_stream` (NDJSON) statt einem Block-JSON; Sequenz der
   WebView-Probes unverändert (kein paralleles Probing).
+- Zusätzlich: Statuszeile **[→]/Expand listet Accounts untereinander
+  (account-N · E-Mail · Zustand); Anzeige `acct`→`account` (Profile/IDs intern
+  unverändert). E-Mails (z. B. gemini) bleiben.
 
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 

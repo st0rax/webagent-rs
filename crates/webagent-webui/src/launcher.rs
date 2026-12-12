@@ -246,7 +246,11 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                 stream,
                 200,
                 json!({
-                    "message": format!("{brain}: aktiv {from} → {to} (Profile unverändert)"),
+                    "message": format!(
+                        "{brain}: aktiv {} → {} (Profile unverändert)",
+                        display_slot_id(&from),
+                        display_slot_id(&to)
+                    ),
                     "brain": brain,
                     "from": from,
                     "to": to,
@@ -338,6 +342,15 @@ fn json_login(body: &str) -> Result<LoginRequest, String> {
     })
 }
 
+/// Nutzer-Anzeige: interne Slot-IDs `acct-N` → `account-N` (Profile bleiben `acct-`).
+fn display_slot_id(id: &str) -> String {
+    if let Some(rest) = id.strip_prefix("acct-") {
+        format!("account-{rest}")
+    } else {
+        id.to_string()
+    }
+}
+
 /// NDJSON-Stream: plan → step* → brain* → done (Concrete Prüfschnitte für die UI).
 fn write_status_stream(stream: &mut TcpStream) -> Result<(), String> {
     let header = "HTTP/1.1 200 OK\r\n\
@@ -376,7 +389,7 @@ Access-Control-Allow-Origin: *\r\n\r\n";
     for id in brain_ids {
         let row = probe_brain_status_with_progress(&id, &mut |slot_id| {
             step_index += 1;
-            let label = format!("{id} · {slot_id}");
+            let label = format!("{id} · {}", display_slot_id(slot_id));
             write_ndjson_line(
                 stream,
                 &json!({
@@ -541,10 +554,11 @@ fn spawn_login(
                 "--profile-dir",
                 &profile_dir,
             ]);
+            let slot_label = display_slot_id(&slot_id);
             message = Some(if mode.eq_ignore_ascii_case("add") {
-                format!("+ Account {slot_id} für {b} — Login-Fenster gestartet.")
+                format!("+ {slot_label} für {b} — Login-Fenster gestartet.")
             } else {
-                format!("Login für {b} ({slot_id}) gestartet (sichtbares Fenster).")
+                format!("Login für {b} ({slot_label}) gestartet (sichtbares Fenster).")
             });
         }
         None => {
@@ -973,6 +987,21 @@ mod tests {
             LAUNCHER_HTML.contains("status-step") && LAUNCHER_HTML.contains("readStatusStream"),
             "Status-Prüfung zeigt konkreten Prüfvorgang (NDJSON)"
         );
+        assert!(
+            LAUNCHER_HTML.contains("displaySlotId") && LAUNCHER_HTML.contains("account-"),
+            "UI zeigt account-N statt acct-N"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("data-act=\"expand\"") && LAUNCHER_HTML.contains("slot-list"),
+            "Accounts aufklappbar unter Statuszeile"
+        );
+    }
+
+    #[test]
+    fn display_slot_id_renames_acct_prefix() {
+        assert_eq!(display_slot_id("acct-1"), "account-1");
+        assert_eq!(display_slot_id("acct-12"), "account-12");
+        assert_eq!(display_slot_id("primary"), "primary");
     }
 
     #[cfg(windows)]
