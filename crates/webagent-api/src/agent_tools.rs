@@ -162,6 +162,8 @@ pub struct ManagedTurnResult {
     pub tools_used: Vec<String>,
     /// Beobachtungen aus Custom-Tools (z. B. Worker-Antworten).
     pub custom_observations: Vec<String>,
+    /// Letzte Provider-Thread-URL (Kontext für den nächsten Nutzerturn).
+    pub session_url: Option<String>,
 }
 
 /// Managed-Turn ohne Custom-Tools (Worker / Direktchat).
@@ -172,12 +174,33 @@ pub fn run_managed_tool_turn_plain(
     tools: &[BrowserTool],
     max_rounds: usize,
 ) -> Result<ManagedTurnResult, String> {
-    run_managed_tool_turn(
+    run_managed_tool_turn_with_session(
         brain,
         user_prompt,
         headless,
         tools,
         max_rounds,
+        None,
+        Option::<&mut fn(&BrowserToolCall) -> Result<String, String>>::None,
+    )
+}
+
+/// Wie [`run_managed_tool_turn_plain`], mit gespeicherter Provider-Session-URL.
+pub fn run_managed_tool_turn_plain_with_session(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+    resume_url: Option<&str>,
+) -> Result<ManagedTurnResult, String> {
+    run_managed_tool_turn_with_session(
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
         Option::<&mut fn(&BrowserToolCall) -> Result<String, String>>::None,
     )
 }
@@ -189,6 +212,30 @@ pub fn run_managed_tool_turn<F>(
     headless: bool,
     tools: &[BrowserTool],
     max_rounds: usize,
+    custom: Option<&mut F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    run_managed_tool_turn_with_session(
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        None,
+        custom,
+    )
+}
+
+/// Tool-Loop mit Provider-Session-Fortsetzung (Grok-Bot-Kontext).
+pub fn run_managed_tool_turn_with_session<F>(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+    resume_url: Option<&str>,
     mut custom: Option<&mut F>,
 ) -> Result<ManagedTurnResult, String>
 where
@@ -199,11 +246,16 @@ where
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
     let mut tools_used = Vec::new();
     let mut custom_observations = Vec::new();
+    // Erste Runde: gespeicherte Agent-URL; Folge-Runden: dieselbe Thread-URL.
+    let mut session_url = resume_url.map(str::to_string);
 
     for _round in 0..max_rounds {
-        // Folge-Turns: weiterhin single-turn Prompt (kein Persistenz-Pool im Launcher).
-        let raw = relay::relay_single_turn(brain, &prompt, headless, None, None)
+        let outcome = relay::relay_agent_turn(brain, &prompt, headless, session_url.as_deref())
             .map_err(|e| e.to_string())?;
+        if let Some(url) = outcome.session_url {
+            session_url = Some(url);
+        }
+        let raw = outcome.text;
 
         let parsed = parse_tool_response(&raw, tools, &choice)?;
         if parsed.tool_calls.is_empty() {
@@ -212,6 +264,7 @@ where
                 reply: text,
                 tools_used,
                 custom_observations,
+                session_url,
             });
         }
 

@@ -726,6 +726,10 @@ impl RelayBackend for WebBrainBackend {
         WebBrainBackend::get_conversation_ref(self)
     }
 
+    fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
+        WebBrainBackend::restore_conversation(self, reference)
+    }
+
     fn relay_send_with_attachments(
         &mut self,
         text: &str,

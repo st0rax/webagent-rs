@@ -664,7 +664,11 @@ fn list_agents() -> Result<Vec<serde_json::Value>, String> {
     let rd = std::fs::read_dir(&dir).map_err(|e| format!("agents lesen: {e}"))?;
     for e in rd.flatten() {
         let p = e.path();
-        if p.extension().and_then(|s| s.to_str()) != Some("json") {
+        let Some(fname) = p.file_name().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        // Nur Agent-Specs (`name.json`), keine `*.session.json` / sonstige Nebenfiles.
+        if !fname.ends_with(".json") || fname.ends_with(".session.json") {
             continue;
         }
         if let Ok(txt) = std::fs::read_to_string(&p) {
@@ -743,6 +747,16 @@ fn save_agent_json(body: &str) -> Result<String, String> {
         clear_other_primary_flags(&name)?;
     }
     let path = dir.join(format!("{}.json", sanitize_agent_filename(&name)));
+    // Brain-Wechsel invalidiert die Provider-Session (anderer Account/Thread).
+    if let Ok(prev) = load_agent(&name) {
+        let prev_brain = prev
+            .get("brain")
+            .and_then(|v| v.as_str())
+            .unwrap_or("auto");
+        if !prev_brain.eq_ignore_ascii_case(&brain) {
+            clear_agent_session(&name);
+        }
+    }
     std::fs::write(
         &path,
         serde_json::to_string_pretty(&spec).map_err(|e| e.to_string())?,
@@ -803,8 +817,58 @@ fn delete_agent(name: &str) -> Result<String, String> {
     std::fs::remove_file(&path).map_err(|e| format!("löschen: {e}"))?;
     let transcript = transcript_path(name);
     let _ = std::fs::remove_file(&transcript);
+    let _ = std::fs::remove_file(agent_session_path(name));
     webagent_core::session_log::append_meta("launcher_agent_delete", json!({ "name": name }));
     Ok(format!("Agent '{name}' gelöscht."))
+}
+
+fn agent_session_path(agent: &str) -> std::path::PathBuf {
+    agents_dir().join(format!(
+        "{}.session.json",
+        sanitize_agent_filename(agent)
+    ))
+}
+
+/// Provider-Thread-URL des Agenten (nur wenn Brain noch passt).
+fn load_agent_session_url(agent: &str, brain: &str) -> Option<String> {
+    let path = agent_session_path(agent);
+    let txt = std::fs::read_to_string(path).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
+    let stored_brain = v.get("brain").and_then(|x| x.as_str())?;
+    if !stored_brain.eq_ignore_ascii_case(brain) {
+        return None;
+    }
+    let url = v.get("url").and_then(|x| x.as_str())?.trim();
+    if url.is_empty() {
+        None
+    } else {
+        Some(url.to_string())
+    }
+}
+
+fn save_agent_session_url(agent: &str, brain: &str, url: &str) {
+    let url = url.trim();
+    if url.is_empty() || !webagent_core::session_log::is_durable_conversation_url(url) {
+        return;
+    }
+    let dir = agents_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let path = agent_session_path(agent);
+    let payload = json!({
+        "brain": brain,
+        "url": url,
+        "updated_unix_ms": std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0),
+    });
+    if let Ok(txt) = serde_json::to_string_pretty(&payload) {
+        let _ = std::fs::write(path, txt);
+    }
+}
+
+fn clear_agent_session(agent: &str) {
+    let _ = std::fs::remove_file(agent_session_path(agent));
 }
 
 fn load_agent(name: &str) -> Result<serde_json::Value, String> {
@@ -970,13 +1034,18 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
     let prompt = build_agent_prompt(worker_name, &task, &peer_line);
     let _ = append_transcript(worker_name, "peer", &format!("von {from}: {text}"));
     let tools = webagent_api::agent_tools::managed_browser_tools();
-    let turn = webagent_api::agent_tools::run_managed_tool_turn_plain(
+    let resume = load_agent_session_url(worker_name, &brain);
+    let turn = webagent_api::agent_tools::run_managed_tool_turn_plain_with_session(
         &brain,
         &prompt,
         headless,
         &tools,
         webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+        resume.as_deref(),
     )?;
+    if let Some(url) = turn.session_url.as_deref() {
+        save_agent_session_url(worker_name, &brain, url);
+    }
     let reply = turn.reply.trim().to_string();
     let _ = append_transcript(worker_name, "agent", &reply);
     let _ = append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}"));
@@ -1036,6 +1105,7 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
     let mut worker_calls = 0usize;
     let orch_name = agent_name.clone();
     let peers_for_handler = peers.clone();
+    let resume = load_agent_session_url(&agent_name, &brain);
 
     let turn = if role == "orchestrator" {
         tools.push(webagent_api::agent_tools::message_agent_tool());
@@ -1060,23 +1130,28 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
                 });
                 Ok(format!("Agent {canonical} antwortete:\n{reply}"))
             };
-        webagent_api::agent_tools::run_managed_tool_turn(
+        webagent_api::agent_tools::run_managed_tool_turn_with_session(
             &brain,
             &prompt,
             headless,
             &tools,
             webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+            resume.as_deref(),
             Some(&mut handler),
         )?
     } else {
-        webagent_api::agent_tools::run_managed_tool_turn_plain(
+        webagent_api::agent_tools::run_managed_tool_turn_plain_with_session(
             &brain,
             &prompt,
             headless,
             &tools,
             webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
+            resume.as_deref(),
         )?
     };
+    if let Some(url) = turn.session_url.as_deref() {
+        save_agent_session_url(&agent_name, &brain, url);
+    }
 
     let mut reply = turn.reply.trim().to_string();
 
@@ -2468,6 +2543,48 @@ mod tests {
     }
 
     #[test]
+    fn agent_session_url_roundtrip_and_brain_gate() {
+        let name = format!("sess-{}", std::process::id());
+        let _ = delete_agent(&name);
+        save_agent_json(&format!(
+            r#"{{"name":"{name}","task":"ping","brain":"auto"}}"#
+        ))
+        .unwrap();
+        let durable = "https://grok.x.ai/chat/abcdef12-3456-7890-abcd-ef1234567890";
+        save_agent_session_url(&name, "chatgpt", durable);
+        assert_eq!(
+            load_agent_session_url(&name, "chatgpt").as_deref(),
+            Some(durable)
+        );
+        assert!(
+            load_agent_session_url(&name, "claude").is_none(),
+            "anderes Brain darf Session nicht laden"
+        );
+        save_agent_session_url(&name, "chatgpt", "https://grok.x.ai/chat/new");
+        assert_eq!(
+            load_agent_session_url(&name, "chatgpt").as_deref(),
+            Some(durable),
+            "nicht-durable URL darf gespeicherte Session nicht überschreiben"
+        );
+        // list_agents darf *.session.json nicht als Agent lesen
+        let listed = list_agents().unwrap();
+        assert!(
+            listed
+                .iter()
+                .any(|a| a.get("name").and_then(|v| v.as_str()) == Some(name.as_str()))
+        );
+        assert!(
+            !listed.iter().any(|a| a.get("url").and_then(|v| v.as_str()) == Some(durable)),
+            "session.json nicht als Agent-Spec gelistet"
+        );
+        let _ = delete_agent(&name);
+        assert!(
+            load_agent_session_url(&name, "chatgpt").is_none(),
+            "delete_agent räumt session.json auf"
+        );
+    }
+
+    #[test]
     fn agent_message_turn_validates_before_relay() {
         let err = agent_message_turn("{}").unwrap_err();
         assert!(err.contains("agent"), "{err}");
@@ -2493,10 +2610,38 @@ mod tests {
             .set_read_timeout(Some(Duration::from_secs(10)))
             .expect("read timeout");
         stream.write_all(request.as_bytes()).expect("write");
-        let mut buf = vec![0u8; 256 * 1024];
-        let n = stream.read(&mut buf).expect("read");
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 8192];
+        loop {
+            match stream.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => {
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(header_end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        let headers = String::from_utf8_lossy(&buf[..header_end]);
+                        let body_start = header_end + 4;
+                        if let Some(cl) = headers.lines().find_map(|l| {
+                            let l = l.to_ascii_lowercase();
+                            l.strip_prefix("content-length:")
+                                .and_then(|v| v.trim().parse::<usize>().ok())
+                        }) {
+                            if buf.len() >= body_start + cl {
+                                break;
+                            }
+                        }
+                    }
+                }
+                Err(e)
+                    if e.kind() == std::io::ErrorKind::WouldBlock
+                        || e.kind() == std::io::ErrorKind::TimedOut =>
+                {
+                    break;
+                }
+                Err(e) => panic!("read: {e}"),
+            }
+        }
         worker.join().expect("join");
-        String::from_utf8_lossy(&buf[..n]).into_owned()
+        String::from_utf8_lossy(&buf).into_owned()
     }
 
     #[test]

@@ -1,5 +1,6 @@
 //! Single-turn relay (Python `relay_single_turn`) — send+wait, kein Controller/Shell.
 
+use std::cell::RefCell;
 use std::time::Instant;
 
 use webagent_core::backend_factory;
@@ -8,6 +9,32 @@ use webagent_core::brain::BrainResponse;
 use webagent_core::brain::{ImageGenerationBackend, RelayBackend, SessionState};
 use webagent_core::inference_types::{BrowserAttachment, ClientPresence};
 use webagent_core::timeouts::resolve_timeout;
+
+// Launcher-Agent: optional Provider-Thread wiederherstellen und URL mitschneiden.
+thread_local! {
+    static AGENT_RESUME_URL: RefCell<Option<String>> = const { RefCell::new(None) };
+    static AGENT_CAPTURED_URL: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+struct AgentRelayGuard;
+
+impl AgentRelayGuard {
+    fn enter(resume: Option<&str>) -> Self {
+        AGENT_RESUME_URL.with(|c| *c.borrow_mut() = resume.map(str::to_string));
+        AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = None);
+        Self
+    }
+
+    fn take_captured() -> Option<String> {
+        AGENT_CAPTURED_URL.with(|c| c.borrow_mut().take())
+    }
+}
+
+impl Drop for AgentRelayGuard {
+    fn drop(&mut self) {
+        AGENT_RESUME_URL.with(|c| *c.borrow_mut() = None);
+    }
+}
 
 #[derive(Debug)]
 pub struct RelayError(pub String);
@@ -218,6 +245,13 @@ fn relay_image_turn(
     result
 }
 
+/// Ergebnis eines Agent-Relay-Turns inkl. Provider-Thread-URL (Kontext).
+#[derive(Debug, Clone)]
+pub struct AgentRelayOutcome {
+    pub text: String,
+    pub session_url: Option<String>,
+}
+
 /// Eine Send+Wait-Runde gegen ein Brain; kein Controller, keine Shell-Actions.
 ///
 /// `model` wechselt das Zielmodell in DERSELBEN Sitzung, in der auch gefragt
@@ -240,6 +274,22 @@ pub fn relay_single_turn(
         model,
         &mut |_| {},
     )
+}
+
+/// Launcher-Agent-Turn: optional bestehende Provider-Session wiederherstellen
+/// und die Thread-URL zurückgeben (Grok-Bot-Kontext).
+pub fn relay_agent_turn(
+    brain_id: &str,
+    message: &str,
+    headless: bool,
+    resume_url: Option<&str>,
+) -> Result<AgentRelayOutcome, RelayError> {
+    let _guard = AgentRelayGuard::enter(resume_url);
+    let text = relay_single_turn(brain_id, message, headless, None, None)?;
+    Ok(AgentRelayOutcome {
+        text,
+        session_url: AgentRelayGuard::take_captured(),
+    })
 }
 
 /// Single-Turn-Relay mit wachsenden Text-Snapshots fuer Transport-Streaming.
@@ -657,7 +707,31 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     // bestehen. Ein `new_chat` wuerde genau diesen Verlauf verwerfen, und ein
     // Wiederholungsturn wuerde denselben Prompt in derselben Konversation
     // duplizieren. Deshalb genau ein Versuch ohne Chat-Reset.
-    let continue_chat = webagent_core::config::continue_provider_chat();
+    //
+    // Launcher-Agenten: gespeicherte Provider-URL vor dem ersten Turn laden.
+    // Erfolg erzwingt continue_chat fuer diesen Lauf (ohne globale Env).
+    let mut agent_restored = false;
+    if let Some(url) = AGENT_RESUME_URL.with(|c| c.borrow_mut().take()) {
+        match backend.relay_restore_conversation(&url) {
+            Ok(true) => {
+                agent_restored = true;
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[relay] {brain_id}: Agent-Session wiederhergestellt ({url})"
+                ));
+            }
+            Ok(false) => {
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[relay] {brain_id}: Agent-Session-URL nicht fortsetzbar — neuer Chat ({url})"
+                ));
+            }
+            Err(e) => {
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[relay] {brain_id}: Agent-Session-Restore fehlgeschlagen ({e}) — neuer Chat"
+                ));
+            }
+        }
+    }
+    let continue_chat = webagent_core::config::continue_provider_chat() || agent_restored;
     let max_turns = max_relay_turns(continue_chat, !attachments.is_empty());
     let deadline = started + std::time::Duration::from_secs_f64(wait_timeout.max(1.0));
     let mut last_err = format!("kein Versuch ausgefuehrt fuer {brain_id}");
@@ -694,7 +768,11 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
             ));
             std::thread::sleep(webagent_core::timeouts::relay_response_poll());
         }
-        if skip_provider_new_chat(continue_chat, backend.relay_conversation_active()) {
+        if agent_restored && turn == 0 {
+            webagent_core::bench_events::eprint_line(&format!(
+                "[relay] {brain_id}: Agent-Session aktiv — kein new_chat"
+            ));
+        } else if skip_provider_new_chat(continue_chat, backend.relay_conversation_active()) {
             webagent_core::bench_events::eprint_line(&format!(
                 "[relay] {brain_id}: bestehende Provider-Konversation (/c/) wird fortgesetzt (kein new_chat)"
             ));
@@ -922,10 +1000,11 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     }
     // Vor dem Stop: Thread-URL sichern (Gemini `/app/<id>`, ChatGPT `/c/<id>`, …).
     if answer.is_some() {
-        webagent_core::session_log::log_provider_session_url(
-            brain_id,
-            backend.relay_conversation_ref(),
-        );
+        let conv = backend.relay_conversation_ref();
+        if let Some(ref url) = conv {
+            AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = Some(url.clone()));
+        }
+        webagent_core::session_log::log_provider_session_url(brain_id, conv);
     }
     // Shared-Pool: `stop` respektiert `persist_browser_tabs()` (Tab bleibt offen).
     let _ = backend.relay_stop();
@@ -1079,6 +1158,84 @@ mod tests {
         assert!(!skip_provider_new_chat(false, true));
         assert!(!skip_provider_new_chat(true, false));
         assert!(skip_provider_new_chat(true, true));
+    }
+
+    struct AgentSessionMock {
+        new_chats: u32,
+        restores: Vec<String>,
+        conv_url: Option<String>,
+    }
+
+    impl RelayBackend for AgentSessionMock {
+        fn relay_new_chat(&mut self) -> Result<(), String> {
+            self.new_chats += 1;
+            self.conv_url = None;
+            Ok(())
+        }
+        fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
+            self.restores.push(reference.to_string());
+            self.conv_url = Some(reference.to_string());
+            Ok(true)
+        }
+        fn relay_conversation_ref(&self) -> Option<String> {
+            self.conv_url.clone()
+        }
+        fn relay_conversation_active(&self) -> bool {
+            self.conv_url.is_some()
+        }
+        fn relay_send_with_attachments(
+            &mut self,
+            _text: &str,
+            _attachments: &[BrowserAttachment],
+        ) -> Result<i32, String> {
+            Ok(1)
+        }
+        fn relay_wait_response_streaming(
+            &mut self,
+            _baseline: i32,
+            _timeout: f64,
+            _on_update: &mut dyn FnMut(&str),
+            _cancelled: &dyn Fn() -> bool,
+        ) -> Result<BrainResponse, String> {
+            Ok(BrainResponse {
+                text: "mit Kontext".into(),
+                backend_status: "ok".into(),
+                ..Default::default()
+            })
+        }
+        fn relay_stop(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn agent_resume_url_skips_new_chat_and_captures_url() {
+        let url = "https://grok.x.ai/chat/abcdef12-3456-7890-abcd-ef1234567890";
+        let _guard = AgentRelayGuard::enter(Some(url));
+        let mut backend = AgentSessionMock {
+            new_chats: 0,
+            restores: Vec::new(),
+            conv_url: None,
+        };
+        let presence = crate::api_bridge::TestPresence::connected(true);
+        let text = run_turn_loop(
+            &mut backend,
+            "mock_agent_session",
+            "was war Montag?",
+            &[],
+            5.0,
+            Instant::now(),
+            14,
+            None,
+            &mut |_| {},
+            None,
+            &presence,
+        )
+        .expect("turn ok");
+        assert_eq!(text, "mit Kontext");
+        assert_eq!(backend.new_chats, 0, "Resume darf keinen new_chat starten");
+        assert_eq!(backend.restores, vec![url.to_string()]);
+        assert_eq!(AgentRelayGuard::take_captured().as_deref(), Some(url));
     }
 
     #[test]

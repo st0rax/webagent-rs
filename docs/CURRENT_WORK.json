@@ -1,15 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "status": "T-1061 done; v0.12.27 shipped; live smoke orch+tools OK",
-  "next_action": "Spielewiese Update auf v0.12.27",
-  "taskboard": "T-1061 done; T-1060 done",
+  "branch": "feat/launcher-agent-session-context",
+  "status": "T-1062 session-url context; unit tests green; PR pending",
+  "next_action": "PR + CI; nach Merge Tag v0.12.28 + Live-Smoke Kontext",
+  "taskboard": "T-1062 in_progress; T-1061 done",
   "gates": {
-    "pr": 232,
-    "merge_sha": "f25eb57",
-    "tag": "v0.12.27",
-    "live_smoke": "docs/proofs/T-1061/live-smoke-v0.12.27.md",
-    "tools": "read → 0.12.27",
-    "delegation": "teamlead message_agent → coder 2+2=4"
+    "depends_on": "T-1061 / v0.12.27",
+    "unit": "agent_resume_url_skips_new_chat_and_captures_url; agent_session_url_roundtrip_and_brain_gate",
+    "proof": "docs/proofs/T-1062/README.md"
   }
 }

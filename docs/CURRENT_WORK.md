@@ -1,10 +1,19 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Release:** **v0.12.27** — PR #232 @ `f25eb57` (T-1061 mesh + tools)
-- **Live-Smoke:** OK — Tool `read` + Orchestrator `message_agent` → coder
-  (`docs/proofs/T-1061/live-smoke-v0.12.27.md`)
-- **Taskboard:** T-1061 **done**
-- **Naechste Aktion:** Spielewiese auf v0.12.27 heben (Launcher **[Update]**)
+- **Branch:** `feat/launcher-agent-session-context` (T-1062)
+- **Inhalt:** Provider-Session-URL pro Launcher-Agent (echter Chat-Kontext,
+  kein Transcript-Paste). Relay restore + Capture; Tool-Runden teilen URL;
+  `data/agents/<name>.session.json`
+- **Tests:** `agent_resume_url_skips_new_chat_and_captures_url`,
+  `agent_session_url_roundtrip_and_brain_gate` gruen
+- **Naechste Aktion:** PR → CI → Merge → Tag v0.12.28 → Live-Smoke
+  (Folgefrage erinnert sich an „Montag“)
+
+## 2026-12-12 - T-1062 in Arbeit (Session-Kontext)
+
+Grok-Bot-Nachbau: Mesh (T-1061 / v0.12.27) konnte kommunizieren und Tools
+nutzen, behielt aber keinen Provider-Thread. Fix: durable Conversation-URL
+pro Agent speichern und vor dem Turn wiederherstellen.
 
 ## 2026-12-12 - T-1061 SHIPPED (v0.12.27)
 
