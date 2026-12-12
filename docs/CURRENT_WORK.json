@@ -3,7 +3,7 @@
   "branch": "feat/launcher-status-progress",
   "head": "pending",
   "pr": 209,
-  "status": "Launcher 0.12.14: progress/toggle/account + start evolving (3/5/2)",
+  "status": "Launcher 0.12.14: progress/toggle/account + start evolving + Historie toggle",
   "next_action": "CI green → merge → tag v0.12.14 → GitHub Release assets → Spielewiese from asset",
   "gates": {
     "version": "0.12.14",

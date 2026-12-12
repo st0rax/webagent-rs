@@ -282,6 +282,10 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             Ok(msg) => write_json(stream, 200, json!({ "message": msg })),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("GET", "/api/evolve/history") => match evolve_history_json() {
+            Ok(payload) => write_json(stream, 200, payload),
+            Err(e) => write_json(stream, 502, json!({ "error": e })),
+        },
         _ => write_json(stream, 404, json!({ "error": "not found" })),
     }
 }
@@ -632,6 +636,128 @@ fn spawn_evolve(exe: &std::path::Path) -> Result<String, String> {
         "start evolving gestartet: autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2 (ohne --implement; Profile unangetastet)."
             .into(),
     )
+}
+
+/// Liest `data/memory/wiki/self-research-*.md` (LokalAppData), neueste zuerst.
+fn evolve_history_json() -> Result<serde_json::Value, String> {
+    use std::time::SystemTime;
+    use webagent_core::config::data_dir;
+    use webagent_core::wiki_memory::WikiMemory;
+
+    let root = data_dir().join("memory").join("wiki");
+    let wiki = WikiMemory::new(&root);
+    let mut runs: Vec<serde_json::Value> = Vec::new();
+
+    for slug in wiki.list_pages()? {
+        if !slug.starts_with("self-research-") {
+            continue;
+        }
+        let page = match wiki.read_page(&slug) {
+            Ok(p) => p,
+            Err(_) => continue,
+        };
+        let path = root.join(format!("{slug}.md"));
+        let mtime = std::fs::metadata(&path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let stamp = slug
+            .strip_prefix("self-research-")
+            .unwrap_or(&slug)
+            .replace('_', "-");
+        let (outcome, top1) = summarize_self_research_body(&page.body);
+        runs.push(json!({
+            "slug": slug,
+            "stamp": stamp,
+            "mtime": mtime,
+            "title": page.title,
+            "outcome": outcome,
+            "top1": top1,
+        }));
+    }
+
+    runs.sort_by(|a, b| {
+        let ma = a.get("mtime").and_then(|v| v.as_u64()).unwrap_or(0);
+        let mb = b.get("mtime").and_then(|v| v.as_u64()).unwrap_or(0);
+        mb.cmp(&ma)
+    });
+    let total = runs.len();
+    runs.truncate(20);
+
+    let mut lines = Vec::new();
+    if runs.is_empty() {
+        lines.push("(noch keine self-research-* Wiki-Seiten unter data/memory/wiki)".into());
+    } else {
+        for r in &runs {
+            let stamp = r.get("stamp").and_then(|v| v.as_str()).unwrap_or("?");
+            let outcome = r.get("outcome").and_then(|v| v.as_str()).unwrap_or("");
+            let top1 = r.get("top1").and_then(|v| v.as_str()).unwrap_or("");
+            let mut line = format!("• {stamp} — {outcome}");
+            if !top1.is_empty() {
+                line.push_str("\n  Top-1: ");
+                line.push_str(top1);
+            }
+            lines.push(line);
+        }
+    }
+
+    Ok(json!({
+        "source": root.display().to_string(),
+        "count": total,
+        "shown": runs.len(),
+        "runs": runs,
+        "summary": lines.join("\n\n"),
+    }))
+}
+
+/// Kurzfassung aus Wiki-Body: Konsens-Zeile + erster Ranglisten-Eintrag.
+fn summarize_self_research_body(body: &str) -> (String, String) {
+    let mut outcome = String::new();
+    let mut top1 = String::new();
+    let mut in_rank = false;
+    for line in body.lines() {
+        let t = line.trim();
+        if t.starts_with("Abstimmung:") || t.starts_with("Swarm-Selbstbewertung:") {
+            if outcome.is_empty() {
+                outcome = t.to_string();
+            } else if t.starts_with("Abstimmung:") {
+                outcome = format!("{outcome}; {t}");
+            }
+        }
+        if t == "## Rangliste" {
+            in_rank = true;
+            continue;
+        }
+        if in_rank {
+            if t.starts_with('#') {
+                break;
+            }
+            if let Some(rest) = t.strip_prefix("1.") {
+                top1 = rest.trim().to_string();
+                // Punkte-Prefix kürzen: "[30 Punkte, 6 Stimmen] text" → text
+                if let Some(idx) = top1.find(']') {
+                    top1 = top1[idx + 1..].trim().to_string();
+                }
+                break;
+            }
+        }
+    }
+    if outcome.is_empty() {
+        outcome = body
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .unwrap_or("(kein Text)")
+            .chars()
+            .take(120)
+            .collect();
+    }
+    if top1.chars().count() > 140 {
+        top1 = format!("{}…", top1.chars().take(139).collect::<String>());
+    }
+    (outcome, top1)
 }
 
 /// Beendet lokale `api serve`-Prozesse derselben EXE (Port 8788), damit der
@@ -1054,6 +1180,12 @@ mod tests {
             !EVOLVE_ARGS.iter().any(|a| *a == "--implement"),
             "evolve ohne --implement"
         );
+        assert!(
+            LAUNCHER_HTML.contains("btn-evolve-history")
+                && LAUNCHER_HTML.contains("toggleEvolveHistory")
+                && LAUNCHER_HTML.contains("/api/evolve/history"),
+            "Historie-Panel togglable wie Info"
+        );
     }
 
     #[test]
@@ -1061,6 +1193,18 @@ mod tests {
         assert_eq!(display_slot_id("acct-1"), "account-1");
         assert_eq!(display_slot_id("acct-12"), "account-12");
         assert_eq!(display_slot_id("primary"), "primary");
+    }
+
+    #[test]
+    fn summarize_self_research_extracts_consensus_and_top1() {
+        let body = "Swarm-Selbstbewertung: 6/8 Brains.\n\
+Abstimmung: 1 Runde(n), Konsens=true, Platz-1-Anteil=100%.\n\n\
+## Rangliste\n\
+1. [30 Punkte, 6 Stimmen] Timeout-Gate bauen.\n\
+2. [10 Punkte, 2 Stimmen] Anderes.\n";
+        let (outcome, top1) = summarize_self_research_body(body);
+        assert!(outcome.contains("Konsens=true"), "{outcome}");
+        assert_eq!(top1, "Timeout-Gate bauen.");
     }
 
     #[cfg(windows)]

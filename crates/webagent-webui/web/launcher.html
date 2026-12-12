@@ -144,6 +144,7 @@
     </div>
     <div class="toolbar secondary">
       <button type="button" id="btn-evolve" title="webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2">start evolving</button>
+      <button type="button" id="btn-evolve-history" title="Vergangene autoresearch-self Läufe (Wiki)" aria-expanded="false" aria-controls="evolve-panel">Historie</button>
     </div>
     <div class="list" id="brains" aria-live="polite"></div>
     <div class="panel" id="status-panel" aria-live="polite">
@@ -157,6 +158,11 @@
       <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
       <pre id="info-body"></pre>
     </div>
+    <div class="panel" id="evolve-panel" aria-live="polite">
+      <h2>autoresearch-self Historie</h2>
+      <p class="meta-line" id="evolve-meta"></p>
+      <pre id="evolve-body"></pre>
+    </div>
     <p class="flash" id="flash" role="status"></p>
   </main>
   <script>
@@ -168,10 +174,14 @@
     const btnInfo = document.getElementById('btn-info');
     const btnUpdate = document.getElementById('btn-update');
     const btnEvolve = document.getElementById('btn-evolve');
+    const btnEvolveHistory = document.getElementById('btn-evolve-history');
     const infoPanel = document.getElementById('info-panel');
     const infoMeta = document.getElementById('info-meta');
     const infoBar = document.getElementById('info-bar');
     const infoBody = document.getElementById('info-body');
+    const evolvePanel = document.getElementById('evolve-panel');
+    const evolveMeta = document.getElementById('evolve-meta');
+    const evolveBody = document.getElementById('evolve-body');
     const statusPanel = document.getElementById('status-panel');
     const statusBarWrap = document.getElementById('status-bar-wrap');
     const statusBar = document.getElementById('status-bar');
@@ -526,6 +536,41 @@
       }
     }
 
+    function setEvolveOpen(open) {
+      evolvePanel.classList.toggle('open', !!open);
+      btnEvolveHistory.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btnEvolveHistory.title = open
+        ? 'Historie einklappen'
+        : 'Vergangene autoresearch-self Läufe (Wiki)';
+    }
+
+    async function toggleEvolveHistory() {
+      if (evolvePanel.classList.contains('open')) {
+        setEvolveOpen(false);
+        setFlash('Historie eingeklappt.');
+        return;
+      }
+      btnEvolveHistory.disabled = true;
+      setFlash('Lade autoresearch-self Historie…');
+      try {
+        const r = await fetch('/api/evolve/history');
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        evolveMeta.textContent =
+          (j.count || 0) + ' Lauf/Läufe · ' +
+          'zeige ' + (j.shown || 0) +
+          (j.source ? (' · ' + j.source) : '');
+        evolveBody.textContent = j.summary || '(leer)';
+        setEvolveOpen(true);
+        setFlash('Historie geladen — erneut Historie zum Einklappen.');
+      } catch (e) {
+        setEvolveOpen(false);
+        setFlash(String(e.message || e), true);
+      } finally {
+        btnEvolveHistory.disabled = false;
+      }
+    }
+
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
     btnInfo.onclick = () => toggleInfo();
@@ -535,6 +580,7 @@
       {},
       'start evolving (autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2)'
     );
+    btnEvolveHistory.onclick = () => toggleEvolveHistory();
     fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
       if (j.local_version) {
         verEl.textContent =

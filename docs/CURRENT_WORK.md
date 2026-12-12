@@ -2,7 +2,7 @@
 
 - **Ship-Welle PR #209:** Launcher **0.12.14** — Status-**Ladebalken** +
   konkreter Prüfschnitt (`chatgpt · account-1`); Statuszeile **[→]** klappt
-  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln; **[start evolving]** = autoresearch-self 3/5/2.
+  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln; **[start evolving]** = autoresearch-self 3/5/2; **[Historie]** toggle Wiki-Läufe.
 - **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
   `85409556…FBEEFD`. Profile unangetastet.
 - **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
@@ -22,6 +22,7 @@
   Account-Liste) per **demselben Button** wieder einklappbar.
 - **[start evolving]:** `webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2` (leichter als CLI-Default 10/10/3; ohne `--implement`). Spawn über Detach-Pfad wie Login/Chat.
 
+- **[Historie]:** Toggle-Panel wie Info; liest `%LOCALAPPDATA%/webagent/data/memory/wiki/self-research-*.md` (Datum/Konsens/Top-1).
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 
 - Merge PR #206 `cd97960`; Tag `v0.12.13`; Release
