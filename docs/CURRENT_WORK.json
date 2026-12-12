@@ -1,13 +1,11 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/update-mz-sha",
-  "status": "0.12.21: MZ/sha, no collapsed emails, clickable Neustart; v0.12.20 live",
-  "next_action": "Merge #220 → tag v0.12.21 + GitHub assets; Update then click Neustart",
+  "branch": "fix/venice-login-edge-spam",
+  "status": "0.12.22: venice login — no async account_label spam (Edge/Google tabs); tighter selectors",
+  "next_action": "PR/merge/tag v0.12.22; Update from 0.12.20/21",
   "gates": {
-    "release_live": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.20",
-    "pr": "https://github.com/st0rax/webagent-rs/pull/220",
-    "version_wip": "0.12.21",
-    "restart_click": true,
+    "version_wip": "0.12.22",
+    "venice_hold_window": "sync account_label only",
     "spielewiese_policy": "no deploy"
   }
 }
