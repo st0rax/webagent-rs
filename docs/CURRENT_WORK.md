@@ -1,21 +1,18 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/email-order-fill` → **0.12.20**
-- **Status:** bis **4 Brains parallel** (Kaskade); Pool-Checkbox nur
-  Registry-Refresh; Anzeige stabil `account-N` (kein 1/2/3/6/7/7);
-  ↻ pro Brain; Start-Skip &lt;3 Tage.
-- **E-Mail:** Fill aus `email_order` nach `acct-N`; Junk
-  `workspacesamples.dev` raus.
-- **Release live:** [v0.12.19](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.19)
-  (venice + Update-SHA-Gate). 0.12.20 folgt nach Merge.
-- **Update:** `.sha256` ~93 B OK (`SMOKE_OK`). 0.12.17/18: einmal manuell EXE.
-- **Policy:** kein Spielewiese-Deploy.
-- **Naechste Aktion:** Tests → PR → Tag `v0.12.20`.
+- **Release live:** [v0.12.20](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.20)
+  Assets: `webagent-windows-x86_64.exe` + `.sha256` (93 B). Pool ohne
+  Vollscan, E-Mail-Fill, Status ×4 parallel, venice, stabile `account-N`.
+- **Branch / PR:** `fix/update-mz-sha` →
+  [#220](https://github.com/st0rax/webagent-rs/pull/220) → **0.12.21**
+  - Update: MZ-Check (`.sha256` nie als EXE), klarere Fehler
+  - UI: keine eingeklappte Mail-Einzeile (`account-1: … · account-2: …`)
+  - Clippy: `sort_by_key` / `inspect_err`
+- **Policy:** kein Spielewiese-Deploy. 0.12.20 kann per **[Update]**
+  0.12.21 holen, sobald getaggt.
+- **Naechste Aktion:** CI #220 grün → Merge → Tag `v0.12.21` + GitHub-Assets.
 
-## 2026-12-12 - Email-Order-Fill (0.12.20) — READY FOR PR
+## 2026-12-12 - Update-MZ + UI (0.12.21) — IN PR #220
 
-Belege: `same_N_logged_in=True` (lokale Registry), Fill/Junk-Tests,
-`launcher_html_is_embedded` (Pool `false` + TTL + ↻ + stabile account-N),
-`sha256_*` + Live-`SMOKE_OK` auf v0.12.19 (93 B), venice in BRAIN_TABLE,
-Status-Kaskade `STATUS_BRAIN_PARALLEL=4`.
-
+v0.12.20 bereits published (Merge #219). Follow-up #220 in derselben
+Docs-Welle dokumentiert; Ship erst mit Tag/Asset `v0.12.21`.

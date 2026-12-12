@@ -1,15 +1,14 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/email-order-fill",
-  "status": "0.12.20: email fill+junk, stable account-N, pool no fullscan, status x4 parallel; verified same_N + SMOKE",
-  "next_action": "PR/merge/tag v0.12.20; one-time manual EXE if still on 0.12.17/18",
+  "branch": "fix/update-mz-sha",
+  "status": "v0.12.20 released; PR#220: MZ/.sha256, no collapsed email line, clippy; bump 0.12.21 next",
+  "next_action": "Merge #220 → tag v0.12.21 + GitHub assets; Update from 0.12.20; no Spielewiese",
   "gates": {
-    "version_wip": "0.12.20",
-    "same_N_logged_in": true,
-    "sha_smoke": "SMOKE_OK v0.12.19 assets (93B)",
-    "pool_checkbox": "cached refresh only",
-    "status_parallel": 4,
-    "venice": "BRAIN_TABLE",
+    "release_live": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.20",
+    "exe": "webagent-windows-x86_64.exe",
+    "sha256_bytes": 93,
+    "pr_followup": "https://github.com/st0rax/webagent-rs/pull/220",
+    "version_wip": "0.12.21",
     "spielewiese_policy": "no deploy"
   }
 }

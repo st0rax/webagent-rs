@@ -73,16 +73,11 @@
       padding: .05rem .4rem; font-size: .78rem; line-height: 1.2;
       border-radius: 6px; min-width: 1.6rem;
     }
-    .emails {
-      font-size: .75rem; color: var(--muted); line-height: 1.35;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      max-width: 100%;
-      /* Zwei Leerzeilen unter Status/→ bevor die Account-Zeile kommt. */
-      margin-top: 2.4em;
-    }
-    .emails.hidden { display: none; }
+    /* Keine eingeklappte Einzeiler-Mailzeile (account-1: … · account-2: …) —
+       Mails nur in der aufgeklappten Slot-Liste. */
+    .emails { display: none; }
     .slot-list {
-      display: none; list-style: none; margin: 2.4em 0 0; padding: 0;
+      display: none; list-style: none; margin: .35rem 0 0; padding: 0;
       font-size: .75rem; line-height: 1.4; color: var(--ink);
     }
     .slot-list.open { display: grid; gap: .2rem; }
@@ -281,17 +276,6 @@
       return 'unbekannt';
     }
 
-    function slotEmailsLine(b) {
-      if (!b.slots || !b.slots.length) return '';
-      const parts = [];
-      for (const s of b.slots) {
-        if (s.status !== 'logged_in') continue;
-        const mail = (s.email || '').trim();
-        if (mail) parts.push(slotDisplayId(s) + ': ' + mail);
-      }
-      return parts.join(' · ');
-    }
-
     function collectPoolSlots(listEl) {
       const out = [];
       listEl.querySelectorAll('input.pool').forEach(function (cb) {
@@ -426,7 +410,6 @@
               '<span class="status"></span>' +
               '<button type="button" class="expand" data-act="expand" title="Accounts auf-/zuklappen">→</button>' +
             '</div>' +
-            '<div class="emails"></div>' +
             '<ul class="slot-list"></ul>' +
           '</div>' +
           '<div class="actions">' +
@@ -455,11 +438,6 @@
             }
           };
         }
-        const emailsEl = row.querySelector('.emails');
-        const emailsLine = slotEmailsLine(b);
-        emailsEl.textContent = emailsLine;
-        emailsEl.title = emailsLine;
-        emailsEl.classList.toggle('hidden', expanded);
         const listEl = row.querySelector('.slot-list');
         fillSlotList(listEl, b);
         listEl.classList.toggle('open', expanded);
@@ -471,7 +449,6 @@
           else expandedBrains.add(b.id);
           const now = expandedBrains.has(b.id);
           listEl.classList.toggle('open', now);
-          emailsEl.classList.toggle('hidden', now);
           expandBtn.textContent = now ? '↓' : '→';
           expandBtn.setAttribute('aria-expanded', now ? 'true' : 'false');
         };
