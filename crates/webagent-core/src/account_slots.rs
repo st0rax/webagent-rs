@@ -561,6 +561,316 @@ pub fn apply_failover(brain: &str, from_slot: &str, to_slot: &str, reason: &str)
     note
 }
 
+// --- Globale E-Mail → account-N Reihenfolge ---------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+struct EmailOrderFile {
+    #[serde(default)]
+    emails: Vec<String>,
+}
+
+fn email_order_path() -> PathBuf {
+    accounts_dir().join("email_order.json")
+}
+
+/// Kanonische Reihenfolge der Nutzer-Mails (account-1 = Index 0).
+pub fn load_email_order() -> Vec<String> {
+    let path = email_order_path();
+    if let Ok(text) = fs::read_to_string(&path) {
+        if let Ok(file) = serde_json::from_str::<EmailOrderFile>(&text) {
+            return normalize_email_list(file.emails);
+        }
+    }
+    Vec::new()
+}
+
+fn normalize_email_list(emails: Vec<String>) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for raw in emails {
+        let Some(e) = plausible_account_email(&raw) else {
+            continue;
+        };
+        let key = e.to_ascii_lowercase();
+        if seen.insert(key) {
+            out.push(e);
+        }
+    }
+    out
+}
+
+pub fn save_email_order(emails: &[String]) -> Result<(), String> {
+    let emails = normalize_email_list(emails.to_vec());
+    let dir = accounts_dir();
+    fs::create_dir_all(&dir).map_err(|e| format!("accounts dir: {e}"))?;
+    let path = email_order_path();
+    let file = EmailOrderFile { emails };
+    let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
+    fs::write(&path, text).map_err(|e| format!("email_order schreiben: {e}"))
+}
+
+/// Bekannte Mails in die globale Ordnung aufnehmen (bestehende Positionen bleiben).
+pub fn upsert_email_order<'a, I>(emails: I) -> Result<Vec<String>, String>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    let mut order = load_email_order();
+    if order.is_empty() {
+        order = seed_email_order_from_brains();
+    }
+    let mut seen: std::collections::HashSet<String> =
+        order.iter().map(|e| e.to_ascii_lowercase()).collect();
+    for raw in emails {
+        let Some(e) = plausible_account_email(raw) else {
+            continue;
+        };
+        let key = e.to_ascii_lowercase();
+        if seen.insert(key) {
+            order.push(e);
+        }
+    }
+    save_email_order(&order)?;
+    Ok(order)
+}
+
+/// Seed: chatgpt-Slot-Reihenfolge, danach fehlende Mails aus anderen Brains.
+pub fn seed_email_order_from_brains() -> Vec<String> {
+    let mut order = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut push_brain = |brain: &str| {
+        let reg = load_or_migrate(brain);
+        let mut slots = reg.slots.clone();
+        slots.sort_by_key(|s| parse_slot_number(&s.id).unwrap_or(u32::MAX));
+        for s in slots {
+            let Some(e) = s.email.as_deref().and_then(plausible_account_email) else {
+                continue;
+            };
+            let key = e.to_ascii_lowercase();
+            if seen.insert(key) {
+                order.push(e);
+            }
+        }
+    };
+    push_brain("chatgpt");
+    for brain in list_account_brains() {
+        if brain == "chatgpt" {
+            continue;
+        }
+        push_brain(&brain);
+    }
+    order
+}
+
+/// Alle Brains mit Registry-Datei unter `accounts/*.json` (ohne email_order).
+pub fn list_account_brains() -> Vec<String> {
+    let dir = accounts_dir();
+    let mut out = Vec::new();
+    let Ok(entries) = fs::read_dir(&dir) else {
+        return out;
+    };
+    for ent in entries.flatten() {
+        let path = ent.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+            continue;
+        };
+        if stem == "email_order" || stem.starts_with('.') {
+            continue;
+        }
+        out.push(stem.to_string());
+    }
+    out.sort();
+    out
+}
+
+/// 1-basierter Anzeige-Index für eine Mail in der globalen Ordnung.
+pub fn email_order_index(email: &str) -> Option<u32> {
+    let want = plausible_account_email(email)?.to_ascii_lowercase();
+    load_email_order()
+        .into_iter()
+        .position(|e| e.eq_ignore_ascii_case(&want))
+        .map(|i| (i + 1) as u32)
+}
+
+/// Profile eines Brains physisch so umhängen, dass `acct-N` der N-ten Mail
+/// in `email_order` entspricht. Brains ohne erkannte Mails bleiben unverändert.
+pub fn align_brain_to_email_order(brain: &str) -> Result<usize, String> {
+    let mut order = load_email_order();
+    if order.is_empty() {
+        order = seed_email_order_from_brains();
+        if !order.is_empty() {
+            save_email_order(&order)?;
+        }
+    }
+    if order.is_empty() {
+        return Ok(0);
+    }
+
+    let mut reg = load_or_migrate(brain);
+    let mut by_email: std::collections::HashMap<String, AccountSlot> =
+        std::collections::HashMap::new();
+    for s in &reg.slots {
+        if let Some(e) = s.email.as_deref().and_then(plausible_account_email) {
+            by_email.insert(e.to_ascii_lowercase(), s.clone());
+        }
+    }
+    if by_email.is_empty() {
+        return Ok(0);
+    }
+
+    // (target_n, email_display, source_slot)
+    let mut planned: Vec<(u32, String, AccountSlot)> = Vec::new();
+    for (i, em) in order.iter().enumerate() {
+        let key = em.to_ascii_lowercase();
+        if let Some(src) = by_email.get(&key) {
+            planned.push(((i + 1) as u32, em.clone(), src.clone()));
+        }
+    }
+    if planned.is_empty() {
+        return Ok(0);
+    }
+
+    let max_n = planned.iter().map(|(n, _, _)| *n).max().unwrap_or(0);
+    while reg.slots.len() < max_n as usize {
+        let n = (reg.slots.len() + 1) as u32;
+        reg.slots.push(make_slot(brain, n));
+    }
+
+    let active_email = reg
+        .slot(&reg.active)
+        .and_then(|s| s.email.as_deref())
+        .and_then(plausible_account_email)
+        .map(|e| e.to_ascii_lowercase());
+
+    let mut moves: Vec<(PathBuf, PathBuf)> = Vec::new();
+    let mut moved_from: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for (n, _em, src) in &planned {
+        let target_id = format!("acct-{n}");
+        let to = slot_profile_dir(brain, &target_id);
+        let from = PathBuf::from(&src.dir);
+        if from != to {
+            moves.push((from.clone(), to));
+            moved_from.insert(src.id.clone());
+        }
+    }
+
+    if !moves.is_empty() {
+        relocate_profile_dirs(brain, &moves)?;
+    }
+
+    // Metadaten auf Ziel-Slots schreiben.
+    let target_ids: std::collections::HashSet<String> = planned
+        .iter()
+        .map(|(n, _, _)| format!("acct-{n}"))
+        .collect();
+    for (n, em, src) in &planned {
+        let id = format!("acct-{n}");
+        let dir = slot_profile_dir(brain, &id);
+        if let Some(slot) = reg.slots.iter_mut().find(|s| s.id == id) {
+            slot.email = Some(em.clone());
+            slot.logged_in = src.logged_in;
+            slot.in_pool = src.in_pool;
+            slot.cooldown_until = src.cooldown_until;
+            slot.dir = dir.to_string_lossy().into_owned();
+            slot.label = id.clone();
+        }
+    }
+
+    // Quell-Slots, deren Inhalt weggezogen wurde und die kein Ziel sind: leeren.
+    for slot in &mut reg.slots {
+        if target_ids.contains(&slot.id) {
+            continue;
+        }
+        if moved_from.contains(&slot.id) {
+            slot.email = None;
+            slot.logged_in = Some(false);
+            slot.cooldown_until = None;
+        } else if let Some(em) = slot.email.as_deref().and_then(plausible_account_email) {
+            // Mail gehört jetzt einem anderen Slot.
+            if by_email.contains_key(&em.to_ascii_lowercase())
+                && planned.iter().any(|(_, e, _)| e.eq_ignore_ascii_case(&em))
+            {
+                slot.email = None;
+            }
+        }
+        slot.dir = slot_profile_dir(brain, &slot.id)
+            .to_string_lossy()
+            .into_owned();
+    }
+
+    if let Some(ae) = active_email {
+        if let Some((n, _, _)) = planned.iter().find(|(_, e, _)| e.eq_ignore_ascii_case(&ae)) {
+            reg.active = format!("acct-{n}");
+        }
+    }
+
+    save(brain, &reg)?;
+    crate::session_log::append_meta(
+        "account_align",
+        serde_json::json!({
+            "brain": brain,
+            "moved": moves.len(),
+            "matched": planned.len(),
+            "active": reg.active,
+        }),
+    );
+    Ok(planned.len())
+}
+
+fn relocate_profile_dirs(brain: &str, moves: &[(PathBuf, PathBuf)]) -> Result<(), String> {
+    let stamp = now_secs();
+    let mut staged: Vec<(PathBuf, PathBuf)> = Vec::new();
+    for (i, (from, to)) in moves.iter().enumerate() {
+        if from == to {
+            continue;
+        }
+        let tmp = profiles_dir().join(format!(".align-tmp-{brain}-{stamp}-{i}"));
+        if from.exists() {
+            fs::rename(from, &tmp)
+                .map_err(|e| format!("{brain}: Profil {} → temp: {e}", from.display()))?;
+        }
+        staged.push((tmp, to.clone()));
+    }
+    for (tmp, to) in &staged {
+        if to.exists() {
+            let name = to.file_name().and_then(|s| s.to_str()).unwrap_or("parked");
+            let park = profiles_dir().join(format!(".align-park-{brain}-{stamp}-{name}"));
+            fs::rename(to, &park)
+                .map_err(|e| format!("{brain}: Profil {} parken: {e}", to.display()))?;
+        }
+        if tmp.exists() {
+            fs::rename(tmp, to).map_err(|e| format!("{brain}: temp → {}: {e}", to.display()))?;
+        } else {
+            fs::create_dir_all(to)
+                .map_err(|e| format!("{brain}: leeres Profil {}: {e}", to.display()))?;
+        }
+    }
+    Ok(())
+}
+
+/// Alle Brains an `email_order` ausrichten. Gibt Summe der gematchten Slots zurück.
+pub fn align_all_brains_to_email_order() -> Result<(Vec<String>, usize), String> {
+    let mut order = load_email_order();
+    if order.is_empty() {
+        order = seed_email_order_from_brains();
+        if !order.is_empty() {
+            save_email_order(&order)?;
+        }
+    }
+    let mut touched = Vec::new();
+    let mut total = 0usize;
+    for brain in list_account_brains() {
+        let n = align_brain_to_email_order(&brain)?;
+        if n > 0 {
+            touched.push(brain);
+            total += n;
+        }
+    }
+    Ok((touched, total))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -784,5 +1094,68 @@ mod tests {
         let reg = load_or_migrate(&brain);
         assert_eq!(reg.active, "acct-2");
         assert!(reg.slot("acct-1").unwrap().cooldown_until.is_some());
+    }
+
+    #[test]
+    fn upsert_email_order_keeps_existing_positions() {
+        let _ = fs::remove_file(email_order_path());
+        save_email_order(&["alpha@gmail.com".into(), "beta@gmail.com".into()]).unwrap();
+        let order = upsert_email_order(["beta@gmail.com", "gamma@gmail.com"]).unwrap();
+        assert_eq!(
+            order,
+            vec![
+                "alpha@gmail.com".to_string(),
+                "beta@gmail.com".to_string(),
+                "gamma@gmail.com".to_string(),
+            ]
+        );
+        assert_eq!(email_order_index("gamma@gmail.com"), Some(3));
+        let _ = fs::remove_file(email_order_path());
+    }
+
+    #[test]
+    fn align_brain_swaps_dirs_to_match_email_order() {
+        let brain = test_brain();
+        save_email_order(&["alice@gmail.com".into(), "bob@gmail.com".into()]).unwrap();
+
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        // Vertauscht gegenüber der Ordnung.
+        reg.slots[0].email = Some("bob@gmail.com".into());
+        reg.slots[0].logged_in = Some(true);
+        reg.slots[1].email = Some("alice@gmail.com".into());
+        reg.slots[1].logged_in = Some(true);
+        reg.active = "acct-1".into();
+        save(&brain, &reg).unwrap();
+
+        let d1 = slot_profile_dir(&brain, "acct-1");
+        let d2 = slot_profile_dir(&brain, "acct-2");
+        let _ = fs::remove_dir_all(&d1);
+        let _ = fs::remove_dir_all(&d2);
+        fs::create_dir_all(&d1).unwrap();
+        fs::create_dir_all(&d2).unwrap();
+        fs::write(d1.join("marker.txt"), b"bob").unwrap();
+        fs::write(d2.join("marker.txt"), b"alice").unwrap();
+
+        let n = align_brain_to_email_order(&brain).unwrap();
+        assert_eq!(n, 2);
+
+        let reg = load_or_migrate(&brain);
+        assert_eq!(
+            reg.slot("acct-1").unwrap().email.as_deref(),
+            Some("alice@gmail.com")
+        );
+        assert_eq!(
+            reg.slot("acct-2").unwrap().email.as_deref(),
+            Some("bob@gmail.com")
+        );
+        assert_eq!(reg.active, "acct-2", "active folgt der Mail (war bob)");
+        assert_eq!(fs::read_to_string(d1.join("marker.txt")).unwrap(), "alice");
+        assert_eq!(fs::read_to_string(d2.join("marker.txt")).unwrap(), "bob");
+
+        let _ = fs::remove_dir_all(&d1);
+        let _ = fs::remove_dir_all(&d2);
+        let _ = fs::remove_file(registry_path(&brain));
+        let _ = fs::remove_file(email_order_path());
     }
 }

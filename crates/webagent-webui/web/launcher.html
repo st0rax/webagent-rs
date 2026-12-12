@@ -143,11 +143,12 @@
 <body>
   <main>
     <h1>WebAgent</h1>
-    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · [+]=leerer/neuer Slot · run. Profile bleiben. Bridge :8788 parallel vermeiden.</p>
+    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · [+]=leerer/neuer Slot · run. Status richtet account-N an dieselbe E-Mail (ChatGPT-Reihenfolge). Bridge :8788 parallel vermeiden.</p>
     <p class="ver-line" id="ver-line">Version wird gelesen…</p>
     <div class="toolbar">
       <button type="button" class="primary" id="btn-refresh">Status</button>
       <button type="button" id="btn-login-all">Login all</button>
+      <button type="button" id="btn-align" title="Profile so umhängen, dass account-N überall dieselbe E-Mail ist (ChatGPT-Reihenfolge)">Accounts ausrichten</button>
       <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
       <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
     </div>
@@ -180,6 +181,7 @@
     const verEl = document.getElementById('ver-line');
     const btnRefresh = document.getElementById('btn-refresh');
     const btnLoginAll = document.getElementById('btn-login-all');
+    const btnAlign = document.getElementById('btn-align');
     const btnInfo = document.getElementById('btn-info');
     const btnUpdate = document.getElementById('btn-update');
     const btnEvolve = document.getElementById('btn-evolve');
@@ -226,11 +228,18 @@
       }
     }
 
-    /** Interne Slot-ID `acct-N` → Anzeige `account-N`. */
-    function displaySlotId(id) {
+    /** Interne Slot-ID `acct-N` → Anzeige `account-N` (oder display_n aus Mail-Ordnung). */
+    function displaySlotId(id, displayN) {
+      if (displayN != null && displayN !== '' && !isNaN(Number(displayN))) {
+        return 'account-' + Number(displayN);
+      }
       const s = String(id || '');
       if (s.indexOf('acct-') === 0) return 'account-' + s.slice(5);
       return s || 'account-1';
+    }
+
+    function slotDisplayId(s) {
+      return displaySlotId(s && s.id, s && s.display_n);
     }
 
     function statusClass(s) {
@@ -247,7 +256,9 @@
       const s = b.status;
       const pool = b.pool_count != null ? b.pool_count : (b.slot_count || 1);
       if (s === 'logged_in') {
-        const active = displaySlotId(b.active_slot || 'acct-1');
+        const activeId = b.active_slot || 'acct-1';
+        const activeSlot = (b.slots || []).find(function (x) { return x.id === activeId; });
+        const active = activeSlot ? slotDisplayId(activeSlot) : displaySlotId(activeId);
         const n = b.logged_in_count || 0;
         const total = b.slot_count || 1;
         return 'eingeloggt · ' + active + ' (' + n + '/' + total + ', Pool ' + pool + ')';
@@ -262,7 +273,7 @@
       for (const s of b.slots) {
         if (s.status !== 'logged_in') continue;
         const mail = (s.email || '').trim();
-        if (mail) parts.push(displaySlotId(s.id) + ': ' + mail);
+        if (mail) parts.push(slotDisplayId(s) + ': ' + mail);
       }
       return parts.join(' · ');
     }
@@ -309,7 +320,7 @@
         cb.dataset.slot = s.id;
         cb.checked = s.in_pool !== false;
         cb.title = 'Zum Pool für ' + b.id;
-        cb.setAttribute('aria-label', 'Pool ' + displaySlotId(s.id));
+        cb.setAttribute('aria-label', 'Pool ' + slotDisplayId(s));
         cb.onchange = function () {
           if (!collectPoolSlots(listEl).length) {
             cb.checked = true;
@@ -321,7 +332,7 @@
 
         const sid = document.createElement('span');
         sid.className = 'sid';
-        sid.textContent = displaySlotId(s.id);
+        sid.textContent = slotDisplayId(s);
 
         const mail = document.createElement('span');
         mail.className = 'mail';
@@ -334,7 +345,7 @@
         st.textContent = slotStateLabel(s.status);
         if (s.status !== 'logged_in') {
           st.classList.add('clickable');
-          st.title = 'Login für ' + displaySlotId(s.id);
+          st.title = 'Login für ' + slotDisplayId(s);
           st.setAttribute('role', 'button');
           st.tabIndex = 0;
           st.onclick = function () { loginSlot(b.id, s.id); };
@@ -415,7 +426,7 @@
         };
         if (b.slots && b.slots.length) {
           st.title = (st.title ? st.title + ' · ' : '') + b.slots.map(function (s) {
-            return displaySlotId(s.id) + '=' + s.status + (s.email ? ('/' + s.email) : '');
+            return slotDisplayId(s) + '=' + s.status + (s.email ? ('/' + s.email) : '');
           }).join(', ');
         } else if (b.detail) {
           st.title = b.detail;
@@ -646,6 +657,7 @@
 
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
+    btnAlign.onclick = () => postAction('/api/align-accounts', {}, 'Accounts ausrichten', true);
     btnInfo.onclick = () => toggleInfo();
     btnUpdate.onclick = () => runUpdate();
     btnEvolve.onclick = () => postAction(
