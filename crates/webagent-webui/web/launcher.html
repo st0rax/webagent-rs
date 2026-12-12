@@ -142,6 +142,12 @@
       color: var(--ink); max-height: 12rem; overflow: auto;
     }
     .ver-line { font-size: .78rem; color: var(--muted); margin: 0 0 .75rem; }
+    .ver-line button.restart-link {
+      display: inline; padding: 0; margin: 0; border: 0; background: none;
+      font: inherit; color: var(--accent); cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+    .ver-line button.restart-link:hover { filter: brightness(0.9); }
     #status-panel h2 { font-size: .9rem; font-weight: 650; margin: 0 0 .15rem; }
     #status-step {
       margin: 0; color: var(--ink); font-size: .82rem; font-family: Consolas, ui-monospace, monospace;
@@ -682,12 +688,37 @@
         if (!u.ok) throw new Error(j.error || ('HTTP ' + u.status));
         setFlash(j.message || 'Update fertig — Launcher neu starten.');
         if (j.new_version) {
-          verEl.textContent = 'Neu installiert: ' + j.new_version + ' (Neustart nötig)';
+          showRestartRequired(j.new_version);
         }
       } catch (e) {
         setFlash(String(e.message || e), true);
       } finally {
         btnUpdate.disabled = false;
+      }
+    }
+
+    function showRestartRequired(newVersion) {
+      verEl.textContent = '';
+      verEl.appendChild(document.createTextNode('Neu installiert: ' + newVersion + ' ('));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'restart-link';
+      btn.textContent = 'Neustart nötig';
+      btn.title = 'Launcher jetzt neu starten (klicken)';
+      btn.onclick = function () { restartLauncher(); };
+      verEl.appendChild(btn);
+      verEl.appendChild(document.createTextNode(')'));
+    }
+
+    async function restartLauncher() {
+      setFlash('Starte Launcher neu…');
+      try {
+        const r = await fetch('/api/restart', { method: 'POST' });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        setFlash(j.message || 'Neustart… Fenster schließt gleich.');
+      } catch (e) {
+        setFlash(String(e.message || e), true);
       }
     }
 
