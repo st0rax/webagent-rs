@@ -4,6 +4,7 @@
 //! T-1013. The root crate re-exports everything, so existing
 //! `crate::<module>` paths keep working.
 
+pub mod agent_tools;
 pub mod api_bridge;
 pub mod browser_inference;
 pub mod comms;

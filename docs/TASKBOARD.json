@@ -4582,8 +4582,9 @@
       "title": "Grok-Bot mesh: Orchestrator + Direktchat + Managed Tools",
       "type": "enhancement",
       "phase": "22",
-      "status": "free",
-      "owner": null,
+      "status": "claimed",
+      "owner": "grok-agent",
+      "claimed_at": "2026-12-12",
       "branch": "feat/launcher-agent-mesh-tools",
       "depends_on": ["T-1060"],
       "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
@@ -4607,7 +4608,7 @@
         "docs/proofs/T-1061/"
       ],
       "proof_path": "docs/proofs/T-1061/README.md",
-      "verification": "Design freigegeben 2026-12-12; Implementierung ausstehend",
+      "verification": "WIP on feat/launcher-agent-mesh-tools: agent_tools + launcher role/message_agent; unit tests green; PR pending",
       "context_files": [
         "docs/proofs/T-1061/README.md",
         "crates/webagent-tui/src/chat_agent.rs",

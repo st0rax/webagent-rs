@@ -1,25 +1,22 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Basis:** **v0.12.26** gemergt/released (Messenger-Relay T-1060 done)
-- **Naechstes Feature:** **T-1061** Grok-Bot Mesh — Orchestrator + Direktchat + Tools
-  (`free`; Branch `feat/launcher-agent-mesh-tools`)
-- **Design:** `docs/proofs/T-1061/README.md` — Parallel-Scheiben A–D
-- **Spielewiese:** Desktop war 0.12.18 → auf GitHub-Asset **v0.12.26** heben
-- **Naechste Aktion:** T-1061 claimen (eine Scheibe / Worktree) und implementieren
+- **Branch:** `feat/launcher-agent-mesh-tools` — **T-1061 claimed** (grok-agent)
+- **Code:** Tool-Loop in `webagent-api::agent_tools`; Launcher `role`/`primary`,
+  Orchestrator-`message_agent` + `@`-Hop; UI Role/Lead
+- **Tests:** `agent_tools::` 5 ok; role/primary + HTML-Embed ok
+- **Basis-Release:** v0.12.26 (Messenger-Relay)
+- **Naechste Aktion:** PR oeffnen; CI gruen; Live-Smoke Orchestrator→Worker
 
-## 2026-12-12 - T-1061 Agent Mesh freigegeben (Handoff)
+## 2026-12-12 - T-1061 WIP: Mesh + Tools
 
-Nach v0.12.26 Live-Smoke: naechstes Ziel ist Grok-Bot-Teammodus.
+Implementiert auf Feature-Branch:
 
-- Beliebig viele Bots (Sidebar CRUD bleibt).
-- Primär User↔Teamleiter; Teamleiter↔Worker via `message_agent` / `@`.
-- Jederzeit Direktchat mit jedem Worker.
-- Managed Tools im Agent-Turn (`webagent-api`, nicht tui-Dep).
+- `crates/webagent-api/src/agent_tools.rs` — managed tools + turn loop
+- `launcher.rs` — role/primary, worker dispatch, response `delegations`/`tools_used`
+- `launcher.html` — Role-Form, Lead-Badge, Peer-Zeilen
 
-Parallele Agenten: getrennte Worktrees oder disjunkte Scheiben laut T-1061-Proof.
-Kein Venice/autorotate-Stash in diesem Ticket.
+Noch offen: PR/CI; End-to-End Live mit zwei Agents + Brain.
 
-## 2026-12-12 - Grok-Bot Messenger Relay — SHIPPED (v0.12.26)
+## 2026-12-12 - T-1061 freigegeben / v0.12.26 shipped
 
-PR #231 @ `0973f79`; Tag v0.12.26; Live-Smoke
-`docs/proofs/T-1059/live-smoke-v0.12.26.md`.
+Siehe Historie: Relay live-smoke; Design `docs/proofs/T-1061/README.md`.

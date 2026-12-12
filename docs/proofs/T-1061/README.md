@@ -33,3 +33,11 @@ Basis: `origin/master` @ v0.12.26-Welle. Branch-Vorschlag: `feat/launcher-agent-
 ## Plan
 
 Cursor-Plan: `agent_mesh_tools` (Orchestrator + Direktchat + Tools).
+
+## Implementation status (2026-12-12)
+
+- [x] Slice A: `crates/webagent-api/src/agent_tools.rs` (+ tests)
+- [x] Slice B: launcher role/primary + `message_agent` / `@` dispatch
+- [x] Slice C: launcher.html role UI + peer lines
+- [ ] PR + CI
+- [ ] Live smoke: Teamleiter → Worker reply

@@ -1,0 +1,380 @@
+//! Managed-Tool-Loop fuer Launcher-Agenten (T-1061).
+//!
+//! Gleiche vier Pi-Tools wie `webagent chat`, plus optional Custom-Tools
+//! (z. B. Orchestrator-`message_agent`) ueber einen Callback — ohne Dependency
+//! auf `webagent-tui`.
+
+use serde_json::{json, Value};
+use webagent_core::inference_types::{BrowserTool, BrowserToolCall, BrowserToolChoice};
+use webagent_core::tool_runner::{format_tool_result_for_prompt, ManagedToolRunner, ToolRunResult};
+use webagent_core::tools::{ManagedTool, ToolInvocation};
+
+use crate::browser_inference::{frame_prompt_with_tools, parse_tool_response};
+use crate::relay;
+
+/// Maximale Brain↔Tool-Runden pro Nutzerprompt.
+pub const DEFAULT_MAX_ROUNDS: usize = 12;
+
+/// Die vier Pi-ähnlichen Werkzeuge als Browser-Tool-Schemas.
+pub fn managed_browser_tools() -> Vec<BrowserTool> {
+    vec![
+        BrowserTool {
+            name: "read".to_string(),
+            description: Some("Read a UTF-8 text file relative to the workspace.".into()),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "Relative file path" }
+                },
+                "required": ["path"]
+            }),
+        },
+        BrowserTool {
+            name: "bash".to_string(),
+            description: Some("Run a shell command in the workspace.".into()),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "command": { "type": "string" },
+                    "timeout": { "type": "number", "description": "Timeout in seconds" }
+                },
+                "required": ["command"]
+            }),
+        },
+        BrowserTool {
+            name: "edit".to_string(),
+            description: Some(
+                "Replace exactly one unique occurrence of old_string/oldText with new_string/newText."
+                    .into(),
+            ),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" },
+                    "old_string": { "type": "string" },
+                    "new_string": { "type": "string" },
+                    "oldText": { "type": "string" },
+                    "newText": { "type": "string" }
+                },
+                "required": ["path"]
+            }),
+        },
+        BrowserTool {
+            name: "write".to_string(),
+            description: Some("Create a new file (fails if it already exists).".into()),
+            parameters: json!({
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string" },
+                    "content": { "type": "string" }
+                },
+                "required": ["path", "content"]
+            }),
+        },
+    ]
+}
+
+/// Schema fuer Orchestrator→Worker-Dispatch.
+pub fn message_agent_tool() -> BrowserTool {
+    BrowserTool {
+        name: "message_agent".to_string(),
+        description: Some(
+            "Send a task/message to another agent by name and wait for their reply. Use for delegation."
+                .into(),
+        ),
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "agent": { "type": "string", "description": "Target agent name" },
+                "text": { "type": "string", "description": "Message / task for the agent" }
+            },
+            "required": ["agent", "text"]
+        }),
+    }
+}
+
+/// Mappt einen Inference-Tool-Call auf eine [`ToolInvocation`].
+pub fn invocation_from_tool_call(call: &BrowserToolCall) -> Result<ToolInvocation, String> {
+    let tool = match call.name.as_str() {
+        "read" => ManagedTool::Read,
+        "bash" => ManagedTool::Bash,
+        "edit" => ManagedTool::Edit,
+        "write" => ManagedTool::Write,
+        other => return Err(format!("unbekanntes Managed-Tool '{other}'")),
+    };
+    let args = &call.arguments;
+    let path = string_arg(args, &["path"]);
+    let command = string_arg(args, &["command"]);
+    let content = string_arg(args, &["content"]);
+    let old_string = string_arg(args, &["old_string", "oldText", "old_text"]);
+    let new_string = string_arg(args, &["new_string", "newText", "new_text"]);
+    let timeout_seconds = number_arg(args, &["timeout", "timeout_seconds"]).unwrap_or(30.0);
+    Ok(ToolInvocation {
+        tool,
+        id: call.id.clone(),
+        command,
+        path,
+        old_string,
+        new_string,
+        content,
+        timeout_seconds,
+    })
+}
+
+fn string_arg(args: &Value, keys: &[&str]) -> Option<String> {
+    let obj = args.as_object()?;
+    for key in keys {
+        if let Some(Value::String(s)) = obj.get(*key) {
+            return Some(s.clone());
+        }
+    }
+    None
+}
+
+fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
+    let obj = args.as_object()?;
+    for key in keys {
+        match obj.get(*key) {
+            Some(Value::Number(n)) => return n.as_f64(),
+            Some(Value::String(s)) => {
+                if let Ok(v) = s.trim().parse::<f64>() {
+                    return Some(v);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Folge-Prompt nach lokal ausgeführten Tools.
+pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
+    format!(
+        "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die Aufgabe anhand dieser Ergebnisse fort. Wenn du fertig bist, antworte normal ohne Maschinenumschlag. Weitere Tools: derselbe Umschlag wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
+        result_blocks.join("\n\n")
+    )
+}
+
+/// Ergebnis eines Managed-Turns (ggf. mit Custom-Tool-Delegationen).
+#[derive(Debug, Clone, Default)]
+pub struct ManagedTurnResult {
+    pub reply: String,
+    pub tools_used: Vec<String>,
+    /// Beobachtungen aus Custom-Tools (z. B. Worker-Antworten).
+    pub custom_observations: Vec<String>,
+}
+
+/// Managed-Turn ohne Custom-Tools (Worker / Direktchat).
+pub fn run_managed_tool_turn_plain(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+) -> Result<ManagedTurnResult, String> {
+    run_managed_tool_turn(
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        Option::<&mut fn(&BrowserToolCall) -> Result<String, String>>::None,
+    )
+}
+
+/// Ein Nutzerprompt: ggf. mehrere Brain-Turns mit lokalem Tool-Loop.
+pub fn run_managed_tool_turn<F>(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+    mut custom: Option<&mut F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    let choice = BrowserToolChoice::Auto;
+    let mut prompt = frame_prompt_with_tools(user_prompt, tools, &choice)?;
+    let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
+    let mut tools_used = Vec::new();
+    let mut custom_observations = Vec::new();
+
+    for _round in 0..max_rounds {
+        // Folge-Turns: weiterhin single-turn Prompt (kein Persistenz-Pool im Launcher).
+        let raw = relay::relay_single_turn(brain, &prompt, headless, None, None)
+            .map_err(|e| e.to_string())?;
+
+        let parsed = parse_tool_response(&raw, tools, &choice)?;
+        if parsed.tool_calls.is_empty() {
+            let text = parsed.text.unwrap_or(raw).trim().to_string();
+            return Ok(ManagedTurnResult {
+                reply: text,
+                tools_used,
+                custom_observations,
+            });
+        }
+
+        let mut result_blocks = Vec::with_capacity(parsed.tool_calls.len());
+        for call in &parsed.tool_calls {
+            if !tools_used.iter().any(|n| n == &call.name) {
+                tools_used.push(call.name.clone());
+            }
+            if is_managed_tool(&call.name) {
+                let inv = match invocation_from_tool_call(call) {
+                    Ok(inv) => inv,
+                    Err(err) => {
+                        result_blocks.push(format_tool_result_for_prompt(
+                            &call.id,
+                            &format!("tool_error: {err}"),
+                        ));
+                        continue;
+                    }
+                };
+                let ToolRunResult {
+                    id: result_id,
+                    observation,
+                    ..
+                } = runner.run(&inv);
+                result_blocks.push(format_tool_result_for_prompt(&result_id, &observation));
+            } else if let Some(handler) = custom.as_mut() {
+                match handler(call) {
+                    Ok(obs) => {
+                        custom_observations.push(obs.clone());
+                        result_blocks.push(format_tool_result_for_prompt(&call.id, &obs));
+                    }
+                    Err(err) => {
+                        result_blocks.push(format_tool_result_for_prompt(
+                            &call.id,
+                            &format!("tool_error: {err}"),
+                        ));
+                    }
+                }
+            } else {
+                result_blocks.push(format_tool_result_for_prompt(
+                    &call.id,
+                    &format!("tool_error: unbekanntes Tool '{}'", call.name),
+                ));
+            }
+        }
+        prompt = tool_results_follow_up(&result_blocks);
+    }
+
+    Err(format!(
+        "Agent-Loop: max_rounds={max_rounds} erreicht ohne Textabschluss"
+    ))
+}
+
+fn is_managed_tool(name: &str) -> bool {
+    matches!(name, "read" | "bash" | "edit" | "write")
+}
+
+/// Unit-testbarer Kern: Parse → Invocation → Runner (ohne Browser).
+pub fn execute_parsed_calls_for_test(
+    runner: &mut ManagedToolRunner,
+    raw: &str,
+    tools: &[BrowserTool],
+) -> Result<(Option<String>, Vec<ToolRunResult>), String> {
+    let parsed = parse_tool_response(raw, tools, &BrowserToolChoice::Auto)?;
+    if parsed.tool_calls.is_empty() {
+        return Ok((parsed.text, Vec::new()));
+    }
+    let mut results = Vec::new();
+    for call in &parsed.tool_calls {
+        let inv = invocation_from_tool_call(call)?;
+        results.push(runner.run(&inv));
+    }
+    Ok((None, results))
+}
+
+/// Extrahiert agent/text aus einem `message_agent`-Call.
+pub fn parse_message_agent_args(call: &BrowserToolCall) -> Result<(String, String), String> {
+    if call.name != "message_agent" {
+        return Err(format!("erwartet message_agent, got {}", call.name));
+    }
+    let agent = string_arg(&call.arguments, &["agent", "name", "to"])
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "message_agent: agent fehlt".to_string())?;
+    let text = string_arg(&call.arguments, &["text", "message", "task"])
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "message_agent: text fehlt".to_string())?;
+    Ok((agent, text))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+    use webagent_core::inference_types::TOOL_ENVELOPE;
+
+    fn tmp_workspace() -> std::path::PathBuf {
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("wa-agent-tools-{nanos}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn managed_tools_include_four_names() {
+        let names: Vec<_> = managed_browser_tools()
+            .into_iter()
+            .map(|t| t.name)
+            .collect();
+        assert_eq!(names, vec!["read", "bash", "edit", "write"]);
+    }
+
+    #[test]
+    fn message_agent_tool_schema() {
+        let t = message_agent_tool();
+        assert_eq!(t.name, "message_agent");
+        assert!(t.parameters.to_string().contains("agent"));
+    }
+
+    #[test]
+    fn execute_write_via_envelope() {
+        let root = tmp_workspace();
+        let mut runner = ManagedToolRunner::new_in(&root);
+        let tools = managed_browser_tools();
+        let path = root.join("hello.txt").to_string_lossy().replace('\\', "/");
+        // Relative path inside workspace.
+        let raw = format!(
+            "```text\n{TOOL_ENVELOPE}\n{{\"tool_calls\":[{{\"id\":\"call_1\",\"name\":\"write\",\"arguments\":{{\"path\":\"hello.txt\",\"content\":\"hi\"}}}}]}}\n```"
+        );
+        let (text, results) = execute_parsed_calls_for_test(&mut runner, &raw, &tools).unwrap();
+        assert!(text.is_none());
+        assert_eq!(results.len(), 1);
+        assert!(results[0].ok, "{}", results[0].observation);
+        let written = fs::read_to_string(root.join("hello.txt")).unwrap();
+        assert_eq!(written, "hi");
+        let _ = path;
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn parse_message_agent_args_ok() {
+        let call = BrowserToolCall {
+            id: "call_9".into(),
+            name: "message_agent".into(),
+            arguments: json!({"agent": "coder-1", "text": "fix foo"}),
+        };
+        let (a, t) = parse_message_agent_args(&call).unwrap();
+        assert_eq!(a, "coder-1");
+        assert_eq!(t, "fix foo");
+    }
+
+    #[test]
+    fn invocation_rejects_unknown() {
+        let call = BrowserToolCall {
+            id: "c".into(),
+            name: "message_agent".into(),
+            arguments: json!({}),
+        };
+        assert!(invocation_from_tool_call(&call).is_err());
+    }
+}
