@@ -20,11 +20,13 @@ cargo test -p webagent-webui --lib agent_message_turn_validates_before_relay
 cargo test -p webagent-webui --lib agent_transcript_roundtrip
 cargo test -p webagent-webui --lib build_agent_prompt_includes_task_when_set
 cargo test -p webagent-webui --lib agents_api_persists_name_task_brain_auto
+cargo test -p webagent-webui --lib launcher_post_agents_message_http_rejects_unknown_agent
+cargo test -p webagent-webui --lib launcher_get_agents_transcript_http
 ```
 
 ## CI
 
-PR https://github.com/st0rax/webagent-rs/pull/231 — all checks green on head `f2f041d`.
+PR https://github.com/st0rax/webagent-rs/pull/231 — all checks green (HEAD siehe `docs/CURRENT_WORK.json`).
 
 ## Live smoke (manual, post-merge)
 

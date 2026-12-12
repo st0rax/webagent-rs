@@ -2233,6 +2233,56 @@ mod tests {
         assert!(err.contains("nicht gefunden"), "{err}");
     }
 
+    fn launcher_http_exchange(request: &str) -> String {
+        use std::io::Read;
+        let listener = TcpListener::bind("127.0.0.1:0").expect("launcher test bind");
+        let addr = listener.local_addr().expect("local_addr");
+        let exe = std::env::current_exe().expect("current_exe");
+        let worker = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            handle_connection(&mut stream, &exe).expect("handle_connection");
+        });
+        let mut stream = TcpStream::connect(addr).expect("connect");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(10)))
+            .expect("read timeout");
+        stream.write_all(request.as_bytes()).expect("write");
+        let mut buf = vec![0u8; 256 * 1024];
+        let n = stream.read(&mut buf).expect("read");
+        worker.join().expect("join");
+        String::from_utf8_lossy(&buf[..n]).into_owned()
+    }
+
+    #[test]
+    fn launcher_post_agents_message_http_rejects_unknown_agent() {
+        let missing = format!("http-missing-{}", std::process::id());
+        let body = format!(r#"{{"agent":"{missing}","text":"ping"}}"#);
+        let req = format!(
+            "POST /api/agents/message HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: {}\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let resp = launcher_http_exchange(&req);
+        assert!(resp.starts_with("HTTP/1.1 502"), "{resp}");
+        assert!(resp.contains("nicht gefunden"), "{resp}");
+    }
+
+    #[test]
+    fn launcher_get_agents_transcript_http() {
+        let name = format!("http-tr-{}", std::process::id());
+        let _ = delete_agent(&name);
+        let _ = std::fs::remove_file(transcript_path(&name));
+        save_agent_json(&format!(r#"{{"name":"{name}","task":"","brain":"auto"}}"#)).unwrap();
+        append_transcript(&name, "user", "a").unwrap();
+        append_transcript(&name, "agent", "b").unwrap();
+        let req =
+            format!("GET /api/agents/transcript?agent={name} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n");
+        let resp = launcher_http_exchange(&req);
+        assert!(resp.starts_with("HTTP/1.1 200"), "{resp}");
+        assert!(resp.contains("user") && resp.contains("b"), "{resp}");
+        let _ = delete_agent(&name);
+    }
+
     #[test]
     fn sanitize_agent_filename_keeps_safe_chars() {
         assert_eq!(sanitize_agent_filename("coder"), "coder");
