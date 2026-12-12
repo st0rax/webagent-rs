@@ -1,11 +1,14 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/update-sha256-size-check",
-  "status": "0.12.19: update sha gate + manual email + status TTL; smoke SMOKE_OK",
-  "next_action": "PR/Release; tell user one-time manual EXE (Update broken on 0.12.17/18)",
+  "branch": "fix/ci-fmt-venice",
+  "status": "v0.12.19 released (venice + update sha gate); fmt CI follow-up",
+  "next_action": "User: once manually install EXE from GitHub; then Update works; no Spielewiese",
   "gates": {
-    "version_wip": "0.12.19",
-    "smoke_sha_exe": "SMOKE_OK v0.12.18 assets",
-    "spielewiese_policy": "no deploy"
+    "version": "0.12.19",
+    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.19",
+    "exe_sha256_bytes": 93,
+    "smoke_sha_exe": "SMOKE_OK",
+    "spielewiese_policy": "no deploy",
+    "venice": "in BRAIN_TABLE + venice.json"
   }
 }

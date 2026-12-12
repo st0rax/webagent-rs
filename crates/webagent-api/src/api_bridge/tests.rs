@@ -153,8 +153,7 @@ fn model_resolution_routes_each_available_brain() {
 fn model_catalog_contains_all_builtin_brains() {
     let brains = available_brains();
     for expected in [
-        "chatgpt", "claude", "deepseek", "gemini", "kimi", "mistral", "qwen", "venice",
-        "zai",
+        "chatgpt", "claude", "deepseek", "gemini", "kimi", "mistral", "qwen", "venice", "zai",
     ] {
         assert!(brains.contains(&expected.to_string()), "{expected} fehlt");
     }
