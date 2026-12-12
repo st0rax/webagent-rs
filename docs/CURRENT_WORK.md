@@ -1,12 +1,19 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/launcher-agent-session-context` (T-1062 + Team-Pipeline-Prompts)
-- **PR:** https://github.com/st0rax/webagent-rs/pull/233
-- **Inhalt:** Provider-Session-URL pro Agent; Orchestrator-Pipeline
-  Coder→Reviewer→(REVIEW_OK)→GitHub+Dokumentator
-- **Naechste Aktion:** CI gruen → Merge → Tag v0.12.28 → Live-Smoke Pipeline
+- **Branch:** `master` @ `72a88c7` — PR [#233](https://github.com/st0rax/webagent-rs/pull/233) **gemergt**
+- **Version:** `0.12.28` (`Cargo.toml`); GitHub-Release: Tag `v0.12.28` + Asset (Steward-Welle)
+- **Inhalt #233:** Provider-Session-URL, Slot-Bind, URL-Pin; Orchestrator Team-Pipeline-Prompts
 
-## 2026-12-12 - T-1062 + Pipeline-Abnahme
+## Ship-Wave-Gap
 
-Grok-Bot-Messenger-Äquivalenz (Messenger-Modell): Multi-Hop-Team mit
-bleibendem Provider-Kontext. Done erst nach Live-Smoke der vollen Pipeline.
+PR #233 merge ohne `CURRENT_WORK` im Merge-Commit — Nachzug + Tag/Release in dieser Welle.
+
+## Naechste Aktion
+
+- Release-Asset `webagent-windows-x86_64.exe` fuer `v0.12.28` verifizieren
+- Autoresearch-Orchestrator + Freigabe-Gates → **0.12.29** (eigene PR)
+
+## 2026-12-12 — T-1062
+
+Session-Kontext lokal belegt (Zwei-Turn Pin); volle Autoresearch-Pipeline → 0.12.29.
+Proof: [docs/proofs/T-1062/README.md](proofs/T-1062/README.md)
