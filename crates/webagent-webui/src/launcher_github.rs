@@ -261,7 +261,25 @@ pub fn update_check_json(exe: &Path) -> Result<Value, String> {
     }))
 }
 
-fn download_url_to_file(url: &str, dest: &Path) -> Result<(), String> {
+/// Mindestgröße nach Download. `.sha256` ist bewusst ~70–100 Bytes (nur Hex+Name).
+const MIN_DOWNLOAD_EXE: u64 = 1_000_000;
+const MIN_DOWNLOAD_SHA: u64 = 64;
+const MIN_DOWNLOAD_LOADER: u64 = 10_000;
+
+fn assert_download_size(dest: &Path, min_bytes: u64) -> Result<(), String> {
+    let meta = fs::metadata(dest).map_err(|e| e.to_string())?;
+    let len = meta.len();
+    if len < min_bytes {
+        return Err(format!(
+            "Download verdächtig klein ({} Bytes, min {min_bytes}): {}",
+            len,
+            dest.display()
+        ));
+    }
+    Ok(())
+}
+
+fn download_url_to_file(url: &str, dest: &Path, min_bytes: u64) -> Result<(), String> {
     // PowerShell: Redirects + große Binaries (EXE ~12 MB > HTTPS-Client-Limit).
     let dest_s = dest.to_string_lossy().replace('\'', "''");
     let url_s = url.replace('\'', "''");
@@ -291,15 +309,7 @@ fn download_url_to_file(url: &str, dest: &Path) -> Result<(), String> {
     if !dest.is_file() {
         return Err(format!("Download-Ziel fehlt: {}", dest.display()));
     }
-    let meta = fs::metadata(dest).map_err(|e| e.to_string())?;
-    if meta.len() < 1024 {
-        return Err(format!(
-            "Download verdächtig klein ({} Bytes): {}",
-            meta.len(),
-            dest.display()
-        ));
-    }
-    Ok(())
+    assert_download_size(dest, min_bytes)
 }
 
 fn file_sha256_hex(path: &Path) -> Result<String, String> {
@@ -364,9 +374,10 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
     let new_exe = tmp.join(ASSET_EXE);
     let sha_path = tmp.join(ASSET_SHA);
 
-    download_url_to_file(&rel.exe_url, &new_exe)?;
+    download_url_to_file(&rel.exe_url, &new_exe, MIN_DOWNLOAD_EXE)?;
     if let Some(sha_url) = &rel.sha_url {
-        download_url_to_file(sha_url, &sha_path)?;
+        // .sha256 ist nur eine Zeile Hex (~93 Bytes) — nicht mit EXE-Mindestgröße prüfen.
+        download_url_to_file(sha_url, &sha_path, MIN_DOWNLOAD_SHA)?;
         let expected = fs::read_to_string(&sha_path)
             .ok()
             .and_then(|t| parse_sha256_file(&t));
@@ -376,6 +387,12 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
                 let _ = fs::remove_dir_all(&tmp);
                 return Err(format!("SHA-256 mismatch: erwartet {exp}, erhalten {got}"));
             }
+        } else {
+            let _ = fs::remove_dir_all(&tmp);
+            return Err(format!(
+                "SHA-Datei unlesbar/ungültig: {}",
+                sha_path.display()
+            ));
         }
     }
 
@@ -435,7 +452,7 @@ pub fn apply_update(exe: &Path) -> Result<Value, String> {
     if let Some(loader_url) = &rel.loader_url {
         let loader_dest = exe_dir.join(ASSET_LOADER);
         let loader_tmp = tmp.join(ASSET_LOADER);
-        if download_url_to_file(loader_url, &loader_tmp).is_ok() {
+        if download_url_to_file(loader_url, &loader_tmp, MIN_DOWNLOAD_LOADER).is_ok() {
             if loader_dest.exists() {
                 let _ = fs::copy(&loader_dest, backup.join(ASSET_LOADER));
             }
@@ -553,6 +570,57 @@ mod tests {
             .as_deref(),
             Some("aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899")
         );
+    }
+
+    #[test]
+    fn sha256_asset_size_93_bytes_is_accepted() {
+        // Reales Release-Asset ist ~93 Bytes — der alte 1024-Byte-Floor brach Update.
+        let dir = std::env::temp_dir().join(format!("webagent-sha-size-{}", stamp()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("webagent-windows-x86_64.exe.sha256");
+        // Typische Release-.sha256: 64 Hex + Dateiname, klar unter 1024.
+        let body = "a1fa4a36c6ef34a1445a1588b2988922288867c5886cb779a5971f3bc6ed2268  webagent-windows-x86_64.exe\n";
+        assert!(
+            (64..1024).contains(&body.len()),
+            "Fixture-Länge {} muss unter altem 1024-Floor liegen",
+            body.len()
+        );
+        fs::write(&path, body).unwrap();
+        assert_download_size(&path, MIN_DOWNLOAD_SHA).expect("kleine .sha256 muss ok sein");
+        assert!(
+            assert_download_size(&path, MIN_DOWNLOAD_EXE).is_err(),
+            "EXE-Mindestgröße gilt nicht für .sha256"
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn download_real_release_sha256_passes_size_gate() {
+        // Live gegen GitHub: genau der Pfad, der 0.12.18 Update gekillt hat.
+        let rel = match latest_release() {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("skip (kein Netz/GitHub): {e}");
+                return;
+            }
+        };
+        let Some(sha_url) = rel.sha_url.clone() else {
+            panic!("Release ohne .sha256-Asset");
+        };
+        let dir = std::env::temp_dir().join(format!("webagent-sha-dl-{}", stamp()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(ASSET_SHA);
+        download_url_to_file(&sha_url, &path, MIN_DOWNLOAD_SHA)
+            .unwrap_or_else(|e| panic!("echter .sha256-Download muss ok sein: {e}"));
+        let text = fs::read_to_string(&path).unwrap();
+        let hash = parse_sha256_file(&text).expect("parse .sha256");
+        assert_eq!(hash.len(), 64);
+        let len = fs::metadata(&path).unwrap().len();
+        assert!(
+            len < 1024,
+            "Regression: .sha256 bleibt klein ({len}); Floor 1024 wäre falsch"
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

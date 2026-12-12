@@ -373,7 +373,7 @@ function isJunk(email){{
   var local=(e.slice(0,at).split('+')[0]),domain=e.slice(at+1);
   if(/^(noreply|no-reply|mailer-daemon|user|test|example|demo)$/.test(local))return true;
   if(/^(example\.(com|org|net)|test\.com|localhost|email\.com)$/.test(domain))return true;
-  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|perplexity\.ai)$/.test(domain);
+  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|venice\.ai|perplexity\.ai)$/.test(domain);
   if(provider&&/^(support|help|privacy|legal|abuse|security|postmaster|info|contact|admin)$/.test(local))return true;
   return false;
 }}
@@ -419,7 +419,7 @@ function isJunk(email){{
   var local=(e.slice(0,at).split('+')[0]),domain=e.slice(at+1);
   if(/^(noreply|no-reply|mailer-daemon|user|test|example|demo)$/.test(local))return true;
   if(/^(example\.(com|org|net)|test\.com|localhost|email\.com)$/.test(domain))return true;
-  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|perplexity\.ai)$/.test(domain);
+  var provider=/^(anthropic\.com|openai\.com|chatgpt\.com|google\.com|microsoft\.com|mistral\.ai|deepseek\.com|moonshot\.cn|qwen\.ai|z\.ai|venice\.ai|perplexity\.ai)$/.test(domain);
   if(provider&&/^(support|help|privacy|legal|abuse|security|postmaster|info|contact|admin)$/.test(local))return true;
   return false;
 }}

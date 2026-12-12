@@ -1,0 +1,78 @@
+{
+  "composer": [
+    "textarea[name='prompt-textarea']",
+    "textarea[placeholder*='Ask anything' i]",
+    "textarea[aria-label*='Chat message' i]",
+    "textarea.chakra-textarea",
+    "textarea",
+    "div[contenteditable='true']"
+  ],
+  "send_button": [
+    "button[aria-label='Submit chat']",
+    "button[aria-label*='Submit chat' i]",
+    "button[aria-label*='Send' i]",
+    "button[type='submit']"
+  ],
+  "stop_button": [
+    "button[aria-label*='stop' i]",
+    "button[aria-label*='Stop' i]",
+    "button[aria-label*='stopp' i]",
+    "button:has-text('Stop')"
+  ],
+  "assistant_message": [
+    "div.prose",
+    "div[class*='markdown' i]",
+    "div[class*='assistant' i]",
+    "article[data-role='assistant']",
+    "[data-message-author-role='assistant']"
+  ],
+  "new_chat_button": [
+    "button[aria-label='New chat']",
+    "button:has-text('New chat')",
+    "button:has-text('New Chat')",
+    "button:has-text('Neuer Chat')"
+  ],
+  "login_button": [
+    "button:has-text('Venice Guest')",
+    "menuitem:has-text('Sign in / Sign up')",
+    "menuitem:has-text('Sign in')",
+    "a[href*='sign-in' i]",
+    "a[href*='sign-up' i]",
+    "button:has-text('Sign in')",
+    "button:has-text('Log in')"
+  ],
+  "login_indicator": [
+    "textarea[name='prompt-textarea']",
+    "button[aria-label='Submit chat']",
+    "a[href='/chat/classic']"
+  ],
+  "google_sso_button": [
+    "button:has-text('Continue with Google')",
+    "button:has-text('Sign in with Google')",
+    "button:has-text('Google')",
+    "button[aria-label*='Google' i]"
+  ],
+  "account": [
+    "button.chakra-menu__menu-button",
+    "button:has-text('@')"
+  ],
+  "model_menu": [
+    "button:has-text('Auto')",
+    "button[aria-label*='model' i]"
+  ],
+  "model_option": [
+    "[role=menuitem]",
+    "[role=option]"
+  ],
+  "attach_button": [
+    "button[aria-label*='Attach' i]",
+    "button[aria-label*='file or image' i]"
+  ],
+  "ui_options": [
+    "chat",
+    "new_chat",
+    "model_switch",
+    "file_attach",
+    "stop_generation"
+  ]
+}

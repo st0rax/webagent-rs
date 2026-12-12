@@ -1,13 +1,11 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/launcher-status-align-ux",
-  "head": "pending",
-  "status": "0.12.18 ready: no auto-align, brain refresh, start skip; no Spielewiese deploy",
-  "next_action": "PR/Merge/Tag/Release; Owner testet Update-Button",
+  "branch": "fix/update-sha256-size-check",
+  "status": "0.12.19: update sha gate + manual email + status TTL; smoke SMOKE_OK",
+  "next_action": "PR/Release; tell user one-time manual EXE (Update broken on 0.12.17/18)",
   "gates": {
-    "version_wip": "0.12.18",
-    "spielewiese_policy": "no deploy — owner tests Update",
-    "profiles_safe": true
-  },
-  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
+    "version_wip": "0.12.19",
+    "smoke_sha_exe": "SMOKE_OK v0.12.18 assets",
+    "spielewiese_policy": "no deploy"
+  }
 }

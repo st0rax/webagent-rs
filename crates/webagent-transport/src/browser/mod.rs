@@ -350,7 +350,15 @@ impl WebBrainBackend {
             std::thread::sleep(std::time::Duration::from_millis(500));
         }
         let email = if logged {
-            probe.account_label().filter(|s| !s.trim().is_empty())
+            // Manche Anbieter (mistral/deepseek/…) zeigen die Mail erst nach
+            // Wake + zweitem Async-Scan (Profilmenü).
+            let mut label = probe.account_label().filter(|s| !s.trim().is_empty());
+            if label.is_none() {
+                probe.wake_renderer();
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                label = probe.account_label().filter(|s| !s.trim().is_empty());
+            }
+            label
         } else {
             None
         };
