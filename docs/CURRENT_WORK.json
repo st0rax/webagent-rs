@@ -5,7 +5,7 @@
   "next_action": "Merge PR #231; tag v0.12.26; manual chat smoke",
   "gates": {
     "pr": 231,
-    "head": "fd0ec1e",
+    "head": "5df656e",
     "feature_sha": "bd08584",
     "ci": "green (core jobs; aarch64/audit may lag on fd0ec1e)",
     "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
