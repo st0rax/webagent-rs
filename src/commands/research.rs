@@ -361,14 +361,13 @@ pub fn cmd_design_vote(
     println!("[design-vote] {implement_brain} setzt den Gewinner um …");
     let task = webagent::design_vote::build_implement_prompt(approved);
     let implement_run_id = format!("{run_id}_implement");
-    let mut impl_lease = match {
-        let (_reg, dir, _id) = webagent::account_slots::resolve_active_profile(&implement_brain);
-        if dir.is_dir() {
-            webagent::config::prepare_swarm_profile_from(&implement_run_id, &implement_brain, &dir)
-        } else {
-            webagent::config::prepare_swarm_profile(&implement_run_id, &implement_brain)
-        }
-    } {
+    let (_reg, dir, _id) = webagent::account_slots::resolve_active_profile(&implement_brain);
+    let profile_result = if dir.is_dir() {
+        webagent::config::prepare_swarm_profile_from(&implement_run_id, &implement_brain, &dir)
+    } else {
+        webagent::config::prepare_swarm_profile(&implement_run_id, &implement_brain)
+    };
+    let mut impl_lease = match profile_result {
         Ok(lease) => lease,
         Err(error) => {
             eprintln!(
