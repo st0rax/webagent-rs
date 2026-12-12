@@ -1064,7 +1064,7 @@ dann die Zusammenfassung — oder blockiert mit klarer Begruendung.\n",
 }
 
 /// Inkl. Nachbesserungs-Runden durch Teamleiter-Gates.
-const MAX_WORKER_CALLS_PER_TURN: usize = 12;
+const MAX_WORKER_CALLS_PER_TURN: usize = 16;
 
 #[derive(Debug, Clone)]
 struct AgentDelegation {
@@ -1223,6 +1223,21 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
                             .find(|n| n.eq_ignore_ascii_case(&target))
                             .cloned()
                             .ok_or_else(|| format!("Unbekannter Agent: {target}"))?;
+                        let n = canonical.to_ascii_lowercase();
+                        let is_ship =
+                            n.contains("github") || n.contains("dokumen") || n.contains("docs");
+                        if is_ship {
+                            let review_ok = delegations.iter().any(|d| {
+                                d.agent.to_ascii_lowercase().contains("review")
+                                    && d.reply.to_ascii_uppercase().contains("REVIEW_OK")
+                            });
+                            if !review_ok {
+                                return Err(
+                                    "Gate: github_pfleger/dokumentator erst nach REVIEW_OK vom Reviewer"
+                                        .into(),
+                                );
+                            }
+                        }
                         if worker_calls >= MAX_WORKER_CALLS_PER_TURN {
                             return Err(format!(
                                 "max_worker_calls={MAX_WORKER_CALLS_PER_TURN} erreicht"

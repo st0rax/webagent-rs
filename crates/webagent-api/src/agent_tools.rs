@@ -12,11 +12,11 @@ use webagent_core::tools::{ManagedTool, ToolInvocation};
 use crate::browser_inference::{frame_prompt_with_tools, parse_tool_response};
 use crate::relay;
 
-/// Maximale Brain↔Tool-Runden pro Nutzerprompt.
-pub const DEFAULT_MAX_ROUNDS: usize = 12;
+/// Maximale Brain↔Tool-Runden pro Nutzerprompt (Worker).
+pub const DEFAULT_MAX_ROUNDS: usize = 20;
 
-/// Teamleiter: autoresearch-self starten, Historie pollen, mehrere `message_agent`.
-pub const ORCHESTRATOR_MAX_ROUNDS: usize = 24;
+/// Teamleiter: autoresearch + viele message_agent-Hops inkl. Nachbesserung.
+pub const ORCHESTRATOR_MAX_ROUNDS: usize = 48;
 
 /// Die vier Pi-ähnlichen Werkzeuge als Browser-Tool-Schemas.
 pub fn managed_browser_tools() -> Vec<BrowserTool> {
@@ -451,6 +451,18 @@ Bisherige Beobachtungen:\n{}\n---\n{user_prompt}",
         prompt = frame_prompt_with_tools(&continued, tools, &next_choice)?;
     }
 
+    if require_tools && !custom_observations.is_empty() {
+        let summary = format!(
+            "Agent-Loop: max_rounds={max_rounds} erreicht. Stand aus Worker-Antworten:\n\n{}",
+            custom_observations.join("\n\n---\n\n")
+        );
+        return Ok(ManagedTurnResult {
+            reply: summary,
+            tools_used,
+            custom_observations,
+            session_url,
+        });
+    }
     Err(format!(
         "Agent-Loop: max_rounds={max_rounds} erreicht ohne Textabschluss"
     ))
