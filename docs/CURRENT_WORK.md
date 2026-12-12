@@ -1,28 +1,32 @@
-﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
+## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Ship-Welle PR #209:** Launcher **0.12.14** — Status-**Ladebalken** +
-  konkreter Prüfschnitt (`chatgpt · account-1`); Statuszeile **[→]** klappt
-  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln; **[start evolving]** = autoresearch-self 3/5/2; **[Historie]** toggle Wiki-Läufe.
-- **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
-  `85409556…FBEEFD`. Profile unangetastet.
-- **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
-  Spielewiese aus Asset; Launcher: Status + Expand prüfen.
+- **Master:** `cc1be56` PR #209 — Launcher **0.12.14** gemergt. Tag `v0.12.14`.
+  GitHub-Release-Assets komplett. Spielewiese `DEPLOY_OK` SHA `AEB03653…AFA13AA`
+  (`webagent 0.12.14 (cc1be5635)`), Backup `deploy-20261212-015911`.
+  Doctor PASS; test-bridge SkipVerify nach Doctor (wie 0.12.13).
+- **UI:** Status-Ladebalken + Live-Prüfschnitt; **[→]** Account-Liste toggle;
+  Label `acct`→`account`; Info/Historie toggeln; **[start evolving]** =
+  autoresearch-self `--suggestions 3 --top 5 --consensus-rounds 2`.
+- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Status,
+  Expand, Info/Historie, start evolving prüfen; Profile unverändert lassen.
 - **Historie:** alles unterhalb.
 
-## 2026-12-12 - Launcher Status-Progress (0.12.14)
+## 2026-12-12 - Launcher Status-Progress (0.12.14) — Ship-Welle DONE
 
-- UI: Panel „Status wird geprüft“ mit Fortschrittsbalken (Schritt-basiert) und
-  Live-Label des aktuellen Slot-Probes. Generisches „Status wird geprüft…“
-  allein reicht nicht mehr.
-- Backend: `write_status_stream` (NDJSON) statt einem Block-JSON; Sequenz der
-  WebView-Probes unverändert (kein paralleles Probing).
-- Zusätzlich: Statuszeile **[→]/Expand listet Accounts untereinander
-  (account-N · E-Mail · Zustand); Anzeige `acct`→`account` (Profile/IDs intern
-  unverändert). E-Mails (z. B. gemini) bleiben. Aufgeklapptes (Info-Panel,
-  Account-Liste) per **demselben Button** wieder einklappbar.
-- **[start evolving]:** `webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2` (leichter als CLI-Default 10/10/3; ohne `--implement`). Spawn über Detach-Pfad wie Login/Chat.
+- Merge PR #209 `cc1be56`; Tag `v0.12.14`; Release
+  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.14
+  Asset SHA-256 `AEB0365316660A35DA0E70375D3527C4454CFF746FA9BD6BC31CED655AFA13AA`.
+- Spielewiese Deploy Backup `deploy-20261212-015911`; Doctor PASS;
+  Profile/Accounts nicht angefasst.
+- UI: Panel „Status wird geprüft“ mit Fortschrittsbalken + konkretem
+  Slot-Probe; NDJSON `plan`/`step`/`brain`/`done`.
+- Statuszeile **[→]** Expand (account-N · E-Mail · Zustand); Anzeige
+  `acct`→`account` (IDs intern unverändert). E-Mails (z. B. gemini) bleiben.
+- Info- und Historie-Panel per demselben Button wieder einklappbar.
+- **[start evolving]:** `autoresearch-self --suggestions 3 --top 5
+  --consensus-rounds 2` (ohne `--implement`; leichter als CLI 10/10/3).
+- **[Historie]:** `data/memory/wiki/self-research-*.md` (Datum/Konsens/Top-1).
 
-- **[Historie]:** Toggle-Panel wie Info; liest `%LOCALAPPDATA%/webagent/data/memory/wiki/self-research-*.md` (Datum/Konsens/Top-1).
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 
 - Merge PR #206 `cd97960`; Tag `v0.12.13`; Release

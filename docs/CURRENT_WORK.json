@@ -1,17 +1,21 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/launcher-status-progress",
-  "head": "pending",
-  "pr": 209,
-  "status": "Launcher 0.12.14: progress/toggle/account + start evolving + Historie toggle",
-  "next_action": "CI green → merge → tag v0.12.14 → GitHub Release assets → Spielewiese from asset",
+  "branch": "master",
+  "head": "cc1be56",
+  "status": "PR #209 merged; v0.12.14 tagged+released; Spielewiese DEPLOY_OK AEB03653; launcher progress/toggle/evolve/Historie",
+  "next_action": "Doppelklick-Launcher neu starten; Status-Balken, [→], Info/Historie-Toggle, start evolving prüfen",
   "gates": {
-    "version": "0.12.14",
-    "base": "0.12.13 / c76ec9a",
+    "pr_209": "merged cc1be56",
+    "tag": "v0.12.14 @ cc1be56",
+    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.14",
+    "release_assets": "win+linux+android+sha+WebView2Loader.dll OK",
+    "deploy_spielewiese": "DEPLOY_OK AEB036531666…AFA13AA backup deploy-20261212-015911",
+    "version": "webagent 0.12.14 (cc1be5635)",
+    "doctor": "PASS Setup konsistent",
+    "test_bridge": "SkipVerify after Doctor PASS",
     "profiles_safe": true,
-    "ui": "progress bar, live step, toggle Info/[→] accounts, account-N, emails kept",
-    "binary_truth": "GitHub Release asset; Spielewiese from that asset",
-    "rule": ".cursor/rules/docs-steward.mdc + ship-wave.mdc"
+    "binary_truth": "GitHub Release asset = Spielewiese EXE",
+    "ui": "status progress NDJSON, account expand toggle, acct→account, Info/Historie toggle, start evolving 3/5/2"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }
