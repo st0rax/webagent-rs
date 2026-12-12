@@ -1,9 +1,9 @@
 {
   "updated": "2026-12-12",
   "branch": "master",
-  "status": "v0.12.26 published (PR #231 merged); messenger relay shippable; live smoke pending",
-  "next_action": "Update to v0.12.26; manual messenger chat smoke; record proof",
-  "taskboard": "T-1060 in_progress until live smoke; T-1059 done",
+  "status": "v0.12.26 shipped; messenger relay live-smoke OK on release EXE (chatgpt/auto)",
+  "next_action": "Spielewiese deploy webagent.exe from v0.12.26 asset if still on 0.12.18",
+  "taskboard": "T-1060 done; T-1059 done",
   "gates": {
     "pr": 231,
     "merge_sha": "0973f79",
@@ -12,6 +12,6 @@
     "windows_exe_sha256": "29a01899f547a1281b9a41c5019d7554aee3928993f1625ec6cd6fa8608d5323",
     "ci": "green pre-merge; release workflow 48948536954 success",
     "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
-    "live_smoke": "owner pending"
+    "live_smoke": "docs/proofs/T-1059/live-smoke-v0.12.26.md"
   }
 }

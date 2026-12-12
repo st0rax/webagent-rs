@@ -275,7 +275,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1056 | 22 | Workspace-Root storax vs lonov | fix | done | Host-Pfad-Bug |
 | T-1058 | 22 | cmd.exe Fallback ohne pwsh/powershell | enhancement | done | GitHub #225 · PR #226 |
 | T-1059 | 22 | Launcher Grok-Bot Messenger default | enhancement | done | PR #228 · tag v0.12.25 |
-| T-1060 | 22 | Launcher messenger relay (functional chat) | enhancement | in_progress | PR #231 · v0.12.26 pending |
+| T-1060 | 22 | Launcher messenger relay (functional chat) | enhancement | done | PR #231 · v0.12.26 · live smoke |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -447,6 +447,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1057 | done |
 | T-1058 | done |
 | T-1059 | done |
-| T-1060 | in_progress |
+| T-1060 | done |
 <!-- TASKBOARD-MIRROR-END -->
 

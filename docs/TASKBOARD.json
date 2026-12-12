@@ -4549,7 +4549,8 @@
       "title": "Launcher Grok-Bot messenger relay (functional chat)",
       "type": "enhancement",
       "phase": "22",
-      "status": "in_progress",
+      "status": "done",
+      "done_at": "2026-12-12",
       "owner": "grok-agent",
       "branch": "master",
       "claimed_at": "2026-12-12",
@@ -4570,7 +4571,7 @@
         "docs/proofs/T-1059/messenger-relay-pr231.md"
       ],
       "proof_path": "docs/proofs/T-1059/messenger-relay-pr231.md",
-      "verification": "PR #231 merged 0973f79; tag v0.12.26; release assets published; live smoke ausstehend",
+      "verification": "PR #231 merged 0973f79; v0.12.26 release; live smoke docs/proofs/T-1059/live-smoke-v0.12.26.md (relay 200, reply ok)",
       "context_files": [
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-api/src/relay.rs"

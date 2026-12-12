@@ -4,9 +4,10 @@
   `webagent-windows-x86_64.exe` (Launcher **[Update]**)
 - **Messenger:** `POST /api/agents/message` → Relay; Chat-UI; HTTP-Tests auf Loopback
 - **Beleg:** `docs/proofs/T-1059/messenger-relay-pr231.md`
-- **Live-Smoke:** Owner — ein Agent, Nachricht senden, Relay-Antwort im Chat (eingeloggt
-  Brain fuer `brain=auto`)
-- **Naechste Aktion:** Live-Smoke bestaetigen; T-1060 `done` nach Beleg
+- **Live-Smoke:** OK auf Release-EXE — `docs/proofs/T-1059/live-smoke-v0.12.26.md`
+  (relay 200, `brain=chatgpt`, Antwort `ok`)
+- **Naechste Aktion:** Spielewiese-EXE von 0.12.18 auf GitHub-Asset **v0.12.26** heben
+  (Desktop noch alt; **[Update]** nach Deploy)
 
 ## 2026-12-12 - Grok-Bot Messenger Relay — PR READY
 
