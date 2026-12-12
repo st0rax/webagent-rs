@@ -2,7 +2,7 @@
 
 - **Ship-Welle PR #209:** Launcher **0.12.14** — Status-**Ladebalken** +
   konkreter Prüfschnitt (`chatgpt · account-1`); Statuszeile **[→]** klappt
-  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln.
+  Accounts auf (Slot · E-Mail · Zustand); UI-Label `acct`→`account`.; Info/[→] toggeln; **[start evolving]** = autoresearch-self 3/5/2.
 - **Basis master:** `c76ec9a` / Produkt **0.12.13** Spielewiese
   `85409556…FBEEFD`. Profile unangetastet.
 - **Naechste sichere Aktion:** CI → merge → Tag `v0.12.14` → GitHub-Assets →
@@ -20,6 +20,7 @@
   (account-N · E-Mail · Zustand); Anzeige `acct`→`account` (Profile/IDs intern
   unverändert). E-Mails (z. B. gemini) bleiben. Aufgeklapptes (Info-Panel,
   Account-Liste) per **demselben Button** wieder einklappbar.
+- **[start evolving]:** `webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2` (leichter als CLI-Default 10/10/3; ohne `--implement`). Spawn über Detach-Pfad wie Login/Chat.
 
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 

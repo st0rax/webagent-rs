@@ -30,7 +30,8 @@
     main { max-width: 480px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
     h1 { font-size: 1.15rem; font-weight: 650; margin: 0 0 .25rem; letter-spacing: -.01em; }
     .hint { color: var(--muted); font-size: .85rem; margin: 0 0 1rem; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .55rem; }
+    .toolbar.secondary { margin-bottom: 1rem; }
     button {
       font: inherit; cursor: pointer; border: 1px solid var(--line);
       background: var(--card); color: var(--ink); border-radius: 8px;
@@ -141,6 +142,9 @@
       <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
       <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
     </div>
+    <div class="toolbar secondary">
+      <button type="button" id="btn-evolve" title="webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2">start evolving</button>
+    </div>
     <div class="list" id="brains" aria-live="polite"></div>
     <div class="panel" id="status-panel" aria-live="polite">
       <h2>Status wird geprüft</h2>
@@ -163,6 +167,7 @@
     const btnLoginAll = document.getElementById('btn-login-all');
     const btnInfo = document.getElementById('btn-info');
     const btnUpdate = document.getElementById('btn-update');
+    const btnEvolve = document.getElementById('btn-evolve');
     const infoPanel = document.getElementById('info-panel');
     const infoMeta = document.getElementById('info-meta');
     const infoBar = document.getElementById('info-bar');
@@ -525,6 +530,11 @@
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
     btnInfo.onclick = () => toggleInfo();
     btnUpdate.onclick = () => runUpdate();
+    btnEvolve.onclick = () => postAction(
+      '/api/evolve',
+      {},
+      'start evolving (autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2)'
+    );
     fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
       if (j.local_version) {
         verEl.textContent =

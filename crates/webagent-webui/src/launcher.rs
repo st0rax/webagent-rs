@@ -278,6 +278,10 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             Ok(payload) => write_json(stream, 200, payload),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("POST", "/api/evolve") => match spawn_evolve(exe) {
+            Ok(msg) => write_json(stream, 200, json!({ "message": msg })),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         _ => write_json(stream, 404, json!({ "error": "not found" })),
     }
 }
@@ -596,6 +600,38 @@ fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
     );
     spawn_detached(cmd)?;
     Ok(())
+}
+
+/// Launcher-Default für „start evolving“: leichter als CLI-Defaults (10/10/3),
+/// ohne `--implement` (nur Ranking/Konsens). Spawn über denselben Detach-Pfad
+/// wie Login/Chat (kein ERROR_NOT_SUPPORTED / os error 50).
+const EVOLVE_ARGS: &[&str] = &[
+    "autoresearch-self",
+    "--suggestions",
+    "3",
+    "--top",
+    "5",
+    "--consensus-rounds",
+    "2",
+];
+
+fn spawn_evolve(exe: &std::path::Path) -> Result<String, String> {
+    let mut cmd = Command::new(exe);
+    cmd.args(EVOLVE_ARGS);
+    cmd.env("WEBAGENT_KEEP_WINDOWS_VISIBLE", "1");
+    cmd.env("WEBAGENT_USE_SHARED_BROWSER", "0");
+    webagent_core::session_log::append_meta(
+        "launcher_spawn",
+        json!({
+            "action": "evolve",
+            "args": EVOLVE_ARGS,
+        }),
+    );
+    spawn_detached(cmd)?;
+    Ok(
+        "start evolving gestartet: autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2 (ohne --implement; Profile unangetastet)."
+            .into(),
+    )
 }
 
 /// Beendet lokale `api serve`-Prozesse derselben EXE (Port 8788), damit der
@@ -998,6 +1034,25 @@ mod tests {
         assert!(
             LAUNCHER_HTML.contains("toggleInfo") && LAUNCHER_HTML.contains("setInfoOpen"),
             "Info-Button klappt Panel auf und zu"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("btn-evolve")
+                && LAUNCHER_HTML.contains("/api/evolve")
+                && LAUNCHER_HTML.contains("start evolving"),
+            "zweite Toolbar-Zeile: start evolving"
+        );
+        assert!(
+            EVOLVE_ARGS.contains(&"--suggestions")
+                && EVOLVE_ARGS.contains(&"3")
+                && EVOLVE_ARGS.contains(&"--top")
+                && EVOLVE_ARGS.contains(&"5")
+                && EVOLVE_ARGS.contains(&"--consensus-rounds")
+                && EVOLVE_ARGS.contains(&"2"),
+            "evolve: suggestions 3 / top 5 / consensus-rounds 2"
+        );
+        assert!(
+            !EVOLVE_ARGS.iter().any(|a| *a == "--implement"),
+            "evolve ohne --implement"
         );
     }
 
