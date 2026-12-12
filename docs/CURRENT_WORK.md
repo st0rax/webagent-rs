@@ -5,7 +5,8 @@
   Orchestrator-`message_agent` + `@`-Hop; UI Role/Lead
 - **Tests:** `agent_tools::` 5 ok; role/primary + HTML-Embed ok
 - **Basis-Release:** v0.12.26 (Messenger-Relay)
-- **Naechste Aktion:** PR oeffnen; CI gruen; Live-Smoke Orchestrator→Worker
+- **PR:** https://github.com/st0rax/webagent-rs/pull/232
+- **Naechste Aktion:** CI gruen; Merge; Live-Smoke Orchestrator→Worker; Tag
 
 ## 2026-12-12 - T-1061 WIP: Mesh + Tools
 

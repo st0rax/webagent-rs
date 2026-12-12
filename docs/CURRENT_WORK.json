@@ -1,12 +1,13 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-mesh-tools",
-  "status": "T-1061 WIP: tool-loop + orchestrator message_agent wired; PR next",
-  "next_action": "Open PR #T-1061; CI; live smoke orch→worker",
+  "status": "T-1061 PR #232 open; tool-loop + orchestrator wired; CI + live smoke pending",
+  "next_action": "CI green on #232; merge; live smoke orch→worker; tag",
   "taskboard": "T-1061 claimed; T-1060 done",
   "gates": {
     "task": "T-1061",
     "branch": "feat/launcher-agent-mesh-tools",
+    "pr": 232,
     "unit_tests": "agent_tools 5 + role/primary/html ok",
     "shipped_base": "v0.12.26",
     "design": "docs/proofs/T-1061/README.md"
