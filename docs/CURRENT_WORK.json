@@ -1,17 +1,17 @@
 {
   "updated": "2026-12-12",
-  "branch": "feat/launcher-agent-chat-layout",
-  "status": "PR #231 READY: CI green on 724e50c, manifest 0.12.26; merge+tag blockiert Update",
-  "next_action": "Owner: merge PR #231; tag v0.12.26; manual messenger chat smoke",
-  "taskboard": "T-1060 in_progress (relay); T-1059 done (shell UI v0.12.25)",
+  "branch": "master",
+  "status": "v0.12.26 published (PR #231 merged); messenger relay shippable; live smoke pending",
+  "next_action": "Update to v0.12.26; manual messenger chat smoke; record proof",
+  "taskboard": "T-1060 in_progress until live smoke; T-1059 done",
   "gates": {
     "pr": 231,
-    "head": "724e50c",
-    "feature_sha": "bd08584",
-    "ci": "green (all 5 checks on 724e50c)",
+    "merge_sha": "0973f79",
+    "tag": "v0.12.26",
+    "manifest_version": "0.12.26",
+    "windows_exe_sha256": "29a01899f547a1281b9a41c5019d7554aee3928993f1625ec6cd6fa8608d5323",
+    "ci": "green pre-merge; release workflow 48948536954 success",
     "proof": "docs/proofs/T-1059/messenger-relay-pr231.md",
-    "live_smoke": "blocked until release after merge (local 0.12.25 = 637d881)",
-    "next_tag": "v0.12.26",
-    "manifest_version": "0.12.26"
+    "live_smoke": "owner pending"
   }
 }

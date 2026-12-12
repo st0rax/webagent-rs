@@ -28,9 +28,14 @@ cargo test -p webagent-webui --lib launcher_get_agents_transcript_http
 
 PR https://github.com/st0rax/webagent-rs/pull/231 — all checks green (HEAD siehe `docs/CURRENT_WORK.json`).
 
-## Live smoke (manual, post-merge)
+## Release
 
-Requires GitHub Release/EXE **after** PR #231 (0.12.25 release is `637d881` without `/api/agents/message`).
+- Merge #231 → `0973f79` on `master`; tag **v0.12.26**; workflow `48948536954` success.
+- Windows asset: `webagent-windows-x86_64.exe` (SHA-256 `29a01899…d5323` per GitHub Release digest).
+
+## Live smoke (manual)
+
+Requires **v0.12.26** EXE (not 0.12.25 / `637d881` without `/api/agents/message`).
 
 1. `webagent launcher` → Agenten → `+` or select agent
 2. Send message in chat → expect assistant reply text (not “chat window started”)

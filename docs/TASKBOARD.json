@@ -4551,7 +4551,7 @@
       "phase": "22",
       "status": "in_progress",
       "owner": "grok-agent",
-      "branch": "feat/launcher-agent-chat-layout",
+      "branch": "master",
       "claimed_at": "2026-12-12",
       "depends_on": ["T-1059"],
       "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
@@ -4570,7 +4570,7 @@
         "docs/proofs/T-1059/messenger-relay-pr231.md"
       ],
       "proof_path": "docs/proofs/T-1059/messenger-relay-pr231.md",
-      "verification": "PR #231 open mergeable; CI green on 724e50c; manifest 0.12.26; merge+tag ausstehend",
+      "verification": "PR #231 merged 0973f79; tag v0.12.26; release assets published; live smoke ausstehend",
       "context_files": [
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-api/src/relay.rs"

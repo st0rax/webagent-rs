@@ -1,14 +1,12 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — Messenger+Relay (`gates.feature_sha`);
-  Branch-Tip: `gates.head` in JSON (nicht fest in dieser Zeile)
-- **Messenger:** `POST /api/agents/message` → Relay; Chat-UI wartet auf Antwort;
-  HTTP-Tests für Message/Transcript auf Loopback
+- **Release:** **v0.12.26** — Merge #231 @ `0973f79`, Tag + GitHub-Asset
+  `webagent-windows-x86_64.exe` (Launcher **[Update]**)
+- **Messenger:** `POST /api/agents/message` → Relay; Chat-UI; HTTP-Tests auf Loopback
 - **Beleg:** `docs/proofs/T-1059/messenger-relay-pr231.md`
-- **Live-Smoke:** erst nach Merge/Release > 0.12.25 (aktuelle Spielewiese-EXE =
-  `637d881`, ohne Message-API)
-- **Naechste Aktion:** Merge #231 (Manifest bereits `0.12.26`) → Tag `v0.12.26` →
-  dann Launcher-[Update] / Release-EXE
+- **Live-Smoke:** Owner — ein Agent, Nachricht senden, Relay-Antwort im Chat (eingeloggt
+  Brain fuer `brain=auto`)
+- **Naechste Aktion:** Live-Smoke bestaetigen; T-1060 `done` nach Beleg
 
 ## 2026-12-12 - Grok-Bot Messenger Relay — PR READY
 
