@@ -4516,10 +4516,11 @@
       "title": "Launcher Grok-Bot Messenger default (Sidebar-Agenten, Settings wrap)",
       "type": "enhancement",
       "phase": "22",
-      "status": "claimed",
+      "status": "done",
       "owner": "grok-agent",
       "branch": "feat/T-1059-launcher-grok-bot",
       "claimed_at": "2026-12-12",
+      "done_at": "2026-12-12",
       "depends_on": [],
       "objective": "Launcher-Default = Messenger (Sidebar Agenten, Neuer Agent: Name/Aufgabe/Brain=auto). Alte Pool/Login/Update-UI hinter Settings. Persistenz unter data/agents/*.json via GET/POST/DELETE /api/agents.",
       "dod": "Messenger ist Default-View; Settings zeigt Legacy-Launcher; Agent CRUD speichert task+brain; Unit-Tests HTML+sanitize; CURRENT_WORK in derselben Welle; PR; nach Merge Tag v0.12.25 + GitHub-Release-Asset (kein Spielewiese-only).",
@@ -4537,7 +4538,7 @@
         "docs/CURRENT_WORK.json"
       ],
       "proof_path": "docs/proofs/T-1059/README.md",
-      "verification": "cargo test -p webagent-webui --lib agents_api_persists_name_task_brain_auto; launcher_html_is_embedded",
+      "verification": "PR #228 merged (637d881); CI green; tag v0.12.25; cargo test agents_api_persists_name_task_brain_auto + launcher_html_is_embedded",
       "context_files": [
         "crates/webagent-webui/web/launcher.html",
         "crates/webagent-webui/src/launcher.rs"
