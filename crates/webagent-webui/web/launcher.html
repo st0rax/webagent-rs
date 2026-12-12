@@ -27,8 +27,15 @@
       background: var(--bg); color: var(--ink);
       font: 14px/1.4 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
     }
-    main { max-width: 480px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
-    h1 { font-size: 1.15rem; font-weight: 650; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    main.app { max-width: 720px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: .75rem; margin-bottom: .75rem;
+    }
+    .topbar-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+    h1 { font-size: 1.15rem; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+    .view { display: none; }
+    .view.open { display: block; }
     .hint { color: var(--muted); font-size: .85rem; margin: 0 0 1rem; }
     .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .55rem; }
     .toolbar.secondary { margin-bottom: 1rem; }
@@ -164,41 +171,103 @@
       margin: 0; color: var(--ink); font-size: .82rem; font-family: Consolas, ui-monospace, monospace;
       min-height: 1.2rem;
     }
+    /* Messenger default (Grok-Bot style) */
+    .agents-panel {
+      display: none; margin-top: .25rem; background: var(--card);
+      border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+      height: min(70vh, 560px); min-height: 320px;
+    }
+    .agents-panel.open { display: flex; }
+    .agents-sidebar {
+      width: 200px; min-width: 160px; border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; background: #f7f3ec;
+    }
+    .agents-sidebar .sb-header {
+      padding: .6rem .75rem; font-weight: 650; font-size: .9rem;
+      border-bottom: 1px solid var(--line); display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    .agents-sidebar .sb-list { flex: 1; overflow: auto; padding: .4rem; }
+    .agents-sidebar .sb-item {
+      padding: .45rem .6rem; border-radius: 8px; cursor: pointer;
+      margin-bottom: .25rem; font-size: .85rem;
+    }
+    .agents-sidebar .sb-item:hover { background: #ebe6de; }
+    .agents-sidebar .sb-item.active { background: var(--accent); color: var(--accent-ink); }
+    .agents-main {
+      flex: 1; display: flex; flex-direction: column; padding: .75rem;
+      overflow: auto;
+    }
+    .agents-main .form-row { margin-bottom: .6rem; }
+    .agents-main label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .2rem; }
+    .agents-main input, .agents-main textarea, .agents-main select {
+      width: 100%; font: inherit; padding: .4rem .5rem;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+    }
+    .agents-main textarea { min-height: 100px; resize: vertical; }
+    .agents-main .form-actions { display: flex; gap: .5rem; margin-top: .75rem; flex-wrap: wrap; }
+    #view-settings { max-width: 480px; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>WebAgent</h1>
-    <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · ↻ = Brain prüfen · [+]=Slot · run. „Accounts ausrichten“ = gleiche Mail→account-N (manuell). Bridge :8788 parallel vermeiden.</p>
-    <p class="ver-line" id="ver-line">Version wird gelesen…</p>
-    <div class="toolbar">
-      <button type="button" class="primary" id="btn-refresh">Status</button>
-      <button type="button" id="btn-login-all">Login all</button>
-      <button type="button" id="btn-align" title="Profile so umhängen, dass account-N überall dieselbe E-Mail ist (ChatGPT-Reihenfolge)">Accounts ausrichten</button>
-      <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
-      <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
-    </div>
-    <div class="toolbar secondary">
-      <button type="button" id="btn-evolve" title="webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2">start evolving</button>
-      <button type="button" id="btn-evolve-history" title="Vergangene autoresearch-self Läufe (Wiki)" aria-expanded="false" aria-controls="evolve-panel">Historie</button>
-    </div>
-    <div class="list" id="brains" aria-live="polite"></div>
-    <div class="panel" id="status-panel" aria-live="polite">
-      <h2>Status wird geprüft</h2>
-      <div class="bar indeterminate" id="status-bar-wrap" aria-hidden="true"><span id="status-bar"></span></div>
-      <p class="meta-line" id="status-step">…</p>
-    </div>
-    <div class="panel" id="info-panel" aria-live="polite">
-      <h2>Projektstand</h2>
-      <p class="meta-line" id="info-meta"></p>
-      <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
-      <pre id="info-body"></pre>
-    </div>
-    <div class="panel" id="evolve-panel" aria-live="polite">
-      <h2>autoresearch-self Historie</h2>
-      <p class="meta-line" id="evolve-meta"></p>
-      <pre id="evolve-body"></pre>
-    </div>
+  <main class="app">
+    <header class="topbar">
+      <h1>WebAgent</h1>
+      <div class="topbar-actions">
+        <button type="button" id="btn-settings" title="Brain-Pool, Login, Update">Settings</button>
+        <button type="button" class="primary" id="btn-messenger" hidden title="Zurück zu Agenten">Agenten</button>
+      </div>
+    </header>
+
+    <section id="view-messenger" class="view open" aria-label="Agenten">
+      <p class="hint">Agenten-Messenger · [+] Neuer Agent (Name / Aufgabe / Brain=auto) · Settings = Pool &amp; Login.</p>
+      <div class="agents-panel open" id="agents-panel" aria-live="polite">
+        <div class="agents-sidebar">
+          <div class="sb-header">
+            <span>Agenten</span>
+            <button type="button" id="btn-new-agent" title="Neuen Agent anlegen">+</button>
+          </div>
+          <div class="sb-list" id="agents-list"></div>
+        </div>
+        <div class="agents-main" id="agents-main">
+          <p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view" aria-label="Settings">
+      <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · ↻ = Brain prüfen · [+]=Slot · run. „Accounts ausrichten“ = gleiche Mail→account-N (manuell). Bridge :8788 parallel vermeiden.</p>
+      <p class="ver-line" id="ver-line">Version wird gelesen…</p>
+      <div class="toolbar">
+        <button type="button" class="primary" id="btn-refresh">Status</button>
+        <button type="button" id="btn-login-all">Login all</button>
+        <button type="button" id="btn-align" title="Profile so umhängen, dass account-N überall dieselbe E-Mail ist (ChatGPT-Reihenfolge)">Accounts ausrichten</button>
+        <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
+        <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
+      </div>
+      <div class="toolbar secondary">
+        <button type="button" id="btn-evolve" title="webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2">start evolving</button>
+        <button type="button" id="btn-evolve-history" title="Vergangene autoresearch-self Läufe (Wiki)" aria-expanded="false" aria-controls="evolve-panel">Historie</button>
+      </div>
+      <div class="list" id="brains" aria-live="polite"></div>
+      <div class="panel" id="status-panel" aria-live="polite">
+        <h2>Status wird geprüft</h2>
+        <div class="bar indeterminate" id="status-bar-wrap" aria-hidden="true"><span id="status-bar"></span></div>
+        <p class="meta-line" id="status-step">…</p>
+      </div>
+      <div class="panel" id="info-panel" aria-live="polite">
+        <h2>Projektstand</h2>
+        <p class="meta-line" id="info-meta"></p>
+        <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
+        <pre id="info-body"></pre>
+      </div>
+      <div class="panel" id="evolve-panel" aria-live="polite">
+        <h2>autoresearch-self Historie</h2>
+        <p class="meta-line" id="evolve-meta"></p>
+        <pre id="evolve-body"></pre>
+      </div>
+    </section>
+
     <p class="flash" id="flash" role="status"></p>
   </main>
   <script>
@@ -803,6 +872,162 @@
       'start evolving (autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2)'
     );
     btnEvolveHistory.onclick = () => toggleEvolveHistory();
+
+    // --- Messenger default / Settings toggle ---
+    const viewMessenger = document.getElementById('view-messenger');
+    const viewSettings = document.getElementById('view-settings');
+    const btnSettings = document.getElementById('btn-settings');
+    const btnMessenger = document.getElementById('btn-messenger');
+    const agentsList = document.getElementById('agents-list');
+    const agentsMain = document.getElementById('agents-main');
+    const btnNewAgent = document.getElementById('btn-new-agent');
+    let agentsData = [];
+    let settingsBooted = false;
+    let selectedAgentName = null;
+
+    function showView(which) {
+      const messenger = which === 'messenger';
+      viewMessenger.classList.toggle('open', messenger);
+      viewSettings.classList.toggle('open', !messenger);
+      btnSettings.hidden = !messenger;
+      btnMessenger.hidden = messenger;
+    }
+
+    async function loadAgents() {
+      try {
+        const r = await fetch('/api/agents');
+        const j = await r.json();
+        agentsData = j.agents || [];
+        renderAgentsList();
+        if (selectedAgentName) selectAgent(selectedAgentName);
+      } catch (e) { setFlash(String(e.message || e), true); }
+    }
+    async function saveAgent(spec) {
+      const r = await fetch('/api/agents', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(spec)
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      await loadAgents();
+      return j.name || spec.name;
+    }
+    async function deleteAgent(name) {
+      const r = await fetch('/api/agents/' + encodeURIComponent(name), { method: 'DELETE' });
+      const j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      if (selectedAgentName === name) selectedAgentName = null;
+      await loadAgents();
+      if (!selectedAgentName) {
+        agentsMain.innerHTML = '<p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>';
+      }
+    }
+    function renderAgentsList() {
+      agentsList.innerHTML = '';
+      if (!agentsData.length) {
+        const d = document.createElement('div');
+        d.className = 'sb-item';
+        d.textContent = 'keine Agenten';
+        d.style.color = 'var(--muted)';
+        agentsList.appendChild(d);
+        return;
+      }
+      for (const a of agentsData) {
+        const item = document.createElement('div');
+        item.className = 'sb-item' + (a.name === selectedAgentName ? ' active' : '');
+        item.textContent = a.name || '(unnamed)';
+        item.onclick = function () { selectAgent(a.name); };
+        agentsList.appendChild(item);
+      }
+    }
+    function selectAgent(name) {
+      const a = agentsData.find(function (x) { return x.name === name; });
+      if (!a) return;
+      selectedAgentName = name;
+      renderAgentsList();
+      agentsMain.innerHTML = '';
+      const h = document.createElement('h2');
+      h.textContent = a.name;
+      agentsMain.appendChild(h);
+      const p = document.createElement('p');
+      p.className = 'hint';
+      p.textContent = 'Brain: ' + (a.brain || 'auto');
+      agentsMain.appendChild(p);
+      const task = document.createElement('pre');
+      task.textContent = (a.task || '').trim() || '(keine Aufgabe)';
+      agentsMain.appendChild(task);
+      const actions = document.createElement('div');
+      actions.className = 'form-actions';
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.textContent = 'Löschen';
+      del.onclick = async function () {
+        if (!window.confirm('Agent „' + a.name + '“ löschen?')) return;
+        try {
+          await deleteAgent(a.name);
+          setFlash('Agent „' + a.name + '“ gelöscht.');
+        } catch (e) { setFlash(String(e.message || e), true); }
+      };
+      actions.appendChild(del);
+      agentsMain.appendChild(actions);
+    }
+    function showNewAgentForm() {
+      selectedAgentName = null;
+      renderAgentsList();
+      agentsMain.innerHTML = '';
+      const h = document.createElement('h2');
+      h.textContent = 'Neuer Agent';
+      agentsMain.appendChild(h);
+      const form = document.createElement('div');
+      form.innerHTML =
+        '<div class="form-row"><label>Name</label><input id="ag-name" type="text" placeholder="z.B. coder"></div>' +
+        '<div class="form-row"><label>Aufgabe</label><textarea id="ag-task" placeholder="Was soll der Agent tun?"></textarea></div>' +
+        '<div class="form-row"><label>Brain</label><select id="ag-brain">' +
+          '<option value="auto" selected>auto</option>' +
+          '<option value="chatgpt">chatgpt</option>' +
+          '<option value="claude">claude</option>' +
+          '<option value="deepseek">deepseek</option>' +
+          '<option value="gemini">gemini</option>' +
+          '<option value="kimi">kimi</option>' +
+          '<option value="mistral">mistral</option>' +
+          '<option value="perplexity">perplexity</option>' +
+          '<option value="qwen">qwen</option>' +
+          '<option value="venice">venice</option>' +
+          '<option value="zai">zai</option></select></div>' +
+        '<div class="form-actions">' +
+          '<button type="button" class="primary" id="ag-save">Speichern</button>' +
+          '<button type="button" id="ag-cancel">Abbrechen</button>' +
+        '</div>';
+      agentsMain.appendChild(form);
+      document.getElementById('ag-save').onclick = async function () {
+        const name = (document.getElementById('ag-name').value || '').trim();
+        if (!name) { setFlash('Name erforderlich', true); return; }
+        try {
+          const saved = await saveAgent({
+            name: name,
+            task: document.getElementById('ag-task').value || '',
+            brain: document.getElementById('ag-brain').value || 'auto'
+          });
+          selectedAgentName = saved;
+          selectAgent(saved);
+          setFlash('Agent „' + saved + '“ gespeichert.');
+        } catch (e) { setFlash(String(e.message || e), true); }
+      };
+      document.getElementById('ag-cancel').onclick = function () {
+        agentsMain.innerHTML = '<p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>';
+      };
+    }
+
+    btnNewAgent.onclick = function () { showNewAgentForm(); };
+    btnSettings.onclick = async function () {
+      showView('settings');
+      if (!settingsBooted) {
+        settingsBooted = true;
+        await bootSettings();
+      }
+    };
+    btnMessenger.onclick = function () { showView('messenger'); };
+
     fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
       if (j.local_version) {
         verEl.textContent =
@@ -812,7 +1037,7 @@
     }).catch(function () {
       verEl.textContent = 'Version unbekannt';
     });
-    // Start: frischer Check (<3 Tage) → Registry; sonst nachfragen.
+    // Status-Prompt erst beim Öffnen von Settings (Messenger ist Default).
     var STATUS_TTL_MS = 3 * 24 * 60 * 60 * 1000;
     var LAST_STATUS_KEY = 'webagent.launcher.lastStatusAt';
     function markStatusDone() {
@@ -829,7 +1054,7 @@
       await _loadStatus(brainId);
       if (!brainId) markStatusDone();
     };
-    async function boot() {
+    async function bootSettings() {
       try {
         const r = await fetch('/api/visibility');
         const j = await r.json().catch(function () { return {}; });
@@ -849,7 +1074,8 @@
         loadCachedStatus();
       }
     }
-    boot();
+    showView('messenger');
+    loadAgents();
   </script>
 </body>
 </html>

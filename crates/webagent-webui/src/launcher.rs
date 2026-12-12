@@ -198,6 +198,15 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
     let raw = String::from_utf8_lossy(&buf[..n]);
     let (method, path, query, body) = parse_request(&raw)?;
 
+    // DELETE /api/agents/{name} — Pfad mit Segment, nicht nur Exact-Match.
+    if method == "DELETE" && path.starts_with("/api/agents/") {
+        let name = path.trim_start_matches("/api/agents/");
+        return match delete_agent(name) {
+            Ok(msg) => write_json(stream, 200, json!({ "message": msg })),
+            Err(e) => write_json(stream, 404, json!({ "error": e })),
+        };
+    }
+
     match (method.as_str(), path.as_str()) {
         ("GET", "/") | ("GET", "/index.html") => write_response(
             stream,
@@ -205,6 +214,18 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             "text/html; charset=utf-8",
             LAUNCHER_HTML.as_bytes(),
         ),
+        ("GET", "/api/agents") => match list_agents() {
+            Ok(agents) => write_json(stream, 200, json!({ "agents": agents })),
+            Err(e) => write_json(stream, 500, json!({ "error": e })),
+        },
+        ("POST", "/api/agents") => match save_agent_json(&body) {
+            Ok(name) => write_json(
+                stream,
+                200,
+                json!({ "message": format!("Agent '{name}' gespeichert."), "name": name }),
+            ),
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         ("GET", "/api/status") => {
             let brain = query_param(&query, "brain");
             let cached = query_param(&query, "cached").as_deref() == Some("1")
@@ -585,6 +606,100 @@ fn json_visibility(body: &str) -> Result<VisibilityRequest, String> {
         return Err(format!("Unbekanntes Brain: {brain}"));
     }
     Ok(VisibilityRequest { brain, visible })
+}
+
+fn agents_dir() -> std::path::PathBuf {
+    webagent_core::config::data_dir().join("agents")
+}
+
+fn sanitize_agent_filename(name: &str) -> String {
+    name.chars()
+        .map(|c| {
+            if c.is_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn list_agents() -> Result<Vec<serde_json::Value>, String> {
+    let dir = agents_dir();
+    let _ = std::fs::create_dir_all(&dir);
+    let mut out = Vec::new();
+    let rd = std::fs::read_dir(&dir).map_err(|e| format!("agents lesen: {e}"))?;
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.extension().and_then(|s| s.to_str()) != Some("json") {
+            continue;
+        }
+        if let Ok(txt) = std::fs::read_to_string(&p) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&txt) {
+                out.push(v);
+            }
+        }
+    }
+    out.sort_by(|a, b| {
+        let an = a.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        let bn = b.get("name").and_then(|v| v.as_str()).unwrap_or("");
+        an.cmp(bn)
+    });
+    Ok(out)
+}
+
+fn save_agent_json(body: &str) -> Result<String, String> {
+    let mut spec: serde_json::Value =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let name = spec
+        .get("name")
+        .and_then(|v| v.as_str())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "name fehlt".to_string())?;
+    let brain = spec
+        .get("brain")
+        .and_then(|v| v.as_str())
+        .unwrap_or("auto")
+        .trim()
+        .to_string();
+    if brain != "auto" && !available_brain_ids().iter().any(|id| id == &brain) {
+        return Err(format!("Unbekanntes Brain: {brain}"));
+    }
+    if let Some(obj) = spec.as_object_mut() {
+        obj.insert("name".into(), json!(name));
+        obj.insert("brain".into(), json!(brain));
+        if !obj.contains_key("task") {
+            obj.insert("task".into(), json!(""));
+        }
+    }
+    let dir = agents_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("agents dir: {e}"))?;
+    let path = dir.join(format!("{}.json", sanitize_agent_filename(&name)));
+    std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&spec).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| format!("agent speichern: {e}"))?;
+    webagent_core::session_log::append_meta(
+        "launcher_agent_save",
+        json!({ "name": name, "brain": brain }),
+    );
+    Ok(name)
+}
+
+fn delete_agent(name: &str) -> Result<String, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("name fehlt".into());
+    }
+    let path = agents_dir().join(format!("{}.json", sanitize_agent_filename(name)));
+    if !path.exists() {
+        return Err("nicht gefunden".into());
+    }
+    std::fs::remove_file(&path).map_err(|e| format!("löschen: {e}"))?;
+    webagent_core::session_log::append_meta("launcher_agent_delete", json!({ "name": name }));
+    Ok(format!("Agent '{name}' gelöscht."))
 }
 
 fn json_slot_email(body: &str) -> Result<SlotEmailRequest, String> {
@@ -1879,6 +1994,51 @@ mod tests {
                 && LAUNCHER_HTML.contains("/api/evolve/history"),
             "Historie-Panel togglable wie Info"
         );
+        assert!(
+            LAUNCHER_HTML.contains("view-messenger")
+                && LAUNCHER_HTML.contains("view-settings")
+                && LAUNCHER_HTML.contains("btn-settings")
+                && LAUNCHER_HTML.contains("btn-messenger")
+                && LAUNCHER_HTML.contains("showView('messenger')")
+                && LAUNCHER_HTML.contains("/api/agents")
+                && LAUNCHER_HTML.contains("Neuer Agent")
+                && LAUNCHER_HTML.contains("ag-task")
+                && LAUNCHER_HTML.contains("value=\"auto\" selected"),
+            "T-1059: Messenger default + Settings + Neuer Agent Name/Aufgabe/Brain=auto"
+        );
+    }
+
+    #[test]
+    fn sanitize_agent_filename_keeps_safe_chars() {
+        assert_eq!(sanitize_agent_filename("coder"), "coder");
+        assert_eq!(sanitize_agent_filename("my agent!"), "my_agent_");
+    }
+
+    #[test]
+    fn agents_api_persists_name_task_brain_auto() {
+        let name = format!("t1059-{}", std::process::id());
+        let _ = delete_agent(&name);
+        let saved = save_agent_json(&format!(
+            r#"{{"name":"{name}","task":"Bau den Messenger","brain":"auto"}}"#
+        ))
+        .expect("save");
+        assert_eq!(saved, name);
+        let list = list_agents().expect("list");
+        let found = list
+            .iter()
+            .find(|a| a.get("name").and_then(|v| v.as_str()) == Some(name.as_str()))
+            .expect("agent in list");
+        assert_eq!(
+            found.get("task").and_then(|v| v.as_str()),
+            Some("Bau den Messenger")
+        );
+        assert_eq!(found.get("brain").and_then(|v| v.as_str()), Some("auto"));
+        let msg = delete_agent(&name).expect("delete");
+        assert!(msg.contains(&name), "{msg}");
+        let list2 = list_agents().expect("list after delete");
+        assert!(list2
+            .iter()
+            .all(|a| a.get("name").and_then(|v| v.as_str()) != Some(name.as_str())));
     }
 
     #[test]
