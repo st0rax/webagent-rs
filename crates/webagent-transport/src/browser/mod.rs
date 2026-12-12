@@ -124,8 +124,17 @@ impl WebBrainBackend {
             .ok_or_else(|| format!("Unbekanntes Brain: {brain_id}"))?;
         let url = spec.get("url").cloned().unwrap_or_default();
         let profile_dir = PathBuf::from(spec.get("profile_dir").cloned().unwrap_or_default());
-        // Account-Slot / Relay-Failover: Thread-Override schlaegt kanonisches Profil.
-        let profile_override = webagent_core::account_slots::thread_profile_override();
+        // Account-Slot: Thread-Override > erster eingeloggter Pool-Slot > kanonisch.
+        // Ohne das landet jeder from_config-Pfad blind auf profiles/<brain> (= acct-1).
+        let profile_override = webagent_core::account_slots::thread_profile_override().or_else(|| {
+            let (_reg, dir, _id) =
+                webagent_core::account_slots::resolve_active_profile(brain_id);
+            if dir.as_os_str().is_empty() {
+                None
+            } else {
+                Some(dir)
+            }
+        });
         let selectors = webagent_core::config::load_selectors(brain_id)
             .map(selectors::Selectors::from_value)
             .map_err(|e| format!("Selektoren nicht ladbar: {e}"))?;
@@ -1090,6 +1099,7 @@ mod tests {
                 WebBrainBackend::probe_generation_js(&assistant, &stop, "[]", 0),
             ),
             ("account_label", b.account_label_js()),
+            ("account_label_async", b.account_label_async_js()),
         ] {
             assert!(
                 js.contains("var QA=function"),

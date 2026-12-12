@@ -93,5 +93,10 @@
   ],
   "image_gen_provider_name": [
     "ChatGPT"
+  ],
+  "account": [
+    "[data-testid='accounts-profile-button']",
+    "button[data-testid='accounts-profile-button']",
+    "div[data-testid='accounts-profile-button']"
   ]
 }

@@ -51,6 +51,10 @@ pub struct AccountSlot {
     /// Unix-Sekunden: Slot bis dahin bei Kontingent ueberspringen.
     #[serde(default)]
     pub cooldown_until: Option<i64>,
+    /// `Some(false)` = nicht im Run-/Failover-Pool. `None`/`Some(true)` = im Pool
+    /// (Default fuer bestehende Registries ohne Feld).
+    #[serde(default)]
+    pub in_pool: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -115,7 +119,13 @@ fn make_slot(brain: &str, n: u32) -> AccountSlot {
         logged_in: None,
         email: None,
         cooldown_until: None,
+        in_pool: Some(true),
     }
+}
+
+/// Slot ist im Run-/Failover-Pool (`None` = ja, Backcompat).
+pub fn slot_in_pool(slot: &AccountSlot) -> bool {
+    slot.in_pool != Some(false)
 }
 
 /// Lädt Registry oder migriert: ein Slot `acct-1` auf kanonischem Profil.
@@ -171,6 +181,82 @@ pub fn set_active(brain: &str, slot_id: &str) -> Result<AccountRegistry, String>
     reg.active = slot_id.to_string();
     save(brain, &reg)?;
     Ok(reg)
+}
+
+/// Pool-Mitgliedschaft setzen: gelistete Slots `in_pool=true`, übrige `false`.
+/// Mindestens ein Slot nötig. Liegt `active` außerhalb, wird der erste Pool-Slot aktiv.
+pub fn set_pool_slots(brain: &str, pool_ids: &[String]) -> Result<AccountRegistry, String> {
+    if pool_ids.is_empty() {
+        return Err(format!("{brain}: mindestens einen Account für den Pool wählen"));
+    }
+    let mut reg = load_or_migrate(brain);
+    let known: std::collections::HashSet<&str> =
+        reg.slots.iter().map(|s| s.id.as_str()).collect();
+    for id in pool_ids {
+        if !known.contains(id.as_str()) {
+            return Err(format!("unbekannter Slot {id} fuer {brain}"));
+        }
+    }
+    let selected: std::collections::HashSet<&str> =
+        pool_ids.iter().map(|s| s.as_str()).collect();
+    for slot in &mut reg.slots {
+        slot.in_pool = Some(selected.contains(slot.id.as_str()));
+    }
+    if !selected.contains(reg.active.as_str()) {
+        // Bevorzugt eingeloggten Pool-Slot, sonst ersten gewählten.
+        let next = reg
+            .slots
+            .iter()
+            .find(|s| selected.contains(s.id.as_str()) && s.logged_in == Some(true))
+            .or_else(|| {
+                reg.slots
+                    .iter()
+                    .find(|s| selected.contains(s.id.as_str()))
+            })
+            .map(|s| s.id.clone())
+            .ok_or_else(|| format!("{brain}: Pool ohne gültigen Slot"))?;
+        reg.active = next;
+    }
+    save(brain, &reg)?;
+    Ok(reg)
+}
+
+/// Bevorzugter Pool-Slot: erster eingeloggter ohne Cooldown, sonst erster Pool-Slot.
+pub fn preferred_pool_slot(reg: &AccountRegistry) -> Option<&AccountSlot> {
+    let pool: Vec<&AccountSlot> = reg
+        .slots
+        .iter()
+        .filter(|s| slot_in_pool(s) && !slot_in_cooldown(s))
+        .collect();
+    pool.iter()
+        .copied()
+        .find(|s| s.logged_in == Some(true))
+        .or_else(|| pool.first().copied())
+}
+
+fn active_usable(slot: &AccountSlot) -> bool {
+    slot_in_pool(slot) && !slot_in_cooldown(slot) && slot.logged_in == Some(true)
+}
+
+/// Stellt sicher, dass `active` ein nutzbarer Pool-Slot ist
+/// (bevorzugt erster eingeloggter).
+pub fn ensure_active_in_pool(brain: &str) -> Result<AccountRegistry, String> {
+    let reg = load_or_migrate(brain);
+    if reg.slots.iter().filter(|s| slot_in_pool(s)).count() == 0 {
+        return Err(format!(
+            "{brain}: kein Account im Pool — Checkbox vor der Zeile setzen"
+        ));
+    }
+    if reg.active_slot().map(active_usable).unwrap_or(false) {
+        return Ok(reg);
+    }
+    let next = preferred_pool_slot(&reg)
+        .map(|s| s.id.clone())
+        .ok_or_else(|| format!("{brain}: Pool ohne gültigen Slot"))?;
+    if reg.active == next {
+        return Ok(reg);
+    }
+    set_active(brain, &next)
 }
 
 /// Aktiven Account-Slot um eins weiter schalten (Rundlauf).
@@ -260,8 +346,8 @@ fn slot_in_cooldown(slot: &AccountSlot) -> bool {
     }
 }
 
-/// Nächster eingeloggter Slot nach `after_id` (Rundlauf), der nicht in Cooldown ist.
-/// `logged_in_hint`: wenn Some, Filter; sonst alle außer Cooldown (Caller filtert).
+/// Nächster Pool-Slot nach `after_id` (Rundlauf), der nicht in Cooldown ist.
+/// `require_logged_in`: nur `logged_in == Some(true)`.
 pub fn next_after<'a>(
     reg: &'a AccountRegistry,
     after_id: &str,
@@ -277,6 +363,9 @@ pub fn next_after<'a>(
         if slot.id == after_id && n == 1 {
             return None;
         }
+        if !slot_in_pool(slot) {
+            continue;
+        }
         if slot_in_cooldown(slot) {
             continue;
         }
@@ -291,22 +380,19 @@ pub fn next_after<'a>(
     None
 }
 
-/// Aktiven Slot liefern; bei Cooldown ggf. auf nächsten eingeloggten wechseln.
+/// Aktiven Slot liefern; wenn nicht eingeloggt/Pool/Cooldown → erster eingeloggter
+/// Pool-Slot (Listenreihenfolge), sonst erster brauchbarer Pool-Slot.
 pub fn resolve_active_profile(brain: &str) -> (AccountRegistry, PathBuf, String) {
     let mut reg = load_or_migrate(brain);
-    let active_id = reg.active.clone();
-    let needs_switch = reg
-        .active_slot()
-        .map(|s| slot_in_cooldown(s) || s.logged_in == Some(false))
-        .unwrap_or(true);
-    if needs_switch {
-        if let Some(next) =
-            next_after(&reg, &active_id, true).or_else(|| next_after(&reg, &active_id, false))
-        {
-            let id = next.id.clone();
-            let dir = PathBuf::from(&next.dir);
-            reg.active = id.clone();
-            let _ = save(brain, &reg);
+    let active_ok = reg.active_slot().map(active_usable).unwrap_or(false);
+    if !active_ok {
+        if let Some(best) = preferred_pool_slot(&reg).cloned() {
+            if best.id != reg.active {
+                reg.active = best.id.clone();
+                let _ = save(brain, &reg);
+            }
+            let dir = PathBuf::from(&best.dir);
+            let id = best.id;
             return (reg, dir, id);
         }
     }
@@ -497,6 +583,63 @@ mod tests {
         let reg = load_or_migrate(&brain);
         let next = next_after(&reg, "acct-1", true).unwrap();
         assert_eq!(next.id, "acct-3");
+    }
+
+    #[test]
+    fn next_after_skips_out_of_pool() {
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        reg.slots.push(make_slot(&brain, 3));
+        for s in &mut reg.slots {
+            s.logged_in = Some(true);
+        }
+        reg.slots[1].in_pool = Some(false);
+        save(&brain, &reg).unwrap();
+        let reg = load_or_migrate(&brain);
+        let next = next_after(&reg, "acct-1", true).unwrap();
+        assert_eq!(next.id, "acct-3");
+    }
+
+    #[test]
+    fn set_pool_slots_persists_and_moves_active() {
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        reg.slots.push(make_slot(&brain, 3));
+        reg.active = "acct-1".into();
+        save(&brain, &reg).unwrap();
+
+        let reg = set_pool_slots(&brain, &["acct-2".into(), "acct-3".into()]).unwrap();
+        assert_eq!(reg.slot("acct-1").unwrap().in_pool, Some(false));
+        assert_eq!(reg.slot("acct-2").unwrap().in_pool, Some(true));
+        assert_eq!(reg.slot("acct-3").unwrap().in_pool, Some(true));
+        assert_eq!(reg.active, "acct-2");
+
+        let err = set_pool_slots(&brain, &[]).unwrap_err();
+        assert!(err.contains("mindestens"));
+    }
+
+    #[test]
+    fn resolve_prefers_first_logged_in_over_primary() {
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.slots.push(make_slot(&brain, 2));
+        reg.slots.push(make_slot(&brain, 3));
+        reg.slots[0].logged_in = Some(false);
+        reg.slots[1].logged_in = Some(true);
+        reg.slots[2].logged_in = Some(true);
+        reg.active = "acct-1".into();
+        save(&brain, &reg).unwrap();
+
+        let (reg, _dir, id) = resolve_active_profile(&brain);
+        assert_eq!(id, "acct-2", "erster eingeloggter Pool-Slot, nicht acct-1");
+        assert_eq!(reg.active, "acct-2");
+
+        // active bereits eingeloggt → bleiben.
+        set_active(&brain, "acct-3").unwrap();
+        let (_reg, _dir, id) = resolve_active_profile(&brain);
+        assert_eq!(id, "acct-3");
     }
 
     #[test]

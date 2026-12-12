@@ -481,6 +481,19 @@ impl Drop for SwarmProfileLease {
 /// 2. Sonst Fallback auf das bestehende `profiles/<brain_id>` (falls vorhanden).
 /// 3. Sonst leeres Verzeichnis (Neuanlage durch Browser).
 ///
+/// Clone-Quelle für Swarm: Account-Registry bevorzugen (erster eingeloggter
+/// Pool-Slot), aber nur wenn deren Profil unter `base` liegt — sonst Fallback
+/// auf `base/<brain>` (Test-Temp-Bases bleiben unberührt).
+fn preferred_swarm_source_dir(base: &Path, brain_id: &str) -> PathBuf {
+    let fallback = base.join(brain_id);
+    let (_reg, dir, _id) = crate::account_slots::resolve_active_profile(brain_id);
+    if dir.is_dir() && dir.starts_with(base) {
+        dir
+    } else {
+        fallback
+    }
+}
+
 /// Preparation is transactional and fail-closed: no lease is returned unless
 /// cloning and durable ownership metadata both succeeded.
 pub fn prepare_swarm_profile(run_id: &str, brain_id: &str) -> std::io::Result<SwarmProfileLease> {
@@ -517,7 +530,9 @@ where
         ));
     }
     let reference = reference_profile_dir_in(base, brain_id);
-    let default = base.join(brain_id);
+    // Nicht blind profiles/<brain> (= acct-1): wenn die Account-Registry unter
+    // `base` liegt, bevorzugen wir den ersten eingeloggten Pool-Slot.
+    let default = preferred_swarm_source_dir(base, brain_id);
     let dst = swarm_profile_dir_in(base, run_id, brain_id);
 
     // Atomically reserve the scope. Never reclaim an existing path here: it
