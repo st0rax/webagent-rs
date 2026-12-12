@@ -1,12 +1,13 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-chat-layout",
-  "status": "Messenger: chat pane main, agent form docked below",
-  "next_action": "Tests then Commit/PR; venice stash separate",
+  "status": "Grok-Bot messenger: multi-agent → /api/agents/message → relay",
+  "next_action": "Push PR #231; venice PR; tag v0.12.26 after merge",
   "gates": {
-    "base": "v0.12.25",
-    "ui": "agents-chat + agents-form-dock",
-    "stash": "venice wip",
-    "spielewiese_policy": "no deploy until GitHub asset"
+    "pr": 231,
+    "endpoint": "/api/agents/message",
+    "concurrency": "one TCP thread per message (multi-agent parallel OK)",
+    "stash": "venice wip again",
+    "next_tag": "v0.12.26"
   }
 }

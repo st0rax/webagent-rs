@@ -257,7 +257,7 @@
     </header>
 
     <section id="view-messenger" class="view open" aria-label="Agenten">
-      <p class="hint">Agenten-Messenger · [+] Neuer Agent (Name / Aufgabe / Brain=auto) · Settings = Pool &amp; Login.</p>
+      <p class="hint">Grok-Bot-Messenger · Chat = WebAgent-Relay · [+] Agent (Name/Aufgabe/Brain=auto) · Settings = Pool &amp; Login.</p>
       <div class="agents-panel open" id="agents-panel" aria-live="polite">
         <div class="agents-sidebar">
           <div class="sb-header">
@@ -1028,7 +1028,7 @@
         agentsList.appendChild(item);
       }
     }
-    function selectAgent(name) {
+    async function selectAgent(name) {
       const a = agentsData.find(function (x) { return x.name === name; });
       if (!a) return;
       selectedAgentName = name;
@@ -1039,8 +1039,10 @@
       chatHeadMeta.textContent =
         'Brain: ' + (a.brain || 'auto') + ' · ' +
         (taskOne.length > 120 ? taskOne.slice(0, 117) + '…' : taskOne);
-      setChatEnabled(true);
+      setChatEnabled(false);
+      await loadTranscript(name);
       renderChatLog(name);
+      setChatEnabled(true);
       // Kompakte Aktionen unter dem Chat (nicht die große Neuanlage-Form).
       agentsFormDock.hidden = false;
       agentsFormDock.innerHTML =
@@ -1117,6 +1119,20 @@
       bindAgentFormSave(false);
     }
 
+    async function loadTranscript(name) {
+      try {
+        const r = await fetch('/api/agents/transcript?agent=' + encodeURIComponent(name));
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const msgs = (j.messages || []).map(function (m) {
+          return { role: m.role || 'sys', text: m.text || '' };
+        }).filter(function (m) { return m.text; });
+        chatByAgent[name] = msgs;
+      } catch (_) {
+        if (!chatByAgent[name]) chatByAgent[name] = [];
+      }
+    }
+
     async function sendChatMessage() {
       const text = (chatInput.value || '').trim();
       if (!text || !selectedAgentName) return;
@@ -1126,24 +1142,36 @@
       chatByAgent[selectedAgentName].push({ role: 'user', text: text });
       chatInput.value = '';
       renderChatLog(selectedAgentName);
-      const brain = (a.brain || 'auto');
-      if (!brain || brain === 'auto') {
-        appendChatMsg('sys', 'Brain=auto — bitte in der Agent-Form ein Brain wählen oder Settings→run.');
-        chatByAgent[selectedAgentName].push({
-          role: 'sys',
-          text: 'Brain=auto — bitte in der Agent-Form ein Brain wählen oder Settings→run.'
-        });
-        return;
-      }
+      setChatEnabled(false);
+      appendChatMsg('sys', '… ' + (a.brain || 'auto') + ' denkt (WebAgent-Relay) …');
       try {
-        await postAction('/api/chat', { brain: brain }, 'chat ' + brain, false);
-        const note = 'Chat-Fenster für ' + brain + ' gestartet (sichtbarer Browser).';
-        chatByAgent[selectedAgentName].push({ role: 'agent', text: note });
-        appendChatMsg('agent', note);
+        const r = await fetch('/api/agents/message', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agent: selectedAgentName, text: text })
+        });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const reply = (j.reply || '').trim() || '(leere Antwort)';
+        const via = j.brain ? ('via ' + j.brain) : '';
+        // Placeholder-Zeile entfernen, echte Antwort speichern.
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
+        chatByAgent[selectedAgentName].push({ role: 'agent', text: reply });
+        renderChatLog(selectedAgentName);
+        setFlash('Antwort von ' + selectedAgentName + (via ? (' (' + via + ')') : '') + '.');
       } catch (e) {
         const err = String(e.message || e);
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
         chatByAgent[selectedAgentName].push({ role: 'sys', text: err });
-        appendChatMsg('sys', err);
+        renderChatLog(selectedAgentName);
+        setFlash(err, true);
+      } finally {
+        setChatEnabled(true);
+        chatInput.focus();
       }
     }
     chatSend.onclick = function () { sendChatMessage(); };

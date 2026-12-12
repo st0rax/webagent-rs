@@ -226,6 +226,32 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             ),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        // Grok-Bot-Messenger: eine Nutzer-Nachricht → Relay-Turn → Antwort im Chat.
+        ("POST", "/api/agents/message") => {
+            // Relay kann Minuten dauern — Request ist schon gelesen.
+            let _ = stream.set_read_timeout(None);
+            let _ = stream.set_write_timeout(None);
+            match agent_message_turn(&body) {
+                Ok(res) => write_json(
+                    stream,
+                    200,
+                    json!({
+                        "agent": res.agent,
+                        "brain": res.brain,
+                        "reply": res.reply,
+                        "message": format!("{} antwortete via {}", res.agent, res.brain),
+                    }),
+                ),
+                Err(e) => write_json(stream, 502, json!({ "error": e })),
+            }
+        },
+        ("GET", "/api/agents/transcript") => {
+            let agent = query_param(&query, "agent").unwrap_or_default();
+            match load_transcript(&agent) {
+                Ok(messages) => write_json(stream, 200, json!({ "agent": agent, "messages": messages })),
+                Err(e) => write_json(stream, 400, json!({ "error": e })),
+            }
+        },
         ("GET", "/api/status") => {
             let brain = query_param(&query, "brain");
             let cached = query_param(&query, "cached").as_deref() == Some("1")
@@ -698,8 +724,169 @@ fn delete_agent(name: &str) -> Result<String, String> {
         return Err("nicht gefunden".into());
     }
     std::fs::remove_file(&path).map_err(|e| format!("löschen: {e}"))?;
+    let transcript = transcript_path(name);
+    let _ = std::fs::remove_file(&transcript);
     webagent_core::session_log::append_meta("launcher_agent_delete", json!({ "name": name }));
     Ok(format!("Agent '{name}' gelöscht."))
+}
+
+fn load_agent(name: &str) -> Result<serde_json::Value, String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("agent fehlt".into());
+    }
+    let path = agents_dir().join(format!("{}.json", sanitize_agent_filename(name)));
+    let txt = std::fs::read_to_string(&path).map_err(|_| "Agent nicht gefunden".to_string())?;
+    serde_json::from_str(&txt).map_err(|e| format!("Agent JSON: {e}"))
+}
+
+fn transcript_path(agent: &str) -> std::path::PathBuf {
+    agents_dir().join(format!("{}.chat.jsonl", sanitize_agent_filename(agent)))
+}
+
+fn load_transcript(agent: &str) -> Result<Vec<serde_json::Value>, String> {
+    let agent = agent.trim();
+    if agent.is_empty() {
+        return Err("agent fehlt".into());
+    }
+    let path = transcript_path(agent);
+    let Ok(txt) = std::fs::read_to_string(&path) else {
+        return Ok(Vec::new());
+    };
+    let mut out = Vec::new();
+    for line in txt.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(line) {
+            out.push(v);
+        }
+    }
+    Ok(out)
+}
+
+fn append_transcript(agent: &str, role: &str, text: &str) -> Result<(), String> {
+    let dir = agents_dir();
+    std::fs::create_dir_all(&dir).map_err(|e| format!("agents dir: {e}"))?;
+    let path = transcript_path(agent);
+    let line = json!({ "role": role, "text": text }).to_string();
+    use std::io::Write;
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+        .map_err(|e| format!("transcript: {e}"))?;
+    writeln!(f, "{line}").map_err(|e| format!("transcript write: {e}"))
+}
+
+/// Brain=auto: erster Pool-Brain mit eingeloggtem Slot (stabile ID-Reihenfolge).
+fn resolve_agent_brain(wanted: &str) -> Result<String, String> {
+    let wanted = wanted.trim();
+    if wanted.is_empty() || wanted.eq_ignore_ascii_case("auto") {
+        for id in available_brain_ids() {
+            let reg = webagent_core::account_slots::load_or_migrate(&id);
+            let ok = reg.slots.iter().any(|s| {
+                webagent_core::account_slots::slot_in_pool(s) && s.logged_in == Some(true)
+            });
+            if ok {
+                return Ok(id);
+            }
+        }
+        return Err(
+            "brain=auto: kein eingeloggter Brain — Settings→Login oder Brain setzen".into(),
+        );
+    }
+    if !available_brain_ids().iter().any(|id| id == wanted) {
+        return Err(format!("Unbekanntes Brain: {wanted}"));
+    }
+    Ok(wanted.to_string())
+}
+
+fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
+    let task = task.trim();
+    if task.is_empty() {
+        return user_text.to_string();
+    }
+    format!(
+        "Du bist der WebAgent-Assistent „{agent_name}\".\n\
+Deine Aufgabe:\n{task}\n\n\
+Nutzer-Nachricht:\n{user_text}"
+    )
+}
+
+#[derive(Debug)]
+struct AgentMessageResult {
+    agent: String,
+    brain: String,
+    reply: String,
+}
+
+#[derive(Deserialize)]
+struct AgentMessageBody {
+    agent: Option<String>,
+    /// Alias für Clients, die `name` schicken.
+    name: Option<String>,
+    text: Option<String>,
+    message: Option<String>,
+}
+
+fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
+    let parsed: AgentMessageBody =
+        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+    let agent_name = parsed
+        .agent
+        .or(parsed.name)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "agent fehlt".to_string())?;
+    let user_text = parsed
+        .text
+        .or(parsed.message)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "text fehlt".to_string())?;
+
+    let spec = load_agent(&agent_name)?;
+    let task = spec
+        .get("task")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+    let wanted_brain = spec
+        .get("brain")
+        .and_then(|v| v.as_str())
+        .unwrap_or("auto");
+    let brain = resolve_agent_brain(wanted_brain)?;
+    let prompt = build_agent_prompt(&agent_name, &task, &user_text);
+    let headless = !webview_visible(&brain);
+
+    let _ = append_transcript(&agent_name, "user", &user_text);
+    webagent_core::session_log::append_meta(
+        "launcher_agent_message",
+        json!({
+            "agent": agent_name,
+            "brain": brain,
+            "headless": headless,
+            "chars": user_text.chars().count(),
+        }),
+    );
+
+    let reply = webagent_api::relay::relay_single_turn(
+        &brain,
+        &prompt,
+        headless,
+        None,
+        None,
+    )
+    .map_err(|e| e.to_string())?;
+    let reply = reply.trim().to_string();
+    let _ = append_transcript(&agent_name, "agent", &reply);
+    Ok(AgentMessageResult {
+        agent: agent_name,
+        brain,
+        reply,
+    })
 }
 
 fn json_slot_email(body: &str) -> Result<SlotEmailRequest, String> {
@@ -2007,9 +2194,38 @@ mod tests {
                 && LAUNCHER_HTML.contains("agents-chat")
                 && LAUNCHER_HTML.contains("chat-log")
                 && LAUNCHER_HTML.contains("agentFormFields({ brain: 'auto' })")
-                && LAUNCHER_HTML.contains("ag-brain"),
-            "T-1059: Messenger Chat oben + Agent-Form unten (Name/Aufgabe/Brain=auto)"
+                && LAUNCHER_HTML.contains("ag-brain")
+                && LAUNCHER_HTML.contains("/api/agents/message")
+                && LAUNCHER_HTML.contains("denkt (WebAgent-Relay)"),
+            "Grok-Bot-Messenger: Chat oben, Form unten, Relay-Message-Pfad"
         );
+    }
+
+    #[test]
+    fn build_agent_prompt_includes_task_when_set() {
+        let p = build_agent_prompt("coder", "Schreib Rust", "ping");
+        assert!(p.contains("coder"), "{p}");
+        assert!(p.contains("Schreib Rust"), "{p}");
+        assert!(p.contains("ping"), "{p}");
+        assert_eq!(build_agent_prompt("x", "", "nur text"), "nur text");
+    }
+
+    #[test]
+    fn agent_transcript_roundtrip() {
+        let name = format!("msg-{}", std::process::id());
+        let _ = delete_agent(&name);
+        let _ = std::fs::remove_file(transcript_path(&name));
+        save_agent_json(&format!(
+            r#"{{"name":"{name}","task":"ping","brain":"auto"}}"#
+        ))
+        .unwrap();
+        append_transcript(&name, "user", "hallo").unwrap();
+        append_transcript(&name, "agent", "hi").unwrap();
+        let msgs = load_transcript(&name).unwrap();
+        assert_eq!(msgs.len(), 2);
+        assert_eq!(msgs[0].get("role").and_then(|v| v.as_str()), Some("user"));
+        assert_eq!(msgs[1].get("text").and_then(|v| v.as_str()), Some("hi"));
+        let _ = delete_agent(&name);
     }
 
     #[test]
