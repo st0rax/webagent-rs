@@ -1,11 +1,12 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `feat/launcher-account-checkboxes` → **0.12.15** (Ship-Welle).
-  Pool-Checkboxen, klickbares Slot-Login, Prefer-logged-in, bessere E-Mails.
-- **Noch offen in dieser Welle:** Push/PR/Merge → Tag `v0.12.15` → GitHub
-  Release-Asset → Spielewiese-Deploy aus dem Asset (nicht lokal-only EXE).
-- **Naechste sichere Aktion:** PR mergen, Release abwarten, Spielewiese aus
-  GitHub-Asset deployen; Profile unangetastet lassen.
+- **Branch/PR:** `feat/launcher-account-checkboxes` / [#211](https://github.com/st0rax/webagent-rs/pull/211)
+  HEAD `7073712` (**0.12.15** Ship-Welle). Feature `52216b8` + rustfmt `7073712`.
+- **Inhalt:** Pool-Checkboxen, klickbares Slot-Login, Prefer-logged-in,
+  breitere E-Mail-Probe.
+- **Noch offen:** CI grün → Merge → Tag `v0.12.15` → GitHub Release-Asset →
+  Spielewiese-Deploy **nur** aus dem Asset.
+- **Naechste sichere Aktion:** CI abwarten/mergen; Profile unangetastet lassen.
 - **Historie:** alles unterhalb.
 
 ## 2026-12-12 - Launcher Account-Pool + Prefer-logged-in + Email (0.12.15)
@@ -20,7 +21,7 @@
   Profilmenü) für chatgpt/claude/…; Selektoren `account` in `_generic` +
   chatgpt.
 - Cargo `0.12.15`. Unit-Tests: account_slots (pool/prefer), launcher_html,
-  account_label prelude.
+  account_label prelude. CI-Fix: `cargo fmt` nachgeschoben (`7073712`).
 
 ## 2026-12-12 - Launcher Status-Progress (0.12.14) — Ship-Welle DONE
 

@@ -1,12 +1,14 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-account-checkboxes",
-  "head": "pending",
-  "status": "0.12.15 ship-wave in progress: pool checkboxes, clickable slot login, prefer logged-in, email async extract",
-  "next_action": "Push/PR/Merge → Tag v0.12.15 → GitHub Release asset → Spielewiese deploy from asset",
+  "head": "7073712",
+  "status": "PR #211 open @ 7073712 (fmt after 52216b8); 0.12.15 ship-wave awaiting CI then merge/tag/release/deploy",
+  "next_action": "CI green → merge #211 → tag v0.12.15 → GitHub Release asset → Spielewiese from asset",
   "gates": {
     "version": "0.12.15",
-    "pr": "pending",
+    "pr": "https://github.com/st0rax/webagent-rs/pull/211",
+    "feature_commit": "52216b8",
+    "fmt_commit": "7073712",
     "tag": "pending v0.12.15",
     "release": "pending",
     "deploy_spielewiese": "pending after GitHub asset",
