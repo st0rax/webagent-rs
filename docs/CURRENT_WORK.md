@@ -1,15 +1,34 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `docs/steward-at-source` — dauerhafter Docs-Steward am
-  Quell-Commit (Rule + Soft-Hook + Ops). Parallel: Feature-Branches
-  (z. B. Launcher E-Mail) unangetastet.
-- **SHA:** `fcd1ca2` (opencode). **Master-Bezug:** `69a44b8` /
-  Vorgaenger-Produkt 0.12.12 (`94a44ae`, Tag `v0.12.12`).
-- **Produktwahrheit:** GitHub-Release-Asset = downloadbarer Soll-Stand;
-  Spielewiese-only ohne GitHub-Publish = nicht erledigt; kein lokal-only EXE.
-- **Naechste sichere Aktion:** diesen Branch PR+mergen; danach Feature-Ships
-  mit Tag/Release-Asset + CURRENT_WORK in derselben Welle.
+- **Master:** `0e51728` (PR #208 Docs-Steward) auf Basis #205/#204 —
+  Launcher **[login] [+] [switch] [run]** (0.12.12). Spielewiese `DEPLOY_OK`
+  SHA `EE80F47E…375744` (`webagent 0.12.12 (7650d0200)`), Backup
+  `deploy-20261211-223331`.
+- **Steward am Quell-Commit:** `.cursor/rules/docs-steward.mdc` + Soft-Hook
+  + `docs/ops/docs-steward.md`; Hygiene ergänzt `.cursor/rules/ship-wave.mdc`
+  + `AGENTS.md` §5a + Inspektor-Punkt. Produktwahrheit = GitHub-Release-Asset.
+- **Tag/Release:** `v0.12.12` @ Feature-Commit `7650d02`; Assets komplett
+  (Win EXE+SHA, Linux, Android, WebView2Loader.dll). Kein Tag `v0.12.11`.
+- **Offen GitHub:** PR #206 Launcher 0.12.13 (Clippy `webagent-webui`) +
+  Hygiene-PR #207 (dieser Branch, rebase auf #208). Keine offenen Issues.
+- **Board/Goals:** TASKBOARD alle `done`; GOALS Phase 21/22 erledigt
+  nachgezogen.
+- **Naechste sichere Aktion:** #207 mergen; dann #206 Clippy → same-wave
+  CURRENT_WORK+Tag `v0.12.13`+GitHub-Asset+Spielewiese.
 - **Historie:** alles unterhalb.
+
+## 2026-12-12 - GitHub-Hygiene HANDOFF + Ship-Welle (align #208)
+
+- Worktree `webagent-rs-hygiene` / Branch `docs/github-hygiene-2026-12-12`.
+- Sibling PR #208 (`docs/steward-at-source`) bereits gemergt: Rule+Hook+Ops.
+  Hygiene rebased darauf; `ship-wave.mdc` verweist auf Docs-Steward, schwächt
+  nichts.
+- Doc-Drift geschlossen: GOALS Phase-21-„offen“, Spielewiese-Ops nicht mehr
+  „aktuell v0.12.0“, STRUCTURE_BAZAAR historisch.
+- **Ship-wave Gaps auf master (nachträglich):** docs-after-code PRs
+  #198→#199, #200→#201, #202→#203, #204→#205; Tag-Lücke `v0.12.11`;
+  #206 ohne abgeschlossene Welle.
+- Nicht gemacht: Launcher-Code, Profile, Spielewiese-Login, Tag 0.12.13.
 
 ## 2026-12-12 - Docs-Steward am Quell-Commit (dauerhaft)
 
@@ -18,6 +37,7 @@
 - Soft-Hook `.cursor/hooks.json` / `docs-steward-check.ps1` (stop, fail-open,
   loop_limit 1): erinnert wenn Code ohne CURRENT_WORK.
 - Prozess `docs/ops/docs-steward.md`; AGENTS.md §5 + Spielewiese-Ops verweisen.
+- Merge PR #208 → `0e51728`.
 
 ## 2026-12-11 - Launcher Account-Switch UI (PR #204) + Spielewiese 0.12.12
 

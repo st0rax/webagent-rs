@@ -1,0 +1,21 @@
+---
+description: Ship-Welle — CURRENT_WORK + push + deploy/release in one wave (aligns with docs-steward)
+alwaysApply: true
+---
+
+# Ship-Welle (docs never neglected)
+
+Canonical mechanism: `.cursor/rules/docs-steward.mdc` + Soft-Hook
+`.cursor/hooks.json` + `docs/ops/docs-steward.md` + `AGENTS.md` §5/§5a.
+
+This rule does **not** weaken Docs-Steward. It restates the wave checklist:
+
+1. Same PR/branch: code + `docs/CURRENT_WORK.md` + `.json` (no follow-up
+   docs-only PR as the normal path).
+2. Push to origin; finished green work must not stay local-only.
+3. Deploy/release-worthy: Tag `v*` → GitHub Release assets → Spielewiese from
+   that asset (byte-identical SHA OK). Local `target\` EXE is workshop only.
+4. Steward/Hygiene catch gaps at the source (rules + hook), not only later cleanup.
+
+If a later `docs/current-work-*` PR appears after a feature merge, record a
+**ship-wave gap** in CURRENT_WORK. Align hooks with Docs-Steward; do not fork policy.

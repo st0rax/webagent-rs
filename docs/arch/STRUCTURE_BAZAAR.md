@@ -1,12 +1,14 @@
 # Phase 21 — UI-Crate Extraktion (nach F4 / T-1044)
 
-> **Referenz / Arbeitsanweisung.** Quelle fuer die freien Tasks T-1050..T-1052.
-> Kein Soll-Zustand fuer Laufzeitverhalten. Verhalten bleibt; Workspace wird
-> schaerfer geschnitten. Operative Wahrheit: `docs/TASKBOARD.json` +
-> `docs/CURRENT_WORK.md`. Design-Grundlage: `docs/arch/CRATE_SPLIT.md` §10.
+> **Referenz / Arbeitsanweisung (historisch).** Tasks T-1050..T-1052 sind
+> laut `docs/TASKBOARD.json` **done** (PRs #163/#165/#167). Diese Datei bleibt
+> als Anweisungs-/Design-Log; keine neuen Claims hierauf. Operative Wahrheit:
+> `docs/TASKBOARD.json` + `docs/CURRENT_WORK.md`. Design-Grundlage:
+> `docs/arch/CRATE_SPLIT.md` §10.
 
-**Stand:** 2026-12-06. Ausloeser: Phase 20 (T-1046..T-1049) abgeschlossen auf
-`master` @ `800e0e7`; Folgeskizze F4 aus T-1044 wird claimbar (WebUI, dann TUI).
+**Stand:** 2026-12-06 (Board-Öffnung); **Abschluss bestätigt Hygiene 2026-12-12**.
+Ausloeser damals: Phase 20 (T-1046..T-1049) abgeschlossen auf `master` @
+`800e0e7`; Folgeskizze F4 aus T-1044 wurde claimbar (WebUI, dann TUI).
 
 ## 0. Phase 20 — abgeschlossen
 

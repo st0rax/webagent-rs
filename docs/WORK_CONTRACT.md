@@ -79,6 +79,9 @@ einfach durchzuwinken.
   5. Commit auf einem benannten Zweig, klein & gemergt; kein Riesen-Branch;
      `master` grün.
   6. Working-Tree clean; Handover-Status aktuell.
+  7. **Ship-Welle** (`AGENTS.md` §5a): bei release-/deploy-würdigem Code liegen
+     `docs/CURRENT_WORK.md` + `.json` im selben Merge/Push; Tag/Release/Deploy
+     nicht als vergessene Nacharbeit. Reine Nachzugs-Docs-PRs = Mangel.
 - **Verfahren bei Befund:**
   - Nur **Mängel** benennen (geprüft getrennt von „unklar/vermutet").
   - Bei geringem Mangel: zurück an die/den Beitragende(n) mit konkreter Liste;
