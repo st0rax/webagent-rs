@@ -1,11 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/T-1058-cmd-shell-fallback",
-  "status": "T-1058 claimed: cmd.exe fallback when no PowerShell (#225)",
-  "next_action": "PR/merge/tag v0.12.24; close #225; mark T-1058 done",
+  "branch": "fix/T-1058-startup-docs",
+  "status": "T-1058 merged (#226); fix proof Archiv/Referenz banner for startup test",
+  "next_action": "Merge banner fix → close #225 → tag v0.12.24",
   "gates": {
     "task": "T-1058",
     "github_issue": 225,
+    "pr_merged": 226,
     "version_wip": "0.12.24",
     "spielewiese_policy": "no deploy"
   }
