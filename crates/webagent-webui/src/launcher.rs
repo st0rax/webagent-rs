@@ -823,8 +823,15 @@ fn agent_session_path(agent: &str) -> std::path::PathBuf {
     agents_dir().join(format!("{}.session.json", sanitize_agent_filename(agent)))
 }
 
-/// Provider-Thread-URL des Agenten (nur wenn Brain noch passt).
-fn load_agent_session_url(agent: &str, brain: &str) -> Option<String> {
+/// Provider-Thread + Account-Slot (URL gilt nur fuer diesen Slot).
+#[derive(Debug, Clone)]
+struct AgentSessionRef {
+    url: String,
+    slot: String,
+}
+
+/// Laden; bei Brain-/Slot-Mismatch `None` (sonst ChatGPT „Account gewechselt“).
+fn load_agent_session(agent: &str, brain: &str) -> Option<AgentSessionRef> {
     let path = agent_session_path(agent);
     let txt = std::fs::read_to_string(path).ok()?;
     let v: serde_json::Value = serde_json::from_str(&txt).ok()?;
@@ -832,12 +839,41 @@ fn load_agent_session_url(agent: &str, brain: &str) -> Option<String> {
     if !stored_brain.eq_ignore_ascii_case(brain) {
         return None;
     }
+    let slot = v
+        .get("slot")
+        .and_then(|x| x.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())?
+        .to_string();
     let url = v.get("url").and_then(|x| x.as_str())?.trim();
-    if url.is_empty() {
-        None
-    } else {
-        Some(url.to_string())
+    if url.is_empty() || !webagent_core::session_log::is_durable_conversation_url(url) {
+        return None;
     }
+    Some(AgentSessionRef {
+        url: url.to_string(),
+        slot,
+    })
+}
+
+/// Aktiven Slot auf die Session setzen, dann Resume-URL — oder `None`.
+fn prepare_agent_resume(agent: &str, brain: &str) -> Option<String> {
+    let sess = load_agent_session(agent, brain)?;
+    if let Err(e) = webagent_core::account_slots::set_active(brain, &sess.slot) {
+        webagent_core::bench_events::eprint_line(&format!(
+            "[launcher] {agent}: Session-Slot {} nicht aktivierbar ({e}) — neuer Chat",
+            sess.slot
+        ));
+        return None;
+    }
+    let (_reg, _dir, now_slot) = webagent_core::account_slots::resolve_active_profile(brain);
+    if now_slot != sess.slot {
+        webagent_core::bench_events::eprint_line(&format!(
+            "[launcher] {agent}: Slot-Mismatch session={} active={now_slot} — neuer Chat",
+            sess.slot
+        ));
+        return None;
+    }
+    Some(sess.url)
 }
 
 fn save_agent_session_url(agent: &str, brain: &str, url: &str) {
@@ -845,11 +881,13 @@ fn save_agent_session_url(agent: &str, brain: &str, url: &str) {
     if url.is_empty() || !webagent_core::session_log::is_durable_conversation_url(url) {
         return;
     }
+    let (_reg, _dir, slot) = webagent_core::account_slots::resolve_active_profile(brain);
     let dir = agents_dir();
     let _ = std::fs::create_dir_all(&dir);
     let path = agent_session_path(agent);
     let payload = json!({
         "brain": brain,
+        "slot": slot,
         "url": url,
         "updated_unix_ms": std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1067,7 +1105,7 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
     let prompt = build_agent_prompt(worker_name, &task, &peer_line);
     let _ = append_transcript(worker_name, "peer", &format!("von {from}: {text}"));
     let tools = webagent_api::agent_tools::managed_browser_tools();
-    let resume = load_agent_session_url(worker_name, &brain);
+    let resume = prepare_agent_resume(worker_name, &brain);
     let turn = webagent_api::agent_tools::run_managed_tool_turn_plain_with_session(
         &brain,
         &prompt,
@@ -1138,7 +1176,7 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
     let mut worker_calls = 0usize;
     let orch_name = agent_name.clone();
     let peers_for_handler = peers.clone();
-    let resume = load_agent_session_url(&agent_name, &brain);
+    let resume = prepare_agent_resume(&agent_name, &brain);
 
     let turn = if role == "orchestrator" {
         tools.push(webagent_api::agent_tools::message_agent_tool());
@@ -2608,23 +2646,23 @@ mod tests {
             r#"{{"name":"{name}","task":"ping","brain":"auto"}}"#
         ))
         .unwrap();
-        let durable = "https://grok.x.ai/chat/abcdef12-3456-7890-abcd-ef1234567890";
+        let durable = "https://chatgpt.com/c/abcdef12-3456-7890-abcd-ef1234567890";
         save_agent_session_url(&name, "chatgpt", durable);
-        assert_eq!(
-            load_agent_session_url(&name, "chatgpt").as_deref(),
-            Some(durable)
-        );
+        let sess = load_agent_session(&name, "chatgpt").expect("session");
+        assert_eq!(sess.url, durable);
+        assert!(!sess.slot.is_empty(), "slot muss mitgespeichert sein");
         assert!(
-            load_agent_session_url(&name, "claude").is_none(),
+            load_agent_session(&name, "claude").is_none(),
             "anderes Brain darf Session nicht laden"
         );
-        save_agent_session_url(&name, "chatgpt", "https://grok.x.ai/chat/new");
+        save_agent_session_url(&name, "chatgpt", "https://chatgpt.com/");
         assert_eq!(
-            load_agent_session_url(&name, "chatgpt").as_deref(),
-            Some(durable),
+            load_agent_session(&name, "chatgpt").map(|s| s.url),
+            Some(durable.to_string()),
             "nicht-durable URL darf gespeicherte Session nicht überschreiben"
         );
-        // list_agents darf *.session.json nicht als Agent lesen
+        let resume = prepare_agent_resume(&name, "chatgpt");
+        assert_eq!(resume.as_deref(), Some(durable));
         let listed = list_agents().unwrap();
         assert!(listed
             .iter()
@@ -2637,7 +2675,7 @@ mod tests {
         );
         let _ = delete_agent(&name);
         assert!(
-            load_agent_session_url(&name, "chatgpt").is_none(),
+            load_agent_session(&name, "chatgpt").is_none(),
             "delete_agent räumt session.json auf"
         );
     }

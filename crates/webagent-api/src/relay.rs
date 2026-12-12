@@ -1002,8 +1002,23 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
         break;
     }
     // Vor dem Stop: Thread-URL sichern (Gemini `/app/<id>`, ChatGPT `/c/<id>`, …).
+    // Bei Agent-Pin: wenn die SPA nach dem Send trotzdem eine neue ID zeigt,
+    // die Pin-URL behalten — sonst speichern wir den Fork ohne Verlauf.
     if answer.is_some() {
-        let conv = backend.relay_conversation_ref();
+        let mut conv = backend.relay_conversation_ref();
+        if let Some(pin) = webagent_core::session_log::pinned_agent_conversation() {
+            if let Some(ref now) = conv {
+                if now.as_str() != pin.as_str() {
+                    webagent_core::bench_events::eprint_line(&format!(
+                        "[relay] {brain_id}: post-send URL {now} != pin {pin} — behalte Pin"
+                    ));
+                    let _ = backend.relay_restore_conversation(&pin);
+                    conv = Some(pin);
+                }
+            } else {
+                conv = Some(pin);
+            }
+        }
         if let Some(ref url) = conv {
             AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = Some(url.clone()));
         }

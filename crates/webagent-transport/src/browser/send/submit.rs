@@ -144,19 +144,35 @@ impl WebBrainBackend {
             eprintln!("[submit] composer fill confirmed; dispatch begins");
         }
         // Fokus/Fill kann die SPA auf einen neuen Thread umbiegen — vor Submit
-        // zurueck ankern und Text ggf. neu setzen.
+        // zurueck ankern und Text ggf. neu setzen (ggf. mehrfach).
         if webagent_core::session_log::pinned_agent_conversation().is_some() {
-            let before = self.get_conversation_ref();
-            self.reanchor_pinned_conversation()?;
-            let after = self.get_conversation_ref();
-            if before != after {
+            for _ in 0..2 {
+                let before = self.get_conversation_ref();
+                self.reanchor_pinned_conversation()?;
+                let after = self.get_conversation_ref();
+                if before == after {
+                    break;
+                }
                 self.dismiss_consent();
                 let _ = self.fill_composer(&composer_js, text);
                 self.ensure_composer_full(text)?;
             }
+            webagent_core::bench_events::eprint_line(&format!(
+                "[relay] {}: pre-submit url={}",
+                self.brain_id,
+                self.get_conversation_ref().as_deref().unwrap_or("(none)")
+            ));
         }
         let settle_ms = self.strat_ms("submit_settle_ms", 150);
         std::thread::sleep(Duration::from_millis(settle_ms));
+        // Nochmal unmittelbar vor dem Klick — ChatGPT forkt oft spaet.
+        self.reanchor_pinned_conversation()?;
+        if webagent_core::session_log::pinned_agent_conversation().is_some()
+            && !self.composer_holds_text(&composer_js, text)
+        {
+            let _ = self.fill_composer(&composer_js, text);
+            self.ensure_composer_full(text)?;
+        }
         let url_before = self.get_conversation_ref();
         // zai (und a priori andere Svelte-Oberflaechen) rendern den Send-Button
         // mit `pointer-events:none` auf Button UND Parent: er sieht enabled aus,
