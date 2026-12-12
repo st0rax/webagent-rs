@@ -65,6 +65,7 @@ rank = 4
 modules = [
   "relay",
   "browser_inference",
+  "agent_tools",
   "free_cloud_chat",
   "network_observation",
   "watchdog",
