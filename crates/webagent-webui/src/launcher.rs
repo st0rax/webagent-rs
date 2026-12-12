@@ -1671,7 +1671,14 @@ mod tests {
             "Checkboxen für Pool + klickbares Slot-Login"
         );
         assert!(LAUNCHER_HTML.contains("mode: 'add'"));
-        assert!(LAUNCHER_HTML.contains("slotEmailsLine"));
+        // Eingeklappt: keine Einzeiler-Mailzeile; Details nur in slot-list.
+        assert!(!LAUNCHER_HTML.contains("slotEmailsLine"));
+        assert!(LAUNCHER_HTML.contains("slot-list"));
+        assert!(
+            !LAUNCHER_HTML.contains("class=\"emails\"")
+                && !LAUNCHER_HTML.contains("className = 'emails'"),
+            "keine eingeklappte Mail-Zusammenfassung"
+        );
         assert!(!LAUNCHER_HTML.contains("mode: 'relogin'"));
         assert!(
             LAUNCHER_HTML.contains("status-panel") && LAUNCHER_HTML.contains("status-bar"),
