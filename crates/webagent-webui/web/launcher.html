@@ -171,11 +171,11 @@
       margin: 0; color: var(--ink); font-size: .82rem; font-family: Consolas, ui-monospace, monospace;
       min-height: 1.2rem;
     }
-    /* Messenger default (Grok-Bot style) */
+    /* Messenger default (Grok-Bot style): Chat oben, Formular unten */
     .agents-panel {
       display: none; margin-top: .25rem; background: var(--card);
       border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
-      height: min(70vh, 560px); min-height: 320px;
+      height: min(78vh, 640px); min-height: 360px;
     }
     .agents-panel.open { display: flex; }
     .agents-sidebar {
@@ -195,17 +195,54 @@
     .agents-sidebar .sb-item:hover { background: #ebe6de; }
     .agents-sidebar .sb-item.active { background: var(--accent); color: var(--accent-ink); }
     .agents-main {
-      flex: 1; display: flex; flex-direction: column; padding: .75rem;
-      overflow: auto;
+      flex: 1; min-width: 0; display: flex; flex-direction: column;
+      overflow: hidden; padding: 0;
     }
-    .agents-main .form-row { margin-bottom: .6rem; }
-    .agents-main label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .2rem; }
-    .agents-main input, .agents-main textarea, .agents-main select {
-      width: 100%; font: inherit; padding: .4rem .5rem;
+    .agents-chat {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      padding: .75rem .75rem .5rem;
+    }
+    .chat-head {
+      font-weight: 650; font-size: .95rem; margin: 0 0 .15rem;
+    }
+    .chat-head-meta {
+      margin: 0 0 .5rem; color: var(--muted); font-size: .78rem;
+    }
+    .chat-log {
+      flex: 1; min-height: 0; overflow: auto; padding: .5rem .6rem;
+      border: 1px solid var(--line); border-radius: 8px; background: #faf8f4;
+      font-size: .88rem; line-height: 1.4;
+    }
+    .chat-log .msg {
+      margin: 0 0 .55rem; padding: .4rem .55rem; border-radius: 8px;
+      max-width: 92%; white-space: pre-wrap; word-break: break-word;
+    }
+    .chat-log .msg.user { background: #e8f0ff; margin-left: auto; }
+    .chat-log .msg.agent { background: #fff; border: 1px solid var(--line); }
+    .chat-log .msg.sys { color: var(--muted); font-size: .8rem; background: transparent; padding-left: 0; }
+    .chat-compose {
+      display: flex; gap: .4rem; margin-top: .5rem; align-items: flex-end;
+    }
+    .chat-compose textarea {
+      flex: 1; min-height: 2.6rem; max-height: 7rem; resize: vertical;
+      font: inherit; padding: .4rem .5rem;
       border: 1px solid var(--line); border-radius: 6px; background: var(--card);
     }
-    .agents-main textarea { min-height: 100px; resize: vertical; }
-    .agents-main .form-actions { display: flex; gap: .5rem; margin-top: .75rem; flex-wrap: wrap; }
+    .agents-form-dock {
+      border-top: 1px solid var(--line); padding: .65rem .75rem .75rem;
+      background: #f7f3ec; flex-shrink: 0; max-height: 46%; overflow: auto;
+    }
+    .agents-form-dock[hidden] { display: none !important; }
+    .agents-form-dock h2 { font-size: .9rem; margin: 0 0 .45rem; }
+    .agents-form-dock .form-row { margin-bottom: .45rem; }
+    .agents-form-dock label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .15rem; }
+    .agents-form-dock input, .agents-form-dock textarea, .agents-form-dock select {
+      width: 100%; font: inherit; padding: .35rem .45rem;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+    }
+    .agents-form-dock textarea { min-height: 56px; resize: vertical; }
+    .agents-form-dock .form-actions { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+    .agents-main .form-actions { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
     #view-settings { max-width: 480px; }
   </style>
 </head>
@@ -220,7 +257,7 @@
     </header>
 
     <section id="view-messenger" class="view open" aria-label="Agenten">
-      <p class="hint">Agenten-Messenger · [+] Neuer Agent (Name / Aufgabe / Brain=auto) · Settings = Pool &amp; Login.</p>
+      <p class="hint">Grok-Bot-Messenger · Chat = WebAgent-Relay · [+] Agent (Name/Aufgabe/Brain=auto) · Settings = Pool &amp; Login.</p>
       <div class="agents-panel open" id="agents-panel" aria-live="polite">
         <div class="agents-sidebar">
           <div class="sb-header">
@@ -230,7 +267,16 @@
           <div class="sb-list" id="agents-list"></div>
         </div>
         <div class="agents-main" id="agents-main">
-          <p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>
+          <div class="agents-chat" id="agents-chat">
+            <h2 class="chat-head" id="chat-head">Chat</h2>
+            <p class="chat-head-meta" id="chat-head-meta">Agent auswählen oder „+“ für neuen Agent.</p>
+            <div class="chat-log" id="chat-log" aria-live="polite"></div>
+            <div class="chat-compose">
+              <textarea id="chat-input" rows="2" placeholder="Nachricht…" disabled></textarea>
+              <button type="button" class="primary" id="chat-send" disabled title="Nachricht senden">Senden</button>
+            </div>
+          </div>
+          <div class="agents-form-dock" id="agents-form-dock" hidden></div>
         </div>
       </div>
     </section>
@@ -879,11 +925,53 @@
     const btnSettings = document.getElementById('btn-settings');
     const btnMessenger = document.getElementById('btn-messenger');
     const agentsList = document.getElementById('agents-list');
-    const agentsMain = document.getElementById('agents-main');
+    const agentsFormDock = document.getElementById('agents-form-dock');
+    const chatHead = document.getElementById('chat-head');
+    const chatHeadMeta = document.getElementById('chat-head-meta');
+    const chatLog = document.getElementById('chat-log');
+    const chatInput = document.getElementById('chat-input');
+    const chatSend = document.getElementById('chat-send');
     const btnNewAgent = document.getElementById('btn-new-agent');
     let agentsData = [];
     let settingsBooted = false;
     let selectedAgentName = null;
+    /** Chat-Verlauf pro Agent-Name (nur UI-Session). */
+    const chatByAgent = Object.create(null);
+
+    function appendChatMsg(role, text) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+    function renderChatLog(name) {
+      chatLog.innerHTML = '';
+      const lines = (name && chatByAgent[name]) || [];
+      if (!lines.length) {
+        appendChatMsg('sys', name
+          ? 'Noch keine Nachrichten. Aufgabe steht unten in der Meta-Zeile.'
+          : 'Agent auswählen oder „+“ für neuen Agent.');
+        return;
+      }
+      for (const m of lines) appendChatMsg(m.role, m.text);
+    }
+    function setChatEnabled(on) {
+      chatInput.disabled = !on;
+      chatSend.disabled = !on;
+      if (!on) chatInput.value = '';
+    }
+    function hideAgentForm() {
+      agentsFormDock.hidden = true;
+      agentsFormDock.innerHTML = '';
+    }
+    function showIdleChat() {
+      selectedAgentName = null;
+      chatHead.textContent = 'Chat';
+      chatHeadMeta.textContent = 'Agent auswählen oder „+“ für neuen Agent.';
+      setChatEnabled(false);
+      renderChatLog(null);
+    }
 
     function showView(which) {
       const messenger = which === 'messenger';
@@ -917,10 +1005,10 @@
       const j = await r.json().catch(function () { return {}; });
       if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
       if (selectedAgentName === name) selectedAgentName = null;
+      delete chatByAgent[name];
       await loadAgents();
-      if (!selectedAgentName) {
-        agentsMain.innerHTML = '<p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>';
-      }
+      if (!selectedAgentName) showIdleChat();
+      else selectAgent(selectedAgentName);
     }
     function renderAgentsList() {
       agentsList.innerHTML = '';
@@ -940,65 +1028,57 @@
         agentsList.appendChild(item);
       }
     }
-    function selectAgent(name) {
+    async function selectAgent(name) {
       const a = agentsData.find(function (x) { return x.name === name; });
       if (!a) return;
       selectedAgentName = name;
+      hideAgentForm();
       renderAgentsList();
-      agentsMain.innerHTML = '';
-      const h = document.createElement('h2');
-      h.textContent = a.name;
-      agentsMain.appendChild(h);
-      const p = document.createElement('p');
-      p.className = 'hint';
-      p.textContent = 'Brain: ' + (a.brain || 'auto');
-      agentsMain.appendChild(p);
-      const task = document.createElement('pre');
-      task.textContent = (a.task || '').trim() || '(keine Aufgabe)';
-      agentsMain.appendChild(task);
-      const actions = document.createElement('div');
-      actions.className = 'form-actions';
-      const del = document.createElement('button');
-      del.type = 'button';
-      del.textContent = 'Löschen';
-      del.onclick = async function () {
+      chatHead.textContent = a.name;
+      const taskOne = ((a.task || '').trim() || '(keine Aufgabe)').replace(/\s+/g, ' ');
+      chatHeadMeta.textContent =
+        'Brain: ' + (a.brain || 'auto') + ' · ' +
+        (taskOne.length > 120 ? taskOne.slice(0, 117) + '…' : taskOne);
+      setChatEnabled(false);
+      await loadTranscript(name);
+      renderChatLog(name);
+      setChatEnabled(true);
+      // Kompakte Aktionen unter dem Chat (nicht die große Neuanlage-Form).
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML =
+        '<div class="form-actions">' +
+          '<button type="button" id="ag-edit">Bearbeiten</button>' +
+          '<button type="button" id="ag-delete">Löschen</button>' +
+        '</div>';
+      document.getElementById('ag-edit').onclick = function () { showEditAgentForm(a); };
+      document.getElementById('ag-delete').onclick = async function () {
         if (!window.confirm('Agent „' + a.name + '“ löschen?')) return;
         try {
           await deleteAgent(a.name);
           setFlash('Agent „' + a.name + '“ gelöscht.');
         } catch (e) { setFlash(String(e.message || e), true); }
       };
-      actions.appendChild(del);
-      agentsMain.appendChild(actions);
     }
-    function showNewAgentForm() {
-      selectedAgentName = null;
-      renderAgentsList();
-      agentsMain.innerHTML = '';
-      const h = document.createElement('h2');
-      h.textContent = 'Neuer Agent';
-      agentsMain.appendChild(h);
-      const form = document.createElement('div');
-      form.innerHTML =
-        '<div class="form-row"><label>Name</label><input id="ag-name" type="text" placeholder="z.B. coder"></div>' +
-        '<div class="form-row"><label>Aufgabe</label><textarea id="ag-task" placeholder="Was soll der Agent tun?"></textarea></div>' +
-        '<div class="form-row"><label>Brain</label><select id="ag-brain">' +
-          '<option value="auto" selected>auto</option>' +
-          '<option value="chatgpt">chatgpt</option>' +
-          '<option value="claude">claude</option>' +
-          '<option value="deepseek">deepseek</option>' +
-          '<option value="gemini">gemini</option>' +
-          '<option value="kimi">kimi</option>' +
-          '<option value="mistral">mistral</option>' +
-          '<option value="perplexity">perplexity</option>' +
-          '<option value="qwen">qwen</option>' +
-          '<option value="venice">venice</option>' +
-          '<option value="zai">zai</option></select></div>' +
+    function agentFormFields(spec) {
+      const brain = (spec && spec.brain) || 'auto';
+      const brains = ['auto','chatgpt','claude','deepseek','gemini','kimi','mistral','perplexity','qwen','venice','zai'];
+      let opts = '';
+      for (const b of brains) {
+        opts += '<option value="' + b + '"' + (b === brain ? ' selected' : '') + '>' + b + '</option>';
+      }
+      return (
+        '<div class="form-row"><label>Name</label><input id="ag-name" type="text" placeholder="z.B. coder" value="' +
+          String((spec && spec.name) || '').replace(/"/g, '&quot;') + '"></div>' +
+        '<div class="form-row"><label>Aufgabe</label><textarea id="ag-task" placeholder="Was soll der Agent tun?">' +
+          String((spec && spec.task) || '').replace(/</g, '&lt;') + '</textarea></div>' +
+        '<div class="form-row"><label>Brain</label><select id="ag-brain">' + opts + '</select></div>' +
         '<div class="form-actions">' +
           '<button type="button" class="primary" id="ag-save">Speichern</button>' +
           '<button type="button" id="ag-cancel">Abbrechen</button>' +
-        '</div>';
-      agentsMain.appendChild(form);
+        '</div>'
+      );
+    }
+    function bindAgentFormSave(isNew) {
       document.getElementById('ag-save').onclick = async function () {
         const name = (document.getElementById('ag-name').value || '').trim();
         if (!name) { setFlash('Name erforderlich', true); return; }
@@ -1008,15 +1088,99 @@
             task: document.getElementById('ag-task').value || '',
             brain: document.getElementById('ag-brain').value || 'auto'
           });
+          hideAgentForm();
           selectedAgentName = saved;
           selectAgent(saved);
           setFlash('Agent „' + saved + '“ gespeichert.');
         } catch (e) { setFlash(String(e.message || e), true); }
       };
       document.getElementById('ag-cancel').onclick = function () {
-        agentsMain.innerHTML = '<p class="hint">Agent auswählen oder „+“ für neuen Agent.</p>';
+        hideAgentForm();
+        if (selectedAgentName) selectAgent(selectedAgentName);
+        else showIdleChat();
       };
     }
+    function showNewAgentForm() {
+      selectedAgentName = null;
+      renderAgentsList();
+      chatHead.textContent = 'Neuer Agent';
+      chatHeadMeta.textContent = 'Name / Aufgabe / Brain unten ausfüllen — Chat bleibt hier.';
+      setChatEnabled(false);
+      renderChatLog(null);
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML = '<h2>Neuer Agent</h2>' + agentFormFields({ brain: 'auto' });
+      bindAgentFormSave(true);
+      const nameEl = document.getElementById('ag-name');
+      if (nameEl) nameEl.focus();
+    }
+    function showEditAgentForm(a) {
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML = '<h2>Agent bearbeiten</h2>' + agentFormFields(a);
+      bindAgentFormSave(false);
+    }
+
+    async function loadTranscript(name) {
+      try {
+        const r = await fetch('/api/agents/transcript?agent=' + encodeURIComponent(name));
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const msgs = (j.messages || []).map(function (m) {
+          return { role: m.role || 'sys', text: m.text || '' };
+        }).filter(function (m) { return m.text; });
+        chatByAgent[name] = msgs;
+      } catch (_) {
+        if (!chatByAgent[name]) chatByAgent[name] = [];
+      }
+    }
+
+    async function sendChatMessage() {
+      const text = (chatInput.value || '').trim();
+      if (!text || !selectedAgentName) return;
+      const a = agentsData.find(function (x) { return x.name === selectedAgentName; });
+      if (!a) return;
+      if (!chatByAgent[selectedAgentName]) chatByAgent[selectedAgentName] = [];
+      chatByAgent[selectedAgentName].push({ role: 'user', text: text });
+      chatInput.value = '';
+      renderChatLog(selectedAgentName);
+      setChatEnabled(false);
+      appendChatMsg('sys', '… ' + (a.brain || 'auto') + ' denkt (WebAgent-Relay) …');
+      try {
+        const r = await fetch('/api/agents/message', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agent: selectedAgentName, text: text })
+        });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const reply = (j.reply || '').trim() || '(leere Antwort)';
+        const via = j.brain ? ('via ' + j.brain) : '';
+        // Placeholder-Zeile entfernen, echte Antwort speichern.
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
+        chatByAgent[selectedAgentName].push({ role: 'agent', text: reply });
+        renderChatLog(selectedAgentName);
+        setFlash('Antwort von ' + selectedAgentName + (via ? (' (' + via + ')') : '') + '.');
+      } catch (e) {
+        const err = String(e.message || e);
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
+        chatByAgent[selectedAgentName].push({ role: 'sys', text: err });
+        renderChatLog(selectedAgentName);
+        setFlash(err, true);
+      } finally {
+        setChatEnabled(true);
+        chatInput.focus();
+      }
+    }
+    chatSend.onclick = function () { sendChatMessage(); };
+    chatInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        sendChatMessage();
+      }
+    });
 
     btnNewAgent.onclick = function () { showNewAgentForm(); };
     btnSettings.onclick = async function () {
