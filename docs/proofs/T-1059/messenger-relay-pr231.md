@@ -1,3 +1,5 @@
+> **Referenz** — Follow-up-Beleg für T-1059 Messenger-Relay (PR #231).
+
 # T-1059 Follow-up — Grok-Bot Messenger Relay (PR #231)
 
 ## Scope

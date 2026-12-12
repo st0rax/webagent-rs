@@ -1,6 +1,8 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — **CI grün** (HEAD `f2f041d`)
+- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — CI (nach Referenz-Banner
+  auf `messenger-relay-pr231.md`; `a7e6be5` war rot:
+  `betriebs_markdown_hat_eine_wahrheit`)
 - **Messenger:** `POST /api/agents/message` → Relay; Chat-UI wartet auf Antwort
 - **Beleg:** `docs/proofs/T-1059/messenger-relay-pr231.md`
 - **Live-Smoke:** erst nach Merge/Release > 0.12.25 (aktuelle Spielewiese-EXE =
