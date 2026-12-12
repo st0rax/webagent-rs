@@ -1,18 +1,16 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "head": "b5d950e",
-  "status": "PR #212 merged; v0.12.16 tagged+released; Spielewiese DEPLOY_OK E3AABE6E",
-  "next_action": "Launcher neu starten; Status — Claude/Mistral ohne Fake-Mails prüfen",
+  "branch": "fix/account-email-align",
+  "head": "f361eb1",
+  "status": "0.12.17 WIP: email_order + align + qwen/deepseek login harden + richer email probe",
+  "next_action": "Commit/push/PR; nach Merge Tag v0.12.17 + Release + Spielewiese; Launcher Status",
   "gates": {
     "pr_212": "merged b5d950e",
-    "tag": "v0.12.16 @ b5d950e",
+    "tag": "v0.12.16 @ b5d950e (vorgänger)",
     "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.16",
-    "release_asset_sha": "E3AABE6E7177A7883298359BA35994E0F7E683AA5BBAEF8B05BD8B59E260F029",
-    "deploy_spielewiese": "DEPLOY_OK backup deploy-20261212-035355",
-    "version": "webagent 0.12.16 (b5d950e33)",
+    "version_wip": "0.12.17",
     "profiles_safe": true,
-    "binary_truth": "GitHub Release asset = Spielewiese EXE"
+    "binary_truth": "noch lokal — Release nach Merge"
   },
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
 }

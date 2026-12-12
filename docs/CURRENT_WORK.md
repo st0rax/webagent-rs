@@ -1,15 +1,23 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Master:** `b5d950e` PR #212. Tag **`v0.12.16`**. Asset SHA-256
-  `E3AABE6E7177A7883298359BA35994E0F7E683AA5BBAEF8B05BD8B59E260F029`
-  (`webagent 0.12.16 (b5d950e33)`).
-  https://github.com/st0rax/webagent-rs/releases/tag/v0.12.16
-- **Spielewiese:** `DEPLOY_OK` Backup `deploy-20261212-035355`.
-- **Fix:** Fake-Mails/UI-Text gefiltert (`support@anthropic.com`,
-  „Kontomenü öffnen“); Status löscht Schrott in der Registry.
-- **Naechste sichere Aktion:** Launcher neu starten → **Status**; Claude/Mistral
-  sollten keine Fake-Mails mehr zeigen.
-- **Historie:** 0.12.15 unterhalb.
+- **Branch:** `fix/account-email-align` → 0.12.17 (Email-Probe + globale
+  account-N↔Mail-Ausrichtung; Qwen/Deepseek LoginRequired-False-Positives).
+- **Basis:** master `f361eb1` (nach 0.12.16 / PR #213 docs).
+- **Aenderung:** `email_order.json`; Status richtet Profile so aus, dass
+  `account-N` überall dieselbe Mail hat (Seed: ChatGPT-Reihenfolge); bessere
+  Async-Mail-Extraktion (Clerk/`auth`, mehr Openers/Endpoints); Qwen/Deepseek
+  `login_button` ohne breites `text=Log in`/`Sign up`.
+- **Naechste sichere Aktion:** Commit → Push → PR → Merge → Tag `v0.12.17` →
+  Release-Asset → Spielewiese. Danach Launcher neu → **Status**.
+- **Historie:** 0.12.16 unterhalb.
+
+## 2026-12-12 - Account-Email Align + Probe (0.12.17) — IN PROGRESS
+
+- Globale `data/accounts/email_order.json` (Seed aus ChatGPT-Slots).
+- Status-Ende: `align_all_brains_to_email_order` (Profil-Dirs umhängen).
+- Launcher: Button „Accounts ausrichten“, Anzeige `display_n`.
+- Qwen/Deepseek: Login-Selektoren gehärtet; Sticky+Retry gegen 6→0.
+- Probe: Storage/`auth` nicht mehr blind überspringen; mehr Profil-Openers.
 
 ## 2026-12-12 - Account-Email False-Positives (0.12.16) — Ship-Welle DONE
 

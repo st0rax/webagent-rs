@@ -224,6 +224,28 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             Ok(_) => write_json(stream, 200, json!({ "message": "Login all gestartet." })),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("POST", "/api/align-accounts") => {
+            match webagent_core::account_slots::align_all_brains_to_email_order() {
+                Ok((touched, n)) => write_json(
+                    stream,
+                    200,
+                    json!({
+                        "message": if n == 0 {
+                            "Keine Accounts zum Ausrichten (keine gemeinsamen Mails).".into()
+                        } else {
+                            format!(
+                                "Ausgerichtet: {n} Slot(s) in {}.",
+                                touched.join(", ")
+                            )
+                        },
+                        "touched": touched,
+                        "matched": n,
+                        "email_order": webagent_core::account_slots::load_email_order(),
+                    }),
+                ),
+                Err(e) => write_json(stream, 400, json!({ "error": e })),
+            }
+        }
         ("POST", "/api/chat") => match json_brain(&body).and_then(|brain| {
             spawn_chat(exe, &brain)?;
             Ok(brain)
@@ -504,15 +526,118 @@ Access-Control-Allow-Origin: *\r\n\r\n";
             .unwrap_or("")
             .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
     });
+
+    // Kurz warten: WebView2 gibt Profil-Locks nach stop() nicht sofort frei.
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+
+    // Nach allen Probes: Profile an globale Mail-Ordnung hängen (acct-N = gleiche Mail).
+    let align_note = match webagent_core::account_slots::align_all_brains_to_email_order() {
+        Ok((touched, n)) if n > 0 => {
+            for row in &mut brains {
+                refresh_brain_row_after_align(row);
+            }
+            format!(
+                "Accounts ausgerichtet ({} Match(es) in {}).",
+                n,
+                touched.join(", ")
+            )
+        }
+        Ok(_) => "Keine Profil-Umänderung nötig.".to_string(),
+        Err(e) => format!("Ausrichten übersprungen: {e}"),
+    };
+
     write_ndjson_line(
         stream,
         &json!({
             "event": "done",
             "brains": brains,
-            "note": "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N)."
+            "email_order": webagent_core::account_slots::load_email_order(),
+            "note": format!(
+                "Status gegen Account-Slots (profiles/<brain>, profiles/<brain>__acct-N). {align_note}"
+            ),
         }),
     )?;
     Ok(())
+}
+
+/// Nach physischem Align: Slot-Zeilen aus der Registry neu aufbauen (ohne Re-Probe).
+fn refresh_brain_row_after_align(row: &mut serde_json::Value) {
+    use webagent_core::account_slots::{self, PRIMARY_SLOT_ID};
+    let Some(id) = row.get("id").and_then(|v| v.as_str()).map(str::to_string) else {
+        return;
+    };
+    let reg = account_slots::load_or_migrate(&id);
+    let mut logged_in_count = 0usize;
+    let mut any_logged_in = false;
+    let mut slot_rows: Vec<serde_json::Value> = Vec::new();
+    for slot in &reg.slots {
+        let status = match slot.logged_in {
+            Some(true) => {
+                any_logged_in = true;
+                logged_in_count += 1;
+                "logged_in"
+            }
+            Some(false) => "logged_out",
+            None => "unknown",
+        };
+        let email = slot
+            .email
+            .as_deref()
+            .and_then(account_slots::plausible_account_email);
+        let display_n = email
+            .as_deref()
+            .and_then(account_slots::email_order_index)
+            .or_else(|| {
+                slot.id
+                    .strip_prefix("acct-")
+                    .and_then(|n| n.parse::<u32>().ok())
+            });
+        slot_rows.push(json!({
+            "id": slot.id,
+            "label": slot.label,
+            "status": status,
+            "email": email,
+            "display_n": display_n,
+            "in_pool": account_slots::slot_in_pool(slot),
+            "dir": slot.dir,
+        }));
+    }
+    slot_rows.sort_by(|a, b| {
+        let da = a.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
+        let db = b.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
+        da.cmp(&db).then_with(|| {
+            a.get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
+        })
+    });
+    let pool_count = reg
+        .slots
+        .iter()
+        .filter(|s| account_slots::slot_in_pool(s))
+        .count();
+    let overall = if any_logged_in {
+        "logged_in"
+    } else if slot_rows
+        .iter()
+        .any(|s| s.get("status") == Some(&json!("logged_out")))
+    {
+        "logged_out"
+    } else {
+        "unknown"
+    };
+    *row = json!({
+        "id": id,
+        "status": overall,
+        "active_slot": reg.active,
+        "logged_in_count": logged_in_count,
+        "pool_count": pool_count,
+        "slot_count": slot_rows.len(),
+        "slots": slot_rows,
+        "primary_slot": PRIMARY_SLOT_ID,
+        "email_order": account_slots::load_email_order(),
+    });
 }
 
 fn write_ndjson_line(stream: &mut TcpStream, value: &serde_json::Value) -> Result<(), String> {
@@ -538,6 +663,7 @@ where
     let mut any_logged_in = false;
     let mut logged_in_count = 0usize;
 
+    let mut found_emails: Vec<String> = Vec::new();
     for slot in reg.slots.clone() {
         on_slot(&slot.id)?;
         let path = std::path::PathBuf::from(&slot.dir);
@@ -545,7 +671,16 @@ where
         let status = match WebBrainBackend::from_config(id) {
             Ok(backend) => {
                 let backend = backend.with_profile_override(path);
-                match backend.is_logged_in_quick_detail() {
+                let mut detail = backend.is_logged_in_quick_detail();
+                // Flaky LoginRequired (qwen/deepseek text=-Selektoren): einmal
+                // nachsetzen, bevor ein zuvor grüner Slot auf logged_out fällt.
+                if matches!(&detail, Ok(d) if !d.logged_in) && slot.logged_in == Some(true) {
+                    std::thread::sleep(std::time::Duration::from_millis(700));
+                    if let Ok(retry) = backend.is_logged_in_quick_detail() {
+                        detail = Ok(retry);
+                    }
+                }
+                match detail {
                     Ok(detail) if detail.logged_in => {
                         any_logged_in = true;
                         logged_in_count += 1;
@@ -565,7 +700,26 @@ where
                             (None, None) => (None, Some("")),
                         };
                         email = next_email;
+                        if let Some(e) = email.as_deref() {
+                            found_emails.push(e.to_string());
+                        }
                         let _ = account_slots::set_logged_in_meta(id, &slot.id, true, meta_email);
+                        "logged_in"
+                    }
+                    Ok(_)
+                        if slot.logged_in == Some(true)
+                            && matches!(id, "qwen" | "deepseek" | "kimi") =>
+                    {
+                        // Sticky nur bei Brains mit flaky LoginRequired-Selektoren.
+                        any_logged_in = true;
+                        logged_in_count += 1;
+                        email = slot
+                            .email
+                            .as_deref()
+                            .and_then(account_slots::plausible_account_email);
+                        if let Some(e) = email.as_deref() {
+                            found_emails.push(e.to_string());
+                        }
                         "logged_in"
                     }
                     Ok(_) => {
@@ -578,14 +732,28 @@ where
             }
             Err(_) => "unknown",
         };
+        let display_n = email
+            .as_deref()
+            .and_then(account_slots::email_order_index)
+            .or_else(|| {
+                slot.id
+                    .strip_prefix("acct-")
+                    .and_then(|n| n.parse::<u32>().ok())
+            });
         slot_rows.push(json!({
             "id": slot.id,
             "label": slot.label,
             "status": status,
             "email": email,
+            "display_n": display_n,
             "in_pool": account_slots::slot_in_pool(&slot),
             "dir": slot.dir,
         }));
+    }
+
+    if !found_emails.is_empty() {
+        let refs: Vec<&str> = found_emails.iter().map(String::as_str).collect();
+        let _ = account_slots::upsert_email_order(refs);
     }
 
     // Registry nach Probes neu laden (logged_in aktualisiert).
@@ -607,6 +775,18 @@ where
         "unknown"
     };
 
+    // Slots nach globaler Mail-Ordnung sortieren (Anzeige), IDs bleiben intern.
+    slot_rows.sort_by(|a, b| {
+        let da = a.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
+        let db = b.get("display_n").and_then(|v| v.as_u64()).unwrap_or(999);
+        da.cmp(&db).then_with(|| {
+            a.get("id")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .cmp(b.get("id").and_then(|v| v.as_str()).unwrap_or(""))
+        })
+    });
+
     let row = json!({
         "id": id,
         "status": overall,
@@ -616,6 +796,7 @@ where
         "slot_count": slot_rows.len(),
         "slots": slot_rows,
         "primary_slot": PRIMARY_SLOT_ID,
+        "email_order": account_slots::load_email_order(),
     });
     webagent_core::session_log::append_meta("launcher_status", row.clone());
     Ok(row)
@@ -1291,6 +1472,12 @@ mod tests {
         assert!(
             LAUNCHER_HTML.contains("displaySlotId") && LAUNCHER_HTML.contains("account-"),
             "UI zeigt account-N statt acct-N"
+        );
+        assert!(
+            LAUNCHER_HTML.contains("btn-align")
+                && LAUNCHER_HTML.contains("/api/align-accounts")
+                && LAUNCHER_HTML.contains("slotDisplayId"),
+            "Accounts ausrichten + Anzeige nach Mail-Ordnung"
         );
         assert!(
             LAUNCHER_HTML.contains("data-act=\"expand\"") && LAUNCHER_HTML.contains("slot-list"),

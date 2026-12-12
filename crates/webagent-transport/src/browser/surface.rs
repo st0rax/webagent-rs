@@ -431,16 +431,29 @@ function fromText(t){{
   return null;
 }}
 function walk(obj, depth){{
-  if(depth>6||obj==null)return null;
+  if(depth>8||obj==null)return null;
   if(typeof obj==='string')return fromText(obj);
   if(typeof obj!=='object')return null;
   if(typeof obj.email==='string'){{var e=fromText(obj.email);if(e)return e;}}
   if(typeof obj.user_email==='string'){{var e2=fromText(obj.user_email);if(e2)return e2;}}
+  if(typeof obj.emailAddress==='string'){{var e3=fromText(obj.emailAddress);if(e3)return e3;}}
+  if(Array.isArray(obj.emailAddresses)){{
+    for(var ei=0;ei<obj.emailAddresses.length;ei++){{
+      var ea=obj.emailAddresses[ei];
+      if(!ea)continue;
+      if(typeof ea==='string'){{var es=fromText(ea);if(es)return es;}}
+      if(typeof ea.emailAddress==='string'){{var e4=fromText(ea.emailAddress);if(e4)return e4;}}
+    }}
+  }}
   if(obj.user&&typeof obj.user==='object'){{var u=walk(obj.user, depth+1);if(u)return u;}}
+  if(obj.account&&typeof obj.account==='object'){{var ac=walk(obj.account, depth+1);if(ac)return ac;}}
+  if(obj.profile&&typeof obj.profile==='object'){{var pr=walk(obj.profile, depth+1);if(pr)return pr;}}
   if(Array.isArray(obj)){{for(var i=0;i<obj.length&&i<40;i++){{var a=walk(obj[i], depth+1);if(a)return a;}}}}
-  else {{var keys=Object.keys(obj);for(var k=0;k<keys.length&&k<60;k++){{
+  else {{var keys=Object.keys(obj);for(var k=0;k<keys.length&&k<80;k++){{
     var key=keys[k];
-    if(/pass|token|secret|cookie|auth/i.test(key))continue;
+    // Auth-Objekte durchsuchen (Clerk/Session), nur echte Secrets überspringen.
+    if(/^(password|passwd|refresh_token|access_token|id_token|client_secret)$/i.test(key))continue;
+    if(/token|secret|cookie/i.test(key)&&!/email|user|account|profile/i.test(key))continue;
     var v=walk(obj[key], depth+1);if(v)return v;
   }}}}
   return null;
@@ -448,11 +461,11 @@ function walk(obj, depth){{
 function scanDom(){{
   var cfg={account_sels};
   for(var i=0;i<cfg.length;i++){{try{{var el=Q(cfg[i]);if(el){{var t=clean(el.getAttribute('title')||el.getAttribute('aria-label')||el.innerText||el.textContent);var em=fromText(t);if(em)return em;}}}}catch(e){{}}}}
-  var focused=document.querySelectorAll('[aria-label],[title],[data-email],[data-user-email]');
+  var focused=document.querySelectorAll('[aria-label],[title],[data-email],[data-user-email],[data-user]');
   for(var f=0;f<focused.length;f++){{
     var el=focused[f];
     var hit=fromText([el.getAttribute('data-email'),el.getAttribute('data-user-email'),
-      el.getAttribute('aria-label'),el.getAttribute('title')].filter(Boolean).join(' '));
+      el.getAttribute('data-user'),el.getAttribute('aria-label'),el.getAttribute('title')].filter(Boolean).join(' '));
     if(hit)return hit;
   }}
   var body=clean(document.body?document.body.innerText:'');
@@ -462,7 +475,7 @@ function scanStorage(store){{
   try{{
     for(var i=0;i<store.length;i++){{
       var key=store.key(i)||'';
-      if(/pass|token|secret|cookie/i.test(key))continue;
+      if(/^(password|passwd|refresh_token|access_token|id_token)$/i.test(key))continue;
       var val=store.getItem(key)||'';
       var hit=fromText(val);if(hit)return hit;
       if(val.length>8&&(val.charAt(0)==='{{'||val.charAt(0)==='[')){{
@@ -487,7 +500,9 @@ try{{
 var endpoints=[
   '/backend-api/me','/api/auth/session','/api/auth/session/','/api/user','/api/users/me',
   '/api/v1/me','/api/me','/api/account','/api/accounts/me','/backend-api/accounts/check/v4-2023-04-27',
-  '/api/organizations','/settings/user','/v1/users/me','/api/auth/user'
+  '/api/organizations','/settings/user','/v1/users/me','/api/auth/user',
+  '/api/user/info','/api/v1/user','/api/v1/user/info','/user/info','/api/passport/account',
+  '/api/settings/user','/chat/api/user','/api/session','/v1/api/user/info'
 ];
 for(var e=0;e<endpoints.length;e++){{
   try{{
@@ -506,7 +521,10 @@ var openers=[
   'button[aria-label*="Profile" i]','button[aria-label*="Konto" i]',
   'button[aria-label*="Kontomenü" i]',
   '[aria-label*="Google-Konto" i]','[aria-label*="Google Account" i]',
-  'button[id*="profile" i]','button[id*="account" i]'
+  'button[id*="profile" i]','button[id*="account" i]',
+  'button.user-area__main','button[class*="avatar" i]','button[class*="user-menu" i]',
+  '[class*="user-avatar" i]','[class*="account-menu" i]','img[class*="avatar" i]',
+  'button[class*="user" i]','div[role="button"][class*="avatar" i]'
 ];
 var opened=null;
 for(var o=0;o<openers.length;o++){{
@@ -521,9 +539,9 @@ for(var o=0;o<openers.length;o++){{
   }}catch(err){{}}
 }}
 if(opened){{
-  await new Promise(function(res){{setTimeout(res,500);}});
+  await new Promise(function(res){{setTimeout(res,800);}});
   try{{
-    var menus=document.querySelectorAll('[role="menu"],[role="dialog"],[data-radix-menu-content],[data-state="open"]');
+    var menus=document.querySelectorAll('[role="menu"],[role="dialog"],[data-radix-menu-content],[data-state="open"],[class*="dropdown" i],[class*="popover" i]');
     for(var mi=0;mi<menus.length;mi++){{
       var mt=fromText(menus[mi].innerText||menus[mi].textContent||'');
       if(mt){{try{{opened.click();}}catch(err){{}}return mt;}}
