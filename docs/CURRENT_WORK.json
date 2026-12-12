@@ -1,10 +1,11 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-session-context",
-  "status": "T-1062 session-url context; unit tests green; PR pending",
-  "next_action": "PR + CI; nach Merge Tag v0.12.28 + Live-Smoke Kontext",
+  "status": "T-1062 session-url context; PR #233 open",
+  "next_action": "CI green → Merge → Tag v0.12.28 + Live-Smoke Kontext",
   "taskboard": "T-1062 in_progress; T-1061 done",
   "gates": {
+    "pr": 233,
     "depends_on": "T-1061 / v0.12.27",
     "unit": "agent_resume_url_skips_new_chat_and_captures_url; agent_session_url_roundtrip_and_brain_gate",
     "proof": "docs/proofs/T-1062/README.md"
