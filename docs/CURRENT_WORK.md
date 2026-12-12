@@ -1,12 +1,12 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Release:** **v0.12.27** — PR #232 @ `f25eb57` (T-1061 mesh + tools)
-- **Live-Smoke:** OK — Tool `read` + Orchestrator `message_agent` → coder
-  (`docs/proofs/T-1061/live-smoke-v0.12.27.md`)
-- **Taskboard:** T-1061 **done**
-- **Naechste Aktion:** Spielewiese auf v0.12.27 heben (Launcher **[Update]**)
+- **Branch:** `feat/launcher-agent-session-context` (T-1062 + Team-Pipeline-Prompts)
+- **PR:** https://github.com/st0rax/webagent-rs/pull/233
+- **Inhalt:** Provider-Session-URL pro Agent; Orchestrator-Pipeline
+  Coder→Reviewer→(REVIEW_OK)→GitHub+Dokumentator
+- **Naechste Aktion:** CI gruen → Merge → Tag v0.12.28 → Live-Smoke Pipeline
 
-## 2026-12-12 - T-1061 SHIPPED (v0.12.27)
+## 2026-12-12 - T-1062 + Pipeline-Abnahme
 
-Grok-Bot Mesh: beliebig viele Bots, Direktchat, Teamleiter-Delegation,
-Managed Tools. Belege: Unit-Tests, CI, Live-Smoke auf Release-EXE.
+Grok-Bot-Messenger-Äquivalenz (Messenger-Modell): Multi-Hop-Team mit
+bleibendem Provider-Kontext. Done erst nach Live-Smoke der vollen Pipeline.

@@ -4617,6 +4617,42 @@
         "crates/webagent-webui/src/launcher.rs"
       ],
       "handoff": "Parallel: Slice A api/agent_tools, B launcher dispatch, C launcher.html, D docs/tests. Getrennte Worktrees oder disjunkte Dateien. Basis origin/master nach v0.12.26."
+    },
+    {
+      "id": "T-1062",
+      "title": "Launcher-Agent Provider-Session-URL (Grok-Bot Kontext)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "in_progress",
+      "owner": "grok-agent",
+      "claimed_at": "2026-12-12",
+      "branch": "feat/launcher-agent-session-context",
+      "depends_on": ["T-1061"],
+      "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
+      "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
+      "non_goals": [
+        "Transcript-Zeilen in den Prompt stopfen",
+        "Parallele Turns auf demselben Shared-Tab",
+        "Forced Re-Login bei Login-False-Negative"
+      ],
+      "scope": [
+        "crates/webagent-api/src/relay.rs",
+        "crates/webagent-api/src/agent_tools.rs",
+        "crates/webagent-core/src/brain.rs",
+        "crates/webagent-transport/src/browser/backend.rs",
+        "crates/webagent-webui/src/launcher.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1062/"
+      ],
+      "proof_path": "docs/proofs/T-1062/README.md",
+      "context_files": [
+        "docs/proofs/T-1061/README.md",
+        "crates/webagent-api/src/relay.rs",
+        "crates/webagent-webui/src/launcher.rs"
+      ]
     }
   ]
 }

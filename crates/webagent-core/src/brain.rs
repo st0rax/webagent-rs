@@ -192,6 +192,10 @@ pub trait RelayBackend {
     fn relay_conversation_ref(&self) -> Option<String> {
         None
     }
+    /// Provider-Thread wiederherstellen (Launcher-Agent-Kontext). Default: no-op.
+    fn relay_restore_conversation(&mut self, _reference: &str) -> Result<bool, String> {
+        Ok(false)
+    }
     fn relay_send_with_attachments(
         &mut self,
         text: &str,

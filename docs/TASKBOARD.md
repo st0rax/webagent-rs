@@ -262,7 +262,7 @@ One free task per contributor; prefer webui before tui. F-jobs stays off-board.
 | T-1051 | 21 | Workspace member webagent-webui | refactor | done | PR #165 |
 | T-1052 | 21 | Workspace member webagent-tui | refactor | done | PR #167 |
 
-## Phase 22 - Dogfood harness follow-ups (T-1053..T-1061)
+## Phase 22 - Dogfood harness follow-ups (T-1053..T-1062)
 
 Source: CURRENT_WORK Handoff 2026-12-08 (Spielewiese chat dogfood) + GitHub #225.
 One free task per contributor. Footer-strip landed separately (PR for fix/shell-envelope-trailing-ui-footer).
@@ -277,6 +277,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | 22 | Launcher Grok-Bot Messenger default | enhancement | done | PR #228 · tag v0.12.25 |
 | T-1060 | 22 | Launcher messenger relay (functional chat) | enhancement | done | PR #231 · v0.12.26 · live smoke |
 | T-1061 | 22 | Grok-Bot mesh: Orchestrator + Direktchat + Tools | enhancement | done | PR #232 · v0.12.27 · live smoke |
+| T-1062 | 22 | Launcher-Agent Provider-Session-URL (Kontext) | enhancement | in_progress | Branch feat/launcher-agent-session-context |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -450,5 +451,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | done |
 | T-1060 | done |
 | T-1061 | done |
+| T-1062 | in_progress |
 <!-- TASKBOARD-MIRROR-END -->
 
