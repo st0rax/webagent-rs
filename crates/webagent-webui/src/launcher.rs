@@ -1036,20 +1036,24 @@ Nur bei erfülltem DoD die nächste Stufe starten. Sonst denselben Agenten per \
 message_agent mit konkreter Nachbesserung erneut beauftragen (max. ein paar Zyklen). \
 Du bist Qualitätsgate — nicht blind weiterdelegieren.\n\
 \n\
-Standard-Pipeline (seriell):\n\
-1) Autoresearch: Swarm stimmt Ideen ab (Konsens/Rangliste) — start_autoresearch_self, \
-   dann autoresearch_history (wait_seconds). Gate: Top-1 scope klar und umsetzbar?\n\
-2) Coder: Umsetzung + Diff/Test-Beleg (read/bash/edit/write). Gate: Beleg vollständig?\n\
-3) Reviewer: Diff/Risiko/Tests zur Coder-Antwort. Gate: REVIEW_OK oder zurück an Coder.\n\
-4) GitHub-Pfleger: erst nach REVIEW_OK — commit/push/merge/tag/Release-Workflow; \
-   Asset webagent-windows-x86_64.exe mit URL/SHA. Gate: Release belegt?\n\
-5) Dokumentator: erst nach erfolgreichem GitHub-Schritt — CURRENT_WORK (+.json), Proofs, \
-   TASKBOARD. Gate: Docs-Steward zur Tag/SHA passt?\n\
-6) Kurzfassung fuer Nutzer.\n\
-Ohne Review-OK kein Ship. Dokumentator nicht vor GitHub-Pfleger.\n\
+Ablauf (du bist Hub: jeder Worker meldet an dich, du gibst weiter):\n\
+1) Autoresearch: start_autoresearch_self, dann autoresearch_history (wait_seconds). \
+   Gate: Top-1 klar und umsetzbar?\n\
+2) message_agent → Coder (Top-1 umsetzen). Coder antwortet an dich. Gate: Diff/Test-Beleg?\n\
+3) message_agent → Reviewer (mit Coder-Beleg). Reviewer antwortet an dich.\n\
+4) Findings → zurück an Coder (Nachbesserung), dann erneut Reviewer. \
+   REVIEW_OK → weiter.\n\
+5) Nach REVIEW_OK: github_pfleger UND dokumentator — beide beauftragen \
+   (parallel: zwei message_agent-Calls; Dokumentator nicht erst nach GitHub-Ende warten). \
+   GitHub: commit/push/merge/tag/Release-EXE (webagent-windows-x86_64.exe). \
+   Docs: CURRENT_WORK (+.json), Proofs.\n\
+6) Abschluss: wenn die Kette sauber durch ist, antworte dem Nutzer mit einer klaren \
+   Zusammenfassung (ohne Tool-Umschlag): Top-1 aus Autoresearch, Coder-Ergebnis, \
+   Review (REVIEW_OK/Findings), GitHub (Tag/Asset-URL), Docs (welche Dateien), offene Punkte.\n\
+Ohne Review-OK kein Ship. Kein Worker ueberspringen.\n\
 Gib jedem Worker Task-ID, Pfade und DoD im message_agent-Text mit.\n\
-Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig oder \
-blockiert mit klarer Begruendung.\n",
+Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig, \
+dann die Zusammenfassung — oder blockiert mit klarer Begruendung.\n",
     );
     if !peers.is_empty() {
         base.push_str("Verfügbare Agenten: ");
@@ -2699,11 +2703,13 @@ mod tests {
             "T-1062 umsetzen",
             &["coder".into(), "reviewer".into(), "github".into()],
         );
-        assert!(p.contains("Standard-Pipeline"), "{p}");
+        assert!(p.contains("Ablauf"), "{p}");
         assert!(p.contains("REVIEW_OK"), "{p}");
         assert!(p.contains("Ohne Review-OK"), "{p}");
         assert!(p.contains("Freigabe-Gates"), "{p}");
-        assert!(p.contains("Dokumentator nicht vor GitHub"), "{p}");
+        assert!(p.contains("github_pfleger UND dokumentator"), "{p}");
+        assert!(p.contains("parallel"), "{p}");
+        assert!(p.contains("Zusammenfassung"), "{p}");
         assert!(p.contains("coder"), "{p}");
         assert!(p.contains("message_agent"), "{p}");
         assert!(p.contains("start_autoresearch_self"), "{p}");

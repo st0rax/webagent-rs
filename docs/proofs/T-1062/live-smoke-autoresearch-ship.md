@@ -17,8 +17,8 @@ Der Teamleiter prüft **jeden Schritt** (Freigabe oder Nachbesserung via erneute
 1. `start_autoresearch_self` + `autoresearch_history` — Ideen-Abstimmung/Konsens, Top-1 gate
 2. `message_agent` → **coder** — Umsetzung; bei mangelndem Beleg zurück an coder
 3. `message_agent` → **reviewer** — `REVIEW_OK` oder Findings → ggf. zurück an coder
-4. `message_agent` → **github_pfleger** — push/merge/tag/Release-EXE (erst nach REVIEW_OK)
-5. `message_agent` → **dokumentator** — Docs **nach** GitHub (CURRENT_WORK + Proof)
+4. Nach REVIEW_OK: `message_agent` → **github_pfleger** und **dokumentator** (parallel)
+5. Teamleiter-**Zusammenfassung** an den Nutzer (Top-1, Coder, Review, Tag/Asset, Docs)
 
 ## Beispiel-Request
 

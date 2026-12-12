@@ -1,15 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "master",
-  "sha": "97c295ee71a59b9d8edda04580da5b86b8d4725d",
-  "status": "T-1062 core shipped v0.12.28; orchestrator v0.12.29 merged; release asset pending",
-  "next_action": "Verify v0.12.29 GitHub asset; live autoresearch ship smoke",
+  "branch": "feat/autoresearch-orchestrator-gates",
+  "status": "goal = live full teamlead turn (not merge-only); parallel github+docs after REVIEW_OK",
+  "next_action": "Run live smoke: autoresearch→coder→reviewer→(fix|github∥dokumentator); verify delegations",
   "taskboard": "T-1062 in_progress",
   "gates": {
     "pr_merged": [233, 234],
-    "github_release": "v0.12.28 live; v0.12.29 tag pushed",
-    "unit": "orchestrator + autoresearch tools + session URL",
-    "proof": "docs/proofs/T-1062/",
-    "acceptance": "session smoke done; pipeline smoke pending"
+    "github_release": "v0.12.28 live; v0.12.29 tag",
+    "acceptance": "LIVE turn with full hub pipeline — pending"
   }
 }

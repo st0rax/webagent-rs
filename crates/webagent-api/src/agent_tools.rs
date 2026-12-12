@@ -194,10 +194,14 @@ pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
     format!(
         "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
 anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
+Die Client-Werkzeuge stehen weiter zur Verfuegung (u. a. autoresearch_history, message_agent, \
+read/bash/edit/write) — behaupte nicht, sie fehlten. \
 Wenn du Orchestrator/Teamleiter bist: zuerst letzten Worker-Output gegen DoD pruefen (Freigabe \
-oder Nachbesserung per message_agent an denselben Agenten). Erst danach naechste Stufe \
-(autoresearch-Konsens → Coder → Reviewer → github_pfleger → dokumentator). \
-Wenn du fertig bist, antworte normal ohne Maschinenumschlag. Weitere Tools: derselbe Umschlag \
+oder Nachbesserung per message_agent). Nach start_autoresearch_self als Naechstes \
+autoresearch_history mit wait_seconds aufrufen. Danach Coder→Reviewer; nach REVIEW_OK \
+github_pfleger und dokumentator parallel. Wenn die Pipeline sauber durch ist: normale Textantwort \
+als Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub-Tag/Asset, Docs) — ohne Tool-Umschlag. \
+Weitere Tools: derselbe Umschlag \
 wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
 wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
         result_blocks.join("\n\n")
@@ -360,9 +364,12 @@ where
             }
         }
         // Nutzerauftrag mitschleifen — sonst „weiss ich nicht, was die Aufgabe war“.
+        // Tools erneut framen: sonst glaubt das Modell, nur das letzte Ergebnis
+        // zu haben und keine weiteren Tools (message_agent / history) mehr.
         let follow = tool_results_follow_up(&result_blocks);
         let clipped: String = user_prompt.chars().take(4000).collect();
-        prompt = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
+        let continued = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
+        prompt = frame_prompt_with_tools(&continued, tools, &choice)?;
     }
 
     Err(format!(
