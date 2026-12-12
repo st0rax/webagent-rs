@@ -1,13 +1,12 @@
 {
   "updated": "2026-12-12",
-  "branch": "fix/T-1058-startup-docs",
-  "status": "T-1058 merged (#226); fix proof Archiv/Referenz banner for startup test",
-  "next_action": "Merge banner fix → close #225 → tag v0.12.24",
+  "branch": "feat/T-1059-launcher-grok-bot",
+  "status": "T-1059: messenger default + /api/agents wired; tests/PR next",
+  "next_action": "cargo test webui launcher; PR; tag v0.12.25 + GitHub asset after merge",
   "gates": {
-    "task": "T-1058",
-    "github_issue": 225,
-    "pr_merged": 226,
-    "version_wip": "0.12.24",
-    "spielewiese_policy": "no deploy"
+    "task": "T-1059",
+    "version_wip": "0.12.25",
+    "api": "GET/POST/DELETE /api/agents",
+    "spielewiese_policy": "no deploy; GitHub asset required for ship"
   }
 }

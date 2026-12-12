@@ -4510,6 +4510,38 @@
         "https://github.com/st0rax/webagent-rs/issues/225"
       ],
       "github_issue": 225
+    },
+    {
+      "id": "T-1059",
+      "title": "Launcher Grok-Bot Messenger default (Sidebar-Agenten, Settings wrap)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "claimed",
+      "owner": "grok-agent",
+      "branch": "feat/T-1059-launcher-grok-bot",
+      "claimed_at": "2026-12-12",
+      "depends_on": [],
+      "objective": "Launcher-Default = Messenger (Sidebar Agenten, Neuer Agent: Name/Aufgabe/Brain=auto). Alte Pool/Login/Update-UI hinter Settings. Persistenz unter data/agents/*.json via GET/POST/DELETE /api/agents.",
+      "dod": "Messenger ist Default-View; Settings zeigt Legacy-Launcher; Agent CRUD speichert task+brain; Unit-Tests HTML+sanitize; CURRENT_WORK in derselben Welle; PR; nach Merge Tag v0.12.25 + GitHub-Release-Asset (kein Spielewiese-only).",
+      "non_goals": [
+        "Kein Spielewiese-Deploy ohne Freigabe.",
+        "Kein Live-Chat-Dispatch der Agenten in diesem Ticket."
+      ],
+      "scope": [
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
+        "Cargo.toml",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json"
+      ],
+      "proof_path": "docs/CURRENT_WORK.md",
+      "verification": "cargo test -p webagent-webui launcher_html_is_embedded sanitize_agent_filename",
+      "context_files": [
+        "crates/webagent-webui/web/launcher.html",
+        "crates/webagent-webui/src/launcher.rs"
+      ]
     }
   ]
 }
