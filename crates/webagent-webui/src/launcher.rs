@@ -388,6 +388,22 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
             Ok(payload) => write_json(stream, 200, payload),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
         },
+        ("POST", "/api/restart") => match spawn_launcher_restart(exe) {
+            Ok(()) => {
+                // Antwort zuerst, dann Prozess beenden — neuer Launcher ist schon gestartet.
+                write_json(
+                    stream,
+                    200,
+                    json!({ "message": "Launcher startet neu…" }),
+                )?;
+                thread::spawn(|| {
+                    thread::sleep(Duration::from_millis(500));
+                    std::process::exit(0);
+                });
+                Ok(())
+            }
+            Err(e) => write_json(stream, 400, json!({ "error": e })),
+        },
         ("POST", "/api/evolve") => match spawn_evolve(exe) {
             Ok(msg) => write_json(stream, 200, json!({ "message": msg })),
             Err(e) => write_json(stream, 400, json!({ "error": e })),
@@ -1088,6 +1104,18 @@ fn spawn_login(
     Ok(message)
 }
 
+/// Neuen Launcher aus der (ggf. gerade aktualisierten) EXE starten.
+fn spawn_launcher_restart(exe: &std::path::Path) -> Result<(), String> {
+    let mut cmd = Command::new(exe);
+    cmd.arg("launcher");
+    webagent_core::session_log::append_meta(
+        "launcher_spawn",
+        json!({ "action": "restart" }),
+    );
+    spawn_detached(cmd)?;
+    Ok(())
+}
+
 fn spawn_chat(exe: &std::path::Path, brain: &str) -> Result<(), String> {
     // Sichtbarer WebView: kein --headless. Neues Terminal fuer den Chat-TUI.
     // Bridge mit SHARED_BROWSER haelt oft den WebView-Thread — Chat bekommt
@@ -1654,6 +1682,12 @@ mod tests {
         assert!(LAUNCHER_HTML.contains("/api/update"));
         assert!(LAUNCHER_HTML.contains("btn-info"));
         assert!(LAUNCHER_HTML.contains("btn-update"));
+        assert!(
+            LAUNCHER_HTML.contains("/api/restart")
+                && LAUNCHER_HTML.contains("restartLauncher")
+                && LAUNCHER_HTML.contains("Neustart nötig"),
+            "Nach Update: „Neustart nötig“ klickbar"
+        );
         assert!(!LAUNCHER_HTML.contains("btn-intro"));
         assert!(
             !LAUNCHER_HTML.contains("data-act=\"login\""),
