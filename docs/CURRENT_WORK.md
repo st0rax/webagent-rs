@@ -1,6 +1,7 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — **CI grün** (HEAD `c1e6bd8`)
+- **PR:** https://github.com/st0rax/webagent-rs/pull/231 — CI grün (HEAD `fd0ec1e`;
+  Feature `bd08584`: HTTP-Tests Message/Transcript)
 - **Messenger:** `POST /api/agents/message` → Relay; Chat-UI wartet auf Antwort;
   HTTP-Tests für Message/Transcript auf Loopback
 - **Beleg:** `docs/proofs/T-1059/messenger-relay-pr231.md`
