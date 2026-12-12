@@ -1,7 +1,8 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
 - **Branch/PR:** `feat/launcher-account-checkboxes` / [#211](https://github.com/st0rax/webagent-rs/pull/211)
-  HEAD `7073712` (**0.12.15** Ship-Welle). Feature `52216b8` + rustfmt `7073712`.
+  (**0.12.15** Ship-Welle). Prefer-logged-in ohne Kante `config→account_slots`
+  (`prepare_swarm_profile_from` + Caller).
 - **Inhalt:** Pool-Checkboxen, klickbares Slot-Login, Prefer-logged-in,
   breitere E-Mail-Probe.
 - **Noch offen:** CI grün → Merge → Tag `v0.12.15` → GitHub Release-Asset →

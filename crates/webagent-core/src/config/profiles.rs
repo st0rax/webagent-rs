@@ -481,23 +481,28 @@ impl Drop for SwarmProfileLease {
 /// 2. Sonst Fallback auf das bestehende `profiles/<brain_id>` (falls vorhanden).
 /// 3. Sonst leeres Verzeichnis (Neuanlage durch Browser).
 ///
-/// Clone-Quelle für Swarm: Account-Registry bevorzugen (erster eingeloggter
-/// Pool-Slot), aber nur wenn deren Profil unter `base` liegt — sonst Fallback
-/// auf `base/<brain>` (Test-Temp-Bases bleiben unberührt).
-fn preferred_swarm_source_dir(base: &Path, brain_id: &str) -> PathBuf {
-    let fallback = base.join(brain_id);
-    let (_reg, dir, _id) = crate::account_slots::resolve_active_profile(brain_id);
-    if dir.is_dir() && dir.starts_with(base) {
-        dir
-    } else {
-        fallback
-    }
-}
-
 /// Preparation is transactional and fail-closed: no lease is returned unless
 /// cloning and durable ownership metadata both succeeded.
 pub fn prepare_swarm_profile(run_id: &str, brain_id: &str) -> std::io::Result<SwarmProfileLease> {
     prepare_swarm_profile_in(&profiles_dir(), run_id, brain_id, use_sparse_profile_copy())
+}
+
+/// Wie [`prepare_swarm_profile`], aber mit expliziter Clone-Quelle (z. B. aktiver
+/// Account-Slot). Caller löst Prefer-logged-in außerhalb von `config` auf —
+/// keine Kante `config → account_slots`.
+pub fn prepare_swarm_profile_from(
+    run_id: &str,
+    brain_id: &str,
+    source: &Path,
+) -> std::io::Result<SwarmProfileLease> {
+    prepare_swarm_profile_in_with(
+        &profiles_dir(),
+        run_id,
+        brain_id,
+        use_sparse_profile_copy(),
+        Some(source),
+        copy_profile_strict,
+    )
 }
 
 /// Wie `prepare_swarm_profile`, aber mit expliziter Profil-Basis `base`
@@ -510,7 +515,7 @@ pub fn prepare_swarm_profile_in(
     brain_id: &str,
     sparse: bool,
 ) -> std::io::Result<SwarmProfileLease> {
-    prepare_swarm_profile_in_with(base, run_id, brain_id, sparse, copy_profile_strict)
+    prepare_swarm_profile_in_with(base, run_id, brain_id, sparse, None, copy_profile_strict)
 }
 
 fn prepare_swarm_profile_in_with<F>(
@@ -518,6 +523,7 @@ fn prepare_swarm_profile_in_with<F>(
     run_id: &str,
     brain_id: &str,
     sparse: bool,
+    preferred_source: Option<&Path>,
     clone_profile: F,
 ) -> std::io::Result<SwarmProfileLease>
 where
@@ -530,9 +536,10 @@ where
         ));
     }
     let reference = reference_profile_dir_in(base, brain_id);
-    // Nicht blind profiles/<brain> (= acct-1): wenn die Account-Registry unter
-    // `base` liegt, bevorzugen wir den ersten eingeloggten Pool-Slot.
-    let default = preferred_swarm_source_dir(base, brain_id);
+    let default = match preferred_source {
+        Some(p) if p.is_dir() => p.to_path_buf(),
+        _ => base.join(brain_id),
+    };
     let dst = swarm_profile_dir_in(base, run_id, brain_id);
 
     // Atomically reserve the scope. Never reclaim an existing path here: it
@@ -1162,6 +1169,7 @@ mod lease_tests {
             "run-a",
             "chatgpt",
             false,
+            None,
             |_src, dst, _sparse| {
                 std::fs::create_dir_all(dst)?;
                 std::fs::write(dst.join("partial"), b"x")?;
