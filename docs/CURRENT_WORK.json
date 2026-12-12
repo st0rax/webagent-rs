@@ -1,8 +1,8 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/launcher-agent-mesh-tools",
-  "status": "T-1061 PR #232 open; tool-loop + orchestrator wired; CI + live smoke pending",
-  "next_action": "CI green on #232; merge; live smoke orch→worker; tag",
+  "status": "T-1061 PR #232; bump 0.12.27; merge+tag+live smoke next",
+  "next_action": "Merge #232; tag v0.12.27; live smoke orch→worker",
   "taskboard": "T-1061 claimed; T-1060 done",
   "gates": {
     "task": "T-1061",
