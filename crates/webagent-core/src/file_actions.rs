@@ -244,7 +244,7 @@ fn resolve_existing_any(roots: &[PathBuf], path: &Path) -> Result<PathBuf, Strin
         )
     })?;
     ensure_inside_any(roots, &canonical, path)?;
-    if roots.iter().any(|root| canonical == *root) {
+    if roots.contains(&canonical) {
         return Err("Workspace-Root selbst ist keine bearbeitbare Datei".to_string());
     }
     Ok(canonical)
@@ -280,7 +280,7 @@ fn resolve_new_any(roots: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
         .canonicalize()
         .map_err(|e| format!("Elternpfad {} nicht kanonisierbar: {e}", existing.display()))?;
     ensure_inside_any(roots, &canonical_parent, path)?;
-    if roots.iter().any(|root| candidate == *root) {
+    if roots.contains(&candidate) {
         return Err("Workspace-Root selbst ist keine neue Datei".to_string());
     }
     Ok(candidate)
