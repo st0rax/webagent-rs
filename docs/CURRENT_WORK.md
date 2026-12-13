@@ -1,5 +1,6 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
+- **Worktree / Branch:** `C:/Users/lonov/webagent-rs-redact-secrets` (`feat/redact-secrets-logging`), Code-Commit `5c71ae3` (`redact_secrets` + Tests in `crates/webagent-core/src/session_log.rs` implementiert und via `designer/gemini` reviewed `REVIEW_OK`, Proof `docs/proofs/redact-secrets/README.md`). Naechster Schritt: Acceptance + Merge durch Projektleiter.
 - **Master:** `cd97960` PR #206 — Launcher **0.12.13** gemergt. Tag `v0.12.13`.
   GitHub-Release-Assets komplett (Win EXE+SHA, Linux, Android, Loader).
   Spielewiese `DEPLOY_OK` SHA `85409556…FBEEFD`
@@ -113,6 +114,12 @@
 - **Release v0.12.4:** Bump a68cf60, Tag v0.12.4, Release-Workflow Run
   48341292843 alle Jobs success; Assets inkl. webagent-windows-x86_64.exe
   SHA 11565548...AFBD2A (webagent 0.12.4 (a68cf6081)).
+
+## 2026-12-13 - redact_secrets fuer Logging (v10-T1) — Implementiert + Reviewed
+
+- Worktree `C:/Users/lonov/webagent-rs-redact-secrets` / Branch `feat/redact-secrets-logging`, Code-Commit `5c71ae3` (`redact_secrets` + 4 Tests in `crates/webagent-core/src/session_log.rs`).
+- Review `designer/gemini`: `REVIEW_OK` (HTTP200, 82s); Proof unter `docs/proofs/redact-secrets/README.md`.
+- Naechster Schritt: Acceptance ausstehend, Merge durch Projektleiter.
 
 ## 2026-12-13 - T-1063 Silent Test + Harness-Fix (Projektleiter Kimi)
 

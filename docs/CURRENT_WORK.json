@@ -1,9 +1,9 @@
 {
   "updated": "2026-12-13",
-  "branch": "feat/atomic-save-run-store",
-  "head": "e1660a2",
-  "status": "T-1063 done: missing #[test] ergaenzt, 1 passed, clippy rc 0. Harness-Fix live (3c5b88f).",
-  "next_action": "Merge feat/atomic-save-run-store -> master (Projektleiter). T-1062 im Board als done markieren.",
+  "branch": "feat/redact-secrets-logging",
+  "head": "5c71ae3",
+  "status": "redact-secrets implementiert+reviewed (5c71ae3), Proof docs/proofs/redact-secrets/README.md; Acceptance ausstehend, Merge durch Projektleiter. T-1063 done (e1660a2). Harness-Fix live (3c5b88f).",
+  "next_action": "Acceptance + Merge fuer feat/redact-secrets-logging (5c71ae3) durch Projektleiter; Merge feat/atomic-save-run-store -> master. Proof: docs/proofs/redact-secrets/README.md.",
   "gates": {
     "pr_206": "merged cd97960",
     "tag": "v0.12.13 @ cd97960",
