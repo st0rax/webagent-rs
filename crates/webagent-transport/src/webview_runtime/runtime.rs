@@ -179,7 +179,7 @@ fn is_boundary_after(cmdline: &str, end_idx: usize) -> bool {
     let trimmed = rest.trim_start_matches(['/', '\\']);
     if trimmed.len() < rest.len() {
         return trimmed.is_empty()
-            || matches!(trimmed.chars().next(), Some(' ' | '\t' | ':' | '"' | '\''))
+            || matches!(trimmed.chars().next(), Some(' ' | '\t' | ':' | '"' | '\''));
     }
     false
 }
@@ -370,30 +370,44 @@ mod lock_cleanup_tests {
     #[test]
     fn active_profile_keeps_locks() {
         let dir = make_temp_dir("active");
-        for n in LOCK_FILES { fs::write(dir.join(n), b"x").expect("write"); }
+        for n in LOCK_FILES {
+            fs::write(dir.join(n), b"x").expect("write");
+        }
         clear_stale_webview_locks_with(&dir, |_| true);
-        for n in LOCK_FILES { assert!(dir.join(n).exists()); }
+        for n in LOCK_FILES {
+            assert!(dir.join(n).exists());
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn stale_removes_all_three() {
         let dir = make_temp_dir("stale");
-        for n in LOCK_FILES { fs::write(dir.join(n), b"x").expect("write"); }
+        for n in LOCK_FILES {
+            fs::write(dir.join(n), b"x").expect("write");
+        }
         clear_stale_webview_locks_with(&dir, |_| false);
-        for n in LOCK_FILES { assert!(!dir.join(n).exists()); }
+        for n in LOCK_FILES {
+            assert!(!dir.join(n).exists());
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn full_profile_path_prevents_basename_collision() {
         let cmd = "/usr/bin/chrome --user-data-dir=/tmp/default --headless";
-        assert!(!cmdline_matches_profile(cmd, Path::new("/home/u/profil/default")));
+        assert!(!cmdline_matches_profile(
+            cmd,
+            Path::new("/home/u/profil/default")
+        ));
         assert!(!cmdline_matches_profile(cmd, Path::new("/tmp/default2")));
         assert!(cmdline_matches_profile(cmd, Path::new("/tmp/default")));
         assert!(cmdline_matches_profile(cmd, Path::new("/tmp/default/")));
         let spaced = "/usr/bin/chrome --user-data-dir=/tmp/my profile/default";
-        assert!(cmdline_matches_profile(spaced, Path::new("/tmp/my profile/default")));
+        assert!(cmdline_matches_profile(
+            spaced,
+            Path::new("/tmp/my profile/default")
+        ));
     }
 
     #[test]
@@ -403,20 +417,29 @@ mod lock_cleanup_tests {
 
         let browser_ctx = "/usr/bin/chromium --user-data-dir=/tmp/default --headless";
         assert!(is_browser_or_webview_context(browser_ctx));
-        assert!(cmdline_matches_profile(browser_ctx, Path::new("/tmp/default")));
+        assert!(cmdline_matches_profile(
+            browser_ctx,
+            Path::new("/tmp/default")
+        ));
     }
 
     #[test]
     fn tab_separators_and_argv0_false_matches() {
         let argv0_match = "/tmp/default --flag";
-        assert!(!cmdline_matches_profile(argv0_match, Path::new("/tmp/default")));
+        assert!(!cmdline_matches_profile(
+            argv0_match,
+            Path::new("/tmp/default")
+        ));
         assert!(!is_boundary_before(argv0_match, 0));
 
         let tabbed = "/usr/bin/chrome\t--user-data-dir=/tmp/default\t--headless";
         assert!(cmdline_matches_profile(tabbed, Path::new("/tmp/default")));
 
         let colon_delimited = "/usr/bin/chrome --profile-path:/tmp/default:extra";
-        assert!(cmdline_matches_profile(colon_delimited, Path::new("/tmp/default")));
+        assert!(cmdline_matches_profile(
+            colon_delimited,
+            Path::new("/tmp/default")
+        ));
     }
 
     #[test]
