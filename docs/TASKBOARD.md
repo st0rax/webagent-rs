@@ -442,5 +442,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1055 | done |
 | T-1056 | done |
 | T-1057 | done |
+| T-1063 | done |
+| T-1064 | done |
 <!-- TASKBOARD-MIRROR-END -->
 

@@ -1,6 +1,6 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Worktree / Branch:** `C:/Users/lonov/webagent-rs-redact-secrets` (`feat/redact-secrets-logging`), Code-Commit `5c71ae3` (`redact_secrets` + Tests in `crates/webagent-core/src/session_log.rs` implementiert und via `designer/gemini` reviewed `REVIEW_OK`, Proof `docs/proofs/redact-secrets/README.md`). Naechster Schritt: Acceptance + Merge durch Projektleiter.
+- **Worktree / Branch:** `C:/Users/lonov/webagent-rs-redact-secrets` (`feature/T-1064-redact-secrets-logging`), Code-Commit `5c71ae3` (`redact_secrets` + Tests in `crates/webagent-core/src/session_log.rs` implementiert und via `designer/gemini` reviewed `REVIEW_OK`, Proof `docs/proofs/redact-secrets/README.md`). Acceptance-Findings geschlossen (TASKBOARD/Volltest), Merge ff nach master unmittelbar nach diesem Commit.
 - **Master:** `cd97960` PR #206 — Launcher **0.12.13** gemergt. Tag `v0.12.13`.
   GitHub-Release-Assets komplett (Win EXE+SHA, Linux, Android, Loader).
   Spielewiese `DEPLOY_OK` SHA `85409556…FBEEFD`
@@ -117,13 +117,13 @@
 
 ## 2026-12-13 - redact_secrets fuer Logging (v10-T1) — Implementiert + Reviewed
 
-- Worktree `C:/Users/lonov/webagent-rs-redact-secrets` / Branch `feat/redact-secrets-logging`, Code-Commit `5c71ae3` (`redact_secrets` + 4 Tests in `crates/webagent-core/src/session_log.rs`).
+- Worktree `C:/Users/lonov/webagent-rs-redact-secrets` / Branch `feature/T-1064-redact-secrets-logging`, Code-Commit `5c71ae3` (`redact_secrets` + 4 Tests in `crates/webagent-core/src/session_log.rs`).
 - Review `designer/gemini`: `REVIEW_OK` (HTTP200, 82s); Proof unter `docs/proofs/redact-secrets/README.md`.
-- Naechster Schritt: Acceptance ausstehend, Merge durch Projektleiter.
+- Acceptance-Findings (nur Prozess) geschlossen: TASKBOARD T-1064 + T-1063 done_at/Branch-Namen/Spiegel korrigiert, Volltest 668 passed; Merge ff nach master.
 
 ## 2026-12-13 - T-1063 Silent Test + Harness-Fix (Projektleiter Kimi)
 
-- **T-1063** (feat/atomic-save-run-store, Commit e1660a2): fehlendes #[test] in
+- **T-1063** (feature/T-1063-atomic-save-run-store, Commit e1660a2): fehlendes #[test] in
   crates/webagent-controller/src/controller/tests.rs nachgetragen. Vorher:
   unning 0 tests; nachher: 1 passed. Clippy -D warnings: rc 0.
   Review manuell REVIEW_OK; Acceptance manuell (WORK_CONTRACT §4 erfuellt).

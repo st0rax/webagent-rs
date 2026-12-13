@@ -4488,7 +4488,7 @@
       "status": "done",
       "owner": "rust_coder",
       "claimed_at": "2026-12-13",
-      "branch": "feat/atomic-save-run-store",
+      "branch": "feature/T-1063-atomic-save-run-store",
       "depends_on": [],
       "objective": "Testfunktion ohne #[test]-Attribut nachtragen, damit der Test laeuft und clippy -D warnings gruen wird.",
       "dod": "cargo test -p webagent-controller --lib session_state_run_status -> 1 passed; cargo clippy -p webagent-controller --all-targets -- -D warnings -> rc 0; Proof docs/proofs/T-1063/README.md; CURRENT_WORK.md/.json aktualisiert.",
@@ -4502,7 +4502,38 @@
       "proof_path": "docs/proofs/T-1063/README.md",
       "context_files": [
         "crates/webagent-controller/src/controller/helpers.rs"
-      ]
+      ],
+      "done_at": "2026-12-13"
+    },
+    {
+      "id": "T-1064",
+      "title": "redact_secrets fuer Logging (Cookie/Bearer/Session-IDs maskieren)",
+      "type": "code",
+      "phase": "22",
+      "status": "done",
+      "owner": "rust_coder",
+      "claimed_at": "2026-12-13",
+      "branch": "feature/T-1064-redact-secrets-logging",
+      "depends_on": [],
+      "objective": "redact_secrets in session_log ergaenzen: Cookie/Set-Cookie-Werte, Authorization-Bearer-Token und Session-ID-Parameter in Log-Texten maskieren (Autoresearch Top-1 20261210-164115, Dogfooding v10-T1).",
+      "dod": "cargo test -p webagent-core --lib session_log gruen (6 passed, inkl. 4 neue redact_secrets-Tests); cargo fmt --check -p webagent-core rc 0; cargo clippy -p webagent-core --all-targets -- -D warnings rc 0; Review REVIEW_OK; Proof docs/proofs/redact-secrets/README.md; CURRENT_WORK.md/.json aktualisiert.",
+      "non_goals": [
+        "Kein Push/Tag/Release/Deploy in dieser Welle (nur Freigabe durch Nutzer).",
+        "Keine Aenderung der Log-Formate ausser der Maskierung."
+      ],
+      "scope": [
+        "crates/webagent-core/src/session_log.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/proofs/redact-secrets/README.md"
+      ],
+      "proof_path": "docs/proofs/redact-secrets/README.md",
+      "verification": "Projektleiter: fmt rc0, gefilterte Tests 6 passed, clippy rc0; Volltest webagent-core --lib nach TASKBOARD-Fix (T-1063 done_at) gruen; Review designer/gemini REVIEW_OK; Commits 5c71ae3 + 6df23df auf feat/redact-secrets-logging.",
+      "context_files": [
+        "crates/webagent-core/src/session_log.rs"
+      ],
+      "done_at": "2026-12-13"
     }
   ]
 }

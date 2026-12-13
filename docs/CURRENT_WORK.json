@@ -1,9 +1,9 @@
 {
   "updated": "2026-12-13",
-  "branch": "feat/redact-secrets-logging",
+  "branch": "feature/T-1064-redact-secrets-logging",
   "head": "5c71ae3",
-  "status": "redact-secrets implementiert+reviewed (5c71ae3), Proof docs/proofs/redact-secrets/README.md; Acceptance ausstehend, Merge durch Projektleiter. T-1063 done (e1660a2). Harness-Fix live (3c5b88f).",
-  "next_action": "Acceptance + Merge fuer feat/redact-secrets-logging (5c71ae3) durch Projektleiter; Merge feat/atomic-save-run-store -> master. Proof: docs/proofs/redact-secrets/README.md.",
+  "status": "redact-secrets implementiert+reviewed (5c71ae3), Proof docs/proofs/redact-secrets/README.md; Acceptance-Findings (nur Prozess) geschlossen, Volltest 668 passed, Merge ff nach master unmittelbar nach Doku-Commit. T-1063 done (e1660a2). Harness-Fix live (3c5b88f).",
+  "next_action": "Merge feature/T-1064-redact-secrets-logging ff nach master durch Projektleiter, dann exakter Abschlussbericht an openrouter/free@xyoga (Review gegen goal.md) + Nutzerbericht. Proof: docs/proofs/redact-secrets/README.md.",
   "gates": {
     "pr_206": "merged cd97960",
     "tag": "v0.12.13 @ cd97960",

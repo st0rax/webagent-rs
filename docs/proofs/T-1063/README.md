@@ -1,7 +1,7 @@
 # T-1063 — Silent Test: `session_state_run_status_uses_canonical_run_store_values`
 
 **Status:** done (2026-12-13)
-**Branch:** `feat/atomic-save-run-store`
+**Branch:** `feature/T-1063-atomic-save-run-store`
 **Commit:** `e1660a2` `test(controller): T-1063 fehlendes #[test] ergänzen`
 **Base:** `master` (`c76ec9a`)
 **Scope:** `crates/webagent-controller/src/controller/tests.rs` (1 Zeile)
@@ -58,7 +58,7 @@ Finished `dev` profile [unoptimized + debuginfo] target(s)
 `master` war in einem anderen Worktree ausgecheckt (`webagent-rs-release-0.12.1`), daher Fast-Forward-Merge durch den Projektleiter:
 
 ```
-git -C C:\Users\lonov\webagent-rs-release-0.12.1 merge --ff-only feat/atomic-save-run-store
+git -C C:\Users\lonov\webagent-rs-release-0.12.1 merge --ff-only feature/T-1063-atomic-save-run-store
 ```
 
 ## Befund aus dem Lauf (Honesty-Note)
