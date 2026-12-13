@@ -1,24 +1,33 @@
 {
   "updated": "2026-12-13",
   "task": "T-1066",
-  "worktree": "C:/Users/lonov/webagent-rs-v11",
+  "dogfooding": "DOGFOODING-FINAL-14",
+  "worktree": "C:/Users/lonov/webagent-rs-release-0.12.1",
+  "source_worktree": "C:/Users/lonov/webagent-rs-v11",
   "branch": "master",
-  "head": "782b8a48c576e2cd6f4f037af5623db008f89101",
-  "head_short": "782b8a4",
+  "source_branch": "feature/T-1066-singletonlock-stale-cleanup",
+  "ff_commit": "eb11c33f2e1dfc8995c47048c839d67b263744ab",
+  "master_head": "8aff3997e0c65ca68f43e845eeeb715b1fed09a4",
+  "head": "8aff3997e0c65ca68f43e845eeeb715b1fed09a4",
+  "head_short": "8aff399",
   "status": "done",
-  "merge_to_master": "open",
-  "summary": "T-1066 (DOGFOODING-ABSCHLUSS-13) im Worktree C:/Users/lonov/webagent-rs-v11 auf Branch feature/T-1066-singletonlock-stale-cleanup / HEAD 782b8a4 (Status zunaechst claimed, Merge nach master noch offen). reviewer/gemini hat den finalen runtime.rs-Diff mit eigener Zeile REVIEW_OK abgenommen; verifiziert mit lock_cleanup 6/6 Exit 0, webagent-transport-Lib 305/305 Exit 0, Clippy -D warnings Exit 0.",
-  "next_action": "Fast-Forward-Merge von feature/T-1066-singletonlock-stale-cleanup nach master durchfuehren und Abnahme abschliessen.",
+  "done_at": "2026-12-13",
+  "merge_to_master": "merged_ff",
+  "acceptance": "ACCEPTANCE_OK",
+  "acceptance_by": "acceptance_agent/gemini",
+  "acceptance_basis": [
+    "WORK_CONTRACT §4",
+    "sdlc-dogfooding-goal.md"
+  ],
+  "review": "REVIEW_OK",
+  "reviewed_by": "reviewer/gemini",
   "proof": "docs/proofs/T-1066-v12-summary.md",
   "gates": {
-    "review": "REVIEW_OK (reviewer/gemini, finaler runtime.rs-Diff)",
+    "review": "REVIEW_OK (reviewer/gemini)",
     "lock_cleanup_tests": "6/6 passed (Exit 0)",
     "transport_lib_tests": "305/305 passed (Exit 0)",
     "clippy_d_warnings": "Exit 0",
-    "master_ff_merge": "pending"
-  },
-  "source_branch": "feature/T-1066-singletonlock-stale-cleanup",
-  "merge_commit": "eb11c33f2e1dfc8995c47048c839d67b263744ab",
-  "done_at": "2026-12-13",
-  "clean_worktree": true
+    "acceptance": "ACCEPTANCE_OK (acceptance_agent/gemini)",
+    "master_ff_merge": "merged_ff"
+  }
 }

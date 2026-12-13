@@ -4544,7 +4544,7 @@
       "owner": "rust_coder",
       "branch": "feature/T-1066-singletonlock-stale-cleanup",
       "claimed_at": "2026-12-13",
-      "proof_path": "docs/proofs/T-1066-v11-f10-blocked.md",
+      "proof_path": "docs/proofs/T-1066-v12-summary.md",
       "dod": "Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs (not set to done until merged to master)",
       "done_at": "2026-12-13",
       "merged_commit": "eb11c33f2e1dfc8995c47048c839d67b263744ab"
