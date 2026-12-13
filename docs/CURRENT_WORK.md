@@ -113,3 +113,17 @@
 - **Release v0.12.4:** Bump a68cf60, Tag v0.12.4, Release-Workflow Run
   48341292843 alle Jobs success; Assets inkl. webagent-windows-x86_64.exe
   SHA 11565548...AFBD2A (webagent 0.12.4 (a68cf6081)).
+
+## 2026-12-13 - T-1063 Silent Test + Harness-Fix (Projektleiter Kimi)
+
+- **T-1063** (feat/atomic-save-run-store, Commit e1660a2): fehlendes #[test] in
+  crates/webagent-controller/src/controller/tests.rs nachgetragen. Vorher:
+  unning 0 tests; nachher: 1 passed. Clippy -D warnings: rc 0.
+  Review manuell REVIEW_OK; Acceptance manuell (WORK_CONTRACT §4 erfuellt).
+- **Harness-Fix** (separater Branch feat/autoresearch-orchestrator-gates, Commit 3c5b88f):
+  Datei-Tools erlauben Haupt-Repo + registrierte Worktrees; Umwege im Audit
+  sichtbar; Retry-Gate gegen Endlosschleifen. Live-Smoke bestanden (rust_coder
+  schrieb in den Worktree per write-Tool).
+- **Befund:** webview-basierte Brains nicht steuerbar (Composer-Truncation /
+  Navigation-Timeout); Review und Doku manuell vom Projektleiter. T-1062
+  (durable Session-URL) ist in der Praxis noch nicht wirksam.

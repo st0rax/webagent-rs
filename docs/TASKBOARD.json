@@ -4479,6 +4479,30 @@
       ],
       "proof_path": "docs/proofs/release-v0.12.3-2026-12-08/README.md",
       "verification": "PR #173 merged (779844c); tag v0.12.3 @1c7cc90 + Release https://github.com/st0rax/webagent-rs/releases/tag/v0.12.3 (EXE SHA 9D734BF9...B6DB57); DEPLOY_OK 2026-12-08 13:53 (Doctor PASS 23/23, test-bridge 9/9); tests tool_runner 6/6 + chat_agent 6/6; Launcher-Smoke HTTP 200."
+    },
+    {
+      "id": "T-1063",
+      "title": "Silent Test: fehlendes #[test] in session_state_run_status_uses_canonical_run_store_values",
+      "type": "fix",
+      "phase": "22",
+      "status": "done",
+      "owner": "rust_coder",
+      "claimed_at": "2026-12-13",
+      "branch": "feat/atomic-save-run-store",
+      "depends_on": [],
+      "objective": "Testfunktion ohne #[test]-Attribut nachtragen, damit der Test laeuft und clippy -D warnings gruen wird.",
+      "dod": "cargo test -p webagent-controller --lib session_state_run_status -> 1 passed; cargo clippy -p webagent-controller --all-targets -- -D warnings -> rc 0; Proof docs/proofs/T-1063/README.md; CURRENT_WORK.md/.json aktualisiert.",
+      "non_goals": [],
+      "scope": [
+        "crates/webagent-controller/src/controller/tests.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1063/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1063/README.md",
+      "context_files": [
+        "crates/webagent-controller/src/controller/helpers.rs"
+      ]
     }
   ]
 }

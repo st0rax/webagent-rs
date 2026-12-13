@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-12",
-  "branch": "master",
-  "head": "cd97960",
-  "status": "PR #206 merged; v0.12.13 tagged+released; Spielewiese DEPLOY_OK 85409556; launcher email/+ /Info/Update",
-  "next_action": "Doppelklick-Launcher neu starten; Info/Update und + bei 5/6 pruefen",
+  "updated": "2026-12-13",
+  "branch": "feat/atomic-save-run-store",
+  "head": "e1660a2",
+  "status": "T-1063 done: missing #[test] ergaenzt, 1 passed, clippy rc 0. Harness-Fix live (3c5b88f).",
+  "next_action": "Merge feat/atomic-save-run-store -> master (Projektleiter). T-1062 im Board als done markieren.",
   "gates": {
     "pr_206": "merged cd97960",
     "tag": "v0.12.13 @ cd97960",
@@ -16,5 +16,5 @@
     "profiles_safe": true,
     "binary_truth": "GitHub Release asset = Spielewiese EXE"
   },
-  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md."
+  "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md. | T-1063: test(controller) missing #[test] fixed; review/docs manual (Brains unsteuerbar)."
 }
