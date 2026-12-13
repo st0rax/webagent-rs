@@ -447,4 +447,3 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 <!-- TASKBOARD-MIRROR-END -->
 
 | T-1066 | v11 | Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs | code | claimed | rust_coder | feature/T-1066-singletonlock-stale-cleanup |
-| T-1066 | v11 | Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs | code | claimed | rust_coder | feature/T-1066-singletonlock-stale-cleanup |

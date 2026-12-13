@@ -1,17 +1,13 @@
-﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
+## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Worktree / Branch:** `C:/Users/lonov/webagent-rs-redact-secrets` (`feature/T-1064-redact-secrets-logging`), Code-Commit `5c71ae3` (`redact_secrets` + Tests in `crates/webagent-core/src/session_log.rs` implementiert und via `designer/gemini` reviewed `REVIEW_OK`, Proof `docs/proofs/redact-secrets/README.md`). Acceptance-Findings geschlossen (TASKBOARD/Volltest), Merge ff nach master unmittelbar nach diesem Commit.
-- **Master:** `cd97960` PR #206 — Launcher **0.12.13** gemergt. Tag `v0.12.13`.
-  GitHub-Release-Assets komplett (Win EXE+SHA, Linux, Android, Loader).
-  Spielewiese `DEPLOY_OK` SHA `85409556…FBEEFD`
-  (`webagent 0.12.13 (cd9796084)`), Backup `deploy-20261212-013014`.
-  Doctor PASS; test-bridge opencode-tool-loop flaky → SkipVerify nach
-  Doctor-PASS (EXE=Asset byte-identisch).
-- **UI:** kein [login]; **[+] [switch] [run]**; Toolbar **[Info]**/**[Update]**;
-  E-Mail je Slot best-effort; [+] = erster leerer Slot sonst append.
-- **Naechste sichere Aktion:** Doppelklick-Launcher neu starten; Info/Update
-  und + bei 5/6 prüfen; Profile unverändert lassen.
-- **Historie:** alles unterhalb.
+- **Task:** T-1066 (DOGFOODING-ABSCHLUSS-13)
+- **Worktree / Branch:** C:/Users/lonov/webagent-rs-v11 / feature/T-1066-singletonlock-stale-cleanup
+- **HEAD:** 782b8a4 (782b8a48c576e2cd6f4f037af5623db008f89101)
+- **Status:** claimed (Merge nach master noch offen; kein Force-Push, kein Tag, kein Release).
+- **Review & Verifikation:** reviewer/gemini hat den finalen runtime.rs-Diff mit eigener Zeile REVIEW_OK abgenommen; Commit 782b8a4 verifiziert mit lock_cleanup 6/6 Exit 0, webagent-transport-Lib 305/305 Exit 0, Clippy -D warnings Exit 0.
+- **Proof:** docs/proofs/T-1066-v12-summary.md.
+- **Naechste sichere Aktion:** Fast-Forward-Merge von feature/T-1066-singletonlock-stale-cleanup nach master und Abnahme abschliessen.
+- **Historie:** alles unterhalb (inkl. frueherer Blockaden/Fehler und frueherer Tasks/Releases).
 
 ## 2026-12-12 - Launcher Email + Info/Update (0.12.13) — Ship-Welle DONE
 
@@ -125,7 +121,8 @@
 
 - **T-1063** (feature/T-1063-atomic-save-run-store, Commit e1660a2): fehlendes #[test] in
   crates/webagent-controller/src/controller/tests.rs nachgetragen. Vorher:
-  unning 0 tests; nachher: 1 passed. Clippy -D warnings: rc 0.
+  
+unning 0 tests; nachher: 1 passed. Clippy -D warnings: rc 0.
   Review manuell REVIEW_OK; Acceptance manuell (WORK_CONTRACT §4 erfuellt).
 - **Harness-Fix** (separater Branch feat/autoresearch-orchestrator-gates, Commit 3c5b88f):
   Datei-Tools erlauben Haupt-Repo + registrierte Worktrees; Umwege im Audit

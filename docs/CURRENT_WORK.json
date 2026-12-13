@@ -1,20 +1,22 @@
 {
   "updated": "2026-12-13",
-  "branch": "feature/T-1064-redact-secrets-logging",
-  "head": "5c71ae3",
-  "status": "redact-secrets implementiert+reviewed (5c71ae3), Proof docs/proofs/redact-secrets/README.md; Acceptance-Findings (nur Prozess) geschlossen, Volltest 668 passed, Merge ff nach master unmittelbar nach Doku-Commit. T-1063 done (e1660a2). Harness-Fix live (3c5b88f).",
-  "next_action": "Merge feature/T-1064-redact-secrets-logging ff nach master durch Projektleiter, dann exakter Abschlussbericht an openrouter/free@xyoga (Review gegen goal.md) + Nutzerbericht. Proof: docs/proofs/redact-secrets/README.md.",
+  "task": "T-1066",
+  "worktree": "C:/Users/lonov/webagent-rs-v11",
+  "branch": "feature/T-1066-singletonlock-stale-cleanup",
+  "head": "782b8a48c576e2cd6f4f037af5623db008f89101",
+  "head_short": "782b8a4",
+  "status": "claimed",
+  "merge_to_master": "open",
+  "summary": "T-1066 (DOGFOODING-ABSCHLUSS-13) im Worktree C:/Users/lonov/webagent-rs-v11 auf Branch feature/T-1066-singletonlock-stale-cleanup / HEAD 782b8a4 (Status zunaechst claimed, Merge nach master noch offen). reviewer/gemini hat den finalen runtime.rs-Diff mit eigener Zeile REVIEW_OK abgenommen; verifiziert mit lock_cleanup 6/6 Exit 0, webagent-transport-Lib 305/305 Exit 0, Clippy -D warnings Exit 0.",
+  "next_action": "Fast-Forward-Merge von feature/T-1066-singletonlock-stale-cleanup nach master durchfuehren und Abnahme abschliessen.",
+  "proof": "docs/proofs/T-1066-v12-summary.md",
   "gates": {
-    "pr_206": "merged cd97960",
-    "tag": "v0.12.13 @ cd97960",
-    "release": "https://github.com/st0rax/webagent-rs/releases/tag/v0.12.13",
-    "release_assets": "win+linux+android+sha+WebView2Loader.dll OK",
-    "deploy_spielewiese": "DEPLOY_OK 854095561C7B…FBEEFD backup deploy-20261212-013014",
-    "version": "webagent 0.12.13 (cd9796084)",
-    "doctor": "PASS Setup konsistent",
-    "test_bridge": "SkipVerify after Doctor PASS; opencode tool-loop flaky",
-    "profiles_safe": true,
-    "binary_truth": "GitHub Release asset = Spielewiese EXE"
-  },
+    "review": "REVIEW_OK (reviewer/gemini, finaler runtime.rs-Diff)",
+    "lock_cleanup_tests": "6/6 passed (Exit 0)",
+    "transport_lib_tests": "305/305 passed (Exit 0)",
+    "clippy_d_warnings": "Exit 0",
+    "master_ff_merge": "pending"
+  }
+}
   "notes": "Maschinenlesbare Kurzfassung von CURRENT_WORK.md. | T-1063: test(controller) missing #[test] fixed; review/docs manual (Brains unsteuerbar)."
 }
