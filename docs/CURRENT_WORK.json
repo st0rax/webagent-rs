@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-13",
   "task": "T-1066",
-  "dogfooding": "DOGFOODING-FINAL-14",
+  "dogfooding": "DOGFOODING-GATE-15",
   "worktree": "C:/Users/lonov/webagent-rs-release-0.12.1",
   "source_worktree": "C:/Users/lonov/webagent-rs-v11",
   "branch": "master",
@@ -13,6 +13,8 @@
   "status": "done",
   "done_at": "2026-12-13",
   "merge_to_master": "merged_ff",
+  "proof_path": "docs/proofs/T-1066-v12-summary.md",
+  "proof": "docs/proofs/T-1066-v12-summary.md",
   "acceptance": "ACCEPTANCE_OK",
   "acceptance_by": "acceptance_agent/gemini",
   "acceptance_basis": [
@@ -21,12 +23,13 @@
   ],
   "review": "REVIEW_OK",
   "reviewed_by": "reviewer/gemini",
-  "proof": "docs/proofs/T-1066-v12-summary.md",
   "gates": {
     "review": "REVIEW_OK (reviewer/gemini)",
-    "lock_cleanup_tests": "6/6 passed (Exit 0)",
+    "fmt_check": "Exit 0 (cargo fmt --all -- --check)",
+    "test_lib": "Exit 0 (290 passed/0 failed, cargo test --lib)",
+    "clippy_d_warnings": "Exit 0 (cargo clippy --all-targets -- -D warnings)",
+    "lock_cleanup_tests": "Exit 0 (6/6 passed)",
     "transport_lib_tests": "305/305 passed (Exit 0)",
-    "clippy_d_warnings": "Exit 0",
     "acceptance": "ACCEPTANCE_OK (acceptance_agent/gemini)",
     "master_ff_merge": "merged_ff"
   }

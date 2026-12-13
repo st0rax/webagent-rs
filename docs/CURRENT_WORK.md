@@ -1,9 +1,9 @@
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Task:** T-1066 (DOGFOODING-FINAL-14) — **Status:** done (done_at: 2026-12-13, merge_to_master: merged_ff)
+- **Task:** T-1066 (DOGFOODING-GATE-15) — **Status:** done (done_at: 2026-12-13, merge_to_master: merged_ff)
 - **Worktree / Branch:** C:/Users/lonov/webagent-rs-release-0.12.1 (master, keine Codeaenderung); feature/T-1066-singletonlock-stale-cleanup (C:/Users/lonov/webagent-rs-v11) per Fast-Forward in master enthalten bei eb11c33f2e1dfc8995c47048c839d67b263744ab
 - **Master-Abschluss:** 8aff3997e0c65ca68f43e845eeeb715b1fed09a4
-- **Review, Tests & Abnahme:** REVIEW_OK (reviewer/gemini), lock_cleanup 6/6 + webagent-transport-Lib 305/305 + clippy -D warnings Exit 0, ACCEPTANCE_OK (acceptance_agent/gemini gegen WORK_CONTRACT §4 + sdlc-dogfooding-goal.md)
+- **Gates, Review & Abnahme:** REVIEW_OK (reviewer/gemini), cargo fmt --all -- --check Exit 0, cargo test --lib Exit 0 (290 passed/0 failed), cargo clippy --all-targets -- -D warnings Exit 0, lock_cleanup Exit 0 (6/6 passed), ACCEPTANCE_OK (acceptance_agent/gemini gegen WORK_CONTRACT §4 + sdlc-dogfooding-goal.md)
 - **Proof:** docs/proofs/T-1066-v12-summary.md
 - **Historie:** alles unterhalb.
 
