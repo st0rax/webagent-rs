@@ -131,3 +131,7 @@ unning 0 tests; nachher: 1 passed. Clippy -D warnings: rc 0.
 - **Befund:** webview-basierte Brains nicht steuerbar (Composer-Truncation /
   Navigation-Timeout); Review und Doku manuell vom Projektleiter. T-1062
   (durable Session-URL) ist in der Praxis noch nicht wirksam.
+
+- T-1066 merged via fast-forward (eb11c33f2e1dfc8995c47048c839d67b263744ab) on master (2026-12-13), status done, clean worktree.
+
+- T-1066 merged via fast-forward (eb11c33f2e1dfc8995c47048c839d67b263744ab) on master (2026-12-13), status done, clean worktree.
