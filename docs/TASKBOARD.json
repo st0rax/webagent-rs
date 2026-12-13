@@ -4534,6 +4534,18 @@
         "crates/webagent-core/src/session_log.rs"
       ],
       "done_at": "2026-12-13"
+    },
+    {
+      "id": "T-1066",
+      "phase": "v11",
+      "title": "Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs",
+      "type": "code",
+      "status": "claimed",
+      "owner": "rust_coder",
+      "branch": "feature/T-1066-singletonlock-stale-cleanup",
+      "claimed_at": "2026-12-13",
+      "proof_path": "docs/proofs/T-1066-v11-f10-blocked.md",
+      "dod": "Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs (not set to done until merged to master)"
     }
   ]
 }
