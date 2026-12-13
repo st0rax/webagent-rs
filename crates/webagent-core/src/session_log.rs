@@ -112,7 +112,151 @@ pub fn current_jsonl_path() -> Option<PathBuf> {
     SESSION.get().map(|s| s.path_jsonl.clone())
 }
 
-/// Bench-/Konsolen-Event unverändert (volle Details) in beide Dateien.
+/// Maskiert sensible Werte (Cookies, Bearer-Token, Session-IDs) in Log-Texten durch `[REDACTED]`.
+pub fn redact_secrets(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut idx = 0;
+
+    while idx < input.len() {
+        let rest = &input[idx..];
+        let rest_lower = rest.to_ascii_lowercase();
+
+        if let Some(prefix_len) = header_value_prefix_len(&rest_lower, "set-cookie:") {
+            let end = rest.find(['\r', '\n']).unwrap_or(rest.len());
+            out.push_str(&rest[..prefix_len]);
+            out.push_str("[REDACTED]");
+            idx += end;
+            continue;
+        }
+
+        if let Some(prefix_len) = header_value_prefix_len(&rest_lower, "cookie:") {
+            let end = rest.find(['\r', '\n']).unwrap_or(rest.len());
+            out.push_str(&rest[..prefix_len]);
+            out.push_str("[REDACTED]");
+            idx += end;
+            continue;
+        }
+
+        if let Some(prefix_len) = bearer_prefix_len(&rest_lower) {
+            out.push_str(&rest[..prefix_len]);
+            out.push_str("[REDACTED]");
+            let after_prefix = &rest[prefix_len..];
+            let token_len = after_prefix
+                .find(|c: char| {
+                    c.is_whitespace() || matches!(c, '"' | '\'' | ';' | ',' | '&' | ')' | ']')
+                })
+                .unwrap_or(after_prefix.len());
+            idx += prefix_len + token_len;
+            continue;
+        }
+
+        if let Some(key_len) =
+            session_param_prefix_len(&rest_lower, idx == 0 || !is_word_char_before(input, idx))
+        {
+            out.push_str(&rest[..key_len]);
+            out.push_str("[REDACTED]");
+            let after_eq = &rest[key_len..];
+            let val_len = session_value_len(after_eq);
+            idx += key_len + val_len;
+            continue;
+        }
+
+        let mut chars = rest.chars();
+        if let Some(ch) = chars.next() {
+            out.push(ch);
+            idx += ch.len_utf8();
+        } else {
+            break;
+        }
+    }
+
+    out
+}
+
+fn is_word_char_before(input: &str, idx: usize) -> bool {
+    input[..idx]
+        .chars()
+        .next_back()
+        .map(|c| c.is_ascii_alphanumeric() || c == '_') // keep key boundary check for session_id/sessionid/sid
+        .unwrap_or(false)
+}
+
+fn header_value_prefix_len(lower_rest: &str, header_lower: &str) -> Option<usize> {
+    if !lower_rest.starts_with(header_lower) {
+        return None;
+    }
+    let after_colon = &lower_rest[header_lower.len()..];
+    let ws_len = after_colon.len() - after_colon.trim_start_matches([' ', '\t']).len();
+    Some(header_lower.len() + ws_len)
+}
+
+fn bearer_prefix_len(lower_rest: &str) -> Option<usize> {
+    if !lower_rest.starts_with("authorization:") {
+        return None;
+    }
+    let after_colon = &lower_rest["authorization:".len()..];
+    let ws1 = after_colon.len() - after_colon.trim_start_matches([' ', '\t']).len();
+    let after_ws1 = &after_colon[ws1..];
+    let scheme = "bearer";
+    if !after_ws1.starts_with(scheme) {
+        return None;
+    }
+    let after_scheme = &after_ws1[scheme.len()..];
+    let ws2 = after_scheme.len() - after_scheme.trim_start_matches([' ', '\t']).len();
+    if ws2 == 0 {
+        return None;
+    }
+    Some("authorization:".len() + ws1 + scheme.len() + ws2)
+}
+
+fn session_param_prefix_len(lower_rest: &str, at_boundary: bool) -> Option<usize> {
+    if !at_boundary {
+        return None;
+    }
+    for key in ["session_id=", "sessionid=", "sid="] {
+        if lower_rest.starts_with(key) {
+            return Some(key.len());
+        }
+    }
+    None
+}
+
+fn session_value_len(after_eq: &str) -> usize {
+    if let Some(after_quote) = after_eq.strip_prefix('"') {
+        if let Some(close_idx) = after_quote.find('"') {
+            return 1 + close_idx + 1;
+        }
+    }
+    if let Some(after_quote) = after_eq.strip_prefix('\'') {
+        if let Some(close_idx) = after_quote.find('\'') {
+            return 1 + close_idx + 1;
+        }
+    }
+    after_eq
+        .find(|c: char| c.is_whitespace() || matches!(c, '&' | ';' | ',' | ')' | ']' | '"' | '\''))
+        .unwrap_or(after_eq.len())
+}
+
+fn redact_json_strings(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::String(s) => {
+            *s = redact_secrets(s);
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                redact_json_strings(item);
+            }
+        }
+        serde_json::Value::Object(map) => {
+            for v in map.values_mut() {
+                redact_json_strings(v);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Bench-/Konsolen-Event mit maskierten Secrets in beide Dateien.
 pub fn append_bench_event(ev: &BenchEvent) {
     let Some(session) = SESSION.get() else {
         return;
@@ -124,13 +268,15 @@ pub fn append_bench_event(ev: &BenchEvent) {
         Level::Fail => "fail",
         Level::Warn => "warn",
     };
+    let redacted_text = redact_secrets(&ev.text);
+    let redacted_detail = ev.detail.as_deref().map(redact_secrets);
     let mut text_block = format!("[{}] [{level}]", ev.ts);
     if let Some(b) = &ev.brain {
         text_block.push_str(&format!(" [{b}]"));
     }
     text_block.push(' ');
-    text_block.push_str(&ev.text);
-    if let Some(d) = &ev.detail {
+    text_block.push_str(&redacted_text);
+    if let Some(d) = &redacted_detail {
         for line in d.lines() {
             text_block.push_str("\n      ");
             text_block.push_str(line);
@@ -147,8 +293,8 @@ pub fn append_bench_event(ev: &BenchEvent) {
         "id": ev.id,
         "level": level,
         "brain": ev.brain,
-        "text": ev.text,
-        "detail": ev.detail,
+        "text": redacted_text,
+        "detail": redacted_detail,
     });
     write_jsonl(session, &rec);
 }
@@ -161,6 +307,7 @@ pub fn append_meta(kind: &str, mut fields: serde_json::Value) {
     if !fields.is_object() {
         fields = json!({ "value": fields });
     }
+    redact_json_strings(&mut fields);
     let obj = fields.as_object_mut().expect("object");
     obj.insert("ts".into(), json!(crate::timestamp()));
     obj.insert("kind".into(), json!(kind));
@@ -178,10 +325,11 @@ pub fn append_meta(kind: &str, mut fields: serde_json::Value) {
 
 /// Chat-Viewport-Zeile (user/assistant/system/tool/…).
 pub fn append_chat(role: &str, text: &str, extra: Option<serde_json::Value>) {
+    let redacted_text = redact_secrets(text);
     let mut body = json!({
         "role": role,
-        "text": text,
-        "chars": text.chars().count(),
+        "text": redacted_text,
+        "chars": redacted_text.chars().count(),
     });
     if let Some(serde_json::Value::Object(map)) = extra {
         if let Some(obj) = body.as_object_mut() {
@@ -305,5 +453,49 @@ mod tests {
         assert!(is_durable_conversation_url(
             "https://chatgpt.com/c/12345678-abcd-ef00-1111-222233334444"
         ));
+    }
+
+    #[test]
+    fn redact_secrets_masks_cookie_and_set_cookie_values() {
+        assert_eq!(
+            redact_secrets("Cookie: session_token=abc123; theme=dark"),
+            "Cookie: [REDACTED]"
+        );
+        assert_eq!(
+            redact_secrets("Set-Cookie: sid=xyz789; HttpOnly; Path=/"),
+            "Set-Cookie: [REDACTED]"
+        );
+    }
+
+    #[test]
+    fn redact_secrets_masks_bearer_token() {
+        assert_eq!(
+            redact_secrets("Header Authorization: Bearer tok_live_998877 next"),
+            "Header Authorization: Bearer [REDACTED] next"
+        );
+    }
+
+    #[test]
+    fn redact_secrets_masks_session_ids() {
+        assert_eq!(
+            redact_secrets("/login?session_id=sess_111&foo=bar"),
+            "/login?session_id=[REDACTED]&foo=bar"
+        );
+        assert_eq!(
+            redact_secrets("sessionid=sess_222; sid=sess_333"),
+            "sessionid=[REDACTED]; sid=[REDACTED]"
+        );
+    }
+
+    #[test]
+    fn redact_secrets_mixed_text_and_clean_text_unchanged() {
+        let mixed = "Header1: ok\nCookie: a=1; b=2\nAuthorization: Bearer secret123\n/cb?session_id=s_9&ok=1";
+        assert_eq!(
+            redact_secrets(mixed),
+            "Header1: ok\nCookie: [REDACTED]\nAuthorization: Bearer [REDACTED]\n/cb?session_id=[REDACTED]&ok=1"
+        );
+
+        let clean = "Navigated to https://example.com/dashboard with status 200 OK";
+        assert_eq!(redact_secrets(clean), clean);
     }
 }
