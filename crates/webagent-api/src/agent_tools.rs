@@ -18,12 +18,18 @@ pub const DEFAULT_MAX_ROUNDS: usize = 20;
 /// Teamleiter: autoresearch + viele message_agent-Hops inkl. Nachbesserung.
 pub const ORCHESTRATOR_MAX_ROUNDS: usize = 48;
 
+/// Wo Datei-Tools arbeiten duerfen: Haupt-Repo und dessen registrierte
+/// Git-Worktrees (plus `WEBAGENT_EXTRA_ROOTS`). Bewusst als Text im Tool-Schema,
+/// damit das Brain gar nicht erst auf die Idee kommt, per Shell zu kopieren.
+const ROOTS_HINT: &str =
+    "Allowed roots: the main repository and its registered git worktrees (absolute paths inside them are fine).";
+
 /// Die vier Pi-ähnlichen Werkzeuge als Browser-Tool-Schemas.
 pub fn managed_browser_tools() -> Vec<BrowserTool> {
     vec![
         BrowserTool {
             name: "read".to_string(),
-            description: Some("Read a UTF-8 text file relative to the workspace.".into()),
+            description: Some(format!("Read a UTF-8 text file. {ROOTS_HINT}")),
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -46,10 +52,9 @@ pub fn managed_browser_tools() -> Vec<BrowserTool> {
         },
         BrowserTool {
             name: "edit".to_string(),
-            description: Some(
-                "Replace exactly one unique occurrence of old_string/oldText with new_string/newText."
-                    .into(),
-            ),
+            description: Some(format!(
+                "Replace exactly one unique occurrence of old_string/oldText with new_string/newText. {ROOTS_HINT}"
+            )),
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -64,7 +69,9 @@ pub fn managed_browser_tools() -> Vec<BrowserTool> {
         },
         BrowserTool {
             name: "write".to_string(),
-            description: Some("Create a new file (fails if it already exists).".into()),
+            description: Some(format!(
+                "Create a new file (fails if it already exists). {ROOTS_HINT}"
+            )),
             parameters: json!({
                 "type": "object",
                 "properties": {

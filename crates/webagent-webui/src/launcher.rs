@@ -1066,6 +1066,71 @@ dann die Zusammenfassung — oder blockiert mit klarer Begruendung.\n",
 /// Inkl. Nachbesserungs-Runden durch Teamleiter-Gates.
 const MAX_WORKER_CALLS_PER_TURN: usize = 16;
 
+/// Dieselbe Aufgabe an denselben Worker: ein Wiederholungsversuch ist erlaubt
+/// (Transient-Fehler), danach muss der Orchestrator berichten/eskalieren statt
+/// das Kontingent erneut zu verbrennen. Reales Muster am 2026-12-13: der
+/// Teamleiter schickte Mini-Schritt A immer wieder an denselben blockierten
+/// Coder, waehrend der Fortschritt bei null blieb.
+const MAX_IDENTICAL_DISPATCHES: u32 = 2;
+
+#[derive(Default)]
+struct DispatchRecord {
+    attempts: u32,
+    last_blocked: bool,
+}
+
+static DISPATCHES: std::sync::Mutex<Option<std::collections::HashMap<String, DispatchRecord>>> =
+    std::sync::Mutex::new(None);
+
+fn task_key(worker: &str, text: &str) -> String {
+    // FNV-1a: stabil, keine extra Crate, ausreichend fuer eine Retry-Sperre.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{}|{hash:016x}", worker.to_ascii_lowercase())
+}
+
+fn reply_looks_blocked(reply: &str) -> bool {
+    let lower = reply.to_lowercase();
+    [
+        "blockiert",
+        "kontingent",
+        "tool-aufrufe verbleibend",
+        "geht über das hinaus",
+        "abgesendet werden",
+        "nicht abgeschlossen",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+fn dispatch_gate(worker: &str, text: &str) -> Result<(), String> {
+    let key = task_key(worker, text);
+    let mut guard = DISPATCHES.lock().unwrap();
+    let map = guard.get_or_insert_with(std::collections::HashMap::new);
+    if let Some(record) = map.get(&key) {
+        if record.attempts >= MAX_IDENTICAL_DISPATCHES && record.last_blocked {
+            return Err(format!(
+                "Gate: identische Aufgabe wurde bereits {}x an {worker} gesendet und die letzte Antwort war eine Blockade. \
+                 Kein weiterer Retry — berichte den Blockierzustand und eskaliere (anderer Brain/Slot oder Aufgabe praezisieren).",
+                record.attempts
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn record_dispatch(worker: &str, text: &str, reply: &str) {
+    let key = task_key(worker, text);
+    let mut guard = DISPATCHES.lock().unwrap();
+    let map = guard.get_or_insert_with(std::collections::HashMap::new);
+    let record = map.entry(key).or_default();
+    record.attempts += 1;
+    record.last_blocked = reply_looks_blocked(reply);
+}
+
 #[derive(Debug, Clone)]
 struct AgentDelegation {
     agent: String,
@@ -1110,6 +1175,7 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
     if worker_name.eq_ignore_ascii_case(from) {
         return Err("message_agent: kein Self-Dispatch".into());
     }
+    dispatch_gate(worker_name, text)?;
     let spec = load_agent(worker_name)?;
     let task = spec
         .get("task")
@@ -1136,6 +1202,7 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
         save_agent_session_url(worker_name, &brain, url);
     }
     let reply = turn.reply.trim().to_string();
+    record_dispatch(worker_name, text, &reply);
     let _ = append_transcript(worker_name, "agent", &reply);
     let _ = append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}"));
     Ok(reply)
@@ -2708,6 +2775,82 @@ mod tests {
         assert!(pipeline_worker_hint("github-pfleger").contains("GitHub"));
         assert!(pipeline_worker_hint("dokumentator").contains("CURRENT_WORK"));
         assert!(pipeline_worker_hint("random").is_empty());
+    }
+
+    #[test]
+    fn reply_grants_review_ok_requires_own_line() {
+        assert!(reply_grants_review_ok("REVIEW_OK\n"));
+        assert!(reply_grants_review_ok("ok\nREVIEW_OK\nthanks"));
+        assert!(reply_grants_review_ok("**REVIEW_OK**"));
+        assert!(!reply_grants_review_ok(
+            "Findings:\nREVIEW_OK wird verweigert. Keine Ship-Agenten."
+        ));
+        assert!(!reply_grants_review_ok("kein REVIEW_OK ohne Beleg"));
+        assert!(!reply_grants_review_ok(""));
+    }
+
+    #[test]
+    fn transcript_grants_review_ok_from_peer_reply() {
+        let name = format!(
+            "orch_gate_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let _ = std::fs::remove_file(transcript_path(&name));
+        append_transcript(
+            &name,
+            "peer",
+            "Antwort von reviewer: Diff ok.\n\nREVIEW_OK",
+        )
+        .unwrap();
+        assert!(transcript_grants_review_ok(&name));
+        append_transcript(
+            &name,
+            "peer",
+            "Antwort von coder: noch nicht fertig",
+        )
+        .unwrap();
+        // Neueste Reviewer-Zeile bleibt REVIEW_OK (Coder dazwischen zählt nicht).
+        assert!(transcript_grants_review_ok(&name));
+        append_transcript(
+            &name,
+            "peer",
+            "Antwort von reviewer: Findings:\nNoch nicht.\n",
+        )
+        .unwrap();
+        assert!(
+            !transcript_grants_review_ok(&name),
+            "neuere Findings müssen älteres REVIEW_OK ungültig machen"
+        );
+        let _ = std::fs::remove_file(transcript_path(&name));
+    }
+
+    #[test]
+    fn dispatch_gate_stops_third_identical_blocked_task() {
+        let worker = "test_worker_retry_gate";
+        let text = "Mini-Schritt A: nur eine Aenderung";
+        assert!(dispatch_gate(worker, text).is_ok());
+        record_dispatch(worker, text, "BLOCKIERT – Tool-Kontingent erschöpft");
+        assert!(dispatch_gate(worker, text).is_ok(), "ein Retry ist erlaubt");
+        record_dispatch(worker, text, "BLOCKIERT – Tool-Kontingent erschöpft");
+        let err = dispatch_gate(worker, text).unwrap_err();
+        assert!(err.contains("Kein weiterer Retry"), "{err}");
+        // Andere Aufgabe bleibt frei.
+        assert!(dispatch_gate(worker, "Mini-Schritt B").is_ok());
+    }
+
+    #[test]
+    fn dispatch_gate_allows_retry_after_progress() {
+        let worker = "test_worker_retry_ok";
+        let text = "Schritt mit Fortschritt";
+        record_dispatch(worker, text, "BLOCKIERT");
+        record_dispatch(worker, text, "Datei geaendert, cargo test gruen");
+        assert!(
+            dispatch_gate(worker, text).is_ok(),
+            "nach echtem Fortschritt darf erneut gesendet werden"
+        );
     }
 
     #[test]

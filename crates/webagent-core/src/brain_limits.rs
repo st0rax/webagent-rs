@@ -67,7 +67,7 @@ pub fn save_at(store: &LimitStore, path: &PathBuf) -> std::io::Result<()> {
 ///
 /// `before_rename` laeuft nach dem Schliessen der tmp-Datei und erlaubt Tests,
 /// einen Abbruch genau an dieser Stelle zu simulieren.
-fn write_atomic<F>(path: &std::path::Path, body: &[u8], before_rename: F) -> std::io::Result<()>
+pub(crate) fn write_atomic<F>(path: &std::path::Path, body: &[u8], before_rename: F) -> std::io::Result<()>
 where
     F: FnOnce(&std::path::Path) -> std::io::Result<()>,
 {

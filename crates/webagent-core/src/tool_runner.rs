@@ -7,7 +7,9 @@
 use std::path::{Path, PathBuf};
 
 use crate::executor::{ExecutionResult, PlatformShellExecutor, ShellExecutor};
-use crate::file_actions::{self, apply_edit_in, apply_write_in, read_text_in};
+use crate::file_actions::{
+    self, apply_edit_in_roots, apply_write_in_roots, read_text_in_roots,
+};
 use crate::shell_policy;
 use crate::tools::{ManagedTool, ToolError, ToolInvocation, ToolRegistry};
 
@@ -24,31 +26,58 @@ pub struct ToolRunResult {
 }
 
 /// Führt validierte Managed-Tool-Aufrufe im Workspace aus.
+///
+/// `roots` ist die Menge der erlaubten Datei-Roots: Haupt-Repo plus die bei Git
+/// registrierten Worktrees. Genau diese Menge verhindert den Umweg, den der
+/// Coder am 2026-12-13 nehmen musste (Zieldateien per `bash` als `tmp_*.rs`
+/// in den Repo-Root kopieren, weil `edit`/`write` den Worktree verweigerten).
 pub struct ManagedToolRunner {
     registry: ToolRegistry,
-    workspace: PathBuf,
+    roots: Vec<PathBuf>,
     shell: PlatformShellExecutor,
 }
 
 impl ManagedToolRunner {
-    /// Neuer Runner im aktuellen Workspace (`file_actions::current_workspace_root`).
+    /// Neuer Runner mit allen erlaubten Roots
+    /// (`file_actions::allowed_workspace_roots`).
     pub fn new() -> Result<Self, String> {
-        let workspace = file_actions::current_workspace_root()?;
-        Ok(Self::new_in(workspace))
+        Ok(Self::with_roots(file_actions::allowed_workspace_roots()?))
     }
 
     /// Explizites Workspace-Root (Tests / isolierte Sessions).
     pub fn new_in(workspace: impl Into<PathBuf>) -> Self {
-        let workspace = workspace.into();
+        Self::with_roots(vec![workspace.into()])
+    }
+
+    /// Explizite Root-Menge (Tests fuer Repo + Worktree).
+    pub fn with_roots(roots: Vec<PathBuf>) -> Self {
+        let mut roots = roots;
+        roots.retain(|r| !r.as_os_str().is_empty());
+        if roots.is_empty() {
+            roots.push(PathBuf::from("."));
+        }
+        // Alle Roots kanonisieren, damit die Containment-Pruefung nicht an
+        // Windows-Schreibweisen scheitert (`C:\x` vs. `\\?\C:\x`).
+        for root in roots.iter_mut() {
+            if let Ok(canonical) = root.canonicalize() {
+                *root = canonical;
+            }
+        }
         Self {
             registry: ToolRegistry::new(),
-            shell: PlatformShellExecutor::new_in(&workspace),
-            workspace,
+            shell: PlatformShellExecutor::new_in(&roots[0]),
+            roots,
         }
     }
 
+    /// Primaerer Root (Shell-CWD, Anzeige).
     pub fn workspace(&self) -> &Path {
-        &self.workspace
+        &self.roots[0]
+    }
+
+    /// Alle erlaubten Datei-Roots.
+    pub fn roots(&self) -> &[PathBuf] {
+        &self.roots
     }
 
     pub fn registry(&self) -> &ToolRegistry {
@@ -147,7 +176,7 @@ impl ManagedToolRunner {
                     .path
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("path").to_string())?;
-                let text = read_text_in(&self.workspace, path)?;
+                let text = read_text_in_roots(&self.roots, path).map_err(note_file_tool_denial)?;
                 let detail = format!("{} chars", text.chars().count());
                 Ok((text, detail))
             }
@@ -160,7 +189,8 @@ impl ManagedToolRunner {
                     .content
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("content").to_string())?;
-                let msg = apply_write_in(&self.workspace, path, content)?;
+                let msg =
+                    apply_write_in_roots(&self.roots, path, content).map_err(note_file_tool_denial)?;
                 Ok((msg.clone(), msg))
             }
             ManagedTool::Edit => {
@@ -176,7 +206,8 @@ impl ManagedToolRunner {
                     .new_string
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("new_string").to_string())?;
-                let msg = apply_edit_in(&self.workspace, path, old, new)?;
+                let msg = apply_edit_in_roots(&self.roots, path, old, new)
+                    .map_err(note_file_tool_denial)?;
                 Ok((msg.clone(), msg))
             }
             ManagedTool::Bash => {
@@ -196,6 +227,17 @@ impl ManagedToolRunner {
             }
         }
     }
+}
+
+/// Markiert einen Containment-Deny der Datei-Tools als Umgehungsanker, damit
+/// ein anschliessender `bash`-Dateischreibvorgang im Audit als `circumvented`
+/// sichtbar wird. Andere Fehler (Anker nicht gefunden, UTF-8) zaehlen nicht:
+/// sie sind kein Grund, auf die Shell auszuweichen.
+fn note_file_tool_denial(err: String) -> String {
+    if err.contains("ausserhalb erlaubter Roots") {
+        shell_policy::remember_file_tool_denial(&err);
+    }
+    err
 }
 
 fn format_shell_observation(command: &str, result: &ExecutionResult) -> (String, String) {
@@ -375,6 +417,44 @@ mod tests {
             out.observation
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn second_root_is_writable_but_foreign_dir_is_not() {
+        // Reales Szenario: Haupt-Repo + Coder-Worktree als zwei Roots.
+        let primary = tmp_workspace();
+        let worktree = tmp_workspace();
+        let foreign = tmp_workspace();
+        let mut runner =
+            ManagedToolRunner::with_roots(vec![primary.clone(), worktree.clone()]);
+
+        let in_worktree = worktree.join("src").join("lib.rs");
+        let w = runner.run(&inv_write(
+            "w1",
+            in_worktree.to_str().unwrap(),
+            "fn a() {}\n",
+        ));
+        assert!(w.ok, "{}", w.observation);
+        let e = runner.run(&inv_edit(
+            "e1",
+            in_worktree.to_str().unwrap(),
+            "fn a() {}",
+            "fn b() {}",
+        ));
+        assert!(e.ok, "{}", e.observation);
+        assert_eq!(fs::read_to_string(&in_worktree).unwrap(), "fn b() {}\n");
+        let r = runner.run(&inv_read("r1", in_worktree.to_str().unwrap()));
+        assert!(r.ok, "{}", r.observation);
+
+        let foreign_file = foreign.join("secret.txt");
+        fs::write(&foreign_file, "x").unwrap();
+        let denied = runner.run(&inv_read("r2", foreign_file.to_str().unwrap()));
+        assert!(!denied.ok, "{}", denied.observation);
+        assert!(denied.observation.contains("ausserhalb"), "{}", denied.observation);
+
+        let _ = fs::remove_dir_all(&primary);
+        let _ = fs::remove_dir_all(&worktree);
+        let _ = fs::remove_dir_all(&foreign);
     }
 
     #[test]
