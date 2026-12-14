@@ -1,9 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/supervisor-panic-diagnostics` @ `f0f4aa3` — Basis `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Panic-Hook für Fail-Fast-Diagnose lokal gehärtet, unabhängiger Read-only-Review ohne P0–P2, finaler Release-Build belegt; kontrollierter `teamleiter`-Smoke bestanden (HTTP 200, exakter PONG, keine Tools/Delegationen, sauberes Process-Tree-Cleanup)
-- **Naechste Aktion:** Smoke-Beleg lokal committen und unabhängig read-only reviewen; danach `sdlc-dogfooding-goal.md` auf einem neuen sauberen Worktree von `origin/master` an `teamleiter` übergeben und den vollständigen SDLC-Lauf unabhängig verifizieren
-- **Freigabegrenze:** Der freigegebene kontrollierte Smoke ist abgeschlossen; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert
+- **Branch:** `fix/supervisor-panic-diagnostics`; belegter Smoke-Stand `bc1c781` — Basis `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
+- **Status:** Panic-Hook für Fail-Fast-Diagnose lokal gehärtet, unabhängiger Source-Review ohne P0–P2, finaler Release-Build belegt; kontrollierter `teamleiter`-Smoke bestanden und durch einen separaten Managed-Review mit `VERDICT: ACCEPTED` abgenommen
+- **Naechste Aktion:** Neuen sauberen Worktree von `origin/master` anlegen, `sdlc-dogfooding-goal.md` an `teamleiter` übergeben und den vollständigen SDLC-Lauf mit Delegation, Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
+- **Freigabegrenze:** Der freigegebene kontrollierte Smoke und die lokale Dogfooding-Ausführung sind abgeschlossen bzw. freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 
@@ -62,6 +62,8 @@
 - **stderr:** 951 Bytes, SHA-256 `b84173233b43a24cc6b2726684669e83e9f0aa45e9e908df2a9bbf8576057d5a`; keine Panic-/Backtrace-Marker
 - **Cleanup:** Launcher vor Cleanup aktiv; `taskkill /T /F` Exit `0`; 9 eindeutige Launcher-/WebView-PIDs erfasst; **0** Survivors; **0** Prozesse mit dem isolierten Release-EXE; unrelated API-Bridge PID `7056` erhalten
 - **Maschinenlesbarer Abschlussbeleg:** `...\final-evidence.json`, SHA-256 `393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495`
+- **Unabhängige Abnahme:** separater Gemini-Managed-Review `20261214_191031_e91e2ed0`, Status `done`, 7 Zyklen, 4 Tool-Schritte, 0 Dateischreibvorgänge; eigener Read-only-Audit recomputete Hashes, Git-Objekte, Cleanup, Transkript und Prozesszustand. Verdikt: **`VERDICT: ACCEPTED`**
+- **Review-Beleg:** Run-Meta `a2689cc0ac8ba0dac4a3a50e1074f7501d2b6aa0a7dfe8945bebb0bfe81979b9`; Run-Transcript `46cd97db28ce3ae21dc7d58fa1604a7b50af94bfab3e4550931c9cd7fd10c099`; Session-Log `dc0a74e81fdb770072addcf8cfa242875878b6bd04fc96c705674df2ea6222d6`; Quell-Evidenz `d57af4ea0a497b062c01fa5ba89d22f46c2a1089b06b25f5e25b83224fd42d98`; dauerhafte Review-Evidenz `docs/proofs/supervisor/smoke-review-evidence-20261214.json` / SHA-256 `9c5ea9458cf5d47cadd7c5a3b984af86f6bcfb4348ce9edc244f84a138719800`
 - **Offener Produktbefund:** `handle_connection` liest den Socket nur einmal; ein separat segmentierter HTTP-Body wird als leerer JSON-Body behandelt. Der erfolgreiche Request nutzte deshalb einen kontrollierten Raw-Socket-Single-Write. Diese Produktlücke ist mit diesem Branch **nicht** behoben.
 
 ### Risiken und offene Blockaden
@@ -72,3 +74,4 @@
 - Der offene Launcher-Befund (einmaliger Socket-Read statt vollständigem `Content-Length`-Body) ist durch den Raw-Socket-Single-Write nur im Smoke-Harness umgangen, nicht im Produkt behoben
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
+- Die Review-Abnahme belegt den aktuellen Hash- und Prozesszustand, ersetzt aber keine separat gespeicherten Pre-Smoke-Transkriptbytes und keinen vollständigen rohen HTTP-Wire-Capture; diese Grenzen bleiben ausdrücklich bestehen

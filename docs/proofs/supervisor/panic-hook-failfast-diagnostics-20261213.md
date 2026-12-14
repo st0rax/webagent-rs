@@ -297,6 +297,73 @@ The consolidated machine-readable evidence is
 (SHA-256
 `393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495`).
 
+### Independent read-only review
+
+The committed smoke evidence was reviewed in a separate detached worktree at
+`bc1c781d0262ce518e7fa9dacf017bebd6b5b260`. The final managed reviewer was a
+Gemini WebAgent run (`run_id` `20261214_191031_e91e2ed0`), not OpenCode. It
+executed the read-only audit script whose byte-identical repository copy is
+`docs/proofs/supervisor/smoke-review-history/smoke-review-audit.ps1` (SHA-256
+`a13c697876dd422a652f44633e3757da51f6f9f6a2dcb589a9813ec78945c2c1`),
+inspected the committed Git objects and proof, recomputed the current artifact,
+session, transcript and evidence hashes, and checked cleanup and process state.
+Its first `pwsh` invocation failed because `pwsh` is not installed; the reviewer
+corrected itself to `powershell.exe` and completed the audit. The run finished
+with status `done`, seven cycles, four action steps, zero file writes and zero
+file-action attempts. The detached review worktree remained clean.
+
+The final verdict was:
+
+> Smoke proof bc1c781 accurately records the controlled teamleiter smoke
+> (`HTTP 200`, reply `PONG teamleiter smoke ok`, no tools/delegations, no
+> panic/backtrace markers, verified artifact/transcript/session hashes, and 0
+> process survivors after cleanup), and a new clean worktree from
+> `origin/master` is authorized for the SDLC run even while F-2 (launcher
+> single-read socket/body limitation) and the unknown primary panic remain
+> open.
+>
+> `VERDICT: ACCEPTED` — The smoke proof accurately reflects the observed
+> controlled smoke run and permits starting a clean `origin/master` SDLC
+> worktree while F-2 and the unknown primary panic remain documented as open.
+
+The review artifacts are:
+
+- run metadata: SHA-256
+  `a2689cc0ac8ba0dac4a3a50e1074f7501d2b6aa0a7dfe8945bebb0bfe81979b9`
+- run transcript: SHA-256
+  `46cd97db28ce3ae21dc7d58fa1604a7b50af94bfab3e4550931c9cd7fd10c099`
+- session log: SHA-256
+  `dc0a74e81fdb770072addcf8cfa242875878b6bd04fc96c705674df2ea6222d6`
+- session JSONL: SHA-256
+  `9a4e3eca8a76e38ad5a1a44928fb1cb35ce4ee83bd6c5634149ad803cd6d9e2e`
+- source consolidated review evidence: SHA-256
+  `d57af4ea0a497b062c01fa5ba89d22f46c2a1089b06b25f5e25b83224fd42d98`
+- durable machine-readable review evidence:
+  `docs/proofs/supervisor/smoke-review-evidence-20261214.json`, SHA-256
+  `9c5ea9458cf5d47cadd7c5a3b984af86f6bcfb4348ce9edc244f84a138719800`
+- durable review history:
+  `docs/proofs/supervisor/smoke-review-history/`; Gemini plain-chat verdict
+  SHA-256 `1596a8ac4b76fe5b23cc07dcab6f56172668cf6c339f641c8dafa10875541d64`,
+  ChatGPT plain-chat rejection SHA-256
+  `cd4973afc0bd1137b12043a644384b3f45df5be0f3eee16c78d40dddeaec5bf2`,
+  Gemini managed audit log SHA-256
+  `706020f8957182728c9edad2da15472da4e63fdc1d5735c2450d839d63233f8a`
+
+An earlier plain-chat ChatGPT review rejected the package because that review
+transport could not inspect the original files and treated authorization to
+start the next SDLC stage as proof that the full SDLC had already completed.
+Its actionable requests were checked rather than accepted blindly: the
+accepted managed reviewer recomputed the hashes and inspected Git, cleanup,
+transcript and process state directly. That ChatGPT response is review history,
+not the acceptance verdict.
+
+Two residual evidence limits remain explicit: the pre-smoke transcript bytes
+were not retained separately, and a complete raw HTTP wire capture was not
+retained. The recorded before hash, exact 218-byte delta and current tail
+corroborate the transcript mutation; the response artifact, session log and
+controller status corroborate HTTP 200. Neither limitation is presented as
+stronger evidence than it is.
+
 ## Result and next step
 
 The approved controlled smoke **passed**: `teamleiter` accepted the request,
@@ -305,9 +372,9 @@ left no process behind. No panic was reproduced, so the original panic at
 `23:12:58` remains unknown because the old hook did not persist it and no
 matching dump was available.
 
-The smoke evidence must be committed and independently reviewed. After that,
-the dogfooding goal may be handed to `teamleiter` on a **new clean worktree
-from `origin/master`**. The launcher HTTP body-read finding remains open and
-must not be presented as fixed by this proof.
+The smoke evidence was committed and independently reviewed with an
+`ACCEPTED` verdict. The dogfooding goal may now be handed to `teamleiter` on a
+**new clean worktree from `origin/master`**. The launcher HTTP body-read
+finding remains open and must not be presented as fixed by this proof.
 
 No push, merge, tag, release, or deployment is authorized by this proof.

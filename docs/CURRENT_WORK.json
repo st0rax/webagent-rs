@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-14",
   "branch": "fix/supervisor-panic-diagnostics",
-  "sha": "f0f4aa3205cb55a5607fa10010838618564c4598",
+  "sha": "bc1c781d0262ce518e7fa9dacf017bebd6b5b260",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "status": "Panic-hook fail-fast diagnostics hardened locally; independent source review found no P0-P2; final release artifact rebuilt; approved controlled teamleiter smoke passed with HTTP 200, exact PONG, no tools/delegations and clean process-tree cleanup",
-  "next_action": "Commit and independently review the smoke evidence, then create a new clean worktree from origin/master and hand sdlc-dogfooding-goal.md to teamleiter for the full SDLC run; verify delegation, parallelism, tests, review, acceptance, Taskboard and artifacts independently",
+  "status": "Panic-hook fail-fast diagnostics hardened locally; independent source review found no P0-P2; final release artifact rebuilt; approved controlled teamleiter smoke passed and a separate managed read-only reviewer returned VERDICT: ACCEPTED after independently recomputing hashes and inspecting Git, cleanup, transcript and process state",
+  "next_action": "Create a new clean worktree from origin/master, hand sdlc-dogfooding-goal.md to teamleiter and verify the complete SDLC run: delegation, parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
   "taskboard": "T-1062 remains in_progress upstream; supervisor infrastructure repair is outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -22,7 +22,7 @@
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors"
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md",
-  "acceptance": "Independent read-only source review: no P0-P2 findings; stale artifact and stale core-count findings resolved. Smoke evidence is prepared and awaits its independent read-only review.",
+  "acceptance": "Independent read-only source review: no P0-P2 findings; stale artifact and stale core-count findings resolved. Independent managed smoke review run 20261214_191031_e91e2ed0: VERDICT: ACCEPTED; F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\webagent.exe",
     "sha256": "712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450",
@@ -52,7 +52,29 @@
     "isolated_target_processes_after_cleanup": 0,
     "unrelated_api_bridge_pids_preserved": [
       7056
-    ]
+    ],
+    "independent_review": {
+      "verdict": "ACCEPTED",
+      "brain": "gemini",
+      "run_id": "20261214_191031_e91e2ed0",
+      "run_status": "done",
+      "cycles": 7,
+      "action_steps": 4,
+      "file_writes_ok": 0,
+      "file_actions_tried": 0,
+      "review_worktree_unchanged": true,
+      "audit_script_sha256": "a13c697876dd422a652f44633e3757da51f6f9f6a2dcb589a9813ec78945c2c1",
+      "run_meta_sha256": "a2689cc0ac8ba0dac4a3a50e1074f7501d2b6aa0a7dfe8945bebb0bfe81979b9",
+      "run_transcript_sha256": "46cd97db28ce3ae21dc7d58fa1604a7b50af94bfab3e4550931c9cd7fd10c099",
+      "session_log_sha256": "dc0a74e81fdb770072addcf8cfa242875878b6bd04fc96c705674df2ea6222d6",
+      "session_jsonl_sha256": "9a4e3eca8a76e38ad5a1a44928fb1cb35ce4ee83bd6c5634149ad803cd6d9e2e",
+      "source_evidence_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\smoke-review-bc1c781\\independent-review-evidence.json",
+      "source_evidence_sha256": "d57af4ea0a497b062c01fa5ba89d22f46c2a1089b06b25f5e25b83224fd42d98",
+      "evidence_path": "docs/proofs/supervisor/smoke-review-evidence-20261214.json",
+      "evidence_sha256": "9c5ea9458cf5d47cadd7c5a3b984af86f6bcfb4348ce9edc244f84a138719800",
+      "review_history_path": "docs/proofs/supervisor/smoke-review-history",
+      "scope": "Accepts accuracy of the controlled smoke proof and authorizes a new clean origin/master worktree for the subsequent full dogfooding SDLC; does not claim F-2 fixed, the original panic known, the requested supervisor model used, the full SDLC complete, or publication authorized."
+    }
   },
   "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
   "findings": [
@@ -70,12 +92,18 @@
       "id": "F-3",
       "state": "resolved",
       "summary": "The PowerShell controller hung during final summary serialization after response and cleanup. Independent guardian and process inspection proved zero survivors before only the completed controller was terminated."
+    },
+    {
+      "id": "D-3",
+      "state": "disclosed",
+      "summary": "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately. The recorded before hash, exact 218-byte delta and current tail corroborate the transcript mutation; response artifact, session log and controller status corroborate HTTP 200."
     }
   ],
   "risks": [
     "The original primary panic remains unknown; the old hook did not persist it and no matching dump exists.",
     "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
     "The launcher HTTP Content-Length body-read defect is open and is not fixed by the panic-hook branch.",
+    "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately; the independent review accepts the corroborating artifacts without claiming stronger evidence.",
     "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized."
   ],
   "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."

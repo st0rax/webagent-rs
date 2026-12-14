@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "classification": "accepted_independent_managed_review_with_disclosed_residual_evidence_limits",
+  "reviewed_commit": "bc1c781d0262ce518e7fa9dacf017bebd6b5b260",
+  "reviewed_proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md",
+  "decision": {
+    "verdict": "ACCEPTED",
+    "scope": "Accuracy of the controlled teamleiter smoke proof and authorization to create a new clean worktree from origin/master for the subsequent full dogfooding SDLC.",
+    "does_not_claim": [
+      "The launcher HTTP Content-Length body-read defect is fixed.",
+      "The original primary panic root cause is known.",
+      "The requested Mistral Large 4 supervisor model was used.",
+      "The full dogfooding SDLC has already completed or been proven.",
+      "Push, merge, tag, release or deployment is authorized."
+    ]
+  },
+  "accepted_review": {
+    "brain": "gemini",
+    "review_kind": "managed_read_only_file_audit",
+    "run_id": "20261214_191031_e91e2ed0",
+    "status": "done",
+    "cycles": 7,
+    "conversation_ref": "https://gemini.google.com/app/5cbeee7a508ce8d9",
+    "action_steps": 4,
+    "file_writes_ok": 0,
+    "file_actions_tried": 0,
+    "review_worktree_unchanged": true,
+    "verdict_text": "Smoke proof bc1c781 accurately records the controlled teamleiter smoke (HTTP 200, reply PONG teamleiter smoke ok, no tools/delegations, no panic/backtrace markers, verified artifact/transcript/session hashes, and 0 process survivors after cleanup), and a new clean worktree from origin/master is authorized for the SDLC run even while F-2 (launcher single-read socket/body limitation) and the unknown primary panic remain open.\n\nVERDICT: ACCEPTED - The smoke proof accurately reflects the observed controlled smoke run and permits starting a clean origin/master SDLC worktree while F-2 and the unknown primary panic remain documented as open.",
+    "method": {
+      "audit_script_repository_path": "docs/proofs/supervisor/smoke-review-history/smoke-review-audit.ps1",
+      "audit_script_sha256": "a13c697876dd422a652f44633e3757da51f6f9f6a2dcb589a9813ec78945c2c1",
+      "first_attempt": "pwsh was unavailable; the reviewer corrected itself to powershell.exe and reran the audit successfully.",
+      "verified_git_head": "bc1c781d0262ce518e7fa9dacf017bebd6b5b260",
+      "verified_git_status_empty": true,
+      "checks": [
+        "Git diff and committed proof/CURRENT_WORK state",
+        "Current artifact, evidence, session and transcript hashes and sizes",
+        "Exact transcript tail and recorded 218-byte delta",
+        "Controller and guardian cleanup provenance",
+        "Current isolated-target and unrelated bridge process state",
+        "Launcher source one-read/body-loop behavior",
+        "Disclosure accuracy for F-2, the unknown panic, the controller hang and the supervisor-model deviation"
+      ]
+    }
+  },
+  "review_history": [
+    {
+      "review_kind": "gemini_plain_chat",
+      "result": "ACCEPTED",
+      "answer": "VERDICT: ACCEPTED\nREASON: Committed smoke evidence at bc1c781d0262ce518e7fa9dacf017bebd6b5b260 is substantiated with no blockers, open defects and unknowns accurately disclosed, and both prior Low observations resolved by controller cleanup provenance and transport-only rendering artifacts.",
+      "artifact_repository_path": "docs/proofs/supervisor/smoke-review-history/gemini-plain-chat-verdict.log",
+      "artifact_sha256": "1596a8ac4b76fe5b23cc07dcab6f56172668cf6c339f641c8dafa10875541d64",
+      "limitation": "This transport could assess the supplied evidence bundle but was not the final file-capable acceptance review."
+    },
+    {
+      "review_kind": "chatgpt_plain_chat",
+      "result": "REJECTED",
+      "answer": "VERDICT: REJECTED\nREASON: Critical evidence remains unverified, and the requested model configuration and full SDLC orchestration have not been demonstrated.",
+      "artifact_repository_path": "docs/proofs/supervisor/smoke-review-history/chatgpt-plain-chat-independent-verdict.log",
+      "artifact_sha256": "cd4973afc0bd1137b12043a644384b3f45df5be0f3eee16c78d40dddeaec5bf2",
+      "limitation": "The transport could not access the detached checkout or evidence directory, so it could not recompute hashes or inspect process state. It also over-scoped authorization to begin the next SDLC stage as proof that the full SDLC had already completed.",
+      "reconciliation": "The actionable hash, Git, cleanup, transcript-tail and process checks were subsequently performed directly by the accepted managed reviewer. The supervisor-model deviation remains explicitly disclosed and is not presented as satisfied."
+    },
+    {
+      "review_kind": "gemini_managed_file_audit",
+      "result": "ACCEPTED",
+      "answer": "VERDICT: ACCEPTED - The smoke proof accurately reflects the observed controlled smoke run and permits starting a clean origin/master SDLC worktree while F-2 and the unknown primary panic remain documented as open.",
+      "artifact_repository_path": "docs/proofs/supervisor/smoke-review-history/gemini-managed-audit.log",
+      "artifact_sha256": "706020f8957182728c9edad2da15472da4e63fdc1d5735c2450d839d63233f8a",
+      "scope": "This is the acceptance verdict."
+    }
+  ],
+  "artifact_catalog": {
+    "smoke_final_evidence": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420\\final-evidence.json",
+      "sha256": "393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495"
+    },
+    "smoke_response": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420\\response.json",
+      "sha256": "6beaae726b6f4cba60cf177059955df239e112cc923a838513ac3364e8db47af"
+    },
+    "smoke_controller_summary": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420\\summary.json",
+      "sha256": "a40902040708e45b0a0f18acd2f37fac7f7f13a269519eb8077642f353cfb2f8"
+    },
+    "smoke_stderr": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420\\stderr.log",
+      "sha256": "b84173233b43a24cc6b2726684669e83e9f0aa45e9e908df2a9bbf8576057d5a"
+    },
+    "smoke_cleanup_guardian": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-cleanup-guardian.json",
+      "sha256": "b5ef193fa7ab81f761c217f9b44f42fcbdad63ab17ce79ae9757ec5e157d7baf"
+    },
+    "smoke_session_log": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\logs\\sessions\\20261214-172421-launcher-15748.log",
+      "sha256": "dc25cdb2843538f2ee1c0efa4e5aa4eb75aeb7dbfbe3a125bd1a0e46e208f057"
+    },
+    "smoke_session_jsonl": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\logs\\sessions\\20261214-172421-launcher-15748.jsonl",
+      "sha256": "38d19ca7d1ecdb3e7834ba1341832542c0a6a31085df3e7321dd09c880f4c110"
+    },
+    "teamleiter_transcript_after": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\agents\\teamleiter.chat.jsonl",
+      "sha256": "ae88838d937776922ab6c57d49c5014769746e6a7b0d10d33a945b95196a6fd7"
+    },
+    "isolated_release_exe": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\webagent.exe",
+      "sha256": "712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450"
+    },
+    "webview_loader": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\WebView2Loader.dll",
+      "sha256": "465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f"
+    },
+    "accepted_review_run_meta": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\runs\\20261214_191031_e91e2ed0\\meta.json",
+      "sha256": "a2689cc0ac8ba0dac4a3a50e1074f7501d2b6aa0a7dfe8945bebb0bfe81979b9"
+    },
+    "accepted_review_run_transcript": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\runs\\20261214_191031_e91e2ed0\\transcript.jsonl",
+      "sha256": "46cd97db28ce3ae21dc7d58fa1604a7b50af94bfab3e4550931c9cd7fd10c099"
+    },
+    "accepted_review_session_log": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\logs\\sessions\\20261214-201031-run-gemini-6268.log",
+      "sha256": "dc0a74e81fdb770072addcf8cfa242875878b6bd04fc96c705674df2ea6222d6"
+    },
+    "accepted_review_session_jsonl": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\webagent\\data\\logs\\sessions\\20261214-201031-run-gemini-6268.jsonl",
+      "sha256": "9a4e3eca8a76e38ad5a1a44928fb1cb35ce4ee83bd6c5634149ad803cd6d9e2e"
+    },
+    "source_consolidated_review_evidence": {
+      "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\smoke-review-bc1c781\\independent-review-evidence.json",
+      "sha256": "d57af4ea0a497b062c01fa5ba89d22f46c2a1089b06b25f5e25b83224fd42d98"
+    }
+  },
+  "verified_smoke_claims": {
+    "http_status": 200,
+    "reply": "PONG teamleiter smoke ok",
+    "tools_used": [],
+    "delegations": [],
+    "panic_markers_present": false,
+    "controller_cleanup_exit_code": 0,
+    "guardian_fallback_cleanup_exit_codes": [],
+    "cleanup_survivors": 0,
+    "captured_unique_cleanup_pids": 9,
+    "isolated_target_processes_after_review": 0,
+    "unrelated_api_bridge_pids_preserved": [
+      7056
+    ],
+    "transcript_before_bytes": 172674,
+    "transcript_after_bytes": 172892,
+    "transcript_delta_bytes": 218
+  },
+  "residual_evidence_limits": [
+    "The pre-smoke transcript bytes were not retained separately; the recorded before hash and 218-byte delta plus the exact current tail are corroborated, but the original pre-mutation bytes cannot now be rehashed.",
+    "A complete raw HTTP wire capture was not retained; the response artifact, session log and controller status corroborate HTTP 200.",
+    "The original panic was not reproduced and remains unknown."
+  ],
+  "no_push_merge_tag_release_deploy": true
+}
