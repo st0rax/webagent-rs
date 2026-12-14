@@ -1,9 +1,20 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/supervisor-panic-diagnostics`; belegter Smoke-Stand `bc1c781` — Basis `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Panic-Hook für Fail-Fast-Diagnose lokal gehärtet, unabhängiger Source-Review ohne P0–P2, finaler Release-Build belegt; kontrollierter `teamleiter`-Smoke bestanden und durch einen separaten Managed-Review mit `VERDICT: ACCEPTED` abgenommen
-- **Naechste Aktion:** Neuen sauberen Worktree von `origin/master` anlegen, `sdlc-dogfooding-goal.md` an `teamleiter` übergeben und den vollständigen SDLC-Lauf mit Delegation, Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
-- **Freigabegrenze:** Der freigegebene kontrollierte Smoke und die lokale Dogfooding-Ausführung sind abgeschlossen bzw. freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert
+- **Branch:** `fix/managed-tool-reframe-runtime`; Tool-Reframe-Commit `2eeb810e75eaa744e50fa86f36641d06645089ca` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
+- **Status:** Der dritte Dogfooding-Versuch belegte einen Harness-Blocker: Nach der ersten Tool-Runde gingen die Tool-Schemata verloren. Der minimale Reparatur-Commit ist implementiert, mit 208 API-Tests, Clippy und Release-Build grün sowie unabhängig read-only mit `VERDICT: APPROVED` geprüft
+- **Naechste Aktion:** Den hashgepinnten lokalen Runtime-Stand `56c317c5…c9b16` für den nächsten `teamleiter`-Lauf verwenden und den vollständigen SDLC-Lauf mit Delegation, Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
+- **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Der Tool-Reframe-Fix ist nicht in `master` integriert
+
+## Laufzeit-Infrastruktur — Managed-Tool-Reframe
+
+- **Implementierungs-Commit:** `2eeb810e75eaa744e50fa86f36641d06645089ca` (`OpenCode Supervisor <opencode@webagent.local>`)
+- **Beleg:** [managed-tool-reframe-20261214.md](proofs/supervisor/managed-tool-reframe-20261214.md)
+- **Unabhängiger Review:** [managed-tool-reframe-review-20261214.md](proofs/supervisor/managed-tool-reframe-review-20261214.md) — keine Blocker/High/Medium/Low-Funde, `VERDICT: APPROVED`
+- **Ursache:** `run_managed_tool_turn_with_session` framt nach Tool-Ergebnissen nur den rohen Continuation-Text; dadurch fehlten `message_agent` und die Autoresearch-Tools nach der ersten Runde
+- **Fix/Test:** `continued_prompt(...)` rahmt jede Fortsetzung mit denselben Tool-Schemata; Regressionstest `continued_prompt_reframes_tool_schemas`
+- **Gates:** `cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib` = **208 passed, 0 failed**; Package-Clippy mit `-D warnings` = grün; Release-Build = grün (14m 51s)
+- **Lokales Artefakt:** `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\runtime-reframe\webagent.exe`, SHA-256 `56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16`; Loader-SHA-256 `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`
+- **Reichweite:** Nur lokale Werkbank-Laufzeit; kein Release/Deployment. Batchweise `message_agent`-Aufrufe werden derzeit sequenziell ausgeführt und sind kein Gleichzeitigkeitsbeleg
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 

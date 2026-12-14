@@ -1,11 +1,12 @@
 {
   "updated": "2026-12-14",
-  "branch": "fix/supervisor-panic-diagnostics",
-  "sha": "bc1c781d0262ce518e7fa9dacf017bebd6b5b260",
+  "branch": "fix/managed-tool-reframe-runtime",
+  "sha": "2eeb810e75eaa744e50fa86f36641d06645089ca",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "status": "Panic-hook fail-fast diagnostics hardened locally; independent source review found no P0-P2; final release artifact rebuilt; approved controlled teamleiter smoke passed and a separate managed read-only reviewer returned VERDICT: ACCEPTED after independently recomputing hashes and inspecting Git, cleanup, transcript and process state",
-  "next_action": "Create a new clean worktree from origin/master, hand sdlc-dogfooding-goal.md to teamleiter and verify the complete SDLC run: delegation, parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
-  "taskboard": "T-1062 remains in_progress upstream; supervisor infrastructure repair is outside TASKBOARD",
+  "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
+  "status": "Attempt 3 of the dogfooding run exposed a managed-tool loop defect: continuation prompts omitted tool schemas after the first round. A minimal local reframe fix is committed, independently approved, and verified with 208 API tests, package clippy and a GNU release build.",
+  "next_action": "Use the hash-pinned local runtime 56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16 for the next teamleiter request and verify the complete SDLC run: delegation, honest parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
+  "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
     "fmt": "passed",
@@ -19,18 +20,24 @@
     "webui": "73 passed, 0 failed",
     "root": "26 passed, 0 failed",
     "release_build": "passed, final post-review build 14m50s",
+    "managed_tool_reframe_tests": "208 passed, 0 failed, 0 ignored in cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib",
+    "managed_tool_reframe_clippy": "passed with cargo +stable-x86_64-pc-windows-gnu clippy --locked -p webagent-api --all-targets -- -D warnings",
+    "managed_tool_reframe_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 14m51s",
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors"
   },
-  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md",
-  "acceptance": "Independent read-only source review: no P0-P2 findings; stale artifact and stale core-count findings resolved. Independent managed smoke review run 20261214_191031_e91e2ed0: VERDICT: ACCEPTED; F-2 and the unknown original panic remain explicitly open.",
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md",
+  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED; F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
-    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\webagent.exe",
-    "sha256": "712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450",
-    "size_bytes": 12294656,
-    "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\WebView2Loader.dll",
+    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\webagent.exe",
+    "sha256": "56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16",
+    "size_bytes": 12290560,
+    "source_commit": "2eeb810e75eaa744e50fa86f36641d06645089ca",
+    "runtime_manifest": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\runtime-manifest.json",
+    "runtime_manifest_sha256": "8ee0a595ad9714d7fd6c41d3ac94d30bb5839b73a1df86b04e96534e7109fd99",
+    "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\WebView2Loader.dll",
     "loader_sha256": "465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f",
     "loader_source": "cargo registry webview2-com-sys 0.33.0 x64",
-    "state": "local build artifact plus verified runtime sidecar only; not released or deployed"
+    "state": "local hash-pinned build artifact plus verified runtime sidecar only; not released, deployed or merged"
   },
   "teamleiter_smoke": {
     "classification": "successful_controlled_teamleiter_smoke_with_documented_harness_and_product_findings",
@@ -76,6 +83,26 @@
       "scope": "Accepts accuracy of the controlled smoke proof and authorizes a new clean origin/master worktree for the subsequent full dogfooding SDLC; does not claim F-2 fixed, the original panic known, the requested supervisor model used, the full SDLC complete, or publication authorized."
     }
   },
+  "managed_tool_reframe": {
+    "failed_attempt": "attempt-3-direct-script-fresh-sessions",
+    "symptom": "HTTP 200 and one successful bash goal read, followed by tools_used=[bash], delegations=[] and a false claim that tools were unavailable",
+    "cause": "The continuation prompt after the first tool round omitted frame_prompt_with_tools and therefore omitted the tool schemas.",
+    "fix_commit": "2eeb810e75eaa744e50fa86f36641d06645089ca",
+    "fix": "continued_prompt re-frames every post-tool continuation with the same tools and BrowserToolChoice::Auto.",
+    "regression_test": "continued_prompt_reframes_tool_schemas",
+    "api_test_result": "208 passed, 0 failed, 0 ignored",
+    "clippy_result": "passed",
+    "release_build_result": "passed in 14m51s",
+    "review": {
+      "verdict": "APPROVED",
+      "mode": "independent read-only",
+      "blocker": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "scope_limit": "message_agent calls in one parsed tool batch are executed sequentially by the current launcher; batch emission is not proof of runtime concurrency."
+  },
   "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
   "findings": [
     {
@@ -97,6 +124,11 @@
       "id": "D-3",
       "state": "disclosed",
       "summary": "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately. The recorded before hash, exact 218-byte delta and current tail corroborate the transcript mutation; response artifact, session log and controller status corroborate HTTP 200."
+    },
+    {
+      "id": "F-4",
+      "state": "resolved_in_local_runtime",
+      "summary": "The managed-tool continuation omitted tool schemas after the first round. Commit 2eeb810 re-frames every continuation; 208 API tests, package clippy, release build and an independent read-only review passed. The fix is not merged into master."
     }
   ],
   "risks": [
@@ -104,7 +136,9 @@
     "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
     "The launcher HTTP Content-Length body-read defect is open and is not fixed by the panic-hook branch.",
     "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately; the independent review accepts the corroborating artifacts without claiming stronger evidence.",
-    "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized."
+    "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized.",
+    "The managed-tool reframe is local runtime infrastructure only; until it is integrated, a master-built runtime can lose tool schemas after the first round.",
+    "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency."
   ],
   "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."
 }
