@@ -189,10 +189,9 @@ fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
     None
 }
 
-/// Folge-Prompt nach lokal ausgeführten Tools.
-pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
-    format!(
-        "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
+/// Feste Anleitung fuer den Folge-Prompt nach lokal ausgefuehrten Tools.
+fn tool_results_follow_up_intro() -> &'static str {
+    "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
 anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
 Die Client-Werkzeuge stehen weiter zur Verfuegung (u. a. autoresearch_history, message_agent, \
 read/bash/edit/write) — behaupte nicht, sie fehlten. \
@@ -203,24 +202,177 @@ github_pfleger und dokumentator parallel. Wenn die Pipeline sauber durch ist: no
 als Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub-Tag/Asset, Docs) — ohne Tool-Umschlag. \
 Weitere Tools: derselbe Umschlag \
 wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
-wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
+wiederverwenden; weiterzaehlen: call_2, call_3, …)."
+}
+
+/// Folge-Prompt nach lokal ausgefuehrten Tools.
+pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
+    format!(
+        "{}\n\n{}",
+        tool_results_follow_up_intro(),
         result_blocks.join("\n\n")
     )
 }
 
-/// Baut den Folge-Prompt nach Tool-Ergebnissen und rahmt die verfügbaren
+/// Rahmt einen Inhalt so, dass der *gesendete* Prompt (Inhalt plus
+/// Tool-Schema-Framing) die gemessene Composer-Grenze des Brains nicht
+/// ueberschreitet.
+///
+/// Der Relay-Guard zaehlt den kompletten Prompt. Ein nur auf den Inhalt
+/// angewandtes Cap reicht deshalb nicht: Tool-Schemas, Umschlag-Erklaerung
+/// und akkumulierte Worker-Ausgaben gehoeren ebenfalls in das Budget.
+/// Ueberlanger Inhalt wird kopf-/endeschonend gekuerzt, damit Aufgabe und
+/// juengste Ergebnisse erhalten bleiben.
+fn frame_within_budget(
+    brain: &str,
+    content: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<String, String> {
+    let limit = webagent_core::config::max_prompt_chars_for(brain);
+    let framed = frame_prompt_with_tools(content, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+
+    // Das Framing ist ein fester Suffix; der Inhalt muss die Differenz zum
+    // Composer-Limit abgeben.
+    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
+    let allowed = limit.saturating_sub(overhead);
+    if allowed < 200 {
+        return Err(format!(
+            "Werkzeug-Framing allein ist {overhead} Zeichen lang und laesst nur {allowed} \
+             Zeichen fuer den Inhalt (Composer-Grenze {brain}: {limit}) — Tools reduzieren"
+        ));
+    }
+
+    let fitted = truncate_head_tail(content, allowed);
+    let framed = frame_prompt_with_tools(&fitted, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+
+    // Sicherheitsnetz: Die Abschaetzung darf nie einen Prompt oberhalb der
+    // gemessenen Grenze an den Relay-Guard durchreichen. Wenn selbst der
+    // exakte Inhalts-Cap nicht passt, wird fail-closed abgebrochen.
+    Err(format!(
+        "Prompt-Budget konnte nicht eingehalten werden: {}/{} Zeichen fuer {brain}",
+        framed.chars().count(),
+        limit
+    ))
+}
+
+/// Kuerzt `content` auf hoechstens `allowed` Zeichen. Anfang und Ende bleiben
+/// erhalten; die Mitte wird durch einen sichtbaren Marker ersetzt.
+fn truncate_head_tail(content: &str, allowed: usize) -> String {
+    const MARKER: &str = "\n[... gekuerzt ...]\n";
+    let total = content.chars().count();
+    if total <= allowed {
+        return content.to_string();
+    }
+    if allowed == 0 {
+        return String::new();
+    }
+    if allowed <= MARKER.chars().count() {
+        return content.chars().take(allowed).collect();
+    }
+    let available = allowed - MARKER.chars().count();
+    let head_len = available * 2 / 3;
+    let tail_len = available - head_len;
+    let head: String = content.chars().take(head_len).collect();
+    let tail: String = content.chars().skip(total - tail_len).collect();
+    format!("{head}{MARKER}{tail}")
+}
+
+/// Verteilt den dynamischen Prompt-Budget auf Originalaufgabe und
+/// Werkzeugbeobachtungen. Beide erhalten mindestens Platz, sofern beide nicht
+/// leer sind; ungenutzter Platz fliesst zuerst zur juengsten Beobachtung.
+fn allocate_section_budgets(
+    task_len: usize,
+    observations_len: usize,
+    available: usize,
+) -> (usize, usize) {
+    if task_len == 0 {
+        return (0, observations_len.min(available));
+    }
+    if observations_len == 0 {
+        return (task_len.min(available), 0);
+    }
+    if available == 0 {
+        return (0, 0);
+    }
+    if available == 1 {
+        return (1, 0);
+    }
+
+    let half = available / 2;
+    let mut observations_budget = observations_len.min(half);
+    let mut task_budget = task_len.min(available - observations_budget);
+    let mut remaining = available - observations_budget - task_budget;
+
+    let observation_extra = observations_len
+        .saturating_sub(observations_budget)
+        .min(remaining);
+    observations_budget += observation_extra;
+    remaining -= observation_extra;
+
+    let task_extra = task_len.saturating_sub(task_budget).min(remaining);
+    task_budget += task_extra;
+
+    (task_budget, observations_budget)
+}
+
+/// Baut den Folge-Prompt nach Tool-Ergebnissen und rahmt die verfuegbaren
 /// Client-Werkzeuge erneut. Ohne dieses Framing gehen die Tool-Schemata nach
 /// der ersten Runde verloren und der Agent kann keine weiteren Tools nutzen.
+///
+/// Originalaufgabe und Beobachtungen werden getrennt budgetiert: Die Aufgabe
+/// wird nie vorab blind gekuerzt und behält bei Kappung Kopf und Ende. Die
+/// Beobachtungen behalten ebenfalls Kopf und Ende, sodass gerade der
+/// juengste Worker-Output erhalten bleibt.
 fn continued_prompt(
+    brain: &str,
     result_blocks: &[String],
     user_prompt: &str,
     tools: &[BrowserTool],
     choice: &BrowserToolChoice,
 ) -> Result<String, String> {
-    let follow = tool_results_follow_up(result_blocks);
-    let clipped: String = user_prompt.chars().take(4000).collect();
-    let continued = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
-    frame_prompt_with_tools(&continued, tools, choice)
+    const OBSERVATIONS_HEADER: &str = "\n\n[AKTUELLE WERKZEUGERGEBNISSE]\n";
+    const TASK_HEADER: &str = "\n\n---\nURSPRUENDLICHE NUTZERAUFGABE:\n";
+
+    let limit = webagent_core::config::max_prompt_chars_for(brain);
+    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
+    let allowed = limit.saturating_sub(overhead);
+    let prefix = format!("{}{OBSERVATIONS_HEADER}", tool_results_follow_up_intro());
+    let fixed_len = prefix.chars().count() + TASK_HEADER.chars().count();
+    if fixed_len >= allowed {
+        return Err(format!(
+            "Prompt-Budget fuer Folge-Prompt reicht nicht: {fixed_len} feste Zeichen, \
+             {allowed} erlaubt (Composer-Grenze {brain}: {limit})"
+        ));
+    }
+
+    let observations = result_blocks.join("\n\n");
+    let dynamic_available = allowed - fixed_len;
+    let (task_budget, observations_budget) = allocate_section_budgets(
+        user_prompt.chars().count(),
+        observations.chars().count(),
+        dynamic_available,
+    );
+    let continued = format!(
+        "{prefix}{}{TASK_HEADER}{}",
+        truncate_head_tail(&observations, observations_budget),
+        truncate_head_tail(user_prompt, task_budget),
+    );
+    let framed = frame_prompt_with_tools(&continued, tools, choice)?;
+    if framed.chars().count() > limit {
+        return Err(format!(
+            "Prompt-Budget konnte nicht eingehalten werden: {}/{} Zeichen fuer {brain}",
+            framed.chars().count(),
+            limit
+        ));
+    }
+    Ok(framed)
 }
 
 /// Ergebnis eines Managed-Turns (ggf. mit Custom-Tool-Delegationen).
@@ -310,7 +462,7 @@ where
     F: FnMut(&BrowserToolCall) -> Result<String, String>,
 {
     let choice = BrowserToolChoice::Auto;
-    let mut prompt = frame_prompt_with_tools(user_prompt, tools, &choice)?;
+    let mut prompt = frame_within_budget(brain, user_prompt, tools, &choice)?;
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
     let mut tools_used = Vec::new();
     let mut custom_observations = Vec::new();
@@ -381,7 +533,7 @@ where
         // Nutzerauftrag mitschleifen — sonst „weiss ich nicht, was die Aufgabe war“.
         // Tools erneut framen: sonst glaubt das Modell, nur das letzte Ergebnis
         // zu haben und keine weiteren Tools (message_agent / history) mehr.
-        prompt = continued_prompt(&result_blocks, user_prompt, tools, &choice)?;
+        prompt = continued_prompt(brain, &result_blocks, user_prompt, tools, &choice)?;
     }
 
     Err(format!(
@@ -473,6 +625,7 @@ mod tests {
     fn continued_prompt_reframes_tool_schemas() {
         let tools = vec![message_agent_tool()];
         let prompt = continued_prompt(
+            "gemini",
             &["[Client-Werkzeug-Ergebnis] observation".to_string()],
             "ORIGINAL_AUFTRAG",
             &tools,
@@ -484,6 +637,123 @@ mod tests {
         assert!(prompt.contains("observation"));
         assert!(prompt.contains("[Client-Werkzeuge]"));
         assert!(prompt.contains("\"name\":\"message_agent\""));
+    }
+
+    fn orchestrator_tools() -> Vec<BrowserTool> {
+        let mut tools = managed_browser_tools();
+        tools.push(message_agent_tool());
+        tools.push(start_autoresearch_self_tool());
+        tools.push(autoresearch_history_tool());
+        tools
+    }
+
+    #[test]
+    fn continued_prompt_preserves_full_task_and_latest_observation() {
+        let tools = orchestrator_tools();
+        let task = format!("TASK_HEAD_SENTINEL{}TASK_TAIL_SENTINEL", "T".repeat(12_000));
+        let first_observation = format!("OBS_HEAD_SENTINEL{}", "O".repeat(12_000));
+        let latest_observation = format!("{}LATEST_OBSERVATION_SENTINEL", "N".repeat(12_000));
+        let prompt = continued_prompt(
+            "gemini",
+            &[first_observation, latest_observation],
+            &task,
+            &tools,
+            &BrowserToolChoice::Auto,
+        )
+        .unwrap();
+
+        let chars = prompt.chars().count();
+        assert!(
+            chars <= webagent_core::config::max_prompt_chars_for("gemini"),
+            "geframmt {chars} Zeichen > Gemini-Grenze"
+        );
+        assert!(prompt.contains("[... gekuerzt ...]"));
+        assert!(prompt.contains("TASK_HEAD_SENTINEL"));
+        assert!(prompt.contains("TASK_TAIL_SENTINEL"));
+        assert!(prompt.contains("OBS_HEAD_SENTINEL"));
+        assert!(prompt.contains("LATEST_OBSERVATION_SENTINEL"));
+        assert!(prompt.contains("[Client-Werkzeuge]"));
+        for schema in [
+            "\"name\":\"read\"",
+            "\"name\":\"bash\"",
+            "\"name\":\"edit\"",
+            "\"name\":\"write\"",
+            "\"name\":\"message_agent\"",
+            "\"name\":\"start_autoresearch_self\"",
+            "\"name\":\"autoresearch_history\"",
+        ] {
+            assert!(prompt.contains(schema), "Tool-Schema fehlt: {schema}");
+        }
+    }
+
+    #[test]
+    fn orchestrator_tool_framing_fits_gemini_budget() {
+        let tools = orchestrator_tools();
+        let prompt = frame_within_budget(
+            "gemini",
+            "Worker-Ergebnisse und Originalauftrag",
+            &tools,
+            &BrowserToolChoice::Auto,
+        )
+        .unwrap();
+
+        let limit = webagent_core::config::max_prompt_chars_for("gemini");
+        assert!(
+            prompt.chars().count() <= limit,
+            "Produktions-Framing passt nicht in das Gemini-Budget"
+        );
+        let overhead = frame_prompt_with_tools("", &tools, &BrowserToolChoice::Auto)
+            .unwrap()
+            .chars()
+            .count();
+        assert!(
+            overhead + 200 <= limit,
+            "Produktions-Framing laesst weniger als 200 Inhaltszeichen frei: {overhead}"
+        );
+        assert!(prompt.contains("\"name\":\"message_agent\""));
+        assert!(prompt.contains("\"name\":\"start_autoresearch_self\""));
+        assert!(prompt.contains("\"name\":\"autoresearch_history\""));
+    }
+
+    #[test]
+    fn frame_within_budget_respects_exact_boundary() {
+        let limit = webagent_core::config::max_prompt_chars_for("gemini");
+        let at_limit = "x".repeat(limit);
+        let exact =
+            frame_within_budget("gemini", &at_limit, &[], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(exact.chars().count(), limit);
+
+        let over_limit = "x".repeat(limit + 1);
+        let clipped =
+            frame_within_budget("gemini", &over_limit, &[], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(clipped.chars().count(), limit);
+        assert!(clipped.contains("[... gekuerzt ...]"));
+    }
+
+    #[test]
+    fn non_gemini_prompt_is_not_changed() {
+        let tools = orchestrator_tools();
+        let content = "N".repeat(100_000);
+        let expected = frame_prompt_with_tools(&content, &tools, &BrowserToolChoice::Auto).unwrap();
+        let actual =
+            frame_within_budget("chatgpt", &content, &tools, &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(actual, expected);
+    }
+
+    #[test]
+    fn truncate_head_tail_never_exceeds_tiny_budget() {
+        let clipped = truncate_head_tail("abcdefghij", 5);
+        assert_eq!(clipped.chars().count(), 5);
+    }
+
+    #[test]
+    fn frame_within_budget_keeps_short_prompt_intact() {
+        let tools = managed_browser_tools();
+        let prompt =
+            frame_within_budget("gemini", "Kurze Aufgabe", &tools, &BrowserToolChoice::Auto)
+                .unwrap();
+        assert!(prompt.starts_with("Kurze Aufgabe"));
+        assert!(!prompt.contains("[... gekuerzt ...]"));
     }
 
     #[test]
