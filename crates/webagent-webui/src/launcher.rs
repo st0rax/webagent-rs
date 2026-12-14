@@ -2640,7 +2640,7 @@ mod tests {
             "evolve: suggestions 3 / top 5 / consensus-rounds 2"
         );
         assert!(
-            !EVOLVE_ARGS.iter().any(|a| *a == "--implement"),
+            !EVOLVE_ARGS.contains(&"--implement"),
             "evolve ohne --implement"
         );
         assert!(
