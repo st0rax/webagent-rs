@@ -1,15 +1,38 @@
 {
-  "updated": "2026-12-12",
-  "branch": "master",
-  "sha": "97c295ee71a59b9d8edda04580da5b86b8d4725d",
-  "status": "T-1062 core shipped v0.12.28; orchestrator v0.12.29 merged; release asset pending",
-  "next_action": "Verify v0.12.29 GitHub asset; live autoresearch ship smoke",
-  "taskboard": "T-1062 in_progress",
+  "updated": "2026-12-14",
+  "branch": "fix/supervisor-panic-diagnostics",
+  "sha": "3105f713e11aac0752c5a781c732bee5bb7342f7",
+  "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
+  "status": "Panic-Hook fail-fast diagnostics hardened locally; independent read-only review found no P0-P2; final release artifact rebuilt; controlled teamleiter smoke not started",
+  "next_action": "After explicit user approval, run a redirected, timeout-bounded teamleiter smoke against the isolated local release artifact, inspect session JSONL, stderr and exit code, then hand off sdlc-dogfooding-goal.md on a new clean origin/master worktree",
+  "taskboard": "T-1062 remains in_progress upstream; supervisor infrastructure repair is outside TASKBOARD",
   "gates": {
-    "pr_merged": [233, 234],
-    "github_release": "v0.12.28 live; v0.12.29 tag pushed",
-    "unit": "orchestrator + autoresearch tools + session URL",
-    "proof": "docs/proofs/T-1062/",
-    "acceptance": "session smoke done; pipeline smoke pending"
-  }
+    "diff_check": "passed",
+    "fmt": "passed",
+    "workspace_clippy": "passed",
+    "workspace_check_no_default": "passed",
+    "workspace_check": "passed",
+    "core_serial": "682 passed, 1 failed; sole failure is the pre-existing T-1059 historical feat/ branch-prefix invariant",
+    "focused_bench_events": "13 passed, 0 failed",
+    "focused_persist_status": "2 passed, 0 failed",
+    "controller": "62 passed, 0 failed",
+    "webui": "73 passed, 0 failed",
+    "root": "26 passed, 0 failed",
+    "release_build": "passed, final post-review build 14m50s"
+  },
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md",
+  "acceptance": "Independent read-only review: no P0-P2 findings; stale artifact and stale core-count findings resolved",
+  "artifact": {
+    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\webagent.exe",
+    "sha256": "712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450",
+    "size_bytes": 12294656,
+    "state": "local build artifact only; not released or deployed"
+  },
+  "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
+  "risks": [
+    "The original primary panic remains unknown; the old hook did not persist it and no matching dump exists.",
+    "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
+    "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized."
+  ],
+  "authorization": "No webagent launcher start, push, merge, tag, release or deployment without explicit user approval"
 }
