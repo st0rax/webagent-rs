@@ -1,10 +1,10 @@
 {
   "updated": "2026-12-14",
   "branch": "fix/supervisor-panic-diagnostics",
-  "sha": "3105f713e11aac0752c5a781c732bee5bb7342f7",
+  "sha": "f0f4aa3205cb55a5607fa10010838618564c4598",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "status": "Panic-Hook fail-fast diagnostics hardened locally; independent read-only review found no P0-P2; final release artifact rebuilt; controlled teamleiter smoke not started",
-  "next_action": "After explicit user approval, run a redirected, timeout-bounded teamleiter smoke against the isolated local release artifact, inspect session JSONL, stderr and exit code, then hand off sdlc-dogfooding-goal.md on a new clean origin/master worktree",
+  "status": "Panic-hook fail-fast diagnostics hardened locally; independent source review found no P0-P2; final release artifact rebuilt; approved controlled teamleiter smoke passed with HTTP 200, exact PONG, no tools/delegations and clean process-tree cleanup",
+  "next_action": "Commit and independently review the smoke evidence, then create a new clean worktree from origin/master and hand sdlc-dogfooding-goal.md to teamleiter for the full SDLC run; verify delegation, parallelism, tests, review, acceptance, Taskboard and artifacts independently",
   "taskboard": "T-1062 remains in_progress upstream; supervisor infrastructure repair is outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -18,21 +18,65 @@
     "controller": "62 passed, 0 failed",
     "webui": "73 passed, 0 failed",
     "root": "26 passed, 0 failed",
-    "release_build": "passed, final post-review build 14m50s"
+    "release_build": "passed, final post-review build 14m50s",
+    "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors"
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md",
-  "acceptance": "Independent read-only review: no P0-P2 findings; stale artifact and stale core-count findings resolved",
+  "acceptance": "Independent read-only source review: no P0-P2 findings; stale artifact and stale core-count findings resolved. Smoke evidence is prepared and awaits its independent read-only review.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\webagent.exe",
     "sha256": "712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450",
     "size_bytes": 12294656,
-    "state": "local build artifact only; not released or deployed"
+    "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\webagent-rs-origin-fix-target\\release\\WebView2Loader.dll",
+    "loader_sha256": "465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f",
+    "loader_source": "cargo registry webview2-com-sys 0.33.0 x64",
+    "state": "local build artifact plus verified runtime sidecar only; not released or deployed"
+  },
+  "teamleiter_smoke": {
+    "classification": "successful_controlled_teamleiter_smoke_with_documented_harness_and_product_findings",
+    "run_dir": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420",
+    "evidence_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\teamleiter-smoke-v2-20261214-172420\\final-evidence.json",
+    "evidence_sha256": "393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495",
+    "request_started_at": "2026-12-14T16:24:21.9166634Z",
+    "request_finished_at": "2026-12-14T16:25:06.4901035Z",
+    "http_status": 200,
+    "reply": "PONG teamleiter smoke ok",
+    "tools_used": [],
+    "delegations": [],
+    "teamleiter_brain": "gemini",
+    "teamleiter_role": "orchestrator",
+    "request_transport": "raw-tcp-single-write",
+    "rust_backtrace": "1",
+    "panic_markers_present": false,
+    "cleanup_survivors": 0,
+    "isolated_target_processes_after_cleanup": 0,
+    "unrelated_api_bridge_pids_preserved": [
+      7056
+    ]
   },
   "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
+  "findings": [
+    {
+      "id": "F-1",
+      "state": "resolved",
+      "summary": "The isolated target initially lacked WebView2Loader.dll and exited 0xC0000135 before Rust main; the exact webview2-com-sys 0.33.0 x64 sidecar was restored and verified."
+    },
+    {
+      "id": "F-2",
+      "state": "open",
+      "summary": "Launcher handle_connection performs one socket read, so a separately segmented HTTP body can be parsed as an empty JSON body. The successful smoke used one raw TCP write; the product source is not fixed by this branch."
+    },
+    {
+      "id": "F-3",
+      "state": "resolved",
+      "summary": "The PowerShell controller hung during final summary serialization after response and cleanup. Independent guardian and process inspection proved zero survivors before only the completed controller was terminated."
+    }
+  ],
   "risks": [
     "The original primary panic remains unknown; the old hook did not persist it and no matching dump exists.",
     "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
+    "The launcher HTTP Content-Length body-read defect is open and is not fixed by the panic-hook branch.",
     "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized."
   ],
-  "authorization": "No webagent launcher start, push, merge, tag, release or deployment without explicit user approval"
+  "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."
 }

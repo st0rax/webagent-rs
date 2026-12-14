@@ -13,10 +13,10 @@ The supervisor session used **MiniMax-M3.1-Flash**, not the “Mistral Large 4�
 model named in the original goal. That difference must also be disclosed in
 the eventual SDLC completion report.
 
-No `webagent.exe` launcher was started after the reported popup. The only
-new executable produced in this repair is an isolated release build used as a
-build artifact; it has not been deployed, published, or started as a live
-session.
+No `webagent.exe` launcher was started after the reported popup before explicit
+approval. The user subsequently approved one controlled `teamleiter` smoke of
+the isolated local release artifact. That approved smoke is documented below;
+it was not a deployment, publication, or completed dogfooding SDLC run.
 
 ## Incident evidence
 
@@ -176,9 +176,17 @@ Results on 2026-12-14:
 - a static string scan of that exact binary confirms the new
   `SESSION-PERSIST UNAVAILABLE`, `SESSION-PERSIST PARTIAL`, and
   `SESSION-PERSIST FAILED` diagnostics as well as `stack backtrace:`
+- the Windows runtime also requires the adjacent x64
+  `WebView2Loader.dll`. The isolated target had lost that sidecar by the time
+  the smoke was run; a direct launch then exited before Rust `main` with
+  `0xC0000135` (`STATUS_DLL_NOT_FOUND`). The exact x64 DLL from Cargo registry
+  package `webview2-com-sys 0.33.0` was restored next to the unchanged EXE:
+  size `165,336` bytes, SHA-256
+  `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`.
+  `webagent --version` then exited 0 and the launcher became ready.
 
-This binary is a local build artifact, not a GitHub release or deployed
-product. The crash-forensics executable in
+This binary plus its verified runtime sidecar is a local build artifact, not a
+GitHub release or deployed product. The crash-forensics executable in
 `C:\Users\lonov\webagent-rs\target\release\webagent.exe` was not overwritten.
 
 ## Static comparison with the lock-cleanup suspicion
@@ -205,16 +213,101 @@ not imported here. The clean branch therefore does not execute the unchecked
 `EBWebView/SingletonLock` deletion. A future lock-repair task must be designed
 against the real `EBWebView` path and must preserve active profiles.
 
-## Remaining blocker / next controlled step
+## Controlled `teamleiter` smoke — 2026-12-14
 
-The original panic at `23:12:58` remains unknown because the old hook did not
-persist it and no matching dump was available.
+The user explicitly approved a controlled smoke of the isolated local release
+artifact. The first harness attempt started launcher PID `15276`, but the
+OpenCode server restart interrupted the harness before an agent request was
+accepted. Inspection found no `teamleiter` transcript mutation and no surviving
+isolated release process. No second smoke was started until that state had
+been classified.
 
-A controlled verification still requires explicit user approval. It should use
-the rebuilt branch binary, redirect stdout/stderr to files, dispatch only a
-small `teamleiter` smoke, set `RUST_BACKTRACE=1`, apply a bounded timeout,
-and clean up the complete process tree before inspecting the session log and
-redirected stderr. Only after that smoke succeeds may the dogfooding goal be
-handed to `teamleiter` on a new clean worktree from `origin/master`.
+The hardened retry harness exposed two non-panic startup/transport issues
+before the accepted request:
+
+1. the isolated target had lost `WebView2Loader.dll`, so a direct launch
+   exited before Rust `main` with `0xC0000135`; restoring the exact
+   `webview2-com-sys 0.33.0` x64 sidecar fixed startup; and
+2. `HttpClient` segmented the HTTP headers and body. Because
+   `handle_connection` currently performs one socket read, the launcher parsed
+   an empty JSON body and returned HTTP 502. A raw single-write probe with an
+   intentionally unknown agent returned `Agent nicht gefunden`, proving that
+   the body parser—not `teamleiter`—had rejected the segmented request.
+
+The accepted request therefore used one raw TCP write for the complete HTTP
+request. This is a **product finding**, not a claim that the default client is
+unaffected: the launcher should honor `Content-Length` and read the complete
+body. That source fix is not part of this panic-hook branch.
+
+### Accepted run and result
+
+- run directory:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\teamleiter-smoke-v2-20261214-172420`
+- request window: `2026-12-14T16:24:21.9166634Z` through
+  `2026-12-14T16:25:06.4901035Z`
+- verified EXE SHA-256:
+  `712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450`
+- verified loader SHA-256:
+  `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`
+- `RUST_BACKTRACE=1` was set for the launcher process
+- `/api/agents` returned HTTP 200 and identified `teamleiter` as the primary
+  `orchestrator` on its configured `gemini` brain
+- one raw request of 314 bytes returned HTTP 200 with the exact reply
+  `PONG teamleiter smoke ok`
+- `tools_used` and `delegations` were both empty
+- the response artifact SHA-256 is
+  `6beaae726b6f4cba60cf177059955df239e112cc923a838513ac3364e8db47af`
+
+The authoritative `teamleiter.chat.jsonl` grew from `172,674` bytes / SHA-256
+`624befeabbe95755b4d66a21f7b8bb87571b2147a70da155376768378fab2175`
+to `172,892` bytes / SHA-256
+`ae88838d937776922ab6c57d49c5014769746e6a7b0d10d33a945b95196a6fd7`.
+Its two new entries are the smoke request and the exact PONG reply.
+
+The launcher session artifacts are:
+
+- `20261214-172421-launcher-15748.log`, SHA-256
+  `dc25cdb2843538f2ee1c0efa4e5aa4eb75aeb7dbfbe3a125bd1a0e46e208f057`
+- `20261214-172421-launcher-15748.jsonl`, SHA-256
+  `38d19ca7d1ecdb3e7834ba1341832542c0a6a31085df3e7321dd09c880f4c110`
+
+The session log contains `launcher_agent_message` for
+`teamleiter`/`gemini`/`orchestrator` and contains no panic or backtrace
+marker. Redirected stderr (951 bytes, SHA-256
+`b84173233b43a24cc6b2726684669e83e9f0aa45e9e908df2a9bbf8576057d5a`)
+also contains no panic or backtrace marker.
+
+### Cleanup
+
+The launcher was still alive when cleanup began. `taskkill /T /F` returned 0.
+The independent guardian captured nine unique process IDs (the launcher and
+its WebView descendants); after cleanup there were **zero** survivors and
+**zero** processes using the isolated release EXE. The unrelated API bridge
+from `C:\Users\lonov\Desktop\spielewiese\webagent.exe` (PID `7056`) was
+preserved.
+
+After response and cleanup, the PowerShell controller hung while serializing
+its final summary. The supervisor first inspected the process state, then
+terminated only that already-completed controller PID. The guardian log proves
+zero survivors. This harness defect did not change the accepted response or
+cleanup result.
+
+The consolidated machine-readable evidence is
+`C:\Users\lonov\AppData\Local\Temp\opencode\teamleiter-smoke-v2-20261214-172420\final-evidence.json`
+(SHA-256
+`393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495`).
+
+## Result and next step
+
+The approved controlled smoke **passed**: `teamleiter` accepted the request,
+returned the exact PONG response, used no tools, delegated to no worker, and
+left no process behind. No panic was reproduced, so the original panic at
+`23:12:58` remains unknown because the old hook did not persist it and no
+matching dump was available.
+
+The smoke evidence must be committed and independently reviewed. After that,
+the dogfooding goal may be handed to `teamleiter` on a **new clean worktree
+from `origin/master`**. The launcher HTTP body-read finding remains open and
+must not be presented as fixed by this proof.
 
 No push, merge, tag, release, or deployment is authorized by this proof.

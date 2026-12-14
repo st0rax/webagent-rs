@@ -1,9 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/supervisor-panic-diagnostics` @ `3105f713e11aac0752c5a781c732bee5bb7342f7` — Basis `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Panic-Hook für Fail-Fast-Diagnose lokal gehärtet, unabhängiger Read-only-Review ohne P0–P2, finaler Release-Build belegt; kontrollierter `teamleiter`-Smoke noch nicht gestartet
-- **Naechste Aktion:** Erst nach ausdrücklicher Nutzerfreigabe den isolierten Release-Stand mit redirect-basiertem, timeout-begrenztem `teamleiter`-Smoke prüfen; danach `sdlc-dogfooding-goal.md` auf einem neuen sauberen Worktree von `origin/master` an `teamleiter` übergeben
-- **Freigabegrenze:** Kein `webagent.exe`-Start, Push, Merge, Tag, Release oder Deployment ohne ausdrückliche Nutzerfreigabe
+- **Branch:** `fix/supervisor-panic-diagnostics` @ `f0f4aa3` — Basis `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
+- **Status:** Panic-Hook für Fail-Fast-Diagnose lokal gehärtet, unabhängiger Read-only-Review ohne P0–P2, finaler Release-Build belegt; kontrollierter `teamleiter`-Smoke bestanden (HTTP 200, exakter PONG, keine Tools/Delegationen, sauberes Process-Tree-Cleanup)
+- **Naechste Aktion:** Smoke-Beleg lokal committen und unabhängig read-only reviewen; danach `sdlc-dogfooding-goal.md` auf einem neuen sauberen Worktree von `origin/master` an `teamleiter` übergeben und den vollständigen SDLC-Lauf unabhängig verifizieren
+- **Freigabegrenze:** Der freigegebene kontrollierte Smoke ist abgeschlossen; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 
@@ -49,9 +49,26 @@
 - SHA-256: `712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450`
 - Das ist nur ein lokales Werkbank-Artefakt, kein Release und kein Deployment; das Crash-Forensik-Binary im kanonischen Worktree blieb unverändert
 
+### Kontrollierter `teamleiter`-Smoke
+
+- **Ergebnis:** bestanden; HTTP `200`, exakte Antwort `PONG teamleiter smoke ok`, `tools_used = []`, `delegations = []`
+- **Lauf:** `C:\Users\lonov\AppData\Local\Temp\opencode\teamleiter-smoke-v2-20261214-172420`
+- **Zeitfenster:** Request `2026-12-14T16:24:21.9166634Z` bis `2026-12-14T16:25:06.4901035Z`
+- **Teamleiter:** primärer Orchestrator auf dem konfigurierten Brain `gemini`
+- **Artefakte:** EXE unverändert, SHA-256 `712b5245326512617cff34f80b5f8ddfce0e3fd919b22077083118b87198e450`; erforderlicher x64-Loader `WebView2Loader.dll` aus `webview2-com-sys 0.33.0` wiederhergestellt, SHA-256 `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`; `RUST_BACKTRACE=1`
+- **Antwort:** SHA-256 `6beaae726b6f4cba60cf177059955df239e112cc923a838513ac3364e8db47af`
+- **Autoritativer Transkriptbeleg:** `teamleiter.chat.jsonl` von `172,674` Bytes / SHA-256 `624befeabbe95755b4d66a21f7b8bb87571b2147a70da155376768378fab2175` auf `172,892` Bytes / SHA-256 `ae88838d937776922ab6c57d49c5014769746e6a7b0d10d33a945b95196a6fd7`; neue User-/Agent-Einträge sind genau Request und PONG
+- **Session-Beleg:** `20261214-172421-launcher-15748.log` (SHA-256 `dc25cdb2843538f2ee1c0efa4e5aa4eb75aeb7dbfbe3a125bd1a0e46e208f057`) und `.jsonl` (SHA-256 `38d19ca7d1ecdb3e7834ba1341832542c0a6a31085df3e7321dd09c880f4c110`) enthalten `launcher_agent_message` für `teamleiter`/`gemini`/`orchestrator`; keine Panic-/Backtrace-Marker
+- **stderr:** 951 Bytes, SHA-256 `b84173233b43a24cc6b2726684669e83e9f0aa45e9e908df2a9bbf8576057d5a`; keine Panic-/Backtrace-Marker
+- **Cleanup:** Launcher vor Cleanup aktiv; `taskkill /T /F` Exit `0`; 9 eindeutige Launcher-/WebView-PIDs erfasst; **0** Survivors; **0** Prozesse mit dem isolierten Release-EXE; unrelated API-Bridge PID `7056` erhalten
+- **Maschinenlesbarer Abschlussbeleg:** `...\final-evidence.json`, SHA-256 `393b40c254d511cfc5063395241676f0283b2d23d3f74d10f1d661393597e495`
+- **Offener Produktbefund:** `handle_connection` liest den Socket nur einmal; ein separat segmentierter HTTP-Body wird als leerer JSON-Body behandelt. Der erfolgreiche Request nutzte deshalb einen kontrollierten Raw-Socket-Single-Write. Diese Produktlücke ist mit diesem Branch **nicht** behoben.
+
 ### Risiken und offene Blockaden
 
 - Der primäre Panic vom 2026-12-13 bleibt unbekannt: Der alte Hook persistierte ihn nicht, und ein passender Dump liegt nicht vor
 - Das ungeprüfte `SingletonLock`-Löschen im dirty Kanonik-Worktree bleibt ein plausibler, aber nicht bewiesener Mitverursacher; der saubere Reparaturbranch führt es nicht aus
-- Der finale Dogfooding-SDLC benötigt einen neuen sauberen Worktree von `origin/master`; Upstream-Integration der Reparatur und der anschließende SDLC bleiben ohne Push-/Merge-Freigabe blockiert
-- Der kontrollierte `teamleiter`-Smoke benötigt ausdrückliche Nutzerfreigabe; bis dahin wird kein weiterer `webagent.exe`-Launcher gestartet
+- Der finale Dogfooding-SDLC benötigt einen neuen sauberen Worktree von `origin/master`; er darf lokal durch `teamleiter` laufen, während die Upstream-Integration der Reparatur ohne Push-/Merge-Freigabe blockiert bleibt
+- Der offene Launcher-Befund (einmaliger Socket-Read statt vollständigem `Content-Length`-Body) ist durch den Raw-Socket-Single-Write nur im Smoke-Harness umgangen, nicht im Produkt behoben
+- Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
+- Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
