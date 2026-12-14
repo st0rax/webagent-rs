@@ -77,6 +77,22 @@ Ein separater Read-only-Reviewer prüfte ausschließlich
 
 **Verdikt:** `VERDICT: APPROVED`
 
+## Folgeprüfung in Versuch 4
+
+Der vierte vorbereitete Dogfooding-Versuch
+(`attempt-4-reframed-tools-fresh-sessions`) bestätigte diesen Fix operativ:
+Nach dem Goal-Read wurden tatsächlich `designer`, `dokumentator` und
+`github_pfleger` delegiert. Der Lauf endete danach mit HTTP `502`, weil ein
+späterer Continuation-Prompt **39.449 Zeichen** enthielt, während Gemini's
+gemessene Composer-Grenze **24.000 Zeichen** beträgt.
+
+Damit ist der Tool-Schema-Verlust als Ursache des Versuchs 4 ausgeschlossen.
+Der neue Blocker war die Prompt-Budgetierung des **kompletten** gesendeten
+Prompts inklusive Tool-Framing und akkumulierter Worker-Ausgaben. Er wurde
+minimal in Commit `0f3713e2e75a0dd6e2548707c2c471e1201f909a` portiert und
+unabhängig mit `VERDICT: APPROVED` geprüft; siehe
+[prompt-budget-20261215.md](prompt-budget-20261215.md).
+
 ## Reichweite und offene Punkte
 
 - Diese Reparatur ist eine lokale Laufzeit-Infrastruktur und **kein** Product-

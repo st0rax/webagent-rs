@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "branch": "fix/managed-tool-reframe-runtime",
-  "sha": "2eeb810e75eaa744e50fa86f36641d06645089ca",
+  "sha": "0f3713e2e75a0dd6e2548707c2c471e1201f909a",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "Attempt 3 of the dogfooding run exposed a managed-tool loop defect: continuation prompts omitted tool schemas after the first round. A minimal local reframe fix is committed, independently approved, and verified with 208 API tests, package clippy and a GNU release build.",
-  "next_action": "Use the hash-pinned local runtime 56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16 for the next teamleiter request and verify the complete SDLC run: delegation, honest parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
+  "status": "Attempt 4 proved the managed-tool reframe through real first-stage delegations to designer, dokumentator and github_pfleger, then failed with HTTP 502 because the complete continuation prompt exceeded Gemini's measured 24,000-character limit (39,449 sent). A minimal local prompt-budget port is committed, verified with 214 API tests, package clippy and a GNU release build, and independently approved after the initial review rejected it.",
+  "next_action": "Use the hash-pinned local runtime cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406 with freshly reset provider sessions for attempt 5 and verify the complete SDLC run: delegation, honest parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -23,18 +23,22 @@
     "managed_tool_reframe_tests": "208 passed, 0 failed, 0 ignored in cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib",
     "managed_tool_reframe_clippy": "passed with cargo +stable-x86_64-pc-windows-gnu clippy --locked -p webagent-api --all-targets -- -D warnings",
     "managed_tool_reframe_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 14m51s",
+    "prompt_budget_focused_tests": "12 passed, 0 failed in agent_tools::tests",
+    "prompt_budget_api_tests": "214 passed, 0 failed, 0 ignored in cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib",
+    "prompt_budget_clippy": "passed with cargo +stable-x86_64-pc-windows-gnu clippy --locked -p webagent-api --all-targets -- -D warnings",
+    "prompt_budget_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 4m57s",
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors"
   },
-  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md",
-  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED; F-2 and the unknown original panic remain explicitly open.",
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md",
+  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
-    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\webagent.exe",
-    "sha256": "56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16",
-    "size_bytes": 12290560,
-    "source_commit": "2eeb810e75eaa744e50fa86f36641d06645089ca",
-    "runtime_manifest": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\runtime-manifest.json",
-    "runtime_manifest_sha256": "8ee0a595ad9714d7fd6c41d3ac94d30bb5839b73a1df86b04e96534e7109fd99",
-    "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-reframe\\WebView2Loader.dll",
+    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-budget\\webagent.exe",
+    "sha256": "cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406",
+    "size_bytes": 12311040,
+    "source_commit": "0f3713e2e75a0dd6e2548707c2c471e1201f909a",
+    "runtime_manifest": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-budget\\runtime-manifest.json",
+    "runtime_manifest_sha256": "d2a0566d6b5a20eb622555f9cf5b1f867901177eb95fc3efb80312408350b0a7",
+    "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-budget\\WebView2Loader.dll",
     "loader_sha256": "465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f",
     "loader_source": "cargo registry webview2-com-sys 0.33.0 x64",
     "state": "local hash-pinned build artifact plus verified runtime sidecar only; not released, deployed or merged"
@@ -103,6 +107,50 @@
     },
     "scope_limit": "message_agent calls in one parsed tool batch are executed sequentially by the current launcher; batch emission is not proof of runtime concurrency."
   },
+  "prompt_budget": {
+    "failed_attempt": "attempt-4-reframed-tools-fresh-sessions",
+    "classification": "failed_after_partial_first_stage_delegation",
+    "partial_delegations": [
+      "designer",
+      "dokumentator",
+      "github_pfleger"
+    ],
+    "symptom": "HTTP 502 prompt_zu_lang after 39,449 characters were sent against Gemini's measured 24,000-character limit.",
+    "cause": "Only prior content was capped; fixed tool-schema framing and accumulated worker output were not included in the budget.",
+    "fix_commit": "0f3713e2e75a0dd6e2548707c2c471e1201f909a",
+    "fix": "The complete sent prompt is budgeted against max_prompt_chars_for(brain); the full original task and observations receive separate head/tail-preserving allocations; every framing path fails closed.",
+    "focused_test_result": "12 passed, 0 failed",
+    "api_test_result": "214 passed, 0 failed, 0 ignored",
+    "clippy_result": "passed",
+    "release_build_result": "passed in 4m57s",
+    "review": {
+      "initial_verdict": "REJECTED",
+      "final_verdict": "APPROVED",
+      "mode": "independent read-only initial review and re-review",
+      "blocker": 0,
+      "high": 0,
+      "medium": 0,
+      "low": 0
+    },
+    "attempt_4_diagnosis_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-4-reframed-tools-fresh-sessions\\diagnosis.json",
+    "attempt_4_diagnosis_sha256": "ea3bf9f639720d56ab7779e6a764c54ce895585b3db7d065bc2976c5d19c6bc8",
+    "attempt_5_session_reset_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\fresh-session-reset.json",
+    "attempt_5_session_reset_sha256": "abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725",
+    "scope_limit": "Local harness infrastructure only. It does not claim F-2 fixed, the original panic known, actual parallel message_agent execution, or publication authorized."
+  },
+  "canonical_worktree_preflight": {
+    "path": "C:\\Users\\lonov\\webagent-rs",
+    "status_line_count": 29,
+    "original_hash": "2f7f6c145a10696f58a714a925e90c1aa75d4925ffd7f81e28579d4c65e342f4",
+    "original_hash_valid": false,
+    "original_hash_issue": "The helper stripped the complete porcelain output before splitting, removing the first line's status column.",
+    "correct_raw_porcelain_sha256": "e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e",
+    "correct_method": "SHA-256 of the UTF-8 bytes returned by git status --porcelain=v1 -uall without stripping.",
+    "files_with_mtime_after_attempt_4_preflight": 0,
+    "interpretation": "Method correction, not a canonical-worktree write.",
+    "correction_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-4-reframed-tools-fresh-sessions\\preflight-correction.json",
+    "correction_sha256": "a87f992b81d2e877d229d0f1e92112182cfca7fd91f30f2e1e5de0a463722b3c"
+  },
   "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
   "findings": [
     {
@@ -128,7 +176,12 @@
     {
       "id": "F-4",
       "state": "resolved_in_local_runtime",
-      "summary": "The managed-tool continuation omitted tool schemas after the first round. Commit 2eeb810 re-frames every continuation; 208 API tests, package clippy, release build and an independent read-only review passed. The fix is not merged into master."
+      "summary": "The managed-tool continuation omitted tool schemas after the first round. Commit 2eeb810 re-frames every continuation; 208 API tests, package clippy, release build and an independent read-only review passed. Attempt 4 operationally confirmed the reframe through real first-stage delegations. The fix is not merged into master."
+    },
+    {
+      "id": "F-5",
+      "state": "resolved_in_local_runtime",
+      "summary": "The complete continuation prompt could exceed Gemini's measured composer limit even when prior content was capped. Commit 0f3713e budgets the complete sent prompt, separately preserves task and latest observation head/tail, fails closed and passed 214 API tests, package clippy, release build and an independent re-review. The fix is not merged into master."
     }
   ],
   "risks": [
@@ -138,7 +191,9 @@
     "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately; the independent review accepts the corroborating artifacts without claiming stronger evidence.",
     "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized.",
     "The managed-tool reframe is local runtime infrastructure only; until it is integrated, a master-built runtime can lose tool schemas after the first round.",
-    "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency."
+    "The prompt-budget repair is also local runtime infrastructure only; until it is integrated, a master-built runtime can send an over-budget continuation.",
+    "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency.",
+    "The original canonical-worktree preflight hash method was defective; the corrected raw porcelain hash is e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e, and no canonical status file changed after the attempt-4 preflight."
   ],
   "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."
 }

@@ -1,9 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/managed-tool-reframe-runtime`; Tool-Reframe-Commit `2eeb810e75eaa744e50fa86f36641d06645089ca` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Der dritte Dogfooding-Versuch belegte einen Harness-Blocker: Nach der ersten Tool-Runde gingen die Tool-Schemata verloren. Der minimale Reparatur-Commit ist implementiert, mit 208 API-Tests, Clippy und Release-Build grün sowie unabhängig read-only mit `VERDICT: APPROVED` geprüft
-- **Naechste Aktion:** Den hashgepinnten lokalen Runtime-Stand `56c317c5…c9b16` für den nächsten `teamleiter`-Lauf verwenden und den vollständigen SDLC-Lauf mit Delegation, Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
-- **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Der Tool-Reframe-Fix ist nicht in `master` integriert
+- **Branch:** `fix/managed-tool-reframe-runtime`; Prompt-Budget-Commit `0f3713e2e75a0dd6e2548707c2c471e1201f909a` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
+- **Status:** Versuch 4 belegte den Tool-Reframe durch echte erste Delegationen an `designer`, `dokumentator` und `github_pfleger`, endete aber mit HTTP `502`, weil der komplette Folge-Prompt Gemini's gemessene 24.000-Zeichen-Grenze um 39.449 Zeichen überschritt. Der minimale, getrennte Prompt-Budget-Port ist mit 214 API-Tests, Clippy und Release-Build grün sowie nach einem abgelehnten Erst-Review mit `VERDICT: APPROVED` freigegeben
+- **Naechste Aktion:** Den hashgepinnten lokalen Runtime-Stand `cdfec447…be406` mit frisch zurückgesetzten Provider-Sessions für Versuch 5 verwenden und den vollständigen SDLC-Lauf mit Delegation, wahrheitsgemäßer Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
+- **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Prompt-Budget und Tool-Reframe sind nicht in `master` integriert
 
 ## Laufzeit-Infrastruktur — Managed-Tool-Reframe
 
@@ -15,6 +15,20 @@
 - **Gates:** `cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib` = **208 passed, 0 failed**; Package-Clippy mit `-D warnings` = grün; Release-Build = grün (14m 51s)
 - **Lokales Artefakt:** `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\runtime-reframe\webagent.exe`, SHA-256 `56c317c50a3ae047aac1e81aa931504ab2513353e802612a068e7baaa35c9b16`; Loader-SHA-256 `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`
 - **Reichweite:** Nur lokale Werkbank-Laufzeit; kein Release/Deployment. Batchweise `message_agent`-Aufrufe werden derzeit sequenziell ausgeführt und sind kein Gleichzeitigkeitsbeleg
+
+## Laufzeit-Infrastruktur — Prompt-Budget
+
+- **Implementierungs-Commit:** `0f3713e2e75a0dd6e2548707c2c471e1201f909a` (`OpenCode Supervisor <opencode@webagent.local>`)
+- **Incident-Beleg:** Versuch 4 endete nach echter Delegation an `designer`, `dokumentator` und `github_pfleger` mit HTTP `502`; **39.449** gesendete Zeichen bei Gemini's gemessener Grenze von **24.000**
+- **Ursache:** Die frühere Kappung budgetierte nur den Inhalt, nicht das feste Tool-Schema-Framing und die akkumulierten Worker-Ausgaben
+- **Fix:** Vollständiger gesendeter Prompt wird gegen `max_prompt_chars_for(brain)` budgetiert; Originalaufgabe und Beobachtungen erhalten getrennte Head/Tail-Budgets, damit die Aufgabe und der jüngste Worker-Output erhalten bleiben; jeder Framingpfad ist fail-closed
+- **Beleg:** [prompt-budget-20261215.md](proofs/supervisor/prompt-budget-20261215.md)
+- **Unabhängiger Review:** [prompt-budget-review-20261215.md](proofs/supervisor/prompt-budget-review-20261215.md) — Erst-Review `REJECTED`, alle Findings behoben, Re-Review ohne Blocker/High/Medium/Low und `VERDICT: APPROVED`
+- **Gates:** fokussierte `agent_tools`-Tests **12 passed, 0 failed**; `cargo +stable-x86_64-pc-windows-gnu test --locked -p webagent-api --lib` = **214 passed, 0 failed, 0 ignored**; Package-Clippy mit `-D warnings` = grün; GNU-Release-Build = grün (4m 57s)
+- **Lokales Artefakt:** `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\runtime-budget\webagent.exe`, SHA-256 `cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406`; Loader-SHA-256 `465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f`; Manifest-SHA-256 `d2a0566d6b5a20eb622555f9cf5b1f867901177eb95fc3efb80312408350b0a7`
+- **Versuch-5-Vorbereitung:** Die sieben resumierbaren Rollen-Session-Referenzen wurden mit Hash und Inhalt nach `attempt-5-budgeted-tools-fresh-sessions\session-backups` kopiert und entfernt; Konfigurationen und Transkripte blieben erhalten. Reset-Beleg: SHA-256 `abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725`
+- **Kanonik-Hash-Korrektur:** Der ursprüngliche Preflight-Hash `2f7f6c14…e342f4` war methodisch falsch, weil `strip()` die Statusspalte der ersten Zeile entfernte. Der byte-exakte Rohwert des unveränderten 29-Zeilen-Status ist `e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e`; keine Statusdatei wurde nach dem Versuch-4-Preflight verändert. Korrekturbeleg: `attempt-4-reframed-tools-fresh-sessions\preflight-correction.json`, SHA-256 `a87f992b81d2e877d229d0f1e92112182cfca7fd91f30f2e1e5de0a463722b3c`
+- **Reichweite:** Nur lokale Werkbank-Laufzeit; kein Release/Deployment. F-2 und die unbekannte Ursache des ursprünglichen Panics bleiben offen
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 
