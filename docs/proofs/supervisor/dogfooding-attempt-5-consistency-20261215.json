@@ -1,12 +1,44 @@
 {
-  "schema_version": 1,
-  "at": "2026-12-15T00:32:50.3735059Z",
-  "scope": "local consistency verification of attempt-5 diagnosis",
+  "schema_version": 2,
+  "at": "2026-12-15T00:43:35.5341276Z",
+  "scope": "local consistency verification of revised attempt-5 diagnosis and independent audit",
+  "observed_worker_transcript_deltas": {
+    "designer": {
+      "peer_prompts": 4,
+      "agent_replies": 3
+    },
+    "dokumentator": {
+      "peer_prompts": 4,
+      "agent_replies": 3
+    },
+    "github_pfleger": {
+      "peer_prompts": 3,
+      "agent_replies": 2
+    },
+    "rust_coder": {
+      "peer_prompts": 1,
+      "agent_replies": 0
+    },
+    "reviewer": {
+      "peer_prompts": 0,
+      "agent_replies": 0
+    },
+    "acceptance_agent": {
+      "peer_prompts": 0,
+      "agent_replies": 0
+    }
+  },
   "checks": {
     "diagnosis_json_parses": true,
     "response_delegation_count_is_8": true,
-    "diagnosis_counts_match_response": true,
-    "missing_roles_absent_from_response": true,
+    "diagnosis_success_counts_match_response": true,
+    "attempted_counts_match_transcript_deltas": true,
+    "successful_counts_match_transcript_deltas": true,
+    "attempted_total_is_12": true,
+    "failed_total_is_4": true,
+    "rust_coder_attempted_once_failed": true,
+    "reviewer_never_called": true,
+    "acceptance_agent_never_called": true,
     "summary_completion_check_failed": true,
     "summary_missing_roles_exact": true,
     "http_200": true,
@@ -19,7 +51,10 @@
     "default_worker_rounds_12": true,
     "orchestrator_rounds_24": true,
     "worker_calls_12": true,
-    "prompt_too_long_absent_runtime_artifacts": true
+    "prompt_too_long_absent_runtime_artifacts": true,
+    "audit_recommends_tight_continuation": true,
+    "audit_read_only_completed": true,
+    "controller_weakness_recorded": true
   },
   "all_checks_passed": true
 }

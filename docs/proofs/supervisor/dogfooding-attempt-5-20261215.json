@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "at": "2026-12-15T00:20:42.1913895Z",
+  "revised_at": "2026-12-15T00:43:35.5341276Z",
   "attempt": "5-budgeted-tools-fresh-sessions",
   "classification": "incomplete_not_accepted_not_successful_sdlc",
-  "summary": "Attempt 5 returned HTTP 200 without the prior prompt_zu_lang failure and produced a candidate design, but exhausted the launcher's 12-call worker budget before rust_coder, reviewer and acceptance_agent produced any successful delegation. No implementation, focused regression test, REVIEW_OK, independent acceptance, Taskboard completion, or merged state exists for the selected Brain-JSON-size candidate.",
+  "summary": "Attempt 5 returned HTTP 200 without the prior prompt_zu_lang failure and produced a candidate design, but exhausted the launcher's 12-call worker budget. Twelve worker calls were attempted: eight succeeded and four failed. rust_coder was attempted once and failed; reviewer and acceptance_agent were never called. No implementation, focused regression test, REVIEW_OK, independent acceptance, Taskboard completion, or merged state exists for the selected Brain-JSON-size candidate.",
   "http_status": 200,
   "started_at": "2026-12-14T23:23:17.436988+00:00",
   "request_started_at": "2026-12-14T23:23:21.300991+00:00",
@@ -39,6 +40,63 @@
       125
     ]
   },
+  "worker_calls": {
+    "attempted_count": 12,
+    "successful_count": 8,
+    "failed_count": 4,
+    "counts_by_role": {
+      "designer": {
+        "attempted": 4,
+        "successful": 3,
+        "failed": 1
+      },
+      "dokumentator": {
+        "attempted": 4,
+        "successful": 3,
+        "failed": 1
+      },
+      "github_pfleger": {
+        "attempted": 3,
+        "successful": 2,
+        "failed": 1
+      },
+      "rust_coder": {
+        "attempted": 1,
+        "successful": 0,
+        "failed": 1
+      },
+      "reviewer": {
+        "attempted": 0,
+        "successful": 0,
+        "failed": 0
+      },
+      "acceptance_agent": {
+        "attempted": 0,
+        "successful": 0,
+        "failed": 0
+      }
+    },
+    "failed_call_task_ids": [
+      {
+        "role": "designer",
+        "task_id": "SDLC-DOGF-01"
+      },
+      {
+        "role": "dokumentator",
+        "task_id": "SDLC-20261214-211351-DOCS-INIT"
+      },
+      {
+        "role": "github_pfleger",
+        "task_id": "SDLC-DOGFOODING-STEP1-BOARD"
+      },
+      {
+        "role": "rust_coder",
+        "task_id": "SDLC-DOGF-01-CODE"
+      }
+    ],
+    "reconstruction_basis": "Each worker transcript appends the peer prompt before the worker run and the agent answer only after success. Attempt-5 transcript deltas therefore contain four peer prompts without a following agent answer.",
+    "uncertainty": "The exact global interleaving of the four failed calls and the individual failure cause of three calls are not durably preserved. The max_rounds=12 observation is most likely from the rust_coder worker, but that assignment is not independently conclusive."
+  },
   "missing_successful_delegations": [
     "rust_coder",
     "reviewer",
@@ -70,15 +128,18 @@
         "guard": "crates/webagent-webui/src/launcher.rs:1222-1227"
       }
     },
-    "counter_semantics": "The launcher increments worker_calls before running a worker and records an AgentDelegation only after the worker returns successfully. Eight successful delegations plus the reported max_worker_calls=12 limit imply twelve worker calls were attempted and four failed, but the exact failed-role sequence is not durably enumerated in the local artifacts.",
-    "primary_blocker": "The per-turn worker-call budget was exhausted after redundant first-stage discovery and design/documentation iterations. At least one worker also exhausted its own 12-round loop. The orchestrator itself had a 24-round budget, so max_rounds=12 is attributable to a worker path, not proof that the orchestrator's 24-round ceiling was reached.",
+    "counter_semantics": "The launcher increments worker_calls before running a worker and records an AgentDelegation only after the worker returns successfully. Attempt-5 role transcript deltas reconstruct twelve attempted worker calls: eight successful and four failed. The next call was rejected with max_worker_calls=12.",
+    "primary_blocker": "The per-turn worker-call budget was exhausted after redundant first-stage discovery and design/documentation iterations. rust_coder was attempted once and failed; reviewer and acceptance_agent were never called. At least one worker also exhausted its own 12-round loop. The launcher log contains nine teamleiter post-send cycles, so the orchestrator's 24-round budget was not the exhausted boundary.",
     "secondary_harness_errors": [
-      "Self-research profile preparation failed twice with Windows os error 32 (runs 20261214_233441 and 20261214_235259). Autoresearch tools still ran and produced a candidate; these lock errors are not the primary SDLC blocker."
+      "Self-research profile preparation failed twice with Windows os error 32 (runs 20261214_233441 and 20261214_235259). Autoresearch tools still ran and produced a candidate; these lock errors are not the primary SDLC blocker.",
+      "No new self-research wiki entry for a 2026-12-14 run was retained. The selected Brain-JSON candidate matches the historical self-research run 20261213-044159; calling it a fresh attempt-5 top-1 would overstate the evidence.",
+      "A failed worker does not save its provider session because run_worker_turn returns before save_agent_session_url. A retry therefore starts that role without the failed provider thread."
     ]
   },
   "selected_candidate": {
     "summary": "Apply a maximum byte limit to incoming Brain JSON responses before JSON deserialization and downstream processing, using the selected two-stage pre-read/exact-byte-check design.",
     "design_evidence": "The third successful designer delegation in response.json/transcript line 125.",
+    "candidate_origin": "The retained self-research wiki has no new 2026-12-14 entry. The candidate matches the historical self-research run 20261213-044159; the attempt-5 selection freshness is not independently proven.",
     "implementation_status": "not_started_in_this_attempt",
     "review_status": "not_started_in_this_attempt",
     "acceptance_status": "not_started_in_this_attempt"
@@ -119,6 +180,8 @@
     "task_done": false,
     "merged": false,
     "published": false,
+    "full_goal_done_possible_under_current_no_merge_boundary": false,
+    "no_merge_boundary_interpretation": "A continuation can complete and verify local implementation, tests, review, proof artifacts and a truthful local acceptance with integration explicitly pending. The literal WORK_CONTRACT done-after-merge state cannot be claimed without separate merge authorization.",
     "actual_parallelism": "message_agent calls in one parsed tool batch are executed sequentially by the current launcher; batch emission is not a runtime-concurrency proof.",
     "known_open_items": [
       "F-2 remains open and was not selected, implemented or proven in attempt 5.",
@@ -148,8 +211,33 @@
     "runtime_manifest_sha256": "d2a0566d6b5a20eb622555f9cf5b1f867901177eb95fc3efb80312408350b0a7"
   },
   "independent_audit": {
-    "status": "pending",
-    "scope": "read-only diagnosis and continuation recommendation"
+    "status": "completed",
+    "mode": "independent read-only",
+    "session_id": "ses_d88f5e03effeFJA9cN6CE7Vn5u",
+    "recommendation": "CONTINUE_WITH_TIGHT_PROMPT",
+    "findings": {
+      "blocker": "The implementation -> review -> independent acceptance path was not completed.",
+      "high": [
+        "Failed worker calls consume the fixed budget without a successful delegation and leave no reserve for reviewer and acceptance_agent.",
+        "The full literal goal cannot be truthfully marked done while merge is unauthorized; a later separately authorized integration and final acceptance are required.",
+        "The existing controller checks only roles in the current HTTP response, producing a false negative for a continuation and a false positive for a shallow role-only continuation."
+      ],
+      "medium": [
+        "A failed worker loses its provider resume context.",
+        "Freshness of the candidate selection is not proven; the candidate matches a historical self-research run."
+      ],
+      "low": [
+        "The final teamleiter text was imprecise: rust_coder was attempted and failed, while reviewer and acceptance_agent were never called."
+      ]
+    },
+    "uncertainty": "The raw orchestrator tool trace was not preserved, so the exact global interleaving and three individual failed-call causes remain unknown.",
+    "scope": "Read-only diagnosis and continuation recommendation; no file edit, commit, webagent/provider start or external contact."
   },
-  "next_action_status": "Do not launch another full teamleiter request until the independent audit and the smallest safe continuation strategy are recorded. Preserve attempt 5; do not reinterpret it as accepted or complete."
+  "controller_completion_weakness": {
+    "current_behavior": "run_sdlc_teamleiter.py checks required role names only in the current response delegations array.",
+    "false_negative_for_continuation": "A continuation containing only rust_coder, reviewer and acceptance_agent would still be reported as missing designer, dokumentator and github_pfleger.",
+    "false_positive_for_shallow_continuation": "One successful call per role would be enough for phase=finished without proving commits, tests, REVIEW_OK, acceptance, Taskboard truth or a clean tree.",
+    "required_correction": "Use an attempt-spanning semantic check for aggregate roles, local commits, test evidence, REVIEW_OK, acceptance verdict, Taskboard/CURRENT_WORK truth, clean status and cleanup. Do not use summary.phase=finished as the success gate."
+  },
+  "next_action_status": "Prepare one tightly ordered continuation that reuses the attempt-5 branch and design, starts no discovery or autoresearch, uses at most eight worker calls, and is evaluated by an attempt-spanning semantic completion gate. Preserve attempt 5 and do not reinterpret it as accepted or complete."
 }

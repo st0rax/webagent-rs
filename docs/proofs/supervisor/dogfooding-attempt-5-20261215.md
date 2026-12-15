@@ -6,9 +6,9 @@
 
 **Maschinenlesbarer Beleg:** [dogfooding-attempt-5-20261215.json](dogfooding-attempt-5-20261215.json)
 
-**JSON-SHA-256:** `458f9373de932c8a3c8bba57ce4098d60dfd8d2a9d88cf8ce21bc133cda3756a`
+**JSON-SHA-256:** `d25d6ef92c755899d2ac5da4d535deb25c13d6c7d977cd51e5ff614bf0666413`
 
-**Konsistenzprüfung:** [dogfooding-attempt-5-consistency-20261215.json](dogfooding-attempt-5-consistency-20261215.json), SHA-256 `900aa9adb732bced4011444025718f87377a48bd079aeb5cad9caf9698c9aba3` (alle 17 Prüfungen bestanden)
+**Konsistenzprüfung:** [dogfooding-attempt-5-consistency-20261215.json](dogfooding-attempt-5-consistency-20261215.json), SHA-256 `62dc8a41aa81db6a50b17de9ee180de97faa245c3810eebf90dfcd4c88ccc532` (alle 28 Prüfungen bestanden)
 
 ## Ergebnis
 
@@ -26,8 +26,16 @@ Das ist **kein** erfolgreicher SDLC-Lauf und **keine** Abnahme.
   - `designer`: 3
   - `dokumentator`: 3
   - `github_pfleger`: 2
-- Ohne erfolgreiche Delegation: `rust_coder`, `reviewer`,
-  `acceptance_agent`
+- Tatsächlich gestartete Worker-Aufrufe: **12**; davon **8 erfolgreich** und
+  **4 fehlgeschlagen**
+  - `designer`: 4 gestartet / 3 erfolgreich
+  - `dokumentator`: 4 gestartet / 3 erfolgreich
+  - `github_pfleger`: 3 gestartet / 2 erfolgreich
+  - `rust_coder`: 1 gestartet / 0 erfolgreich
+  - `reviewer`: 0 gestartet
+  - `acceptance_agent`: 0 gestartet
+- `rust_coder` wurde also **einmal versucht und scheiterte**. `reviewer` und
+  `acceptance_agent` wurden **nie aufgerufen**.
 - `tools_used`: `bash`, `message_agent`, `start_autoresearch_self`,
   `autoresearch_history`
 
@@ -60,19 +68,40 @@ Im lokalen Runtime-Stand sind die Grenzen so belegt:
   (`crates/webagent-webui/src/launcher.rs:1063`).
 
 Der Launcher erhöht `worker_calls` **vor** dem Workerlauf und legt eine
-`AgentDelegation` erst **nach** einem erfolgreichen Workerlauf an. Aus acht
-erfolgreichen Delegationen und der gemeldeten Grenze `max_worker_calls=12`
-folgt, dass zwölf Worker-Aufrufe versucht und vier fehlgeschlagen sind. Die
-genaue Reihenfolge und Rollenzuordnung der vier Fehlversuche ist in den
-lokalen Artefakten nicht dauerhaft enumeriert.
+`AgentDelegation` erst **nach** einem erfolgreichen Workerlauf an. Die
+Rollentranskript-Deltas enthalten daher jeweils einen Peer-Prompt vor dem
+Workerlauf, aber nur bei Erfolg eine Agent-Antwort. Daraus lassen sich exakt
+zwölf gestartete Aufrufe, acht Erfolge und vier Fehlschläge rekonstruieren:
+
+- `designer`: Task `SDLC-DOGF-01` fehlgeschlagen
+- `dokumentator`: Task `SDLC-20261214-211351-DOCS-INIT` fehlgeschlagen
+- `github_pfleger`: Task `SDLC-DOGFOODING-STEP1-BOARD` fehlgeschlagen
+- `rust_coder`: Task `SDLC-DOGF-01-CODE` fehlgeschlagen
+
+Der rohe Orchestrator-Tool-Trace wurde nicht gespeichert. Das globale
+Interleaving und die individuelle Ursache von drei Fehlversuchen bleiben
+daher unbekannt. Die `max_rounds=12`-Beobachtung stammt sehr wahrscheinlich
+aus dem `rust_coder`-Worker, ist aber nicht rollensicher beweisbar.
 
 `max_rounds=12` stammt aus einem Workerpfad; es ist kein Beleg, dass der
-24-Runden-Orchestrator selbst ausgeschöpft wurde.
+24-Runden-Orchestrator selbst ausgeschöpft wurde. Das Launcher-Log enthält
+neun `post-send`-Zyklen der Teamleiter-Session, also ungefähr neun von 24
+Orchestrator-Runden.
 
 Zusätzlich meldete der Lauf zweimal einen Windows-Profil-Lock beim
 Self-Research-Start (`os error 32`, Runs `20261214_233441` und
 `20261214_235259`). Die Autoresearch-Werkzeuge liefen weiter; diese Lock-Fehler
 sind ein sekundärer Harness-Befund, nicht der primäre SDLC-Blocker.
+
+Es ist kein neuer Self-Research-Wiki-Eintrag für einen `20261214`-Lauf
+erhalten. Der ausgewählte Brain-JSON-Kandidat entspricht dem historischen
+Lauf `self-research-20261213-044159.md`. Ein „frischer Top-1 aus Versuch 5“
+wäre daher überzogen.
+
+Ein fehlgeschlagener Worker speichert seine Provider-Session nicht: Der
+`run_worker_turn(...)?`-Fehlerpfad beendet die Funktion vor
+`save_agent_session_url`. Ein Retry dieser Rolle beginnt folglich ohne den
+verlorenen Provider-Thread.
 
 ## Provider-Session-Provenienz
 
@@ -123,6 +152,35 @@ Offen und nicht durch diesen Lauf geändert:
 
 ## Unabhängige Prüfung
 
-**Status:** ausstehend. Bis zum read-only Audit wird kein weiterer
-`teamleiter`-Lauf gestartet und keine Budgetänderung als beschlossen
-dargestellt.
+Ein separater Read-only-Audit (`ses_d88f5e03effeFJA9cN6CE7Vn5u`) prüfte
+Artefakte, Launcher-Semantik und Controller ohne Dateiänderung, Commit,
+`webagent`-/Provider-Start oder externe Kontaktaufnahme.
+
+**Empfehlung:** `CONTINUE_WITH_TIGHT_PROMPT`
+
+Begründung:
+
+- Das Orchestrator-Budget war mit ungefähr neun von 24 Runden nicht
+  erschöpft.
+- Der Prompt-Budget-Fix hielt; `prompt_zu_lang` trat nicht erneut auf.
+- Zwölf Worker-Calls reichen für einen disziplinierten Restlauf mit maximal
+  acht Calls und mindestens vier Calls Reserve.
+- Eine Erhöhung des Call-Caps würde redundante oder fehlgeschlagene Aufrufe
+  lediglich erlauben und behebt das beobachtete Worker-Round-Problem nicht.
+
+Der Audit fand außerdem einen Fehler im bisherigen Controller: Er prüft nur
+die Rollennamen der **aktuellen** HTTP-Antwort. Eine echte Fortsetzung würde
+dadurch fälschlich als unvollständig und ein flacher Rollenaufruf fälschlich
+als fertig gelten. Der Continuation-Controller muss deshalb attempt-übergreifend
+semantisch prüfen: aggregierte Rollen, lokale Commits, Testbelege,
+`REVIEW_OK`, Abnahmeurteil, Taskboard-/CURRENT_WORK-Wahrheit, sauberer Baum
+und Cleanup. `summary.phase == "finished"` darf kein Erfolgskriterium sein.
+
+## Abnahmegrenze
+
+Die lokale Fortsetzung kann Implementierung, Tests, Review, Proofs und eine
+unabhängige Abnahme mit **Integration ausstehend** abschließen. Der
+WORK_CONTRACT-Status `done` nach Merge ist innerhalb der aktuellen
+No-Merge-Grenze nicht wahrheitsgemäß erreichbar. Dafür ist später ein
+separater, ausdrücklich freizugebender Integrationsschritt mit anschließender
+finaler Abnahme erforderlich.

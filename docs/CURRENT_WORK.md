@@ -1,8 +1,8 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
 - **Branch:** `fix/managed-tool-reframe-runtime`; Prompt-Budget-Commit `0f3713e2e75a0dd6e2548707c2c471e1201f909a`, Doku-Beleg bis `81f863905b6be9cfbed3b0d2dae6833ad364e2ce` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Versuch 5 kehrte mit HTTP `200` ohne den früheren `prompt_zu_lang`-Fehler zurück, legte aber nur acht erfolgreiche Delegationen zu `designer`, `dokumentator` und `github_pfleger` an. Der Lauf erreichte `max_worker_calls=12` und einen Worker-Loop mit `max_rounds=12`; `rust_coder`, `reviewer` und `acceptance_agent` fehlen. Versuch 5 ist **unvollständig, nicht akzeptiert und kein erfolgreicher SDLC**
-- **Naechste Aktion:** Das unabhängige Read-only-Audit von Versuch 5 abschließen, die kleinste sichere Fortsetzungsstrategie zwischen eng geführtem Continuation und Runtime-Budgetkorrektur belegen und erst danach genau einen korrigierten Lauf starten; keine Blindwiederholung
+- **Status:** Versuch 5 kehrte mit HTTP `200` ohne den früheren `prompt_zu_lang`-Fehler zurück, startete aber insgesamt zwölf Worker-Aufrufe: acht erfolgreich, vier fehlgeschlagen. `rust_coder` wurde einmal versucht und scheiterte; `reviewer` und `acceptance_agent` wurden nie aufgerufen. Versuch 5 ist **unvollständig, nicht akzeptiert und kein erfolgreicher SDLC**
+- **Naechste Aktion:** Das unabhängige Read-only-Audit empfiehlt `CONTINUE_WITH_TIGHT_PROMPT`. Genau einen eng geführten Continuation mit höchstens acht Worker-Calls und attempt-übergreifendem semantischem Abschlussgate vorbereiten; keine Runtime-Budgeterhöhung und keine Blindwiederholung
 - **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Prompt-Budget, Tool-Reframe und der Versuch-5-Beleg sind nicht in `master` integriert
 
 ## Laufzeit-Infrastruktur — Managed-Tool-Reframe
@@ -33,14 +33,14 @@
 ## Dogfooding — Versuch 5
 
 - **Klassifikation:** `incomplete_not_accepted_not_successful_sdlc`; HTTP `200`, aber kein `REVIEW_OK`, keine unabhängige Acceptance, kein Taskboard-Abschluss und kein gemergter Stand
-- **Delegationen:** 8 erfolgreich (`designer` 3, `dokumentator` 3, `github_pfleger` 2); `rust_coder`, `reviewer` und `acceptance_agent` fehlen
+- **Delegationen:** 12 Worker-Aufrufe gestartet, 8 erfolgreich, 4 fehlgeschlagen — `designer` 4/3, `dokumentator` 4/3, `github_pfleger` 3/2, `rust_coder` 1/0; `reviewer` und `acceptance_agent` 0/0. `rust_coder` wurde versucht und scheiterte; Review und Acceptance wurden nie aufgerufen
 - **Blocker:** `call_21: tool_error: Agent-Loop: max_rounds=12 erreicht ohne Textabschluss` und `call_22: tool_error: max_worker_calls=12 erreicht`; `call_21`/`call_22` sind unverändert übernommene Tool-Labels, nicht als ordinale Aufrufzähler belegt
-- **Zählersemantik:** Acht erfolgreiche Delegationen plus die 12-Call-Grenze ergeben zwölf versuchte und vier fehlgeschlagene Worker-Aufrufe; die genaue Reihenfolge/Role der vier Fehlversuche ist lokal nicht dauerhaft enumeriert. `max_rounds=12` stammt aus einem Workerpfad; der Orchestrator selbst hatte 24 Runden
-- **Nebenbefund:** Zwei Self-Research-Profil-Locks (`os error 32`); Autoresearch lief weiter, daher sekundärer Harness-Befund
+- **Zählersemantik:** Peer-Prompt vor Workerlauf und Agent-Antwort nur nach Erfolg erlauben die Rekonstruktion 12 gestartet / 8 erfolgreich / 4 fehlgeschlagen. `max_rounds=12` stammt aus einem Workerpfad; der Orchestrator nutzte ungefähr 9 von 24 Runden
+- **Nebenbefund:** Zwei Self-Research-Profil-Locks (`os error 32`); Autoresearch lief weiter, daher sekundärer Harness-Befund. Kein neuer Self-Research-Wiki-Eintrag für `20261214` erhalten; der Kandidat entspricht dem historischen Lauf `20261213-044159`
 - **Zielzustand:** Branch `feature/SDLC-DOGF-01-brain-json-size-limit` auf unverändertem Basis-HEAD `6366324cc18df8ff212cb4f54e906056443ca7ee`, Working Tree sauber; keine Implementierung oder Doku-Commits
 - **Cleanup:** 9 PIDs erfasst, 0 Survivors, 0 neue Target-Runtime-Prozesse; Bridge PID `7056` erhalten; Kanonik-Hash unverändert `e356e47c…6793e`
-- **Beleg:** [dogfooding-attempt-5-20261215.md](proofs/supervisor/dogfooding-attempt-5-20261215.md) und [dogfooding-attempt-5-20261215.json](proofs/supervisor/dogfooding-attempt-5-20261215.json), JSON-SHA-256 `458f9373de932c8a3c8bba57ce4098d60dfd8d2a9d88cf8ce21bc133cda3756a`; [Konsistenzprüfung](proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json), SHA-256 `900aa9adb732bced4011444025718f87377a48bd079aeb5cad9caf9698c9aba3`, 17/17 Prüfungen bestanden
-- **Unabhängige Prüfung:** ausstehend; bis dahin kein weiterer `teamleiter`-Lauf und keine beschlossene Budgetänderung
+- **Beleg:** [dogfooding-attempt-5-20261215.md](proofs/supervisor/dogfooding-attempt-5-20261215.md) und [dogfooding-attempt-5-20261215.json](proofs/supervisor/dogfooding-attempt-5-20261215.json), JSON-SHA-256 `d25d6ef92c755899d2ac5da4d535deb25c13d6c7d977cd51e5ff614bf0666413`; [Konsistenzprüfung](proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json), SHA-256 `62dc8a41aa81db6a50b17de9ee180de97faa245c3810eebf90dfcd4c88ccc532`, 28/28 Prüfungen bestanden
+- **Unabhängige Prüfung:** abgeschlossen, read-only, Session `ses_d88f5e03effeFJA9cN6CE7Vn5u`; Empfehlung **`CONTINUE_WITH_TIGHT_PROMPT`**. Der bisherige Per-Response-Rollencheck ist für Continuationen ungeeignet und wird durch einen attempt-übergreifenden semantischen Gate ersetzt
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 
@@ -108,8 +108,11 @@
 - Der primäre Panic vom 2026-12-13 bleibt unbekannt: Der alte Hook persistierte ihn nicht, und ein passender Dump liegt nicht vor
 - Das ungeprüfte `SingletonLock`-Löschen im dirty Kanonik-Worktree bleibt ein plausibler, aber nicht bewiesener Mitverursacher; der saubere Reparaturbranch führt es nicht aus
 - Der finale Dogfooding-SDLC ist weiterhin offen: Der saubere Worktree `feature/SDLC-DOGF-01-brain-json-size-limit` existiert auf Basis `6366324`, aber Versuch 5 endete vor Implementierung, Review und Abnahme. Die Upstream-Integration bleibt ohne Push-/Merge-Freigabe blockiert
-- Der aktuelle 12-Worker-Call-Budget erlaubte nach redundanter Discovery nur acht erfolgreiche Delegationen; die kleinste sichere Korrektur ist erst nach unabhängigem Read-only-Audit festzulegen
+- Der aktuelle 12-Worker-Call-Budget erlaubte nach redundanter Discovery nur acht erfolgreiche Delegationen. Das unabhängige Audit empfiehlt eine enge Fortsetzung mit höchstens acht Calls statt einer globalen Budgeterhöhung
 - Der Attempt-5-Preflight fand alle Session-Referenzen abwesend, während das Runtime-Log eine sofortige Teamleiter-Session-Wiederherstellung zeigt; die vollständige Provider-Session-Frische ist daher nicht für jeden Turn belegt
+- Der bisherige Controller prüft nur die aktuelle HTTP-Antwort und ist als Abschlussgate ungeeignet: Eine echte Fortsetzung ergäbe einen False Negative, ein flacher Rollenaufruf einen False Positive. Der Continuation-Controller muss attempt-übergreifend semantisch prüfen
+- Fehlgeschlagene Worker speichern ihren Provider-Resume-Kontext nicht; ein Retry beginnt ohne den verlorenen Thread
+- Die Auswahlfrische des Brain-JSON-Kandidaten ist nicht belegt; er entspricht dem historischen Self-Research-Lauf `20261213-044159`
 - Der offene Launcher-Befund (einmaliger Socket-Read statt vollständigem `Content-Length`-Body) ist durch den Raw-Socket-Single-Write nur im Smoke-Harness umgangen, nicht im Produkt behoben
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
