@@ -1600,6 +1600,49 @@ struct MessageAgentContext<'a> {
     orchestrator_name: &'a str,
 }
 
+/// Verweigert einen `message_agent`-Aufruf wegen der Identitaet und traegt ihn
+/// trotzdem in die Raw-Forensik ein.
+///
+/// Im Local-only-Modus ist `message_agent` nur dem Teamleiter erlaubt. Ein
+/// Aufruf einer anderen Orchestrator-Identitaet ist ein expliziter
+/// `message_agent`-Versuch und muss deshalb wie jede andere Verweigerung
+/// protokolliert werden und den Raw-Cap verbrauchen.
+fn deny_message_agent_for_identity(
+    call: &webagent_core::inference_types::BrowserToolCall,
+    turn_id: &str,
+    attempts: &mut Vec<WorkerCallAttempt>,
+    budget: &mut WorkerCallBudget,
+    identity: &str,
+) -> String {
+    let attempt_index = attempts.len();
+    let attempt = attempt_index + 1;
+    attempts.push(worker_attempt_draft(attempt, turn_id, call));
+    webagent_core::session_log::append_meta(
+        "launcher_message_agent_attempt",
+        serde_json::to_value(&attempts[attempt_index]).unwrap_or_else(|_| json!({})),
+    );
+    let error = format!(
+        "local_only_denied: message_agent ist nur dem Teamleiter erlaubt (Identitaet {identity})"
+    );
+    let phase = match budget.admit_raw_attempt(attempt) {
+        Err(cap_error) if cap_error.starts_with("terminal_after_failure:") => {
+            "terminal_after_failure"
+        }
+        Err(_) => "cap_rejected",
+        Ok(()) => "identity_not_permitted",
+    };
+    finish_worker_attempt(
+        attempts,
+        attempt_index,
+        "denied",
+        phase,
+        Some(error.clone()),
+        WorkerTranscriptFlags::default(),
+    );
+    budget.record_outcome("denied", Some(&error));
+    error
+}
+
 /// Kern eines `message_agent`-Aufrufs mit vollstaendiger Raw-Forensik.
 ///
 /// Der Worker-Runner wird injiziert, damit Cap, Parsefehler, unbekanntes
@@ -1855,10 +1898,13 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, AgentMessageFail
                     "message_agent"
                         if local_only && !agent_name.eq_ignore_ascii_case("teamleiter") =>
                     {
-                        Err(
-                            "local_only_denied: message_agent ist nur dem Teamleiter erlaubt"
-                                .into(),
-                        )
+                        Err(deny_message_agent_for_identity(
+                            call,
+                            &turn_id,
+                            &mut worker_attempts,
+                            &mut worker_budget,
+                            &agent_name,
+                        ))
                     }
                     "message_agent" => {
                         let attempt_index = worker_attempts.len();
@@ -3704,6 +3750,41 @@ mod tests {
             calls, 1,
             "nach Workerfehler darf kein weiterer Worker laufen"
         );
+        assert_eq!(attempts[1].outcome, "denied");
+        assert_eq!(attempts[1].phase, "terminal_after_failure");
+    }
+
+    #[test]
+    fn local_only_identity_denial_is_traced_and_ends_the_turn() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+
+        let call = worker_call("call-identity", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = deny_message_agent_for_identity(
+            &call,
+            "turn-identity",
+            &mut attempts,
+            &mut budget,
+            "planer",
+        );
+        assert!(error.contains("local_only_denied"), "{error}");
+        assert_eq!(attempts.len(), 1, "jeder Versuch muss getrackt werden");
+        assert_eq!(attempts[0].outcome, "denied");
+        assert_eq!(attempts[0].phase, "identity_not_permitted");
+
+        // Der verweigerte Versuch zaehlt als Fehlschlag: Folgeaufrufe sind
+        // terminale Verweigerungen.
+        let second = worker_call("call-identity-2", Some("reviewer"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &second,
+            "turn-identity",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            successful_worker,
+        )
+        .unwrap_err();
+        assert!(error.contains("terminal_after_failure"), "{error}");
         assert_eq!(attempts[1].outcome, "denied");
         assert_eq!(attempts[1].phase, "terminal_after_failure");
     }

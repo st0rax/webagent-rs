@@ -1129,8 +1129,17 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     if local_only_hidden_write_denial(stage) {
         return Some("Verschleierte Schreib-/Alias-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
+    if local_only_alias_provider_denial(stage) {
+        return Some("Alias-Definition im Local-only-Modus gesperrt");
+    }
     let token = command_token(stage);
     let args = command_arguments(stage);
+
+    if token == "." {
+        // PowerShell-Dot-Source (`. script.ps1`) fuehrt ein lokal geschriebenes
+        // Skript aus und umgeht damit die statische Kommando-Pruefung.
+        return Some("Dot-Source-Ausfuehrung ist im Local-only-Modus gesperrt");
+    }
 
     if contains_dynamic_command_substitution(stage) {
         return Some("Dynamische Command-Substitution ist im Local-only-Modus gesperrt");
@@ -2781,6 +2790,49 @@ const LOCAL_ONLY_ALIAS_DEFINITION_COMMANDS: &[&str] = &[
     "filter",
 ];
 
+/// Cmdlets, die ueber den PowerShell-Provider `Alias:` Aliase anlegen oder
+/// veraendern koennen.
+///
+/// `Set-Alias`/`New-Alias` stehen bereits in
+/// `LOCAL_ONLY_ALIAS_DEFINITION_COMMANDS`. Der Provider-Weg
+/// `Set-Item -Path Alias:\w -Value ac` war dagegen offen und konnte ein
+/// Schreib-Cmdlet hinter einem zur Laufzeit erzeugten Alias verbergen.
+const LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS: &[&str] = &[
+    "set-item",
+    "new-item",
+    "set-itemproperty",
+    "remove-item",
+    "clear-item",
+    "copy-item",
+    "move-item",
+    "rename-item",
+];
+
+/// Flags, deren Wert in einem eigenen Token folgt.
+///
+/// Der Wert darf Klammern enthalten, ohne dass er als Scriptblock gilt
+/// (z. B. `git commit -m "fix {bug}"`).
+const LOCAL_ONLY_VALUE_FLAGS: &[&str] = &[
+    "-m",
+    "--message",
+    "-c",
+    "--comment",
+    "--author",
+    "--date",
+    "--cleanup",
+    "--trailer",
+    "-t",
+    "--body",
+    "-b",
+    "--subject",
+    "--grep",
+    "-g",
+    "--file",
+    "-f",
+    "--description",
+    "--notes",
+];
+
 /// Verbirgt eine Shell-Stufe ein Schreib-Cmdlet hinter einem Alias, einer
 /// Funktion oder einem Scriptblock?
 ///
@@ -2797,10 +2849,56 @@ fn local_only_hidden_write_denial(stage: &str) -> bool {
     if tokens.iter().any(|item| item == "{" || item == "}") {
         return true;
     }
-    tokens
+    if tokens
         .iter()
         .find(|item| *item != "&" && !item.is_empty())
         .is_some_and(|item| item.starts_with('{'))
+    {
+        return true;
+    }
+    local_only_brace_scriptblock_denial(stage)
+}
+
+/// Erkennt Scriptbloecke, deren Klammer ohne Leerzeichen an einem Token klebt.
+///
+/// `ForEach-Object {ac $p value}` tokenisiert zu `ForEach-Object`, `{ac`,
+/// `$p` und `value}`. Ohne diese Regel bliebe der Scriptblock unerkannt,
+/// weil der dynamische Schreibpfad-Guard nur das erste Kommando-Token
+/// auswertet und der Pfad zudem dynamisch zusammengesetzt sein kann.
+///
+/// Werte von Message-/Pattern-Flags sind ausgenommen: Prosa mit Klammern ist
+/// kein Scriptblock.
+fn local_only_brace_scriptblock_denial(stage: &str) -> bool {
+    let mut skip_next = false;
+    for token in shell_tokens(stage) {
+        let low = token.to_ascii_lowercase();
+        if low.starts_with('-') {
+            skip_next = LOCAL_ONLY_VALUE_FLAGS.contains(&low.as_str());
+            continue;
+        }
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        if token.contains('{') || token.contains('}') {
+            return true;
+        }
+    }
+    false
+}
+
+/// Legt die Stufe ueber den `Alias:`-Provider einen Alias an?
+fn local_only_alias_provider_denial(stage: &str) -> bool {
+    let token = command_token(stage);
+    if !LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS.contains(&token.as_str()) {
+        return false;
+    }
+    command_arguments(stage).iter().any(|argument| {
+        let low = argument.to_ascii_lowercase();
+        // `Set-Item -Path Alias:\w -Value ac` und
+        // `New-Item -ItemType Alias -Path w -Value ac`.
+        low.starts_with("alias:") || low == "alias"
+    })
 }
 
 /// Erkennt den PowerShell-Call-Operator mit dynamischem Ziel.
@@ -3911,6 +4009,39 @@ mod tests {
             ),
             Decision::Allow
         );
+    }
+
+    #[test]
+    fn local_only_blocks_alias_provider_and_glued_scriptblock_evasion() {
+        for command in [
+            // Alias ueber den Provider-Pfad statt ueber Set-Alias/New-Alias.
+            "Set-Item -Path Alias:\\w -Value ac",
+            "Set-Item Alias:\\w ac",
+            "New-Item -ItemType Alias -Path w -Value ac",
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); Set-Item -Path Alias:\\w -Value ac; w $p value",
+            // Scriptblock mit an den vorherigen Token geklebter Klammer.
+            "ForEach-Object {ac $p value}",
+            "1 | ForEach-Object {ac $p value}",
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); 1 | ForEach-Object {ac $p value}",
+            // PowerShell-Dot-Source fuehrt ein lokal geschriebenes Skript aus.
+            ". C:\\temp\\payload.ps1",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Umgehung durch: {command}"
+            );
+        }
+        // Prosa mit Klammern in einem Message-/Pattern-Wert bleibt erlaubt.
+        for command in [
+            "git commit -m \"fix {bug} in the brain json limit\"",
+            "git log --format=%h",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Befehl: {command}"
+            );
+        }
     }
 
     #[test]
