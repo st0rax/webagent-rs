@@ -57,7 +57,7 @@
 
 - **Implementierungs-Commit:** `3105f713e11aac0752c5a781c732bee5bb7342f7` (`opencode <opencode@webagent.local>`)
 - **Beleg:** [panic-hook-failfast-diagnostics-20261213.md](proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md)
-- **Supervisor-Agent/Modell:** OpenCode / `MiniMax-M3.1-Flash` (das ursprüngliche Goal nannte `Mistral Large 4`; Abweichung ist offengelegt)
+- **Supervisor-Agent/Modell:** OpenCode / `MiniMax-M3.1-Flash` — der Eigentümer hat am 2026-12-15 bestätigt, dass diese Modellwahl so beabsichtigt war; das ursprüngliche Goal genannte `Mistral Large 4` wurde deshalb nicht genutzt
 - **Taskboard:** T-1062 bleibt upstream `in_progress`; diese Supervisor-Infrastrukturreparatur ist kein Board-Task
 
 ### Geänderte Dateien

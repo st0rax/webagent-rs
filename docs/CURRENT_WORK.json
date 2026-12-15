@@ -331,7 +331,7 @@
     "correction_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-4-reframed-tools-fresh-sessions\\preflight-correction.json",
     "correction_sha256": "a87f992b81d2e877d229d0f1e92112182cfca7fd91f30f2e1e5de0a463722b3c"
   },
-  "supervisor_model": "MiniMax-M3.1-Flash (the original goal requested Mistral Large 4)",
+  "supervisor_model": "MiniMax-M3.1-Flash (the owner confirmed on 2026-12-15 that this model choice was intended; the originally requested Mistral Large 4 was therefore not used)",
   "findings": [
     {
       "id": "F-1",
