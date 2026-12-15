@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-15",
   "branch": "fix/managed-tool-reframe-runtime",
-  "sha": "386a04516d62ef2467f93e6e22bdc159de09bd89",
+  "sha": "cba14279efff0d2bb3665582ec68c7097e0b6186",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "The Local-only runtime is hardened, committed and locally verified for the attempt-six continuation: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The final runtime gate run on the clean committed HEAD passed all 12 gates. The independent read-only review of the diff returned APPROVED and all five follow-up findings (2 P2, 3 P3) are implemented in 386a0451.",
-  "next_action": "Obtain the final independent read-only review of the committed runtime, bind the release binary and manifest to the final state, repin the continuation plan and controller to the final hashes, obtain the independent controller/runtime/plan approval and then launch exactly one attempt-six continuation.",
+  "status": "The Local-only runtime is hardened, committed and locally verified for the attempt-six continuation: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The final runtime gate run on the clean committed HEAD passed all 12 gates. The independent read-only review of the committed state returned APPROVED with 0 P0, 0 P1, 2 P2 and 3 P3; all five findings (alias-provider path, glued scriptblock brace, PowerShell dot-source, untraced identity denial, stale evidence pointer) are fixed in 58760edd and cba14279.",
+  "next_action": "Rebuild the release binary and manifest from the final state, repin the continuation plan and controller to the final hashes, obtain the independent controller/runtime/plan approval and then launch exactly one attempt-six continuation.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -28,12 +28,12 @@
     "prompt_budget_clippy": "passed with cargo +stable-x86_64-pc-windows-gnu clippy --locked -p webagent-api --all-targets -- -D warnings",
     "prompt_budget_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 4m57s",
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors",
-    "runtime_final_cargo_fmt_check": "passed at clean HEAD 386a04516d62ef2467f93e6e22bdc159de09bd89",
-    "runtime_core_shell_policy_tests": "47 passed, 0 failed",
+    "runtime_final_cargo_fmt_check": "passed at clean HEAD cba14279efff0d2bb3665582ec68c7097e0b6186",
+    "runtime_core_shell_policy_tests": "48 passed, 0 failed",
     "runtime_core_tool_runner_tests": "8 passed, 0 failed",
     "runtime_core_worker_pool_tests": "12 passed, 0 failed",
     "runtime_api_tests": "217 passed, 0 failed",
-    "runtime_webui_tests": "84 passed, 0 failed",
+    "runtime_webui_tests": "85 passed, 0 failed",
     "runtime_root_tests": "26 passed, 0 failed",
     "runtime_core_clippy": "passed with -D warnings",
     "runtime_root_clippy": "passed with -D warnings",
@@ -42,27 +42,28 @@
     "runtime_committed_diff_check": "passed; HEAD unchanged and status clean before and after every gate"
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
-  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451 and the focused runtime gate run on the clean committed HEAD passed 12 of 12 gates. The final review of the committed runtime state and the controller/plan approval are still outstanding, therefore no attempt-six launch is authorized yet. Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
+  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451. The independent read-only review of the committed runtime state returned APPROVED with 0 P0, 0 P1, 2 P2 and 3 P3; all five of its findings (alias-provider path, glued scriptblock brace, PowerShell dot-source, untraced identity denial, stale evidence pointer) are fixed in 58760edd and cba14279, and the focused runtime gate run on the clean committed HEAD passed 12 of 12 gates. The independent confirmation review of the final committed state and the controller/plan approval are still outstanding, therefore no attempt-six launch is authorized yet. Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
-    "sha256": "fbcf518600a05b998fde6c8c4794239932a3578c72ddecdcf617d96e07edf13d",
-    "size_bytes": 12473344,
-    "source_commit": "386a04516d62ef2467f93e6e22bdc159de09bd89",
-    "source_commit_note": "The release is built from the committed runtime implementation; the documentation commit that carries this file only adds docs/CURRENT_WORK.md/.json and therefore changes no compiled code.",
+    "sha256": null,
+    "size_bytes": null,
+    "source_commit": "cba14279efff0d2bb3665582ec68c7097e0b6186",
+    "source_commit_note": "The release is rebuilt from the committed runtime implementation after this documentation commit; the documentation commit only changes docs/CURRENT_WORK.md/.json and therefore changes no compiled code.",
     "build_command": "cargo +stable-x86_64-pc-windows-gnu build --offline --locked --release -p webagent -j 1",
-    "build_log": "Z:\\opencode\\sdlc-dogfooding\\attempt6-20261215\\runtime-release-build-386a04516d62.log",
     "runtime_manifest": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\runtime-manifest.json",
     "runtime_manifest_sha256": null,
     "runtime_manifest_sha256_note": "The manifest is regenerated after this documentation commit; its binding hash and the final HEAD are recorded in the independent approval artifact, so the manifest hash cannot be embedded here without a circular dependency.",
     "loader_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\WebView2Loader.dll",
     "loader_sha256": "465a7ddfb3a0da4c3965daf2ad6ac7548513f42329b58aebc337311c10ea0a6f",
     "loader_source": "cargo registry webview2-com-sys 0.33.0 x64",
-    "state": "Local workbench runtime only; not released, deployed or merged. The release was rebuilt offline from the committed runtime branch and the loader sidecar was verified."
+    "state": "Local workbench runtime only; not released, deployed or merged. The release is rebuilt offline from the committed runtime branch in this delivery wave and the loader sidecar is verified; the binding EXE and manifest hashes are recorded in runtime-manifest.json and in the independent approval artifact."
   },
   "local_only_runtime": {
     "implementation_commits": {
       "code": "5dc504799fb9365a551537e6ba655055aa442e88",
       "fail_closed_follow_up": "386a04516d62ef2467f93e6e22bdc159de09bd89",
+      "evasion_fixes": "58760edd561f308ebfcd54d8e66fb1eb6be2e0be",
+      "heredoc_boundary": "cba14279efff0d2bb3665582ec68c7097e0b6186",
       "proof_banners": "7a2497416bad7ace07db4d52d15b210a855e4616"
     },
     "branch": "fix/managed-tool-reframe-runtime",
@@ -82,39 +83,46 @@
       "Dangerous Git environment names include GIT_DIR, GIT_WORK_TREE, GIT_COMMON_DIR, GIT_INDEX_FILE, GIT_EXEC_PATH, GIT_NAMESPACE, GIT_EDITOR, GIT_PAGER, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES and GIT_TEMPLATE_DIR.",
       "Composer and Poetry registry queries are denied, including the short forms -a, -l and -o.",
       "Helm template/lint accept only provably local charts and values and reject --repo, URL operands and --dependency-update.",
-      "Write paths hidden behind an alias, a function or a scriptblock are denied."
+      "Write paths hidden behind an alias, a function or a scriptblock are denied.",
+      "Alias creation through the PowerShell alias provider (Set-Item/New-Item with an alias: path or -ItemType Alias) is denied.",
+      "Scriptblocks whose brace is glued to the previous token (ForEach-Object {ac $p value}) are denied; data-only heredocs and here-strings remain allowed.",
+      "The PowerShell dot-source operator (.) is denied as opaque script execution."
     ],
     "start_hardening": [
       "The local-only environment guard runs centrally in main() before chat, repl, play, ui and api serve and again before every bash tool call.",
       "Inherited remote container endpoints and a persisted remote Docker context are rejected fail-closed."
     ],
     "final_gate_run": {
-      "head": "386a04516d62ef2467f93e6e22bdc159de09bd89",
-      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5\\summary.json",
-      "summary_sha256": "676426897318a88dfe573889408ece3447cddace553d289608e56db0d28ce0de",
+      "head": "cba14279efff0d2bb3665582ec68c7097e0b6186",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-cba14279\\summary.json",
+      "summary_sha256": "63bdce61832638c10af7ed06b38059cb92ebf409ff337bbe78a2f6014487d7c6",
+      "evidence_note": "The gate runner overwrites runtime-final-gates-v5; this frozen copy is the hash-pinned reference for the implementation commit.",
       "gates": 12,
       "gates_passed": 12,
       "head_unchanged": true,
       "status_clean_before_and_after": true,
       "semantic_counts": {
-        "shell_policy": 47,
+        "shell_policy": 48,
         "tool_runner": 8,
         "worker_pool": 12,
         "api": 217,
-        "webui": 84,
+        "webui": 85,
         "root": 26
       }
     },
     "review": {
-      "mode": "independent read-only re-review of the diff",
+      "mode": "independent read-only review of the committed runtime state",
       "verdict": "APPROVED",
+      "review_session_id": "ses_d84a2be40ffe6zvk5usDCDF3jc",
+      "reviewed_at": "2026-12-15T20:50:45Z",
       "p0": 0,
       "p1": 0,
-      "p2": 3,
-      "p3": 2,
+      "p2": 2,
+      "p3": 3,
       "previous_findings_resolved": 9,
       "follow_up_findings_implemented": 5,
-      "final_review_of_committed_state": "pending"
+      "final_review_findings_fixed": 5,
+      "final_review_of_committed_state": "pending independent confirmation review"
     },
     "scope_limit": "Local-only remains a policy and not an operating-system sandbox. Arbitrary interpreters and unknown preconfigured user aliases stay outside static verifiability. No push, merge, tag, release, deployment or PR is authorized."
   },
