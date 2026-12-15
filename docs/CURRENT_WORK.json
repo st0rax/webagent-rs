@@ -4,8 +4,8 @@
   "sha": "cba14279efff0d2bb3665582ec68c7097e0b6186",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "The Local-only runtime is hardened, committed and locally verified for the attempt-six continuation: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The final runtime gate run on the clean committed HEAD passed all 12 gates. The independent read-only review of the committed state returned APPROVED with 0 P0, 0 P1, 2 P2 and 3 P3; all five findings (alias-provider path, glued scriptblock brace, PowerShell dot-source, untraced identity denial, stale evidence pointer) are fixed in 58760edd and cba14279.",
-  "next_action": "Rebuild the release binary and manifest from the final state, repin the continuation plan and controller to the final hashes, obtain the independent controller/runtime/plan approval and then launch exactly one attempt-six continuation.",
+  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The runtime gate run on the clean committed HEAD cba14279 passed all 12 gates. The independent READ-ONLY confirmation review of the final committed state returned REJECTED with 0 P0, 0 P1, 2 P2 and 2 P3: two P2 gaps remain in the .git write backstop (the alias-provider denial only matches full cmdlet names and not the built-in short forms ni/si/..., and the stage-wide heredoc/here-string exemption disables the glued-brace rule for the whole stage) plus two P3 (script-file execution via .\\payload.ps1 and clustered short flags such as git commit -am \"fix {bug}\" being denied). The dot-source operator, the traced identity denial and the evidence pointer are confirmed closed.",
+  "next_action": "Close the four open confirmation-review findings in a dedicated fix round, rerun the 12-gate suite, obtain a fresh independent confirmation review, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -42,7 +42,7 @@
     "runtime_committed_diff_check": "passed; HEAD unchanged and status clean before and after every gate"
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
-  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451. The independent read-only review of the committed runtime state returned APPROVED with 0 P0, 0 P1, 2 P2 and 3 P3; all five of its findings (alias-provider path, glued scriptblock brace, PowerShell dot-source, untraced identity denial, stale evidence pointer) are fixed in 58760edd and cba14279, and the focused runtime gate run on the clean committed HEAD passed 12 of 12 gates. The independent confirmation review of the final committed state and the controller/plan approval are still outstanding, therefore no attempt-six launch is authorized yet. Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
+  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451. The independent read-only confirmation review of the committed runtime state returned REJECTED with 0 P0, 0 P1, 2 P2 and 2 P3 (session ses_d845216f0ffeqOX7EJ0JwW0cB1, 2026-12-15T22:07:33Z). Confirmed closed: the PowerShell dot-source operator token, the traced message_agent identity denial with phase identity_not_permitted and the hash-pinned evidence pointer. Still open: P2-1 the alias-provider denial matches only full cmdlet names and not the built-in short forms ni/si/sp/ri/cli/cpi/mi/rni, P2-2 the stage-wide heredoc/here-string exemption disables the glued-brace rule for the whole stage, P3-1 script-file execution such as .\\payload.ps1 is not denied, and P3-2 clustered or attached value flags such as git commit -am \"fix {bug}\" or git commit -mfix {bug} are denied although they are ordinary local commands. The runtime gate run on the clean committed HEAD cba14279 passed 12 of 12 gates, and the release binary 6e53fe5acbec7cb0d070c5ed7e0f854f9435dbee0869e0395f3917c5cff56f36 was rebuilt offline from e3a9231, but both must be redone after the fix round. Therefore no attempt-six launch is authorized yet and no merge, release or deployment is published from this state. Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
     "sha256": null,
@@ -111,18 +111,30 @@
       }
     },
     "review": {
-      "mode": "independent read-only review of the committed runtime state",
-      "verdict": "APPROVED",
-      "review_session_id": "ses_d84a2be40ffe6zvk5usDCDF3jc",
-      "reviewed_at": "2026-12-15T20:50:45Z",
+      "mode": "independent read-only confirmation review of the committed runtime state",
+      "verdict": "REJECTED",
+      "review_session_id": "ses_d845216f0ffeqOX7EJ0JwW0cB1",
+      "reviewed_at": "2026-12-15T22:07:33Z",
+      "reviewed_head": "e3a9231b10d3f04a45f3a691e723dfcb331664ee",
       "p0": 0,
       "p1": 0,
       "p2": 2,
-      "p3": 3,
+      "p3": 2,
       "previous_findings_resolved": 9,
       "follow_up_findings_implemented": 5,
-      "final_review_findings_fixed": 5,
-      "final_review_of_committed_state": "pending independent confirmation review"
+      "final_review_findings_fixed": 3,
+      "confirmed_resolved": [
+        "PowerShell dot-source operator token (.)",
+        "message_agent identity denial traced as identity_not_permitted, consuming the raw cap and ending the turn",
+        "hash-pinned gate evidence pointer in CURRENT_WORK"
+      ],
+      "open_findings": [
+        "P2 crates/webagent-core/src/shell_policy.rs:2800-2809 - the alias-provider denial matches only full cmdlet names, so the built-in PowerShell short forms ni/si/sp/ri/cli/cpi/mi/rni still create a runtime alias that can hide a write cmdlet targeting .git metadata",
+        "P2 crates/webagent-core/src/shell_policy.rs:2872-2878 - the stage-wide heredoc/here-string exemption disables the glued-brace rule for the entire stage, so a trailing comment such as '# <<' re-enables the scriptblock write path",
+        "P3 crates/webagent-core/src/shell_policy.rs:1138-1142 - script-file execution (.\\payload.ps1, .ps1/.psm1/.bat/.cmd command tokens) is not denied in local-only mode",
+        "P3 crates/webagent-core/src/shell_policy.rs:2815-2834 - the value-flag exemption only matches exact flag names, so clustered or attached forms (git commit -am, git commit -mfix) are denied although they are ordinary local commands"
+      ],
+      "final_review_of_committed_state": "rejected; fix round pending"
     },
     "scope_limit": "Local-only remains a policy and not an operating-system sandbox. Arbitrary interpreters and unknown preconfigured user aliases stay outside static verifiability. No push, merge, tag, release, deployment or PR is authorized."
   },
@@ -379,8 +391,10 @@
     "The existing controller's per-response role check is not a semantic completion gate: it yields a false negative for a genuine continuation and a false positive for a shallow role-only continuation.",
     "A failed worker does not save its provider resume context, so a retry starts that role without the failed provider thread.",
     "The literal WORK_CONTRACT done-after-merge state cannot be truthfully claimed under the current no-merge authorization; local acceptance must state integration pending and a separately authorized integration/final-acceptance step remains.",
-    "The runtime branch is not integrated into master; push, merge, tag, release, deployment and PR stay blocked without explicit user approval. This is a documented gap of the delivery wave, not a claimed completion.",
-    "The attempt-six continuation has not been started yet: the final independent review of the committed runtime state, the controller/plan approval and the approval artifact are still missing."
+    "The runtime branch is not integrated into master yet. The publish wave is authorized but not executed; a merge, tag, release or deployment is only claimed once it actually happened.",
+    "The owner authorized push, merge, tag, release, deployment and PR on 2026-12-15, but the publish wave still waits for the fix round of the four open confirmation-review findings, a green gate suite and a fresh independent review.",
+    "The .git write backstop is still incomplete: the built-in PowerShell alias-provider short forms and the stage-wide heredoc exemption leave two P2 gaps, and script-file execution plus clustered value flags are two open P3 findings.",
+    "The attempt-six continuation has not been started yet: the runtime confirmation review rejected the current state, so the fix round, gate rerun, manifest, controller repin and the approval artifact are still missing."
   ],
-  "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."
+  "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15 with the goal of publishing as soon as possible and keeping the current state retrievable from GitHub at any time. The authorization does not lower the quality gate: only a gated, independently re-reviewed state may be merged, tagged, released or deployed. The Taskboard entry stays claimed/in_progress and the acceptance keeps reporting integration pending until the merge actually happened."
 }
