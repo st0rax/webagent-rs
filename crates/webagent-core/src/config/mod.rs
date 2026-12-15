@@ -158,10 +158,12 @@ fn local_only_docker_context_is_local() -> Result<(), String> {
 /// nachweisbar lokal?
 fn docker_context_is_local_in(config_dir: &Path) -> Result<(), String> {
     let config_path = config_dir.join("config.json");
-    let Ok(raw) = std::fs::read_to_string(&config_path) else {
+    if !config_path.exists() {
         // Ohne Config-Datei nutzt Docker den lokalen Default.
         return Ok(());
-    };
+    }
+    let raw = std::fs::read_to_string(&config_path)
+        .map_err(|error| format!("Docker-Konfiguration ist nicht lesbar: {error}"))?;
     let value: serde_json::Value = serde_json::from_str(&raw)
         .map_err(|error| format!("Docker-Konfiguration ist nicht lesbar: {error}"))?;
     let Some(context) = value.get("currentContext").and_then(|item| item.as_str()) else {
@@ -195,7 +197,14 @@ fn docker_context_is_local_in(config_dir: &Path) -> Result<(), String> {
         .and_then(|endpoints| endpoints.get("docker"))
         .and_then(|docker| docker.get("Host"))
         .and_then(|host| host.as_str())
-        .unwrap_or("");
+        .unwrap_or("")
+        .trim();
+    if host.is_empty() {
+        // Ohne Endpoint-Angabe ist der Context nicht als lokal verifizierbar.
+        return Err(format!(
+            "Docker-Context '{context}' nennt keinen Docker-Endpoint"
+        ));
+    }
     if local_container_endpoint_is_local(host) {
         Ok(())
     } else {
@@ -335,6 +344,9 @@ mod tests {
         )
         .unwrap();
         assert!(docker_context_is_local_in(&root).is_ok());
+
+        std::fs::write(meta_dir.join("meta.json"), r#"{"Endpoints":{}}"#).unwrap();
+        assert!(docker_context_is_local_in(&root).is_err());
 
         std::fs::write(root.join("config.json"), "{not json").unwrap();
         assert!(docker_context_is_local_in(&root).is_err());
