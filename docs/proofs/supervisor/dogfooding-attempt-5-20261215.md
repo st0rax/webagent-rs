@@ -1,5 +1,7 @@
 # Dogfooding-Versuch 5 — unvollständiger SDLC-Lauf
 
+**Referenz:** Historischer Versuchsbeleg; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 **Datum:** 2026-12-15
 
 **Klassifikation:** `incomplete_not_accepted_not_successful_sdlc`

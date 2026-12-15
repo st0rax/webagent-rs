@@ -1,5 +1,7 @@
 # Unabhängiger Review — Managed-Tool-Reframe
 
+**Referenz:** Historischer Reviewbeleg; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 **Datum:** 2026-12-14
 **Modus:** read-only
 **Review-Basis:** `HEAD 18fcfffe62bc978575973c04a95f3114fbca2324`

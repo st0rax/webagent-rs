@@ -1,5 +1,7 @@
 # Supervisor-Beleg — Managed-Tool-Reframe
 
+**Referenz:** Historischer Laufzeitbeleg; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 **Datum:** 2026-12-14
 **Status:** lokal verifiziert; unabhängiger Read-only-Review freigegeben; nicht in `master` integriert
 **Zweck:** Laufzeit-Infrastruktur für den vollständigen `teamleiter`-Dogfooding-Lauf

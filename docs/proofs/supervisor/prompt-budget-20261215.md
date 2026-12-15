@@ -1,5 +1,7 @@
 # Supervisor-Beleg — Managed-Tool-Prompt-Budget
 
+**Referenz:** Historischer Laufzeitbeleg; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 **Datum:** 2026-12-15
 **Status:** lokal verifiziert; unabhängiger Re-Review freigegeben; nicht in `master` integriert
 **Implementierungs-Commit:** `0f3713e2e75a0dd6e2548707c2c471e1201f909a`

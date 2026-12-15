@@ -1,5 +1,7 @@
 # Unabhängiger Review — Managed-Tool-Prompt-Budget
 
+**Referenz:** Historischer Reviewbeleg; der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
 **Datum:** 2026-12-15
 **Modus:** read-only
 **Review-Basis:** `95300f68f0a41627cc38377210d2d76d05a18c67`
