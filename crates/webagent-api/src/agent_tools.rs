@@ -191,6 +191,26 @@ fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
 
 /// Feste Anleitung fuer den Folge-Prompt nach lokal ausgefuehrten Tools.
 fn tool_results_follow_up_intro() -> &'static str {
+    tool_results_follow_up_intro_for(webagent_core::config::local_only_mode())
+}
+
+/// Reine Variantenwahl fuer Tests ohne Prozess-globalen Env-Zustand.
+///
+/// Im Local-only-Fall ist dies die Worker-Variante: Sie verspricht weder
+/// `message_agent` noch einen Orchestrator-Cap.
+fn tool_results_follow_up_intro_for(local_only: bool) -> &'static str {
+    if local_only {
+        return "Die lokalen Werkzeuge read/bash/edit/write wurden ausgefuehrt. Setze die \
+URSPRUENGLICHE Nutzeraufgabe anhand dieser Ergebnisse fort — keine Rueckfragen, was die \
+Aufgabe war. LOCAL-ONLY-MODUS: kein Autoresearch und keine Discovery neu starten; kein \
+Remote-Zugriff, kein Merge, Tag, Release, Deployment, Publish oder PR; lokale Git-/Build-/\
+Test-Aktionen nur im erlaubten Worktree. Netzwerkfaehige Cargo-Kommandos nur mit --offline; \
+cargo fmt ist rein lokal und wird ohne --offline ausgefuehrt. Nutze nur die tatsaechlich \
+angebotenen Werkzeuge; ein fehlgeschlagener Worker ist terminal und wird nicht erneut \
+versucht. Weitere Tools: \
+derselbe Umschlag wie zuvor, aber jede id muss neu und eindeutig sein (nie eine schon \
+genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …).";
+    }
     "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
 anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
 Die Client-Werkzeuge stehen weiter zur Verfuegung (u. a. autoresearch_history, message_agent, \
@@ -203,6 +223,27 @@ als Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub-Tag/Asset, Doc
 Weitere Tools: derselbe Umschlag \
 wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
 wiederverwenden; weiterzaehlen: call_2, call_3, …)."
+}
+
+/// Rollen- und Toolset-bewusste Local-only-Anleitung.
+fn tool_results_follow_up_intro_for_tools(local_only: bool, has_message_agent: bool) -> String {
+    if !local_only {
+        return tool_results_follow_up_intro_for(false).to_string();
+    }
+    if has_message_agent {
+        return "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE \
+Nutzeraufgabe anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
+LOCAL-ONLY-MODUS: kein Autoresearch und keine Discovery neu starten. Delegiere nur mit \
+expliziten message_agent-Aufrufen; der Raw-Call-Cap betraegt hoechstens 8 Aufrufe. Kein \
+Remote-Zugriff, kein Merge, Tag, Release, Deployment, Publish oder PR; lokale Git-/Build-/\
+Test-Aktionen nur im erlaubten Worktree. Netzwerkfaehige Cargo-Kommandos nur mit --offline; \
+cargo fmt ist rein lokal und wird ohne --offline ausgefuehrt. Ein fehlgeschlagener oder \
+abgelehnter Worker ist terminal: nicht erneut delegieren; spaetere Aufrufe werden abgelehnt \
+und getractet. Weitere Tools: derselbe Umschlag wie zuvor, aber jede id muss neu und eindeutig \
+sein (nie eine schon genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …)."
+            .to_string();
+    }
+    tool_results_follow_up_intro_for(true).to_string()
 }
 
 /// Folge-Prompt nach lokal ausgefuehrten Tools.
@@ -343,7 +384,12 @@ fn continued_prompt(
     let limit = webagent_core::config::max_prompt_chars_for(brain);
     let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
     let allowed = limit.saturating_sub(overhead);
-    let prefix = format!("{}{OBSERVATIONS_HEADER}", tool_results_follow_up_intro());
+    let has_message_agent = tools.iter().any(|tool| tool.name == "message_agent");
+    let follow_up_intro = tool_results_follow_up_intro_for_tools(
+        webagent_core::config::local_only_mode(),
+        has_message_agent,
+    );
+    let prefix = format!("{follow_up_intro}{OBSERVATIONS_HEADER}");
     let fixed_len = prefix.chars().count() + TASK_HEADER.chars().count();
     if fixed_len >= allowed {
         return Err(format!(
@@ -384,6 +430,22 @@ pub struct ManagedTurnResult {
     pub custom_observations: Vec<String>,
     /// Letzte Provider-Thread-URL (Kontext für den nächsten Nutzerturn).
     pub session_url: Option<String>,
+}
+
+/// Parameter eines Managed-Turns.
+///
+/// Die strukturierte Form vermeidet eine wachsende Argumentliste und ermoeglicht
+/// einen testbaren Relay-Seam, ohne den produktiven Providerpfad zu duplizieren.
+pub struct ManagedTurnRequest<'a, F> {
+    pub brain: &'a str,
+    pub user_prompt: &'a str,
+    pub headless: bool,
+    pub tools: &'a [BrowserTool],
+    pub max_rounds: usize,
+    pub resume_url: Option<&'a str>,
+    pub custom: Option<&'a mut F>,
+    /// Nach dem ersten Custom-Tool-Fehler keine weitere Provider-Runde starten.
+    pub stop_on_custom_error: bool,
 }
 
 /// Managed-Turn ohne Custom-Tools (Worker / Direktchat).
@@ -456,11 +518,86 @@ pub fn run_managed_tool_turn_with_session<F>(
     tools: &[BrowserTool],
     max_rounds: usize,
     resume_url: Option<&str>,
-    mut custom: Option<&mut F>,
+    custom: Option<&mut F>,
 ) -> Result<ManagedTurnResult, String>
 where
     F: FnMut(&BrowserToolCall) -> Result<String, String>,
 {
+    run_managed_tool_turn_with_session_policy(ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        custom,
+        stop_on_custom_error: false,
+    })
+}
+
+/// Wie [`run_managed_tool_turn_with_session`], beendet den Turn aber nach dem
+/// ersten Custom-Tool-Fehler. Alle Calls des aktuellen geparsten Batches
+/// werden zuvor noch ausgefuehrt und dadurch vollstaendig getractet.
+pub fn run_managed_tool_turn_with_session_terminal_on_custom_error<F>(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+    resume_url: Option<&str>,
+    custom: Option<&mut F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    run_managed_tool_turn_with_session_policy(ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        custom,
+        stop_on_custom_error: true,
+    })
+}
+
+fn run_managed_tool_turn_with_session_policy<F>(
+    request: ManagedTurnRequest<'_, F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    run_managed_tool_turn_with_request_and_relay(request, |brain, prompt, headless, resume_url| {
+        relay::relay_agent_turn(brain, prompt, headless, resume_url)
+            .map_err(|error| error.to_string())
+    })
+}
+
+/// Managed-Loop mit injizierbarem Relay.
+///
+/// Der Seam ist oeffentlich, damit ein integrativer Test den echten Loop mit
+/// einem deterministischen Provider-Stub pruefen kann. Produktiv wird weiterhin
+/// ausschliesslich [`relay::relay_agent_turn`] verwendet.
+#[doc(hidden)]
+pub fn run_managed_tool_turn_with_request_and_relay<F, R>(
+    request: ManagedTurnRequest<'_, F>,
+    mut relay_turn: R,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+    R: FnMut(&str, &str, bool, Option<&str>) -> Result<relay::AgentRelayOutcome, String>,
+{
+    let ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        mut custom,
+        stop_on_custom_error,
+    } = request;
     let choice = BrowserToolChoice::Auto;
     let mut prompt = frame_within_budget(brain, user_prompt, tools, &choice)?;
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
@@ -470,8 +607,7 @@ where
     let mut session_url = resume_url.map(str::to_string);
 
     for _round in 0..max_rounds {
-        let outcome = relay::relay_agent_turn(brain, &prompt, headless, session_url.as_deref())
-            .map_err(|e| e.to_string())?;
+        let outcome = relay_turn(brain, &prompt, headless, session_url.as_deref())?;
         if let Some(url) = outcome.session_url {
             session_url = Some(url);
         }
@@ -488,57 +624,101 @@ where
             });
         }
 
-        let mut result_blocks = Vec::with_capacity(parsed.tool_calls.len());
-        for call in &parsed.tool_calls {
-            if !tools_used.iter().any(|n| n == &call.name) {
-                tools_used.push(call.name.clone());
-            }
-            if is_managed_tool(&call.name) {
-                let inv = match invocation_from_tool_call(call) {
-                    Ok(inv) => inv,
-                    Err(err) => {
-                        result_blocks.push(format_tool_result_for_prompt(
-                            &call.id,
-                            &format!("tool_error: {err}"),
-                        ));
-                        continue;
-                    }
-                };
-                let ToolRunResult {
-                    id: result_id,
-                    observation,
-                    ..
-                } = runner.run(&inv);
-                result_blocks.push(format_tool_result_for_prompt(&result_id, &observation));
-            } else if let Some(handler) = custom.as_mut() {
-                match handler(call) {
-                    Ok(obs) => {
-                        custom_observations.push(obs.clone());
-                        result_blocks.push(format_tool_result_for_prompt(&call.id, &obs));
-                    }
-                    Err(err) => {
-                        result_blocks.push(format_tool_result_for_prompt(
-                            &call.id,
-                            &format!("tool_error: {err}"),
-                        ));
-                    }
-                }
-            } else {
-                result_blocks.push(format_tool_result_for_prompt(
-                    &call.id,
-                    &format!("tool_error: unbekanntes Tool '{}'", call.name),
-                ));
-            }
+        let batch = execute_tool_call_batch(
+            &parsed.tool_calls,
+            &mut runner,
+            &mut custom,
+            stop_on_custom_error,
+            &mut tools_used,
+            &mut custom_observations,
+        );
+        if let Some(error) = batch.terminal_error {
+            return Err(error);
         }
         // Nutzerauftrag mitschleifen — sonst „weiss ich nicht, was die Aufgabe war“.
         // Tools erneut framen: sonst glaubt das Modell, nur das letzte Ergebnis
         // zu haben und keine weiteren Tools (message_agent / history) mehr.
-        prompt = continued_prompt(brain, &result_blocks, user_prompt, tools, &choice)?;
+        prompt = continued_prompt(brain, &batch.blocks, user_prompt, tools, &choice)?;
     }
 
     Err(format!(
         "Agent-Loop: max_rounds={max_rounds} erreicht ohne Textabschluss"
     ))
+}
+
+/// Ergebnis eines komplett ausgefuehrten Tool-Batches.
+struct ToolBatchResult {
+    blocks: Vec<String>,
+    terminal_error: Option<String>,
+}
+
+/// Fuehrt alle Calls eines geparsten Batches sequenziell aus.
+///
+/// Im terminalen Local-only-Modus wird nach dem ersten Custom-Fehler keine
+/// weitere Provider-Runde begonnen. Die uebrigen Calls desselben Batches
+/// werden trotzdem ausgefuehrt, damit etwaige spaetere `message_agent`-Calls
+/// vollstaendig und terminal protokolliert werden.
+fn execute_tool_call_batch<F>(
+    calls: &[BrowserToolCall],
+    runner: &mut ManagedToolRunner,
+    custom: &mut Option<&mut F>,
+    stop_on_custom_error: bool,
+    tools_used: &mut Vec<String>,
+    custom_observations: &mut Vec<String>,
+) -> ToolBatchResult
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    let mut blocks = Vec::with_capacity(calls.len());
+    let mut terminal_error = None;
+    for call in calls {
+        if !tools_used.iter().any(|name| name == &call.name) {
+            tools_used.push(call.name.clone());
+        }
+        if is_managed_tool(&call.name) {
+            let inv = match invocation_from_tool_call(call) {
+                Ok(inv) => inv,
+                Err(err) => {
+                    blocks.push(format_tool_result_for_prompt(
+                        &call.id,
+                        &format!("tool_error: {err}"),
+                    ));
+                    continue;
+                }
+            };
+            let ToolRunResult {
+                id: result_id,
+                observation,
+                ..
+            } = runner.run(&inv);
+            blocks.push(format_tool_result_for_prompt(&result_id, &observation));
+        } else if let Some(handler) = custom.as_mut() {
+            match handler(call) {
+                Ok(obs) => {
+                    custom_observations.push(obs.clone());
+                    blocks.push(format_tool_result_for_prompt(&call.id, &obs));
+                }
+                Err(err) => {
+                    blocks.push(format_tool_result_for_prompt(
+                        &call.id,
+                        &format!("tool_error: {err}"),
+                    ));
+                    if stop_on_custom_error && terminal_error.is_none() {
+                        terminal_error = Some(err);
+                    }
+                }
+            }
+        } else {
+            blocks.push(format_tool_result_for_prompt(
+                &call.id,
+                &format!("tool_error: unbekanntes Tool '{}'", call.name),
+            ));
+        }
+    }
+    ToolBatchResult {
+        blocks,
+        terminal_error,
+    }
 }
 
 fn is_managed_tool(name: &str) -> bool {
@@ -645,6 +825,81 @@ mod tests {
         tools.push(start_autoresearch_self_tool());
         tools.push(autoresearch_history_tool());
         tools
+    }
+
+    #[test]
+    fn terminal_custom_error_executes_whole_batch_but_stops_following_rounds() {
+        let workspace = tmp_workspace();
+        let mut runner = ManagedToolRunner::new_in(&workspace);
+        let calls = vec![
+            BrowserToolCall {
+                id: "call-first".into(),
+                name: "message_agent".into(),
+                arguments: serde_json::json!({}),
+            },
+            BrowserToolCall {
+                id: "call-second".into(),
+                name: "message_agent".into(),
+                arguments: serde_json::json!({}),
+            },
+        ];
+        let mut executed = Vec::new();
+        let mut handler = |call: &BrowserToolCall| {
+            executed.push(call.id.clone());
+            if call.id == "call-first" {
+                Err("terminal worker failure".into())
+            } else {
+                Ok("second call traced".into())
+            }
+        };
+        let mut custom = Some(&mut handler);
+        let mut tools_used = Vec::new();
+        let mut custom_observations = Vec::new();
+        let batch = execute_tool_call_batch(
+            &calls,
+            &mut runner,
+            &mut custom,
+            true,
+            &mut tools_used,
+            &mut custom_observations,
+        );
+        assert_eq!(executed, vec!["call-first", "call-second"]);
+        assert_eq!(batch.blocks.len(), 2);
+        assert_eq!(
+            batch.terminal_error.as_deref(),
+            Some("terminal worker failure")
+        );
+        assert_eq!(custom_observations, vec!["second call traced"]);
+        let _ = fs::remove_dir_all(&workspace);
+    }
+
+    #[test]
+    fn local_only_follow_up_removes_discovery_and_ship_instructions() {
+        let local = tool_results_follow_up_intro_for(true);
+        assert!(local.contains("LOCAL-ONLY-MODUS"));
+        assert!(local.contains("kein Autoresearch"));
+        assert!(local.contains("kein Remote-Zugriff"));
+        assert!(local.contains("terminal"));
+        assert!(!local.contains("start_autoresearch_self"));
+        assert!(!local.contains("github_pfleger und dokumentator parallel"));
+        assert!(!local.contains("GitHub-Tag/Asset"));
+
+        let normal = tool_results_follow_up_intro_for(false);
+        assert!(normal.contains("start_autoresearch_self"));
+        assert!(normal.contains("github_pfleger und dokumentator parallel"));
+    }
+
+    #[test]
+    fn local_only_follow_up_is_role_and_toolset_aware() {
+        let worker = tool_results_follow_up_intro_for_tools(true, false);
+        assert!(worker.contains("read/bash/edit/write"));
+        assert!(!worker.contains("message_agent"));
+        assert!(worker.contains("cargo fmt"));
+
+        let orchestrator = tool_results_follow_up_intro_for_tools(true, true);
+        assert!(orchestrator.contains("message_agent"));
+        assert!(orchestrator.contains("hoechstens 8"));
+        assert!(orchestrator.contains("terminal"));
     }
 
     #[test]
