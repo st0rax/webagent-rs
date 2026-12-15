@@ -2869,6 +2869,13 @@ fn local_only_hidden_write_denial(stage: &str) -> bool {
 /// Werte von Message-/Pattern-Flags sind ausgenommen: Prosa mit Klammern ist
 /// kein Scriptblock.
 fn local_only_brace_scriptblock_denial(stage: &str) -> bool {
+    let lower = stage.to_ascii_lowercase();
+    // Heredocs und Here-Strings transportieren Daten, keinen ausgefuehrten
+    // Scriptblock. Ohne diese Ausnahme waere ein regulaerer Datei-Write mit
+    // JSON-Inhalt (`cat > datei << 'EOF' ... EOF`) faelschlich gesperrt.
+    if lower.contains("<<") || lower.contains("@'") || lower.contains("@\"") {
+        return false;
+    }
     let mut skip_next = false;
     for token in shell_tokens(stage) {
         let low = token.to_ascii_lowercase();
@@ -4035,6 +4042,7 @@ mod tests {
         for command in [
             "git commit -m \"fix {bug} in the brain json limit\"",
             "git log --format=%h",
+            "cat > proof.md <<< '{\"task\": \"SDLC-DOGF-01\"}'",
         ] {
             assert_eq!(
                 evaluate_with_modes(command, false, true),
@@ -4042,6 +4050,17 @@ mod tests {
                 "Local-only blockierte einen erlaubten Befehl: {command}"
             );
         }
+        // Ein mehrzeiliger Heredoc bleibt gesperrt: Die Body-Zeile ist eine
+        // eigene Stufe und beginnt mit einer Klammer (fail-closed, bereits
+        // vor dieser Runde so).
+        assert!(matches!(
+            evaluate_with_modes(
+                "cat > proof.md << 'EOF'\n{\"task\": \"SDLC-DOGF-01\"}\nEOF",
+                false,
+                true
+            ),
+            Decision::Deny(_)
+        ));
     }
 
     #[test]
