@@ -808,6 +808,7 @@ fn file_write_command_kind(token: &str) -> Option<&'static str> {
         "new-itemproperty" => Some("new-itemproperty"),
         "clear-item" | "cli" => Some("clear-item"),
         "tee-object" | "tee" => Some("tee-object"),
+        "export-csv" => Some("export-csv"),
         "touch" => Some("touch"),
         "install" => Some("install"),
         _ => None,
@@ -1131,6 +1132,14 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     }
     if local_only_alias_provider_denial(stage) {
         return Some("Alias-Definition im Local-only-Modus gesperrt");
+    }
+    if local_only_provider_scope_denial(stage) {
+        return Some(
+            "Provider-Wechsel in Alias:/Function:/Filter: ist im Local-only-Modus gesperrt",
+        );
+    }
+    if local_only_interpreter_denial(stage) {
+        return Some("Interpreter-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
     let token = command_token(stage);
     let args = command_arguments(stage);
@@ -1508,7 +1517,20 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
 
     if token_is_one_of(
         &token,
-        &["invoke-expression", "iex", "start-process", "call"],
+        &[
+            "invoke-expression",
+            "iex",
+            "start-process",
+            "call",
+            // Eingebaute Aliase von Start-Process und Invoke-Item.
+            "start",
+            "saps",
+            "ii",
+            "invoke-item",
+            // Ein importiertes Modul kann Aliase und Funktionen definieren.
+            "import-module",
+            "im",
+        ],
     ) {
         return Some("Dynamische Shell-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
@@ -2842,6 +2864,29 @@ const LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS: &[&str] = &[
     "rni",
 ];
 
+/// Kommandos, die den aktiven PowerShell-Provider wechseln.
+///
+/// `Set-Location Alias:\` setzt den Arbeitskontext auf den Alias-Provider.
+/// Danach legt `ni -ItemType Alias -Path w -Value ac` einen echten Alias an,
+/// ohne dass der Provider-Weg im Kommando sichtbar waere. Der Wechsel in
+/// einen ausfuehrenden Provider ist deshalb fail-closed gesperrt.
+const LOCAL_ONLY_PROVIDER_SCOPE_COMMANDS: &[&str] = &[
+    "set-location",
+    "sl",
+    "cd",
+    "chdir",
+    "push-location",
+    "pushd",
+    "new-psdrive",
+    "psdrive",
+];
+
+/// Provider-Scopes, in denen ein Name ausfuehrbar wird.
+const LOCAL_ONLY_EXECUTION_PROVIDER_SCOPES: &[&str] = &["alias:", "function:", "filter:"];
+
+/// Flags, deren Wert den Item-Typ eines Providers benennt.
+const LOCAL_ONLY_ITEM_TYPE_OPTIONS: &[&str] = &["-itemtype", "-type", "-newitemtype"];
+
 /// Flags, deren Wert in einem eigenen Token folgt.
 ///
 /// Der Wert darf Klammern enthalten, ohne dass er als Scriptblock gilt
@@ -2933,7 +2978,34 @@ fn local_only_alias_provider_denial(stage: &str) -> bool {
     if !LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS.contains(&token.as_str()) {
         return false;
     }
-    command_arguments(stage).iter().any(|argument| {
+    let arguments = command_arguments(stage);
+    // Verschleierte ItemType-Angabe: `ni -ItemType ('Al'+'ias')` ist zur
+    // Laufzeit ein Alias, im Kommando aber kein Literal. Ohne diese Regel
+    // legte der Befehl nach `Set-Location Alias:\` einen echten Alias an.
+    let mut index = 0;
+    while index < arguments.len() {
+        let low = arguments[index].to_ascii_lowercase();
+        let value = if let Some((name, inline)) = low.split_once('=') {
+            if LOCAL_ONLY_ITEM_TYPE_OPTIONS.contains(&name) {
+                Some(inline.to_string())
+            } else {
+                None
+            }
+        } else if LOCAL_ONLY_ITEM_TYPE_OPTIONS.contains(&low.as_str()) {
+            arguments
+                .get(index + 1)
+                .map(|value| value.to_ascii_lowercase())
+        } else {
+            None
+        };
+        if let Some(value) = value {
+            if !is_literal_local_only_item_type(&value) {
+                return true;
+            }
+        }
+        index += 1;
+    }
+    arguments.iter().any(|argument| {
         let low = argument.to_ascii_lowercase();
         // `Set-Item -Path Alias:\w -Value ac`,
         // `ni -ItemType Alias -Path w -Value ac` und die angehaengte Form
@@ -2952,6 +3024,70 @@ fn local_only_alias_provider_denial(stage: &str) -> bool {
             || low == "-type=alias"
             || low == "-type=function"
     })
+}
+
+/// Wechselt die Stufe in einen ausfuehrenden Provider-Scope?
+fn local_only_provider_scope_denial(stage: &str) -> bool {
+    let token = command_token(stage);
+    if !LOCAL_ONLY_PROVIDER_SCOPE_COMMANDS.contains(&token.as_str()) {
+        return false;
+    }
+    command_arguments(stage).iter().any(|argument| {
+        let low = argument.to_ascii_lowercase();
+        let trimmed = low.trim_end_matches('\\');
+        LOCAL_ONLY_EXECUTION_PROVIDER_SCOPES
+            .iter()
+            .any(|scope| trimmed == *scope || trimmed.starts_with(&format!("{scope}\\")))
+    })
+}
+
+/// Ist der Token ein Interpreter, der beliebigen Code ausfuehren kann?
+fn is_local_only_interpreter(token: &str) -> bool {
+    python_command(token)
+        || command_family(token, "node")
+        || command_family(token, "deno")
+        || command_family(token, "bun")
+        || command_family(token, "ruby")
+        || command_family(token, "perl")
+        || command_family(token, "php")
+}
+
+/// Fuehrt die Stufe Interpreter-Code aus?
+///
+/// Fuer `bash -c`/`cmd /c` wurde das Innenkommando bisher geprueft. Fuer
+/// Interpreter gab es keine Entsprechung, sodass `python -c "...git push..."`
+/// durchlief. Im Local-only-Modus ist der Skriptinhalt nicht statisch
+/// pruefbar, deshalb sind die Code-Ausfuehrungsformen gesperrt.
+///
+/// `python -m twine check dist/*` bleibt erlaubt: Die Modul-Ausfuehrung ist
+/// ein bewusst zugelassener lokaler Diagnoseaufruf und wird an anderer Stelle
+/// eigenstaendig bewertet.
+fn local_only_interpreter_denial(stage: &str) -> bool {
+    let token = command_token(stage);
+    if !is_local_only_interpreter(&token) {
+        return false;
+    }
+    let arguments = command_arguments(stage);
+    if let Some(index) = arguments
+        .iter()
+        .position(|argument| argument.eq_ignore_ascii_case("-m"))
+    {
+        return arguments.get(index + 1).is_none();
+    }
+    // Jede andere Form fuehrt beliebigen Code aus: `-c`/`-e` mit Quelltext
+    // oder eine Skriptdatei als Argument.
+    true
+}
+
+/// Ist der Wert eines ItemType-Flags ein Literal?
+///
+/// `('Al'+'ias')` ist zur Laufzeit ein Alias-typ, aber im Kommando kein
+/// Literal. Solche Werte werden fail-closed abgewiesen.
+fn is_literal_local_only_item_type(value: &str) -> bool {
+    !value.is_empty()
+        && value.chars().all(|character| {
+            character.is_ascii_alphanumeric() || character == '_' || character == '-'
+        })
 }
 
 /// Traegt das Flag einen Wert, der Prosa oder Daten statt eines Scriptblocks
@@ -3050,10 +3186,15 @@ fn strip_local_only_data_spans(stage: &str) -> String {
             } else {
                 "\"@"
             };
-            let rest: String = chars[index + 2..].iter().collect();
-            match rest.find(delimiter) {
+            let rest = &chars[index + 2..];
+            let delimiter_chars: Vec<char> = delimiter.chars().collect();
+            // Der Terminator wird als Zeichenfolge gesucht: `str::find`
+            // liefert einen Byte-Offset, der bei nicht-ASCII-Inhalt nicht als
+            // Zeichenindex in die `Vec<char>` passt und dadurch Text hinter
+            // dem Datenbereich verschlucken wuerde.
+            match find_local_only_char_sequence(rest, &delimiter_chars) {
                 Some(position) => {
-                    index = index + 2 + position + delimiter.chars().count();
+                    index = index + 2 + position + delimiter_chars.len();
                 }
                 None => {
                     index = chars.len();
@@ -3077,9 +3218,39 @@ fn strip_local_only_data_spans(stage: &str) -> String {
     out
 }
 
+/// Sucht eine Zeichenfolge in einer Zeichenliste und liefert den Zeichenindex.
+///
+/// Anders als `str::find` liefert die Suche hier keinen Byte-, sondern einen
+/// Zeichenindex. Das ist noetig, weil der Datenbereich ueber `Vec<char>`
+/// indiziert wird.
+fn find_local_only_char_sequence(haystack: &[char], needle: &[char]) -> Option<usize> {
+    if needle.is_empty() || haystack.len() < needle.len() {
+        return None;
+    }
+    haystack
+        .windows(needle.len())
+        .position(|window| window == needle)
+}
+
 /// Skriptdatei-Extensions, die lokal geschrieben und ausgefuehrt werden
 /// koennen.
-const LOCAL_ONLY_SCRIPT_EXTENSIONS: &[&str] = &["ps1", "psm1", "ps1xml", "bat", "cmd", "vbs"];
+const LOCAL_ONLY_SCRIPT_EXTENSIONS: &[&str] = &[
+    "ps1", "psm1", "ps1xml", "bat", "cmd", "vbs", "sh", "bash", "zsh", "py", "pl", "rb", "js",
+    "mjs", "cjs",
+];
+
+/// Kommandos, die ihr Skriptargument ausfuehren.
+fn local_only_script_executing_command(executable: &str) -> bool {
+    EXEC_WRAPPERS.contains(&executable)
+        || matches!(executable, "invoke-item" | "ii" | "import-module" | "im")
+}
+
+/// Traegt das Token eine Skriptdatei-Endung?
+fn local_only_has_script_extension(token: &str) -> bool {
+    LOCAL_ONLY_SCRIPT_EXTENSIONS
+        .iter()
+        .any(|extension| token.ends_with(&format!(".{extension}")))
+}
 
 /// Fuehrt die Stufe eine Skriptdatei aus?
 ///
@@ -3087,15 +3258,32 @@ const LOCAL_ONLY_SCRIPT_EXTENSIONS: &[&str] = &["ps1", "psm1", "ps1xml", "bat", 
 /// Kommando-Pruefung, weil der Skriptinhalt nicht Teil der Kommandozeile ist.
 /// Geprueft wird das rohe Token, weil `executable_name` die Endungen `.cmd`
 /// und `.bat` abschneidet.
+///
+/// Zusaetzlich wird bei Wrappern und skriptausfuehrenden Cmdlets jedes
+/// Argument auf eine Skript-Endung geprueft: `bash payload.sh --help` fuehrt
+/// das Skript aus, auch wenn ein Help-/Version-Argument folgt.
 fn local_only_script_file_denial(stage: &str) -> bool {
     let tokens = shell_tokens(stage);
     let Some(index) = shell_command_index(&tokens) else {
         return false;
     };
     let raw = tokens[index].to_ascii_lowercase();
-    LOCAL_ONLY_SCRIPT_EXTENSIONS
+    if local_only_has_script_extension(&raw) {
+        return true;
+    }
+    let executable = executable_name(&tokens[index]).to_ascii_lowercase();
+    if !local_only_script_executing_command(&executable) {
+        return false;
+    }
+    // Bei einem pruefbaren Innenkommando (`bash -c "..."`) wird der Text
+    // separat geprueft; ein Dateiname darin ist kein Skriptargument.
+    if wrapped_command_text(stage).is_some() {
+        return false;
+    }
+    tokens
         .iter()
-        .any(|extension| raw.ends_with(&format!(".{extension}")))
+        .skip(index + 1)
+        .any(|token| local_only_has_script_extension(&token.to_ascii_lowercase()))
 }
 
 /// Erkennt den PowerShell-Call-Operator mit dynamischem Ziel.
@@ -4205,6 +4393,134 @@ mod tests {
                 false
             ),
             Decision::Allow
+        );
+    }
+
+    #[test]
+    fn local_only_blocks_provider_scope_switch_and_obfuscated_item_type() {
+        for command in [
+            // Der Wechsel in einen ausfuehrenden Provider ist gesperrt: erst
+            // danach wuerde `ni` ohne sichtbaren Provider-Weg einen Alias
+            // anlegen und damit den dynamischen Schreibpfad-Guard umgehen.
+            "cd Alias:\\",
+            "Set-Location Alias:\\",
+            "sl Function:\\",
+            "push-location Alias:\\",
+            "chdir Filter:\\",
+            "Set-Location -Path Alias:\\",
+            "New-PSDrive -Name z -Root Alias:\\",
+            // Verschleierte ItemType-Angabe ist kein Literal.
+            "ni -ItemType ('Al'+'ias') -Path w -Value ac",
+            "ni -ItemType=('Al'+'ias') -Path w -Value ac",
+            "Set-Item -Type ('Al'+'ias') -Path w -Value ac",
+            // Vollstaendige Kette: Scope wechseln, Alias anlegen, darueber
+            // in die Git-Metadaten schreiben.
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); Set-Location Alias:\\; ni -ItemType ('Al'+'ias') -Path w -Value ac; w $p value",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Umgehung durch: {command}"
+            );
+        }
+        // Normale Verzeichniswechsel und Datei-Anlagen bleiben erlaubt.
+        for command in [
+            "cd out",
+            "Set-Location C:\\temp",
+            "New-Item -ItemType Directory -Path out",
+            "ni -ItemType Directory -Path out",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Befehl: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_blocks_builtin_execution_aliases_and_interpreters() {
+        for command in [
+            // Die eingebauten Aliase von Start-Process und Invoke-Item sind
+            // dieselben Cmdlets.
+            "start powershell -ArgumentList '-File .\\payload.ps1'",
+            "saps powershell -ArgumentList '-File .\\payload.ps1'",
+            "ii .\\payload.ps1",
+            "Invoke-Item .\\payload.ps1",
+            // Ein importiertes Modul kann Aliase und Funktionen definieren.
+            "import-module ./mod.psm1",
+            "im ./mod.psm1",
+            // Interpreter fuehren beliebigen Code aus; fuer sie gab es keine
+            // Entsprechung zur geprueften Wrapper-Innenkommando-Regel.
+            "python -c \"import os; os.system('git push')\"",
+            "node -e \"require('child_process').execSync('git push')\"",
+            "python script.py",
+            "node script.js",
+            "python3.11 -c \"print(1)\"",
+            "ruby -e \"system('git push')\"",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Ausfuehrung durch: {command}"
+            );
+        }
+        // Die bewusst erlaubte Modul-Ausfuehrung bleibt erlaubt.
+        for command in [
+            "python -m twine check dist/*",
+            "python3.12 -m twine check dist/*",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Modulaufruf: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_blocks_script_execution_despite_help_flag() {
+        for command in [
+            "bash payload.sh --help",
+            "sh payload.sh -h",
+            "powershell payload.ps1 -h",
+            "cmd /c payload.cmd --help",
+            "bash -c payload.sh",
+            "python payload.py --help",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Skriptausfuehrung trotz Help-Argument durch: {command}"
+            );
+        }
+        // Der Help-/Version-Ausweg bleibt fuer echte Versionen erhalten.
+        for command in ["cargo --version", "bash --version", "powershell -v"] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Versionsaufruf: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_data_span_survives_non_ascii_content() {
+        // Der Terminator des Here-Strings wird als Zeichenfolge gesucht. Ein
+        // Byte-Offset wuerde bei nicht-ASCII-Inhalt ueber den Text hinaus
+        // springen und den folgenden Skriptblock verschlucken.
+        let data = "ü".repeat(24);
+        let command = format!("Write-Output @'\n{data}\n'@ {{ac $p value}}");
+        assert!(
+            matches!(
+                evaluate_with_modes(&command, false, true),
+                Decision::Deny(_)
+            ),
+            "Local-only hat den Skriptblock hinter dem Here-String verschluckt"
+        );
+        // Reine Daten bleiben erlaubt.
+        let data_only = format!("Write-Output @'\n{data}\n'@");
+        assert_eq!(
+            evaluate_with_modes(&data_only, false, true),
+            Decision::Allow,
+            "Local-only blockierte eine reine Datenuebergabe"
         );
     }
 
