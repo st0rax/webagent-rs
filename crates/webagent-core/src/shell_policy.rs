@@ -1141,6 +1141,13 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
         return Some("Dot-Source-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
 
+    if local_only_script_file_denial(stage) {
+        // `.\payload.ps1`, `& .\payload.ps1` und `setup.cmd` fuehren ein
+        // lokal geschriebenes Skript aus, dessen Inhalt nicht Teil der
+        // Kommandozeile ist.
+        return Some("Skriptdatei-Ausfuehrung ist im Local-only-Modus gesperrt");
+    }
+
     if contains_dynamic_command_substitution(stage) {
         return Some("Dynamische Command-Substitution ist im Local-only-Modus gesperrt");
     }
@@ -2791,13 +2798,18 @@ const LOCAL_ONLY_ALIAS_DEFINITION_COMMANDS: &[&str] = &[
 ];
 
 /// Cmdlets, die ueber den PowerShell-Provider `Alias:` Aliase anlegen oder
-/// veraendern koennen.
+/// veraendern koennen — jeweils mit ihren eingebauten Kurzformen.
 ///
 /// `Set-Alias`/`New-Alias` stehen bereits in
 /// `LOCAL_ONLY_ALIAS_DEFINITION_COMMANDS`. Der Provider-Weg
 /// `Set-Item -Path Alias:\w -Value ac` war dagegen offen und konnte ein
 /// Schreib-Cmdlet hinter einem zur Laufzeit erzeugten Alias verbergen.
+///
+/// Die eingebauten Kurzformen (`ni`, `si`, `sp`, `ri`, `cli`, `cpi`, `mi`,
+/// `rni`, …) sind dieselben Cmdlets. Ohne sie bleibt der Provider-Weg ueber
+/// `ni -ItemType Alias -Path w -Value ac` offen.
 const LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS: &[&str] = &[
+    // Volle Cmdlet-Namen.
     "set-item",
     "new-item",
     "set-itemproperty",
@@ -2806,6 +2818,28 @@ const LOCAL_ONLY_ALIAS_PROVIDER_COMMANDS: &[&str] = &[
     "copy-item",
     "move-item",
     "rename-item",
+    "new-itemproperty",
+    // Eingebaute PowerShell-Kurzformen.
+    "si",
+    "ni",
+    "md",
+    "mkdir",
+    "sp",
+    "ri",
+    "rd",
+    "rm",
+    "rmdir",
+    "del",
+    "erase",
+    "cli",
+    "copy",
+    "cp",
+    "cpi",
+    "move",
+    "mi",
+    "mv",
+    "ren",
+    "rni",
 ];
 
 /// Flags, deren Wert in einem eigenen Token folgt.
@@ -2869,18 +2903,17 @@ fn local_only_hidden_write_denial(stage: &str) -> bool {
 /// Werte von Message-/Pattern-Flags sind ausgenommen: Prosa mit Klammern ist
 /// kein Scriptblock.
 fn local_only_brace_scriptblock_denial(stage: &str) -> bool {
-    let lower = stage.to_ascii_lowercase();
     // Heredocs und Here-Strings transportieren Daten, keinen ausgefuehrten
-    // Scriptblock. Ohne diese Ausnahme waere ein regulaerer Datei-Write mit
-    // JSON-Inhalt (`cat > datei << 'EOF' ... EOF`) faelschlich gesperrt.
-    if lower.contains("<<") || lower.contains("@'") || lower.contains("@\"") {
-        return false;
-    }
+    // Scriptblock. Nur der Datenbereich wird entfernt — die uebrige Stufe
+    // bleibt in der Pruefung.
+    let scan = strip_local_only_data_spans(stage);
     let mut skip_next = false;
-    for token in shell_tokens(stage) {
+    for token in shell_tokens(&scan) {
         let low = token.to_ascii_lowercase();
-        if low.starts_with('-') {
-            skip_next = LOCAL_ONLY_VALUE_FLAGS.contains(&low.as_str());
+        if low.starts_with('-') && local_only_flag_carries_value(&low) {
+            // Der Wert (angehaengt oder als naechstes Token) ist Prosa oder
+            // Daten, kein Scriptblock.
+            skip_next = true;
             continue;
         }
         if skip_next {
@@ -2902,10 +2935,167 @@ fn local_only_alias_provider_denial(stage: &str) -> bool {
     }
     command_arguments(stage).iter().any(|argument| {
         let low = argument.to_ascii_lowercase();
-        // `Set-Item -Path Alias:\w -Value ac` und
-        // `New-Item -ItemType Alias -Path w -Value ac`.
-        low.starts_with("alias:") || low == "alias"
+        // `Set-Item -Path Alias:\w -Value ac`,
+        // `ni -ItemType Alias -Path w -Value ac` und die angehaengte Form
+        // `ni -ItemType=Alias -Path w -Value ac`.
+        //
+        // Der `Function:`-Provider ist derselbe Ausfuehrungstraeg: Ein so
+        // angelegter Name kann ein Schreib-Cmdlet hinter sich verstecken.
+        low.starts_with("alias:")
+            || low.starts_with("function:")
+            || low.starts_with("filter:")
+            || low == "alias"
+            || low == "function"
+            || low == "filter"
+            || low == "-itemtype=alias"
+            || low == "-itemtype=function"
+            || low == "-type=alias"
+            || low == "-type=function"
     })
+}
+
+/// Traegt das Flag einen Wert, der Prosa oder Daten statt eines Scriptblocks
+/// enthalten kann?
+///
+/// Neben den exakten Namen zaehlen geclusterte und angehaengte Formen:
+/// `git commit -am "fix {bug}"` und `git commit -mfix {bug}` tragen den Wert
+/// genauso wie `git commit -m "fix {bug}"`.
+fn local_only_flag_carries_value(flag: &str) -> bool {
+    let low = flag.to_ascii_lowercase();
+    if low.starts_with("--") {
+        let name = low.split('=').next().unwrap_or("");
+        // Der angehaengte Wert (`--message=fix {bug}`) darf Prosa mit Klammern
+        // tragen; der Flag-Name selbst nicht.
+        return LOCAL_ONLY_VALUE_FLAGS.contains(&name);
+    }
+    // Kurze Flags: Ein Token mit Klammer ist ein Scriptblock, kein Wert.
+    if low.contains('{') || low.contains('}') {
+        return false;
+    }
+    if !low.starts_with('-') || low.len() < 2 {
+        return false;
+    }
+    let body = &low[1..];
+    LOCAL_ONLY_VALUE_FLAGS.iter().any(|candidate| {
+        let candidate = candidate.to_ascii_lowercase();
+        let Some(letter) = candidate.strip_prefix('-') else {
+            return false;
+        };
+        candidate.len() == 2 && letter.len() == 1 && body.contains(letter)
+    })
+}
+
+/// Ueberspringt ein Wort (mit Quotes) ab `index`.
+fn skip_local_only_data_word(chars: &[char], index: usize) -> usize {
+    let mut position = index;
+    while position < chars.len() && chars[position].is_whitespace() {
+        position += 1;
+    }
+    if position >= chars.len() {
+        return position;
+    }
+    let quote = chars[position];
+    if quote == '\'' || quote == '"' {
+        position += 1;
+        while position < chars.len() {
+            if chars[position] == quote {
+                position += 1;
+                break;
+            }
+            position += 1;
+        }
+        return position;
+    }
+    while position < chars.len() && !chars[position].is_whitespace() {
+        position += 1;
+    }
+    position
+}
+
+/// Entfernt die Datenbereiche einer Stufe.
+///
+/// PowerShell-Here-Strings (`@'...'@`, `@"..."@`) und Bash-Here-Docs/
+/// -Strings transportieren Daten, keinen ausgefuehrten Scriptblock. Der
+/// Datenbereich wird entfernt, damit die Klammer-Regel nur den ausfuehrenden
+/// Teil der Stufe bewertet.
+///
+/// Wichtig: Es wird nicht die ganze Stufe uebersprungen. Ein Kommentar-Marker
+/// wie `# <<` darf die Regel nicht pauschal abschalten — sonst bliebe
+/// `1 | ForEach-Object {ac $p value} # <<` ausfuehrbar.
+fn strip_local_only_data_spans(stage: &str) -> String {
+    let chars: Vec<char> = stage.chars().collect();
+    let mut out = String::with_capacity(stage.len());
+    let mut index = 0;
+    let mut quote: Option<char> = None;
+    while index < chars.len() {
+        let character = chars[index];
+        if let Some(active) = quote {
+            out.push(character);
+            if character == active {
+                quote = None;
+            }
+            index += 1;
+            continue;
+        }
+        if character == '\'' || character == '"' {
+            quote = Some(character);
+            out.push(character);
+            index += 1;
+            continue;
+        }
+        // PowerShell-Here-String: `@' ... '@` bzw. `@" ... "@`.
+        if character == '@' && matches!(chars.get(index + 1), Some('\'') | Some('"')) {
+            let delimiter = if chars[index + 1] == '\'' {
+                "'@"
+            } else {
+                "\"@"
+            };
+            let rest: String = chars[index + 2..].iter().collect();
+            match rest.find(delimiter) {
+                Some(position) => {
+                    index = index + 2 + position + delimiter.chars().count();
+                }
+                None => {
+                    index = chars.len();
+                }
+            }
+            out.push(' ');
+            continue;
+        }
+        // Bash-Here-String (`<<<`) und Here-Doc (`<<`): nur der Marker und
+        // das unmittelbar folgende Wort (Datenwort bzw. Delimiter) sind Daten.
+        if character == '<' && chars.get(index + 1) == Some(&'<') {
+            let here_string = chars.get(index + 2) == Some(&'<');
+            index += if here_string { 3 } else { 2 };
+            index = skip_local_only_data_word(&chars, index);
+            out.push(' ');
+            continue;
+        }
+        out.push(character);
+        index += 1;
+    }
+    out
+}
+
+/// Skriptdatei-Extensions, die lokal geschrieben und ausgefuehrt werden
+/// koennen.
+const LOCAL_ONLY_SCRIPT_EXTENSIONS: &[&str] = &["ps1", "psm1", "ps1xml", "bat", "cmd", "vbs"];
+
+/// Fuehrt die Stufe eine Skriptdatei aus?
+///
+/// `.\payload.ps1`, `& .\payload.ps1` und `setup.cmd` umgehen die statische
+/// Kommando-Pruefung, weil der Skriptinhalt nicht Teil der Kommandozeile ist.
+/// Geprueft wird das rohe Token, weil `executable_name` die Endungen `.cmd`
+/// und `.bat` abschneidet.
+fn local_only_script_file_denial(stage: &str) -> bool {
+    let tokens = shell_tokens(stage);
+    let Some(index) = shell_command_index(&tokens) else {
+        return false;
+    };
+    let raw = tokens[index].to_ascii_lowercase();
+    LOCAL_ONLY_SCRIPT_EXTENSIONS
+        .iter()
+        .any(|extension| raw.ends_with(&format!(".{extension}")))
 }
 
 /// Erkennt den PowerShell-Call-Operator mit dynamischem Ziel.
@@ -4061,6 +4251,98 @@ mod tests {
             ),
             Decision::Deny(_)
         ));
+    }
+
+    #[test]
+    fn local_only_blocks_builtin_alias_provider_short_forms() {
+        for command in [
+            // Die eingebauten Kurzformen sind dieselben Cmdlets.
+            "ni -ItemType Alias -Path w -Value ac",
+            "ni -ItemType=Alias -Path w -Value ac",
+            "si -Path Alias:\\w -Value ac",
+            "si Alias:\\w ac",
+            "sp -Path Alias:\\w -Value ac",
+            // Vollstaendige Kette: Alias anlegen und darueber schreiben.
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); ni -ItemType Alias -Path w -Value ac; w $p value",
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); si -Path Alias:\\w -Value ac; w $p value",
+            // Der Function-Provider ist derselbe Ausfuehrungstraeg.
+            "Set-Item -Path Function:\\w -Value {ac $p value}",
+            "ni -ItemType Function -Path w -Value {ac $p value}",
+            // Ein Scriptblock in Flag-Position ist kein Wert-Flag.
+            "ForEach-Object -{ac $p value}",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Alias-Provider-Kurzform durch: {command}"
+            );
+        }
+        // Ein New-Item ohne Alias-Bezug bleibt erlaubt.
+        assert_eq!(
+            evaluate_with_modes("New-Item -ItemType Directory -Path out", false, true),
+            Decision::Allow
+        );
+    }
+
+    #[test]
+    fn local_only_data_marker_does_not_disable_the_brace_rule() {
+        // Ein Datenmarker als Kommentar darf die Skriptblock-Regel nicht
+        // pauschal abschalten.
+        for command in [
+            "1 | ForEach-Object {ac $p value} # <<",
+            "1 | ForEach-Object {ac $p value} # << EOF",
+            "Set-Variable p ('.g' + 'it/hooks/post-commit'); 1 | ForEach-Object {ac $p value} # <<",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess den Skriptblock trotz Datenmarker durch: {command}"
+            );
+        }
+        // Reine Datenuebergaben bleiben erlaubt.
+        for command in [
+            "cat > proof.md <<< '{\"task\": \"SDLC-DOGF-01\"}'",
+            "Write-Output @'{\"task\": \"SDLC-DOGF-01\"}'@",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte eine reine Datenuebergabe: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_blocks_local_script_file_execution() {
+        for command in [
+            ".\\payload.ps1",
+            "& .\\payload.ps1",
+            "C:\\temp\\payload.ps1",
+            "payload.psm1",
+            "setup.cmd",
+            "setup.bat",
+            "payload.vbs",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Skriptdatei-Ausfuehrung durch: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_accepts_clustered_and_attached_value_flags() {
+        for command in [
+            "git commit -m \"fix {bug} in the brain json limit\"",
+            "git commit -am \"fix {bug} in the brain json limit\"",
+            "git commit -mfix {bug}",
+            "git commit --message=\"fix {bug} in the brain json limit\"",
+            "git log --grep \"{bug}\"",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Befehl: {command}"
+            );
+        }
     }
 
     #[test]
