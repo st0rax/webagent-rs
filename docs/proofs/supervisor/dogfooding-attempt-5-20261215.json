@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "at": "2026-12-15T00:20:42.1913895Z",
+  "attempt": "5-budgeted-tools-fresh-sessions",
+  "classification": "incomplete_not_accepted_not_successful_sdlc",
+  "summary": "Attempt 5 returned HTTP 200 without the prior prompt_zu_lang failure and produced a candidate design, but exhausted the launcher's 12-call worker budget before rust_coder, reviewer and acceptance_agent produced any successful delegation. No implementation, focused regression test, REVIEW_OK, independent acceptance, Taskboard completion, or merged state exists for the selected Brain-JSON-size candidate.",
+  "http_status": 200,
+  "started_at": "2026-12-14T23:23:17.436988+00:00",
+  "request_started_at": "2026-12-14T23:23:21.300991+00:00",
+  "request_finished_at": "2026-12-15T00:04:57.055499+00:00",
+  "finished_at": "2026-12-15T00:04:58.673535+00:00",
+  "prompt_budget_outcome": {
+    "prior_failure_recurred": false,
+    "evidence": "No prompt_zu_lang occurrence exists in attempt-5 stderr.log, stdout.log or response.json. Historical role transcripts contain unrelated older mentions and are excluded from this statement.",
+    "scope_limit": "This proves only that attempt 5 did not hit the prior over-budget HTTP 502; it does not prove the complete SDLC."
+  },
+  "successful_delegations": {
+    "count": 8,
+    "counts_by_role": {
+      "designer": 3,
+      "dokumentator": 3,
+      "github_pfleger": 2
+    },
+    "roles": [
+      "designer",
+      "dokumentator",
+      "github_pfleger"
+    ],
+    "response_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\response.json",
+    "response_sha256": "1a1e1a674f66cc5c9168e0e1f4201af82f6655f20454d0816be069aeb1889788",
+    "transcript_lines": [
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125
+    ]
+  },
+  "missing_successful_delegations": [
+    "rust_coder",
+    "reviewer",
+    "acceptance_agent"
+  ],
+  "runtime_budget_evidence": {
+    "reported_by_teamleiter": [
+      "call_21: tool_error: Agent-Loop: max_rounds=12 erreicht ohne Textabschluss",
+      "call_22: tool_error: max_worker_calls=12 erreicht"
+    ],
+    "label_note": "call_21 and call_22 are preserved as the exact model-visible labels. The artifacts do not establish that they are ordinal call numbers.",
+    "source_limits": {
+      "worker_rounds": {
+        "value": 12,
+        "symbol": "DEFAULT_MAX_ROUNDS",
+        "source": "crates/webagent-api/src/agent_tools.rs:16",
+        "worker_use": "crates/webagent-webui/src/launcher.rs:1128"
+      },
+      "orchestrator_rounds": {
+        "value": 24,
+        "symbol": "ORCHESTRATOR_MAX_ROUNDS",
+        "source": "crates/webagent-api/src/agent_tools.rs:19",
+        "orchestrator_use": "crates/webagent-webui/src/launcher.rs:1243"
+      },
+      "worker_calls_per_turn": {
+        "value": 12,
+        "symbol": "MAX_WORKER_CALLS_PER_TURN",
+        "source": "crates/webagent-webui/src/launcher.rs:1063",
+        "guard": "crates/webagent-webui/src/launcher.rs:1222-1227"
+      }
+    },
+    "counter_semantics": "The launcher increments worker_calls before running a worker and records an AgentDelegation only after the worker returns successfully. Eight successful delegations plus the reported max_worker_calls=12 limit imply twelve worker calls were attempted and four failed, but the exact failed-role sequence is not durably enumerated in the local artifacts.",
+    "primary_blocker": "The per-turn worker-call budget was exhausted after redundant first-stage discovery and design/documentation iterations. At least one worker also exhausted its own 12-round loop. The orchestrator itself had a 24-round budget, so max_rounds=12 is attributable to a worker path, not proof that the orchestrator's 24-round ceiling was reached.",
+    "secondary_harness_errors": [
+      "Self-research profile preparation failed twice with Windows os error 32 (runs 20261214_233441 and 20261214_235259). Autoresearch tools still ran and produced a candidate; these lock errors are not the primary SDLC blocker."
+    ]
+  },
+  "selected_candidate": {
+    "summary": "Apply a maximum byte limit to incoming Brain JSON responses before JSON deserialization and downstream processing, using the selected two-stage pre-read/exact-byte-check design.",
+    "design_evidence": "The third successful designer delegation in response.json/transcript line 125.",
+    "implementation_status": "not_started_in_this_attempt",
+    "review_status": "not_started_in_this_attempt",
+    "acceptance_status": "not_started_in_this_attempt"
+  },
+  "provider_session_provenance": {
+    "preflight_at": "2026-12-14T23:22:13.306791+00:00",
+    "preflight_provider_session_refs_absent": true,
+    "runtime_log_observation": "stderr.log records a restored teamleiter provider session at the start of attempt 5, followed by provider-session restores for the worker roles.",
+    "uncertainty": "The retained artifacts do not explain how the teamleiter resume URL became available after the preflight verified all seven reference files absent. Therefore the label fresh-sessions applies to the reset evidence, but full provider-session freshness is not independently proven for every attempt-5 turn.",
+    "scope_limit": "This provenance uncertainty does not change the observed missing-role and budget-exhaustion facts."
+  },
+  "target_git": {
+    "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-origin-master-20261214-211351",
+    "head": "6366324cc18df8ff212cb4f54e906056443ca7ee",
+    "branch": "feature/SDLC-DOGF-01-brain-json-size-limit",
+    "status": [],
+    "interpretation": "The named local branch exists, but its head and tree are unchanged from the required base. The role responses therefore did not produce a durable implementation or documentation commit."
+  },
+  "cleanup": {
+    "stage": "complete",
+    "taskkill_exit_code": 128,
+    "taskkill_exit_128_interpretation": "taskkill reported that some descendants had already exited; its stdout records termination of the launcher tree root and the remaining live WebView parent.",
+    "captured_tree_count": 9,
+    "survivors": [],
+    "new_target_processes_after_cleanup": [],
+    "unrelated_bridge_after": [
+      {
+        "pid": 7056,
+        "name": "webagent.exe",
+        "exe": "C:\\Users\\lonov\\Desktop\\spielewiese\\webagent.exe"
+      }
+    ]
+  },
+  "truthfulness": {
+    "sdlc_complete": false,
+    "accepted": false,
+    "review_ok": false,
+    "task_done": false,
+    "merged": false,
+    "published": false,
+    "actual_parallelism": "message_agent calls in one parsed tool batch are executed sequentially by the current launcher; batch emission is not a runtime-concurrency proof.",
+    "known_open_items": [
+      "F-2 remains open and was not selected, implemented or proven in attempt 5.",
+      "The original 2026-12-13 panic root cause remains unknown.",
+      "The OpenCode supervisor used MiniMax-M3.1-Flash, not the requested Mistral Large 4.",
+      "Integration remains pending explicit user approval; no push, merge, tag, release, deployment or PR occurred."
+    ]
+  },
+  "artifacts": {
+    "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\summary.json",
+    "summary_sha256": "1361cefee2dc361814dc6e9ba964442598a3bc639459b1ea2f2c579d8c983e73",
+    "response_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\response.json",
+    "response_sha256": "1a1e1a674f66cc5c9168e0e1f4201af82f6655f20454d0816be069aeb1889788",
+    "preflight_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\preflight.json",
+    "preflight_sha256": "a616ccfa7bc8019b82433214f5e9da5831d9597e060ac9076ed04be135714db5",
+    "session_reset_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\fresh-session-reset.json",
+    "session_reset_sha256": "abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725",
+    "stderr_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\stderr.log",
+    "stderr_sha256": "67952df99b2445d5c93257a64a2c839d024931969a1076676fc4373336dafd03",
+    "stdout_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\stdout.log",
+    "stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "teamleiter_transcript_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\transcripts\\teamleiter.chat.jsonl",
+    "teamleiter_transcript_sha256": "e44c0330b71d44d7553556cbdd3b57af2247524838c1f463241b820514ba9f6c",
+    "controller_sha256": "e3db9b88839304e1339f473f7af5932a383e0d1b061d75f24191165bda2cd98d",
+    "goal_sha256": "aa76ad81321659c938bfddde2f8b4cb36482dda03a97883eea3513c632cf8d64",
+    "runtime_exe_sha256": "cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406",
+    "runtime_manifest_sha256": "d2a0566d6b5a20eb622555f9cf5b1f867901177eb95fc3efb80312408350b0a7"
+  },
+  "independent_audit": {
+    "status": "pending",
+    "scope": "read-only diagnosis and continuation recommendation"
+  },
+  "next_action_status": "Do not launch another full teamleiter request until the independent audit and the smallest safe continuation strategy are recorded. Preserve attempt 5; do not reinterpret it as accepted or complete."
+}

@@ -1,9 +1,9 @@
 ﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Branch:** `fix/managed-tool-reframe-runtime`; Prompt-Budget-Commit `0f3713e2e75a0dd6e2548707c2c471e1201f909a` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
-- **Status:** Versuch 4 belegte den Tool-Reframe durch echte erste Delegationen an `designer`, `dokumentator` und `github_pfleger`, endete aber mit HTTP `502`, weil der komplette Folge-Prompt Gemini's gemessene 24.000-Zeichen-Grenze um 39.449 Zeichen überschritt. Der minimale, getrennte Prompt-Budget-Port ist mit 214 API-Tests, Clippy und Release-Build grün sowie nach einem abgelehnten Erst-Review mit `VERDICT: APPROVED` freigegeben
-- **Naechste Aktion:** Den hashgepinnten lokalen Runtime-Stand `cdfec447…be406` mit frisch zurückgesetzten Provider-Sessions für Versuch 5 verwenden und den vollständigen SDLC-Lauf mit Delegation, wahrheitsgemäßer Parallelität, Tests, Review, unabhängiger Acceptance, Taskboard und Belegen verifizieren
-- **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Prompt-Budget und Tool-Reframe sind nicht in `master` integriert
+- **Branch:** `fix/managed-tool-reframe-runtime`; Prompt-Budget-Commit `0f3713e2e75a0dd6e2548707c2c471e1201f909a`, Doku-Beleg bis `81f863905b6be9cfbed3b0d2dae6833ad364e2ce` — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
+- **Status:** Versuch 5 kehrte mit HTTP `200` ohne den früheren `prompt_zu_lang`-Fehler zurück, legte aber nur acht erfolgreiche Delegationen zu `designer`, `dokumentator` und `github_pfleger` an. Der Lauf erreichte `max_worker_calls=12` und einen Worker-Loop mit `max_rounds=12`; `rust_coder`, `reviewer` und `acceptance_agent` fehlen. Versuch 5 ist **unvollständig, nicht akzeptiert und kein erfolgreicher SDLC**
+- **Naechste Aktion:** Das unabhängige Read-only-Audit von Versuch 5 abschließen, die kleinste sichere Fortsetzungsstrategie zwischen eng geführtem Continuation und Runtime-Budgetkorrektur belegen und erst danach genau einen korrigierten Lauf starten; keine Blindwiederholung
+- **Freigabegrenze:** Die lokale Dogfooding-Ausführung ist freigegeben; Push, Merge, Tag, Release oder Deployment bleiben ohne ausdrückliche Nutzerfreigabe blockiert. Prompt-Budget, Tool-Reframe und der Versuch-5-Beleg sind nicht in `master` integriert
 
 ## Laufzeit-Infrastruktur — Managed-Tool-Reframe
 
@@ -29,6 +29,18 @@
 - **Versuch-5-Vorbereitung:** Die sieben resumierbaren Rollen-Session-Referenzen wurden mit Hash und Inhalt nach `attempt-5-budgeted-tools-fresh-sessions\session-backups` kopiert und entfernt; Konfigurationen und Transkripte blieben erhalten. Reset-Beleg: SHA-256 `abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725`
 - **Kanonik-Hash-Korrektur:** Der ursprüngliche Preflight-Hash `2f7f6c14…e342f4` war methodisch falsch, weil `strip()` die Statusspalte der ersten Zeile entfernte. Der byte-exakte Rohwert des unveränderten 29-Zeilen-Status ist `e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e`; keine Statusdatei wurde nach dem Versuch-4-Preflight verändert. Korrekturbeleg: `attempt-4-reframed-tools-fresh-sessions\preflight-correction.json`, SHA-256 `a87f992b81d2e877d229d0f1e92112182cfca7fd91f30f2e1e5de0a463722b3c`
 - **Reichweite:** Nur lokale Werkbank-Laufzeit; kein Release/Deployment. F-2 und die unbekannte Ursache des ursprünglichen Panics bleiben offen
+
+## Dogfooding — Versuch 5
+
+- **Klassifikation:** `incomplete_not_accepted_not_successful_sdlc`; HTTP `200`, aber kein `REVIEW_OK`, keine unabhängige Acceptance, kein Taskboard-Abschluss und kein gemergter Stand
+- **Delegationen:** 8 erfolgreich (`designer` 3, `dokumentator` 3, `github_pfleger` 2); `rust_coder`, `reviewer` und `acceptance_agent` fehlen
+- **Blocker:** `call_21: tool_error: Agent-Loop: max_rounds=12 erreicht ohne Textabschluss` und `call_22: tool_error: max_worker_calls=12 erreicht`; `call_21`/`call_22` sind unverändert übernommene Tool-Labels, nicht als ordinale Aufrufzähler belegt
+- **Zählersemantik:** Acht erfolgreiche Delegationen plus die 12-Call-Grenze ergeben zwölf versuchte und vier fehlgeschlagene Worker-Aufrufe; die genaue Reihenfolge/Role der vier Fehlversuche ist lokal nicht dauerhaft enumeriert. `max_rounds=12` stammt aus einem Workerpfad; der Orchestrator selbst hatte 24 Runden
+- **Nebenbefund:** Zwei Self-Research-Profil-Locks (`os error 32`); Autoresearch lief weiter, daher sekundärer Harness-Befund
+- **Zielzustand:** Branch `feature/SDLC-DOGF-01-brain-json-size-limit` auf unverändertem Basis-HEAD `6366324cc18df8ff212cb4f54e906056443ca7ee`, Working Tree sauber; keine Implementierung oder Doku-Commits
+- **Cleanup:** 9 PIDs erfasst, 0 Survivors, 0 neue Target-Runtime-Prozesse; Bridge PID `7056` erhalten; Kanonik-Hash unverändert `e356e47c…6793e`
+- **Beleg:** [dogfooding-attempt-5-20261215.md](proofs/supervisor/dogfooding-attempt-5-20261215.md) und [dogfooding-attempt-5-20261215.json](proofs/supervisor/dogfooding-attempt-5-20261215.json), JSON-SHA-256 `458f9373de932c8a3c8bba57ce4098d60dfd8d2a9d88cf8ce21bc133cda3756a`; [Konsistenzprüfung](proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json), SHA-256 `900aa9adb732bced4011444025718f87377a48bd079aeb5cad9caf9698c9aba3`, 17/17 Prüfungen bestanden
+- **Unabhängige Prüfung:** ausstehend; bis dahin kein weiterer `teamleiter`-Lauf und keine beschlossene Budgetänderung
 
 ## Supervisor-Reparatur — Panic-Hook Fail-Fast-Diagnose
 
@@ -95,7 +107,9 @@
 
 - Der primäre Panic vom 2026-12-13 bleibt unbekannt: Der alte Hook persistierte ihn nicht, und ein passender Dump liegt nicht vor
 - Das ungeprüfte `SingletonLock`-Löschen im dirty Kanonik-Worktree bleibt ein plausibler, aber nicht bewiesener Mitverursacher; der saubere Reparaturbranch führt es nicht aus
-- Der finale Dogfooding-SDLC benötigt einen neuen sauberen Worktree von `origin/master`; er darf lokal durch `teamleiter` laufen, während die Upstream-Integration der Reparatur ohne Push-/Merge-Freigabe blockiert bleibt
+- Der finale Dogfooding-SDLC ist weiterhin offen: Der saubere Worktree `feature/SDLC-DOGF-01-brain-json-size-limit` existiert auf Basis `6366324`, aber Versuch 5 endete vor Implementierung, Review und Abnahme. Die Upstream-Integration bleibt ohne Push-/Merge-Freigabe blockiert
+- Der aktuelle 12-Worker-Call-Budget erlaubte nach redundanter Discovery nur acht erfolgreiche Delegationen; die kleinste sichere Korrektur ist erst nach unabhängigem Read-only-Audit festzulegen
+- Der Attempt-5-Preflight fand alle Session-Referenzen abwesend, während das Runtime-Log eine sofortige Teamleiter-Session-Wiederherstellung zeigt; die vollständige Provider-Session-Frische ist daher nicht für jeden Turn belegt
 - Der offene Launcher-Befund (einmaliger Socket-Read statt vollständigem `Content-Length`-Body) ist durch den Raw-Socket-Single-Write nur im Smoke-Harness umgangen, nicht im Produkt behoben
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet

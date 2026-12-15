@@ -4,8 +4,8 @@
   "sha": "0f3713e2e75a0dd6e2548707c2c471e1201f909a",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "Attempt 4 proved the managed-tool reframe through real first-stage delegations to designer, dokumentator and github_pfleger, then failed with HTTP 502 because the complete continuation prompt exceeded Gemini's measured 24,000-character limit (39,449 sent). A minimal local prompt-budget port is committed, verified with 214 API tests, package clippy and a GNU release build, and independently approved after the initial review rejected it.",
-  "next_action": "Use the hash-pinned local runtime cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406 with freshly reset provider sessions for attempt 5 and verify the complete SDLC run: delegation, honest parallelism, implementation, review, tests, independent acceptance, Taskboard and durable artifacts",
+  "status": "Attempt 5 returned HTTP 200 without the prior prompt_zu_lang failure and produced a candidate design, but exhausted the launcher's 12-call worker budget after eight successful delegations to designer, dokumentator and github_pfleger. rust_coder, reviewer and acceptance_agent produced no successful delegation. Attempt 5 is incomplete, not accepted and not a successful SDLC.",
+  "next_action": "Complete the independent read-only audit of attempt 5, establish the smallest safe continuation strategy between a tightly ordered continuation and a runtime-budget correction, and only then launch exactly one corrected run. Do not blindly retry.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -29,8 +29,8 @@
     "prompt_budget_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 4m57s",
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors"
   },
-  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md",
-  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. F-2 and the unknown original panic remain explicitly open.",
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
+  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. Attempt 5 itself is not accepted: rust_coder, reviewer and acceptance_agent did not produce successful delegations, and the independent read-only diagnosis of that attempt is pending. F-2 and the unknown original panic remain explicitly open.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-budget\\webagent.exe",
     "sha256": "cdfec447340c1a1b71bd025dfb76c9342ebd68f3b1e79c8d1ac58005839be406",
@@ -138,6 +138,62 @@
     "attempt_5_session_reset_sha256": "abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725",
     "scope_limit": "Local harness infrastructure only. It does not claim F-2 fixed, the original panic known, actual parallel message_agent execution, or publication authorized."
   },
+  "attempt_5": {
+    "classification": "incomplete_not_accepted_not_successful_sdlc",
+    "run_dir": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions",
+    "http_status": 200,
+    "successful_delegation_count": 8,
+    "successful_delegation_counts_by_role": {
+      "designer": 3,
+      "dokumentator": 3,
+      "github_pfleger": 2
+    },
+    "missing_successful_roles": [
+      "rust_coder",
+      "reviewer",
+      "acceptance_agent"
+    ],
+    "reported_limit_errors": [
+      "call_21: tool_error: Agent-Loop: max_rounds=12 erreicht ohne Textabschluss",
+      "call_22: tool_error: max_worker_calls=12 erreicht"
+    ],
+    "tool_label_note": "call_21 and call_22 are preserved as model-visible labels; the artifacts do not establish that they are ordinal call numbers.",
+    "counter_semantics": "Eight successful delegations plus the reported 12-call limit imply twelve worker calls were attempted and four failed. The exact failed-role sequence is not durably enumerated.",
+    "source_limits": {
+      "worker_rounds": 12,
+      "orchestrator_rounds": 24,
+      "worker_calls_per_turn": 12
+    },
+    "primary_blocker": "The per-turn worker-call budget was exhausted after redundant first-stage discovery and design/documentation iterations; at least one worker also exhausted its own 12-round loop.",
+    "secondary_harness_errors": "Two self-research profile-preparation failures reported Windows os error 32; autoresearch continued and produced a candidate.",
+    "selected_candidate": "Apply a maximum byte limit to incoming Brain JSON responses before JSON deserialization and downstream processing.",
+    "implementation_status": "not_started_in_attempt_5",
+    "review_ok": false,
+    "independent_acceptance": false,
+    "task_done": false,
+    "merged": false,
+    "target_git": {
+      "head": "6366324cc18df8ff212cb4f54e906056443ca7ee",
+      "branch": "feature/SDLC-DOGF-01-brain-json-size-limit",
+      "status": []
+    },
+    "cleanup": {
+      "captured_tree_count": 9,
+      "survivors": 0,
+      "new_target_processes_after_cleanup": 0,
+      "unrelated_bridge_pid_preserved": 7056
+    },
+    "provider_session_provenance": "The preflight found all seven session-reference files absent, while the runtime log immediately records a restored teamleiter provider session. Full session freshness for every attempt-5 turn is therefore not independently proven.",
+    "diagnosis_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\diagnosis.json",
+    "diagnosis_sha256": "458f9373de932c8a3c8bba57ce4098d60dfd8d2a9d88cf8ce21bc133cda3756a",
+    "durable_proof_path": "docs/proofs/supervisor/dogfooding-attempt-5-20261215.json",
+    "durable_proof_sha256": "458f9373de932c8a3c8bba57ce4098d60dfd8d2a9d88cf8ce21bc133cda3756a",
+    "consistency_check_path": "docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
+    "consistency_check_sha256": "900aa9adb732bced4011444025718f87377a48bd079aeb5cad9caf9698c9aba3",
+    "consistency_checks_passed": 17,
+    "independent_audit": "pending",
+    "scope_limit": "Attempt 5 proves that the prior prompt-budget failure did not recur, not that the SDLC is complete. No implementation, review, acceptance, task completion, merge or publication is claimed."
+  },
   "canonical_worktree_preflight": {
     "path": "C:\\Users\\lonov\\webagent-rs",
     "status_line_count": 29,
@@ -182,6 +238,11 @@
       "id": "F-5",
       "state": "resolved_in_local_runtime",
       "summary": "The complete continuation prompt could exceed Gemini's measured composer limit even when prior content was capped. Commit 0f3713e budgets the complete sent prompt, separately preserves task and latest observation head/tail, fails closed and passed 214 API tests, package clippy, release build and an independent re-review. The fix is not merged into master."
+    },
+    {
+      "id": "F-6",
+      "state": "open",
+      "summary": "Attempt 5 exhausted the launcher's 12 worker calls after eight successful delegations and one or more worker loops reached their 12-round limit. rust_coder, reviewer and acceptance_agent did not run successfully. The smallest safe correction is pending an independent read-only audit; no budget change is approved yet."
     }
   ],
   "risks": [
@@ -193,7 +254,10 @@
     "The managed-tool reframe is local runtime infrastructure only; until it is integrated, a master-built runtime can lose tool schemas after the first round.",
     "The prompt-budget repair is also local runtime infrastructure only; until it is integrated, a master-built runtime can send an over-budget continuation.",
     "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency.",
-    "The original canonical-worktree preflight hash method was defective; the corrected raw porcelain hash is e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e, and no canonical status file changed after the attempt-4 preflight."
+    "The original canonical-worktree preflight hash method was defective; the corrected raw porcelain hash is e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e, and no canonical status file changed after the attempt-4 preflight.",
+    "Attempt 5 is incomplete: the 12 worker-call budget was exhausted after redundant discovery, with no successful rust_coder, reviewer or acceptance_agent delegation and no implementation or acceptance evidence.",
+    "The attempt-5 preflight found all provider-session references absent, while the runtime log immediately records a restored teamleiter session; full provider-session freshness is not independently proven for every turn.",
+    "Two self-research profile-preparation failures reported Windows os error 32 during attempt 5; autoresearch continued, but the lock handling remains a secondary harness finding."
   ],
   "authorization": "The approved controlled smoke is complete. Push, merge, tag, release or deployment remain blocked without explicit user approval."
 }

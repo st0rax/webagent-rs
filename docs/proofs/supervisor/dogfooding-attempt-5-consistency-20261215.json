@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "at": "2026-12-15T00:32:50.3735059Z",
+  "scope": "local consistency verification of attempt-5 diagnosis",
+  "checks": {
+    "diagnosis_json_parses": true,
+    "response_delegation_count_is_8": true,
+    "diagnosis_counts_match_response": true,
+    "missing_roles_absent_from_response": true,
+    "summary_completion_check_failed": true,
+    "summary_missing_roles_exact": true,
+    "http_200": true,
+    "target_head_exact": true,
+    "target_branch_exact": true,
+    "target_clean": true,
+    "cleanup_zero_survivors": true,
+    "cleanup_zero_new_target_processes": true,
+    "bridge_7056_preserved": true,
+    "default_worker_rounds_12": true,
+    "orchestrator_rounds_24": true,
+    "worker_calls_12": true,
+    "prompt_too_long_absent_runtime_artifacts": true
+  },
+  "all_checks_passed": true
+}
