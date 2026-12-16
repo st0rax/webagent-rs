@@ -671,15 +671,24 @@ fn split_posix_statements(command: &str) -> Vec<String> {
 /// Git-Unterkommando trotz globaler Git-Optionen bestimmen.
 fn git_subcommand(stage: &str) -> Option<String> {
     let args = command_arguments(stage);
+    local_only_git_subcommand_index(&args).map(|index| args[index].to_ascii_lowercase())
+}
+
+/// Position des Git-Unterbefehls in den Argumenten.
+///
+/// Globale Git-Optionen (`-c`, `-C`, `--namespace`, `--exec-path`) stehen vor
+/// dem Unterbefehl und tragen einen eigenen Wert. Die Position entscheidet
+/// daher ueber die Bedeutung einer Option.
+fn local_only_git_subcommand_index(args: &[String]) -> Option<usize> {
     let mut index = 0;
     while index < args.len() {
         let low = args[index].to_ascii_lowercase();
         match low.as_str() {
-            "-c" | "-C" | "--namespace" | "--exec-path" => {
+            "-c" | "-C" | "--namespace" | "--exec-path" | "--git-dir" | "--work-tree" => {
                 index = index.saturating_add(2);
             }
             _ if low.starts_with('-') => index += 1,
-            _ => return Some(low),
+            _ => return Some(index),
         }
     }
     None
@@ -1127,6 +1136,9 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     if local_only_dynamic_invocation_denial(stage) {
         return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
     }
+    if local_only_static_dotnet_invocation(stage) {
+        return Some("Statischer .NET-Methodenaufruf ist im Local-only-Modus gesperrt");
+    }
     if local_only_hidden_write_denial(stage) {
         return Some("Verschleierte Schreib-/Alias-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
@@ -1225,7 +1237,14 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
         }) {
             return Some("Git-Umleitungsoptionen sind im Local-only-Modus gesperrt");
         }
-        if args.iter().any(|arg| {
+        // Globale Git-Optionen stehen vor dem Unterbefehl. `git switch -c
+        // feature` nutzt `-c` dagegen als Branch-Anlage; nur die globale
+        // Position ist die Inline-Konfiguration von Git.
+        let global_args: &[String] = match local_only_git_subcommand_index(&args) {
+            Some(index) => &args[..index],
+            None => &args[..],
+        };
+        if global_args.iter().any(|arg| {
             let low = arg.to_ascii_lowercase();
             arg == "-c"
                 || (arg.starts_with("-c") && arg.len() > 2)
@@ -1319,11 +1338,24 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
             // `git checkout -b master` und `git switch --orphan master` legen
             // master an oder verschieben ihn. Der master-Schutz lag vorher nur
             // im `branch`-Zweig, sodass diese Formen durchkamen.
+            //
+            // Zielbranch und Startpunkt sind zu unterscheiden:
+            // `git checkout -b feature master` legt `feature` an und benutzt
+            // `master` nur als Ausgangspunkt; das ist ein normaler
+            // Arbeitsbefehl und bleibt erlaubt.
             let branch_args = arguments_after_subcommand(&args, &subcommand);
-            if branch_args.iter().any(|arg| is_local_only_master_ref(arg)) {
-                return Some(
-                    "Verschieben oder Anlegen von master ist im Local-only-Modus gesperrt",
-                );
+            match local_only_git_branch_target(&branch_args) {
+                Some(LocalOnlyBranchTarget::Dynamic) => {
+                    return Some(
+                        "Branch-Ziel ist im Local-only-Modus nicht statisch aufloesbar und deshalb gesperrt",
+                    );
+                }
+                Some(LocalOnlyBranchTarget::Name(target)) if is_local_only_master_ref(&target) => {
+                    return Some(
+                        "Verschieben oder Anlegen von master ist im Local-only-Modus gesperrt",
+                    );
+                }
+                _ => {}
             }
         }
         return None;
@@ -2945,8 +2977,19 @@ const LOCAL_ONLY_PROVIDER_SCOPE_COMMANDS: &[&str] = &[
     "psdrive",
 ];
 
+/// Kommandos, bei denen ein positionales Argument den Provider benennen kann.
+///
+/// Bei `New-PSDrive` ist die Parameterreihenfolge Name (Position 0),
+/// PSProvider (Position 1), Root (Position 2). Nur der Wert, der auf den
+/// PSProvider-Slot faellt, waehlt den Provider; `New-PSDrive Alias` legt
+/// dagegen ein Drive namens `Alias` mit dem Standard-Provider an.
+const LOCAL_ONLY_PROVIDER_DRIVE_COMMANDS: &[&str] = &["new-psdrive", "psdrive"];
+
 /// Provider-Scopes, in denen ein Name ausfuehrbar wird.
 const LOCAL_ONLY_EXECUTION_PROVIDER_SCOPES: &[&str] = &["alias:", "function:", "filter:"];
+
+/// Provider-Namen, in denen ein Name ausfuehrbar wird.
+const LOCAL_ONLY_EXECUTION_PROVIDER_NAMES: &[&str] = &["alias", "function", "filter"];
 
 /// Flags, deren Wert den Item-Typ eines Providers benennt.
 const LOCAL_ONLY_ITEM_TYPE_OPTIONS: &[&str] = &["-itemtype", "-type", "-newitemtype"];
@@ -3140,31 +3183,25 @@ fn local_only_provider_scope_denial(stage: &str) -> bool {
     }
     let arguments = command_arguments(stage);
     // `New-PSDrive x -PSProvider Alias` waehlt den Provider ohne Pfad.
-    let mut index = 0;
-    while index < arguments.len() {
-        let low = arguments[index].to_ascii_lowercase();
-        let value = if let Some((name, inline)) = low.split_once('=') {
-            if is_local_only_provider_option(name) {
-                Some(inline.to_string())
-            } else {
-                None
-            }
-        } else if is_local_only_provider_option(&low) {
-            arguments
-                .get(index + 1)
-                .map(|value| value.to_ascii_lowercase())
-        } else {
-            None
-        };
-        if let Some(value) = value {
+    if let Some(value) = local_only_provider_option_value(&arguments) {
+        if !is_literal_local_only_item_type(&value) {
+            return true;
+        }
+        if is_execution_provider_name(&value) {
+            return true;
+        }
+    }
+    // `New-PSDrive -Name zz -Root '' Alias` waehlt den Provider positionally:
+    // die freien Positions-Slots werden in der Parameterreihenfolge befuellt.
+    if LOCAL_ONLY_PROVIDER_DRIVE_COMMANDS.contains(&token.as_str()) {
+        if let Some(value) = local_only_provider_drive_positional(&arguments) {
             if !is_literal_local_only_item_type(&value) {
                 return true;
             }
-            if matches!(value.as_str(), "alias" | "function" | "filter") {
+            if is_execution_provider_name(&value) {
                 return true;
             }
         }
-        index += 1;
     }
     arguments.iter().any(|argument| {
         let low = argument.to_ascii_lowercase();
@@ -3184,17 +3221,124 @@ fn local_only_provider_scope_denial(stage: &str) -> bool {
         {
             return true;
         }
-        // Der Provider kann auch positional benannt werden:
-        // `New-PSDrive -Name zz -Root '' Alias` legt einen Alias-Provider-Drive
-        // an, ohne dass ein Pfad und keine vollstaendige Option sichtbar ist.
-        // Deshalb wird jeder Argumentwert auf einen Provider-Namen geprueft.
-        if matches!(compact.as_str(), "alias" | "function" | "filter") {
-            return true;
-        }
         // Ein dynamisch gebildetes Ziel laesst sich statisch nicht pruefen:
         // fail-closed, weil sonst ein Provider-Wechsel unbemerkt bliebe.
         is_dynamic_local_only_value(argument)
     })
+}
+
+/// Ist der Wert ein Provider, in dem ein Name ausfuehrbar wird?
+fn is_execution_provider_name(value: &str) -> bool {
+    let low = value.trim().to_ascii_lowercase();
+    LOCAL_ONLY_EXECUTION_PROVIDER_NAMES.contains(&low.as_str())
+}
+
+/// Der Wert der Provider-Option (`-PSProvider`, `-Provider`) eines Aufrufs.
+fn local_only_provider_option_value(arguments: &[String]) -> Option<String> {
+    let mut index = 0;
+    while index < arguments.len() {
+        let low = arguments[index].to_ascii_lowercase();
+        if let Some((name, inline)) = low.split_once('=') {
+            if is_local_only_provider_option(name) {
+                return Some(inline.to_string());
+            }
+        } else if is_local_only_provider_option(&low) {
+            return arguments.get(index + 1).cloned();
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Der positionale Wert, der bei `New-PSDrive` den Provider waehlt.
+///
+/// Die Parameterreihenfolge laut PowerShell ist Name (Position 0),
+/// PSProvider (Position 1), Root (Position 2). Named-Parameter belegen ihren
+/// Slot zuerst; danach fuellen die uebrigen positionalen Argumente die
+/// freien Slots in Reihenfolge. Deshalb ist bei
+/// `New-PSDrive -Name zz -Root '' Alias` das `Alias` der Provider, bei
+/// `New-PSDrive Alias` dagegen der Laufwerksname.
+fn local_only_provider_drive_positional(arguments: &[String]) -> Option<String> {
+    // Slots: 0 = Name, 1 = PSProvider, 2 = Root.
+    let mut named = [false; 3];
+    let mut positionals: Vec<String> = Vec::new();
+    let mut index = 0;
+    while index < arguments.len() {
+        let low = arguments[index].to_ascii_lowercase();
+        if let Some((name, _inline)) = low.split_once('=') {
+            if let Some(slot) = local_only_provider_drive_slot(name) {
+                named[slot] = true;
+            }
+            index += 1;
+            continue;
+        }
+        if let Some(slot) = local_only_provider_drive_slot(&low) {
+            named[slot] = true;
+            // Die Option hat einen eigenen Wert; er belegt keinen Slot.
+            index += 2;
+            continue;
+        }
+        if local_only_provider_drive_value_option(&low) {
+            // `-Scope`, `-Description` und `-Credential` tragen einen Wert,
+            // der keinen der drei Slots belegt.
+            index += 2;
+            continue;
+        }
+        if low.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        positionals.push(arguments[index].clone());
+        index += 1;
+    }
+    let mut slot = 0usize;
+    let mut provider = None;
+    for value in positionals {
+        while slot < named.len() && named[slot] {
+            slot += 1;
+        }
+        if slot >= named.len() {
+            break;
+        }
+        if slot == 1 {
+            provider = Some(value);
+        }
+        slot += 1;
+    }
+    provider
+}
+
+/// Slot einer `New-PSDrive`-Option: 0 = Name, 1 = PSProvider, 2 = Root.
+///
+/// PowerShell erlaubt eindeutige Abkürzungen; `-n` ist `-Name`, `-r` ist
+/// `-Root`. `-p` bleibt mehrdeutig (`-PSProvider`/`-Persist`) und ist
+/// deshalb keine gueltige Abkürzung.
+fn local_only_provider_drive_slot(name: &str) -> Option<usize> {
+    let low = name.trim_start_matches('-').to_ascii_lowercase();
+    if low.is_empty() {
+        return None;
+    }
+    if is_local_only_provider_option(name) {
+        return Some(1);
+    }
+    if "name".starts_with(&low) {
+        return Some(0);
+    }
+    if "root".starts_with(&low) {
+        return Some(2);
+    }
+    None
+}
+
+/// Trägt die Option einen Wert, ohne einen der drei Slots zu belegen?
+fn local_only_provider_drive_value_option(name: &str) -> bool {
+    let low = name.trim_start_matches('-').to_ascii_lowercase();
+    if low.is_empty() {
+        return false;
+    }
+    ["scope", "description", "credential"]
+        .iter()
+        .any(|candidate| candidate.starts_with(&low))
 }
 
 /// Flags, deren Wert den PowerShell-Provider benennt.
@@ -3207,6 +3351,80 @@ const LOCAL_ONLY_PROVIDER_OPTIONS: &[&str] = &["-psprovider", "-provider"];
 fn is_local_only_master_ref(argument: &str) -> bool {
     let low = argument.trim().to_ascii_lowercase();
     low == "master" || low == "refs/heads/master"
+}
+
+/// Der Branch, den `git checkout`/`git switch` anlegt oder auswählt.
+///
+/// Zielbranch und Startpunkt sind zu unterscheiden: `git checkout -b feature
+/// master` legt `feature` an und benutzt `master` nur als Ausgangspunkt.
+/// Nur der Zielbranch wird deshalb geprüft.
+///
+/// Kurze Optionen mit angehängtem Wert (`-Bmaster`) und der Separator `--`
+/// (danach folgen Pfade, keine Branches) werden berücksichtigt. Ein Ziel,
+/// das sich statisch nicht auflösen lässt (`$name`, `$(...)`), ist dynamisch
+/// und wird deshalb fail-closed abgewiesen.
+fn local_only_git_branch_target(args: &[String]) -> Option<LocalOnlyBranchTarget> {
+    let mut index = 0;
+    let mut created: Option<String> = None;
+    let mut selected: Option<String> = None;
+    while index < args.len() {
+        let low = args[index].to_ascii_lowercase();
+        if low == "--" {
+            // Danach folgen Pfade, keine Branch-Namen.
+            break;
+        }
+        // Optionen, die den neuen Branch benennen.
+        if matches!(low.as_str(), "-b" | "-c" | "--orphan") {
+            created = args.get(index + 1).cloned();
+            index += 2;
+            continue;
+        }
+        // Kurze Option mit angehängtem Wert (`-Bmaster`).
+        if let Some(value) = low.strip_prefix("-b").or_else(|| low.strip_prefix("-c")) {
+            if !value.is_empty() {
+                created = Some(value.to_string());
+                index += 1;
+                continue;
+            }
+        }
+        // Optionen mit eigenem Wert.
+        if matches!(low.as_str(), "-t" | "--track" | "--conflict") {
+            index += 2;
+            continue;
+        }
+        if low.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        if selected.is_none() {
+            selected = Some(args[index].clone());
+        }
+        index += 1;
+    }
+    let target = created.or(selected)?;
+    if local_only_is_dynamic_branch_target(&target) {
+        return Some(LocalOnlyBranchTarget::Dynamic);
+    }
+    Some(LocalOnlyBranchTarget::Name(target))
+}
+
+/// Zielbranch eines `checkout`/`switch`-Aufrufs.
+enum LocalOnlyBranchTarget {
+    /// Statisch auflösbarer Branch-Name.
+    Name(String),
+    /// Zur Laufzeit zusammengesetztes Ziel.
+    Dynamic,
+}
+
+/// Lässt sich ein Branch-Ziel statisch nicht auflösen?
+fn local_only_is_dynamic_branch_target(target: &str) -> bool {
+    target.contains('$')
+        || target.contains('`')
+        || target.contains('(')
+        || target.contains(')')
+        || target.contains('@')
+        || target.contains('*')
+        || target.contains('?')
 }
 
 /// Ist der Optionsname eine Provider-Angabe?
@@ -3706,9 +3924,15 @@ const LOCAL_ONLY_INLINE_COMMAND_NAMES: &[&str] = &[
 
 /// Ist der Inline-Text eines Wrappers statisch pruefbar?
 ///
-/// Jedes Statement des Inline-Textes muss mit einem bekannten lokalen
-/// Kommando beginnen. Alles andere koennte eine lokale Datei, ein Alias
-/// oder ein Skript ohne Endung sein.
+/// Jedes Statement und jede Pipeline-Stage des Inline-Textes wird einzeln
+/// geprueft. Fuehrende Environment-Zuweisungen und ein `env`-Praefix sind
+/// keine ausfuehrbaren Kommandos und werden uebersprungen; danach muss das
+/// erste ausfuehrbare Kommando der Stage ein bekanntes lokales Kommando
+/// sein. Alles andere koennte eine lokale Datei, ein Alias oder ein Skript
+/// ohne Endung sein.
+///
+/// Die vollstaendige Local-only-Policy wird zusaetzlich rekursiv auf den
+/// gesamten Inline-Text angewendet; diese Pruefung ersetzt sie nicht.
 fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
     let statements = if matches!(wrapper, "bash" | "sh" | "zsh" | "dash" | "cmd") {
         split_posix_statements(inner)
@@ -3716,27 +3940,48 @@ fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
         split_statements(inner)
     };
     for statement in statements {
-        let trimmed = statement.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let Some(first) = trimmed.split_whitespace().next() else {
-            continue;
-        };
-        let name = executable_name(first).to_ascii_lowercase();
-        if name.is_empty() {
-            continue;
-        }
-        // Eine Zuweisung (`NAME=value`) ist keine Kommandozeile; die
-        // Environment-Pruefung uebernimmt sie getrennt.
-        if name.contains('=') {
-            continue;
-        }
-        if !LOCAL_ONLY_INLINE_COMMAND_NAMES.contains(&name.as_str()) {
-            return true;
+        for stage in pipeline_stages(&statement) {
+            if local_only_inline_stage_is_unverifiable(&stage) {
+                return true;
+            }
         }
     }
     false
+}
+
+/// Ist das erste ausfuehrbare Kommando einer Pipeline-Stage unbekannt?
+fn local_only_inline_stage_is_unverifiable(stage: &str) -> bool {
+    let tokens = shell_tokens(stage);
+    let Some(index) = shell_command_index(&tokens) else {
+        return false;
+    };
+    let mut command = index;
+    // `env` fuehrt das folgende Kommando aus; Optionen und Zuweisungen
+    // davor sind kein ausfuehrbares Kommando.
+    if executable_name(&tokens[command]).eq_ignore_ascii_case("env") {
+        command += 1;
+        while command < tokens.len() {
+            let low = tokens[command].to_ascii_lowercase();
+            if matches!(low.as_str(), "-u" | "--unset" | "-c" | "--chdir") {
+                command += 2;
+                continue;
+            }
+            if low.starts_with('-') || is_shell_assignment(&tokens[command]) {
+                command += 1;
+                continue;
+            }
+            break;
+        }
+    }
+    let Some(token) = tokens.get(command) else {
+        // `env` ohne Kommando ist ein lesender Aufruf der Umgebung.
+        return false;
+    };
+    let name = executable_name(token);
+    if name.is_empty() {
+        return false;
+    }
+    !LOCAL_ONLY_INLINE_COMMAND_NAMES.contains(&name.as_str())
 }
 
 /// Wrapper, die ein Dateiargument als Skript ausfuehren.
@@ -3818,6 +4063,21 @@ fn local_only_dynamic_invocation_denial(stage: &str) -> bool {
                 || token.contains('(')
                 || token.contains(')')
         })
+}
+
+/// Erkennt einen statischen .NET-Methodenaufruf.
+///
+/// `[System.Diagnostics.Process]::Start(...)`,
+/// `[System.Reflection.Assembly]::Load(...)` und
+/// `$obj::Method(...)` koennen beliebigen Code ausfuehren. Ein solcher
+/// Aufruf wird auch dann gesperrt, wenn er nicht am Anfang der Stufe steht
+/// (`Write-Output ([Type]::Method())`).
+///
+/// Quotierter Text wird nicht geprueft: `git commit -m "fix::("` bleibt
+/// ein normaler Commit.
+fn local_only_static_dotnet_invocation(stage: &str) -> bool {
+    let visible = quoted_spans_removed(stage);
+    visible.contains("::") && visible.contains('(')
 }
 
 /// Erkennt ausfuehrende Command-Substitutionen ausserhalb einfacher Quotes.
@@ -4121,23 +4381,34 @@ const LOCAL_ONLY_ENVIRONMENT_TARGET_FIRST_COMMANDS: &[&str] = &[
 ];
 
 /// Zielargument eines Environment-schreibenden Cmdlets.
-fn local_only_environment_write_target(args: &[String]) -> Option<String> {
+///
+/// PowerShell erlaubt eindeutige Parameterabkürzungen: `-Pa` ist ein
+/// zulaessiges `-Path`. Welcher Buchstabe welchen Parameter meint, ist
+/// deshalb cmdlet-spezifisch (`-f` ist bei `Set-Content` der Wert-Flag
+/// `-Filter`, bei `Out-File` dagegen `-FilePath`).
+fn local_only_environment_write_target(token: &str, args: &[String]) -> Option<String> {
+    let path_options = local_only_environment_path_options(token);
+    let value_options = local_only_environment_value_options(token);
     let mut index = 0;
     while index < args.len() {
         let low = args[index].to_ascii_lowercase();
         if let Some((name, inline)) = low.split_once('=') {
-            if matches!(name, "-path" | "-literalpath" | "-filepath") {
+            // Die Inline-Form `-Path=Wert` ist in Windows PowerShell 5.1
+            // keine gueltige Cmdlet-Syntax; sie wird trotzdem abgesichert.
+            if local_only_option_matches(name, path_options) {
                 return Some(inline.to_string());
             }
-            if LOCAL_ONLY_ENVIRONMENT_VALUE_FLAGS.contains(&name) {
+            if local_only_option_matches(name, value_options) {
                 index += 1;
                 continue;
             }
+            index += 1;
+            continue;
         }
-        if matches!(low.as_str(), "-path" | "-literalpath" | "-filepath") {
+        if local_only_option_matches(&low, path_options) {
             return args.get(index + 1).cloned();
         }
-        if LOCAL_ONLY_ENVIRONMENT_VALUE_FLAGS.contains(&low.as_str()) {
+        if local_only_option_matches(&low, value_options) {
             index += 2;
             continue;
         }
@@ -4147,6 +4418,54 @@ fn local_only_environment_write_target(args: &[String]) -> Option<String> {
         index += 1;
     }
     None
+}
+
+/// Pfad-Optionen eines Environment-schreibenden Cmdlets.
+///
+/// `Set-Content` kennt `-Path`/`-LiteralPath`, `Out-File` und `Tee-Object`
+/// kennen `-FilePath`. `-f` ist deshalb bei `Set-Content` der Filter-Wert
+/// und bei `Out-File` der Pfad.
+fn local_only_environment_path_options(token: &str) -> &'static [&'static str] {
+    match token {
+        "out-file" | "tee-object" => &["-filepath"],
+        _ => &["-path", "-literalpath"],
+    }
+}
+
+/// Optionen mit eigenem Wert (der Wert darf kein Zielargument sein).
+fn local_only_environment_value_options(token: &str) -> &'static [&'static str] {
+    match token {
+        "out-file" => &[
+            "-filepath",
+            "-encoding",
+            "-width",
+            "-inputobject",
+            "-credential",
+        ],
+        "tee-object" => &["-filepath", "-variable", "-inputobject"],
+        _ => &[
+            "-path",
+            "-literalpath",
+            "-filter",
+            "-value",
+            "-valuefrom",
+            "-encoding",
+            "-credential",
+            "-stream",
+        ],
+    }
+}
+
+/// Passt ein Optionsname (auch abgekuerzt) auf eine der bekannten Optionen?
+fn local_only_option_matches(name: &str, candidates: &[&str]) -> bool {
+    let low = name.trim_start_matches('-').to_ascii_lowercase();
+    if low.is_empty() {
+        return false;
+    }
+    candidates.iter().any(|candidate| {
+        let candidate = candidate.trim_start_matches('-');
+        !candidate.is_empty() && candidate.starts_with(&low)
+    })
 }
 
 /// Veraendert der Aufruf eine Environment-Variable mit gefaehrlichem Namen?
@@ -4172,7 +4491,7 @@ fn mutates_environment_variable(
     if LOCAL_ONLY_ENVIRONMENT_MUTATING_COMMANDS.contains(&token) {
         if LOCAL_ONLY_ENVIRONMENT_TARGET_FIRST_COMMANDS.contains(&token) {
             // Nur das Zielargument zaehlt; der Inhalt ist kein Env-Ziel.
-            return local_only_environment_write_target(args).is_some_and(|target| {
+            return local_only_environment_write_target(token, args).is_some_and(|target| {
                 is_dangerous(&target)
                     || (is_dynamic_local_only_value(&target)
                         && is_environment_provider_target(&target))
@@ -5170,6 +5489,10 @@ mod tests {
 
     /// Runde 5, Befund 1: der Provider liess sich positionsweise und ueber
     /// eine zulaessige Parameterabkuerzung benennen.
+    ///
+    /// Fix-Runde 5 (externes Review, F3) verfeinert die Regel auf die
+    /// tatsaechliche Parameterbindung: `New-PSDrive Alias` legt ein Drive
+    /// namens `Alias` an und waehlt keinen Provider.
     #[test]
     fn local_only_blocks_positional_and_abbreviated_provider_scope() {
         for command in [
@@ -5181,17 +5504,28 @@ mod tests {
             "New-PSDrive x -PSProvider ('Al'+'ias')",
             "New-PSDrive -Name zz -Root '' Function",
             "New-PSDrive -Name zz -Root '' Filter",
-            "Set-Location -Path alias",
+            "New-PSDrive mydrive Alias",
+            "New-PSDrive -Description d mydrive Alias",
+            "Set-Location Alias:",
+            "Set-Location -Path alias:",
+            "cd function:",
+            "Push-Location filter:",
         ] {
             assert!(
                 matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
                 "Local-only liess den Provider-Scope durch: {command}"
             );
         }
-        // Normale Providerwechsel bleiben erlaubt.
+        // Normale Providerwechsel und harmlose Daten bleiben erlaubt.
         for command in [
             "New-PSDrive x -PSProvider FileSystem",
+            "New-PSDrive -PSProvider FileSystem",
             "New-PSDrive -Name data -Root C:\\Users\\lonov",
+            "New-PSDrive Alias",
+            "New-PSDrive -Name alias",
+            "New-PSDrive -Name alias -Root C:\\Users\\lonov",
+            "Set-Location -Path alias",
+            "cd alias",
             "Set-Location C:\\Users\\lonov",
             "cd ..",
         ] {
@@ -5199,6 +5533,166 @@ mod tests {
                 evaluate_with_modes(command, false, true),
                 Decision::Allow,
                 "Local-only blockierte einen erlaubten Providerwechsel: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 5, F1: der Inline-Text eines Wrappers wird je Statement und
+    /// je Pipeline-Stage geprueft; Environment-Zuweisungen und `env` sind
+    /// keine Ausnahme.
+    #[test]
+    fn local_only_checks_every_inline_wrapper_stage() {
+        for command in [
+            // Die rekursive Local-only-Pruefung muss `git push` bereits
+            // aussortieren; der Fall wird hier festgeschrieben.
+            "bash -c \"git push\"",
+            "sh -c 'git push'",
+            // Die zweite Pipeline-Stage ist ein eigenes Kommando.
+            "bash -c \"echo ok | payload\"",
+            "bash -c \"echo ok | ./payload\"",
+            // Eine fuehrende Environment-Zuweisung ist kein Kommando.
+            "bash -c \"NAME=value payload\"",
+            "bash -c \"NAME=value ./payload\"",
+            // `env` fuehrt das folgende Kommando aus.
+            "bash -c \"env payload\"",
+            "bash -c \"env NAME=value payload\"",
+            "bash -c \"env -u PATH payload\"",
+            // Verschachtelte Wrapper.
+            "bash -c \"bash -c payload\"",
+            "cmd /c payload",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Wrapper-Stage durch: {command}"
+            );
+        }
+        // Bekannte lokale Kommandos im Inline-Text bleiben erlaubt.
+        for command in [
+            "bash -c \"cargo test --offline\"",
+            "bash -c \"echo hallo\"",
+            "bash -c \"echo hallo | cat\"",
+            "bash -c \"NAME=value echo hallo\"",
+            "bash -c \"env NAME=value echo hallo\"",
+            "bash -c \"git status --short\"",
+            "cmd /c echo hallo",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Wrapper-Aufruf: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 5, F2: Zielbranch und Startpunkt werden unterschieden.
+    #[test]
+    fn local_only_distinguishes_branch_target_and_start_point() {
+        for command in [
+            "git checkout -b master",
+            "git checkout -B master",
+            "git checkout -bmaster",
+            "git switch -c master",
+            "git switch -C master",
+            "git switch -cmaster",
+            "git switch --orphan master",
+            "git checkout refs/heads/master",
+            "git switch master",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die master-Anlage durch: {command}"
+            );
+        }
+        // `master` nur als Startpunkt ist ein normaler Arbeitsbefehl.
+        for command in [
+            "git checkout -b feature master",
+            "git switch -c feature master",
+            "git checkout -b feature origin/master",
+            "git checkout feature/local-only",
+            "git switch feature/local-only",
+            "git checkout -- crates/webagent-core/src/shell_policy.rs",
+            "git switch --detach HEAD",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Branch-Wechsel: {command}"
+            );
+        }
+        // Ein dynamisches Ziel ist nicht statisch aufloesbar: fail-closed.
+        for command in [
+            "git checkout -b $name",
+            "git switch -c $(git branch --show-current)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein dynamisches Branch-Ziel durch: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 5, F4: eindeutige Parameterabkuerzungen der
+    /// Environment-schreibenden Cmdlets werden beruecksichtigt.
+    #[test]
+    fn local_only_blocks_environment_targets_with_parameter_abbreviations() {
+        for command in [
+            "Set-Content -Pa Env:GIT_DIR value",
+            "Set-Content -Path Env:GIT_DIR -Value value",
+            "Set-Content -LiteralPath Env:GIT_DIR value",
+            "Set-Content -L Env:GIT_DIR value",
+            "Set-Content -Filter f Env:GIT_DIR value",
+            "Add-Content -Pa Env:GIT_DIR value",
+            "Clear-Content -Pa Env:GIT_DIR",
+            "Out-File -Fi Env:GIT_DIR value",
+            "Out-File -FilePath Env:GIT_DIR value",
+            "Tee-Object -Fi Env:GIT_DIR value",
+            "sc -Pa Env:GIT_DIR value",
+            "ac -Pa Env:GIT_DIR value",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess das Environment-Ziel durch: {command}"
+            );
+        }
+        // Der Dateiinhalt und der Filter sind keine Environment-Ziele.
+        for command in [
+            "Set-Content out.txt GIT_DIR",
+            "Set-Content -Filter f out.txt value",
+            "Set-Content -Path out.txt -Value Env:GIT_DIR",
+            "Out-File -Encoding utf8 out.txt",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte ein erlaubtes Datei-Kommando: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 5, F5: statische .NET-Aufrufe sind Ausfuehrung.
+    #[test]
+    fn local_only_blocks_static_dotnet_invocations() {
+        for command in [
+            "[System.Diagnostics.Process]::Start('notepad')",
+            "Write-Output ([System.Diagnostics.Process]::Start('notepad'))",
+            "[System.Reflection.Assembly]::Load([byte[]]@(1,2,3))",
+            "[System.CodeDom.Compiler.CompilerParameters]::new()",
+            "$obj::Method()",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess den statischen .NET-Aufruf durch: {command}"
+            );
+        }
+        // Quotierter Text bleibt unberuehrt.
+        for command in [
+            "git commit -m \"fix::(parser)\"",
+            "git commit -m 'fix::(parser)'",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Commit: {command}"
             );
         }
     }
