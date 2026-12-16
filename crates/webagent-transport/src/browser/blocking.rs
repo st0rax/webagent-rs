@@ -142,6 +142,76 @@ pub(crate) enum Completion {
     RateLimited,
 }
 
+/// Zustand des Generierungsverlaufs einer Antwort.
+///
+/// Der Zustandsautomat macht das Fertigsignal explizit: nur wenn der
+/// Stop-Knopf während der Generierung sichtbar war und danach verschwindet,
+/// gilt die Antwort als vollständig. Reine Textstabilität ist der Fallback
+/// für Oberflächen ohne erkennbaren Stop-Knopf.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GenerationPhase {
+    /// Abgeschickt — die Oberfläche hat noch kein Signal geliefert.
+    Submitted,
+    /// Der Provider hat geantwortet, ein Stop-Knopf war aber nie sichtbar.
+    Waiting,
+    /// Der Provider streamt; der Stop-Knopf IST sichtbar.
+    Streaming,
+    /// Der Stop-Knopf war sichtbar und ist jetzt verschwunden.
+    Completed,
+}
+
+/// Beobachtung eines Polls für den Zustandsautomaten.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct PhaseObservation {
+    /// Der Provider hat eine neue Antwort erzeugt (neuer Container/Text).
+    pub response_started: bool,
+    /// Der Antworttext wächst gerade.
+    pub text_grew: bool,
+    /// Der Stop-Knopf ist in diesem Poll sichtbar.
+    pub stop_visible: bool,
+}
+
+/// Der nächste Zustand des Generierungsverlaufs.
+///
+/// `Streaming -> Completed` genau dann, wenn der Stop-Knopf verschwindet.
+/// Das ist das autoritative Fertigsignal: solange der Knopf sichtbar ist,
+/// arbeitet der Provider — egal wie stabil der Text gerade aussieht.
+///
+/// Ohne diesen Automaten hing die Fertig-Erkennung allein am
+/// Stabilitätsfenster: bei ChatGPT (deutsche Oberfläche, Stop-Knopf
+/// `aria-label="Stoppen"`) traf kein Selektor, die bereits vorhandene
+/// Vorantwort galt nach der DOM-Rehydration als „geänderter Text", und der
+/// Relay lieferte nach 8 s die alte Antwort — während der Provider noch
+/// generierte.
+pub(crate) fn next_phase(phase: GenerationPhase, obs: PhaseObservation) -> GenerationPhase {
+    match phase {
+        GenerationPhase::Completed => GenerationPhase::Completed,
+        GenerationPhase::Submitted => {
+            if obs.stop_visible {
+                GenerationPhase::Streaming
+            } else if obs.response_started || obs.text_grew {
+                GenerationPhase::Waiting
+            } else {
+                GenerationPhase::Submitted
+            }
+        }
+        GenerationPhase::Waiting => {
+            if obs.stop_visible {
+                GenerationPhase::Streaming
+            } else {
+                GenerationPhase::Waiting
+            }
+        }
+        GenerationPhase::Streaming => {
+            if obs.stop_visible {
+                GenerationPhase::Streaming
+            } else {
+                GenerationPhase::Completed
+            }
+        }
+    }
+}
+
 /// Reine, testbare Entscheidung, ob eine Antwort vollständig ist.
 ///
 /// Autoritatives Fertigsignal ist das Verschwinden des Stop-/Generating-Buttons
@@ -153,7 +223,7 @@ pub(crate) enum Completion {
 pub(crate) fn classify_completion(
     text: &str,
     has_stop_selectors: bool,
-    stop_seen_ever: bool,
+    phase: GenerationPhase,
     stop_visible: bool,
     stable_secs: f64,
     rate_limit_aware: bool,
@@ -211,27 +281,46 @@ pub(crate) fn classify_completion(
         return Completion::Continue;
     }
 
-    if has_stop_selectors {
-        if stop_seen_ever && !stop_visible {
-            // Generierung war aktiv und ist nun beendet.
-            Completion::Complete
-        } else if !stop_seen_ever && stable_secs >= STABILITY_SECONDS * 1.5 {
-            // Stop-Button wurde nie erfasst (sehr schnelle Antwort) — nach etwas
-            // längerer Stabilität dennoch als fertig werten, statt zu blockieren.
-            Completion::Complete
-        } else {
-            Completion::Continue
+    match phase {
+        // Autoritatives Fertigsignal: der Stop-Knopf war sichtbar und ist weg.
+        GenerationPhase::Completed => Completion::Complete,
+        // Der Provider arbeitet sichtbar (Stop-Knopf da) — NIE abschließen,
+        // egal wie stabil der Text gerade ist.
+        GenerationPhase::Streaming => Completion::Continue,
+        // Kein Signal des Providers: es gibt nichts zu ernten.
+        GenerationPhase::Submitted => Completion::Continue,
+        // Kein Stop-Knopf gesehen: das Stabilitätsfenster ist der Ersatz.
+        GenerationPhase::Waiting => {
+            let threshold = if has_stop_selectors {
+                // Mit Stop-Selektoren gilt der Stop-Knopf als Dekoration, solange
+                // er nie getroffen hat — dann braucht es das längere Fenster.
+                STABILITY_SECONDS * 1.5
+            } else {
+                STABILITY_SECONDS
+            };
+            if stable_secs >= threshold {
+                Completion::Complete
+            } else {
+                Completion::Continue
+            }
         }
-    } else if stable_secs >= STABILITY_SECONDS {
-        Completion::Complete
-    } else {
-        Completion::Continue
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::stable_norm;
+    use super::{
+        classify_completion, next_phase, stable_norm, Completion, GenerationPhase,
+        PhaseObservation, PROSE_STABILITY_SECONDS,
+    };
+
+    fn obs(response_started: bool, text_grew: bool, stop_visible: bool) -> PhaseObservation {
+        PhaseObservation {
+            response_started,
+            text_grew,
+            stop_visible,
+        }
+    }
 
     #[test]
     fn stable_norm_ignores_whitespace_churn() {
@@ -246,5 +335,85 @@ mod tests {
             stable_norm("Antwort steht"),
             stable_norm("Antwort steht fast")
         );
+    }
+
+    /// Regression 2026-12-16 (ChatGPT, deutsche Oberflaeche): der Relay lieferte
+    /// die VORANTWORT als Antwort, weil der Stop-Knopf (`aria-label="Stoppen"`)
+    /// von keinem Selektor getroffen wurde und die bereits vorhandene Antwort
+    /// nach der DOM-Rehydration als „geaenderter Text" galt. Der Zustandsautomat
+    /// muss den Stop-Knopf als Uebergang zu `Streaming` werten — und dann darf
+    /// die Antwort NICHT als fertig gelten, auch wenn der Text stabil steht.
+    #[test]
+    fn sichtbarer_stop_knopf_haelt_die_antwort_offen() {
+        let phase = next_phase(GenerationPhase::Submitted, obs(true, true, true));
+        assert_eq!(phase, GenerationPhase::Streaming);
+        let r = classify_completion(
+            "alte Antwort aus der Vorconversation",
+            true,
+            phase,
+            true,
+            PROSE_STABILITY_SECONDS + 5.0,
+            true,
+        );
+        assert_eq!(
+            r,
+            Completion::Continue,
+            "solange der Stop-Knopf sichtbar ist, wird nicht abgeschlossen"
+        );
+    }
+
+    #[test]
+    fn stop_knopf_verschwunden_nach_streaming_ist_fertig() {
+        let streaming = next_phase(GenerationPhase::Submitted, obs(true, true, true));
+        let done = next_phase(streaming, obs(true, true, false));
+        assert_eq!(done, GenerationPhase::Completed);
+        let r = classify_completion(
+            "fertige Antwort",
+            true,
+            done,
+            false,
+            PROSE_STABILITY_SECONDS + 0.1,
+            true,
+        );
+        assert_eq!(r, Completion::Complete);
+    }
+
+    #[test]
+    fn antwort_ohne_stop_knopf_bleibt_im_fallback_fenster() {
+        // Oberflaeche ohne Stop-Knopf: erst nach dem Stabilitaetsfenster fertig.
+        let waiting = next_phase(GenerationPhase::Submitted, obs(true, true, false));
+        assert_eq!(waiting, GenerationPhase::Waiting);
+        assert_eq!(
+            classify_completion("Antwort", true, waiting, false, 0.5, true),
+            Completion::Continue
+        );
+        assert_eq!(
+            classify_completion(
+                "Antwort",
+                true,
+                waiting,
+                false,
+                PROSE_STABILITY_SECONDS + 0.1,
+                true
+            ),
+            Completion::Complete
+        );
+    }
+
+    #[test]
+    fn abgeschickt_bleibt_abgeschickt_ohne_signal() {
+        let phase = next_phase(GenerationPhase::Submitted, obs(false, false, false));
+        assert_eq!(phase, GenerationPhase::Submitted);
+        assert_eq!(
+            classify_completion("Antwort", true, phase, false, 60.0, true),
+            Completion::Continue,
+            "ohne Signal des Providers wird nicht abgeschlossen"
+        );
+    }
+
+    #[test]
+    fn abgeschlossen_bleibt_abgeschlossen() {
+        let phase = next_phase(GenerationPhase::Completed, obs(true, true, true));
+        assert_eq!(phase, GenerationPhase::Completed);
     }
 }
