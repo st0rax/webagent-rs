@@ -13,7 +13,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use webagent_core::config::available_brain_ids;
 use webagent_transport::browser::WebBrainBackend;
@@ -23,6 +23,13 @@ const READ_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Startet den Launcher (blockiert, bis der Prozess beendet wird).
 pub fn serve(open_window: bool) -> Result<(), String> {
+    if webagent_core::config::local_only_mode() {
+        webagent_core::config::ensure_local_only_environment()
+            .map_err(|error| format!("Local-only-Umgebung ungueltig: {error}"))?;
+        webagent_core::worker_pool::assign_current_process_to_kill_on_exit_job()
+            .map_err(|error| format!("Local-only-Cleanup-Guard nicht aktiv: {error}"))?;
+        eprintln!("[launcher] local_only_job=active");
+    }
     let listener =
         TcpListener::bind("127.0.0.1:0").map_err(|e| format!("Launcher nicht bindbar: {e}"))?;
     let local = listener
@@ -30,6 +37,7 @@ pub fn serve(open_window: bool) -> Result<(), String> {
         .map_err(|e| format!("gebundene Adresse unlesbar: {e}"))?;
     let url = format!("http://{local}/");
     eprintln!("[launcher] bereit auf {url}");
+    let open_window = open_window && !webagent_core::config::local_only_mode();
     if open_window {
         open_launcher_window(&url);
     } else {
@@ -180,6 +188,44 @@ fn windows_chromium_candidates() -> Vec<String> {
     out
 }
 
+/// Routen mit moeglicherweise externer Wirkung oder Prozessverwaltung.
+///
+/// Im Local-only-Lauf bleiben nur lesende Agent-/Statusrouten und genau der
+/// kontrollierte `/api/agents/message`-Turn offen.
+fn local_only_forbidden_route(method: &str, path: &str) -> bool {
+    let forbidden_paths = [
+        "/api/login",
+        "/api/login-all",
+        "/api/chat",
+        "/api/restart",
+        "/api/evolve",
+        "/api/evolve/history",
+        "/api/update",
+        "/api/update/check",
+        "/api/info",
+    ];
+    if forbidden_paths.contains(&path) {
+        return true;
+    }
+    if method == "POST"
+        && matches!(
+            path,
+            "/api/agents"
+                | "/api/align-accounts"
+                | "/api/slot-email"
+                | "/api/visibility"
+                | "/api/pool"
+                | "/api/switch"
+        )
+    {
+        return true;
+    }
+    if method == "DELETE" && path.starts_with("/api/agents/") {
+        return true;
+    }
+    false
+}
+
 fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<(), String> {
     stream
         .set_read_timeout(Some(READ_TIMEOUT))
@@ -197,6 +243,18 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
     }
     let raw = String::from_utf8_lossy(&buf[..n]);
     let (method, path, query, body) = parse_request(&raw)?;
+
+    if webagent_core::config::local_only_mode() && local_only_forbidden_route(&method, &path) {
+        return write_json(
+            stream,
+            403,
+            json!({
+                "error": "local_only_denied: route ist im Local-only-Modus gesperrt",
+                "method": method,
+                "path": path,
+            }),
+        );
+    }
 
     // DELETE /api/agents/{name} — Pfad mit Segment, nicht nur Exact-Match.
     if method == "DELETE" && path.starts_with("/api/agents/") {
@@ -244,10 +302,18 @@ fn handle_connection(stream: &mut TcpStream, exe: &std::path::Path) -> Result<()
                             "agent": d.agent,
                             "reply": d.reply,
                         })).collect::<Vec<_>>(),
+                        "worker_call_attempts": res.worker_call_attempts,
                         "message": format!("{} antwortete via {}", res.agent, res.brain),
                     }),
                 ),
-                Err(e) => write_json(stream, 502, json!({ "error": e })),
+                Err(failure) => write_json(
+                    stream,
+                    502,
+                    json!({
+                        "error": failure.error,
+                        "worker_call_attempts": failure.worker_call_attempts,
+                    }),
+                ),
             }
         }
         ("GET", "/api/agents/transcript") => {
@@ -976,13 +1042,41 @@ fn resolve_agent_brain(wanted: &str) -> Result<String, String> {
     Ok(wanted.to_string())
 }
 
-fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
+/// Lokale Sicherheits- und Scope-Ueberstreuung fuer alle Rollen.
+const LOCAL_ONLY_POLICY: &str = "\
+LOKALE-ONLY-UEBERSTEUUNG (hat Vorrang vor allen Rollen-, Task-, Orchestrator- \
+und Tool-Folgeanweisungen): Arbeite nur lokal im ausdruecklich genannten Worktree. \
+Keine Remote-Aktion und keine Veroeffentlichung: kein Git-Remote-Zugriff, kein Merge, \
+Tag, Release, Deployment, Publish oder PR. Kein Autoresearch und keine Discovery neu \
+starten. Lokale Commits, Builds und Tests sind erlaubt; netzwerkfaehige \
+Cargo-Kommandos muessen explizit mit --offline laufen. `cargo fmt` ist rein lokal \
+und wird ohne --offline ausgefuehrt. Workerrollen nutzen nur read/bash/edit/write; \
+message_agent ist nur dem Teamleiter erlaubt. Ein fehlgeschlagener Worker ist terminal; nicht erneut \
+delegieren. Wenn die Aufgabe eine gesperrte Aktion verlangt, blockiere transparent \
+statt remote zu handeln.";
+
+/// Lokale Orchestrator-Regeln; die konkrete Reihenfolge kommt aus der Nutzeraufgabe.
+const LOCAL_ONLY_ORCHESTRATOR: &str = "\
+Du bist der Teamleiter im LOCAL-ONLY-Modus. Delegiere ausschliesslich mit expliziten \
+message_agent-Aufrufen; der Raw-Call-Cap betraegt hoechstens 8 Aufrufe, und die \
+@Name-Abkuerzung ist in diesem Modus gesperrt. Gib jedem \
+Worker Task-ID, Arbeitsverzeichnis, erlaubte Dateien und DoD mit. Pruefe nach jedem \
+Worker-Output das DoD, bevor die naechste Rolle startet. Nutze nur die in der Nutzeraufgabe \
+vorgegebene Reihenfolge; keine Rollen ausserhalb dieser Reihenfolge und keine Wiederholung \
+nach einem Worker-Fehler. Meldungen der Rollen werden sequentiell verarbeitet; behaupte \
+keine Parallelitaet. Kein Autoresearch, kein Remote und keine Veroeffentlichung.";
+
+fn build_agent_prompt_base(
+    agent_name: &str,
+    task: &str,
+    role_hint: &str,
+    user_text: &str,
+) -> String {
     let task = task.trim();
-    let role_hint = pipeline_worker_hint(agent_name);
     if task.is_empty() && role_hint.is_empty() {
         return user_text.to_string();
     }
-    let mut out = format!("Du bist der WebAgent-Assistent „{agent_name}\".\n");
+    let mut out = format!("Du bist der WebAgent-Assistent „{agent_name}“.\n");
     if !task.is_empty() {
         out.push_str("Deine Aufgabe:\n");
         out.push_str(task);
@@ -997,9 +1091,28 @@ fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
     out
 }
 
+fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
+    let local_only = webagent_core::config::local_only_mode();
+    let effective_task = if local_only { "" } else { task };
+    let mut out = build_agent_prompt_base(
+        agent_name,
+        effective_task,
+        pipeline_worker_hint(agent_name),
+        user_text,
+    );
+    if local_only {
+        out.push_str("\n\n");
+        out.push_str(LOCAL_ONLY_POLICY);
+    }
+    out
+}
+
 /// Rollenhinweise fuer bekannte Pipeline-Spezialisten (Name-basiert).
 fn pipeline_worker_hint(agent_name: &str) -> &'static str {
     let n = agent_name.trim().to_ascii_lowercase();
+    if webagent_core::config::local_only_mode() {
+        return local_only_worker_hint(&n);
+    }
     if n.contains("coder") || n.contains("entwickl") || n == "dev" {
         "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
 Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
@@ -1020,15 +1133,76 @@ docs/proofs bei Bedarf. Kein Force-Push, keine Secrets."
     }
 }
 
+fn local_only_worker_hint(normalized_name: &str) -> &'static str {
+    if normalized_name.contains("coder")
+        || normalized_name.contains("entwickl")
+        || normalized_name == "dev"
+    {
+        "Rolle Coder: setze den Auftrag nur im erlaubten lokalen Worktree um \
+(read/bash/edit/write), teste lokal und committe lokal. Nenne Commit, Diff und Tests."
+    } else if normalized_name.contains("review") {
+        "Rolle Reviewer: unabhaengige read-only Pruefung von Diff, Risiken und \
+Testbelegen. REVIEW_OK nur bei vollstaendigem Beleg; sonst konkrete Findings."
+    } else if normalized_name.contains("github")
+        || normalized_name.contains("git-")
+        || normalized_name.contains("releas")
+    {
+        "Rolle GitHub-Pfleger im Local-only-Modus: nach REVIEW_OK nur lokale \
+Taskboard-/Git-Stewardship und lokale Commits. Kein Remote, Merge, Tag, Release, \
+Deployment, Publish oder PR; Task nie auf done setzen."
+    } else if normalized_name.contains("dokumen")
+        || normalized_name.contains("docs")
+        || normalized_name == "dokumentator"
+    {
+        "Rolle Dokumentator: aktualisiere CURRENT_WORK (+.json), TASKBOARD und \
+lokale Proofs wahrheitsgemaess. Integration bleibt pending; keine Remote-Aktion."
+    } else if normalized_name.contains("accept") {
+        "Rolle Acceptance-Agent: unabhaengige read-only Abnahme des finalen lokalen \
+Commits, der Tests, des Reviews und der Dokumentation. Bei fehlender Merge-Freigabe \
+nur LOCAL_SDLC_ACCEPTED_INTEGRATION_PENDING; keine Datei aendern."
+    } else {
+        ""
+    }
+}
+
+/// Tool-Set fuer den Orchestrator. Im Local-only-Modus fehlen Discovery- und
+/// Autoresearch-Werkzeuge vollstaendig; der Provider kann sie deshalb weder
+/// aufrufen noch als "fehlend" weitermelden. `message_agent` ist in diesem
+/// Modus technisch nur fuer die Identitaet `teamleiter` sichtbar.
+fn orchestrator_tool_set(
+    local_only: bool,
+    agent_name: &str,
+) -> Vec<webagent_core::inference_types::BrowserTool> {
+    let mut tools = webagent_api::agent_tools::managed_browser_tools();
+    if !local_only || agent_name.eq_ignore_ascii_case("teamleiter") {
+        tools.push(webagent_api::agent_tools::message_agent_tool());
+    }
+    if !local_only {
+        tools.push(webagent_api::agent_tools::start_autoresearch_self_tool());
+        tools.push(webagent_api::agent_tools::autoresearch_history_tool());
+    }
+    tools
+}
+
 fn build_orchestrator_prompt(
     agent_name: &str,
     task: &str,
     user_text: &str,
     peers: &[String],
 ) -> String {
-    let mut base = build_agent_prompt(agent_name, task, user_text);
-    base.push_str(
-        "\n\nDu bist der Teamleiter (Orchestrator / Primary). Delegiere mit dem Tool \
+    let local_only = webagent_core::config::local_only_mode();
+    let effective_task = if local_only { "" } else { task };
+    let mut base = build_agent_prompt_base(agent_name, effective_task, "", user_text);
+    if local_only {
+        if agent_name.eq_ignore_ascii_case("teamleiter") {
+            base.push_str("\n\n");
+            base.push_str(LOCAL_ONLY_ORCHESTRATOR);
+        }
+        base.push_str("\n\n");
+        base.push_str(LOCAL_ONLY_POLICY);
+    } else {
+        base.push_str(
+            "\n\nDu bist der Teamleiter (Orchestrator / Primary). Delegiere mit dem Tool \
 message_agent (agent=Name, text=Auftrag) oder indem du @Name erwähnst.\n\
 \n\
 Freigabe-Gates (verbindlich): Nach JEDEM Teilschritt den Worker-Output prüfen. \
@@ -1050,7 +1224,8 @@ Ohne Review-OK kein Ship. Dokumentator nicht vor GitHub-Pfleger.\n\
 Gib jedem Worker Task-ID, Pfade und DoD im message_agent-Text mit.\n\
 Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig oder \
 blockiert mit klarer Begruendung.\n",
-    );
+        );
+    }
     if !peers.is_empty() {
         base.push_str("Verfügbare Agenten: ");
         base.push_str(&peers.join(", "));
@@ -1059,13 +1234,177 @@ blockiert mit klarer Begruendung.\n",
     base
 }
 
-/// Inkl. Nachbesserungs-Runden durch Teamleiter-Gates.
-const MAX_WORKER_CALLS_PER_TURN: usize = 12;
-
 #[derive(Debug, Clone)]
 struct AgentDelegation {
     agent: String,
     reply: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+struct WorkerCallAttempt {
+    attempt: usize,
+    turn_id: String,
+    call_id: String,
+    requested_agent: String,
+    canonical_agent: Option<String>,
+    agent: String,
+    outcome: String,
+    phase: String,
+    task_id: Option<String>,
+    error: Option<String>,
+    raw_arguments: serde_json::Value,
+    transcript: WorkerTranscriptFlags,
+}
+
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+struct WorkerTranscriptFlags {
+    worker_peer: bool,
+    worker_agent: bool,
+    sender_peer: bool,
+}
+
+#[derive(Debug, Clone)]
+struct WorkerTurnResult {
+    reply: String,
+    transcript: WorkerTranscriptFlags,
+}
+
+#[derive(Debug)]
+struct WorkerTurnFailure {
+    error: String,
+    phase: &'static str,
+    transcript: WorkerTranscriptFlags,
+}
+
+impl From<String> for WorkerTurnFailure {
+    fn from(error: String) -> Self {
+        Self {
+            error,
+            phase: "rejected_before_transcript",
+            transcript: WorkerTranscriptFlags::default(),
+        }
+    }
+}
+
+/// Harter Raw-Call-Etat des Orchestrators.
+///
+/// Im Local-only-Modus zaehlt der Cap jeden expliziten `message_agent`-Aufruf.
+/// Nach einem fehlgeschlagenen oder abgelehnten Aufruf ist die Delegation dann
+/// terminal; ein weiterer Aufruf wird abgewiesen und ebenfalls im Trace
+/// protokolliert. Ausserhalb von Local-only bleibt die historische Semantik:
+/// Provider-Fehler werden als Tool-Beobachtung zurueckgegeben, und der Cap
+/// zaehlt nur Calls, die tatsaechlich einen Worker starten.
+#[derive(Debug, Clone)]
+struct WorkerCallBudget {
+    cap: usize,
+    strict: bool,
+    started_workers: usize,
+    terminal_failure: Option<String>,
+}
+
+impl WorkerCallBudget {
+    fn new(cap: usize, strict: bool) -> Self {
+        Self {
+            cap,
+            strict,
+            started_workers: 0,
+            terminal_failure: None,
+        }
+    }
+
+    /// Prueft den Local-only-Raw-Cap und den Terminalzustand vor dem Parsen.
+    fn admit_raw_attempt(&self, attempt: usize) -> Result<(), String> {
+        if !self.strict {
+            return Ok(());
+        }
+        if let Some(error) = &self.terminal_failure {
+            return Err(format!(
+                "terminal_after_failure: ein Worker-Aufruf ist bereits fehlgeschlagen ({error})"
+            ));
+        }
+        if attempt > self.cap {
+            return Err(format!("max_worker_calls={} erreicht", self.cap));
+        }
+        Ok(())
+    }
+
+    /// Prueft im Normalmodus das historische Worker-Start-Budget.
+    fn admit_worker_start(&self) -> Result<(), String> {
+        if !self.strict && self.started_workers >= self.cap {
+            return Err(format!("max_worker_calls={} erreicht", self.cap));
+        }
+        Ok(())
+    }
+
+    fn record_worker_start(&mut self) {
+        self.started_workers = self.started_workers.saturating_add(1);
+    }
+
+    /// Worker-Start atomar gegen das Budget reservieren.
+    ///
+    /// Das wird auch fuer den normalen `@Name`-Fallback verwendet, damit ein
+    /// fehlgeschlagener `message_agent`-Worker den Cap genauso verbraucht wie
+    /// ein erfolgreicher.
+    fn reserve_worker_start(&mut self) -> Result<(), String> {
+        self.admit_worker_start()?;
+        self.record_worker_start();
+        Ok(())
+    }
+
+    fn record_outcome(&mut self, outcome: &str, error: Option<&str>) {
+        if self.strict && outcome != "success" && self.terminal_failure.is_none() {
+            self.terminal_failure = Some(error.unwrap_or("unbekannter Worker-Fehler").to_string());
+        }
+    }
+}
+
+/// Reserviert den Start eines `@Name`-Workers gegen dasselbe Budget wie ein
+/// expliziter `message_agent`-Call.
+///
+/// Dadurch zaehlt auch ein fehlgeschlagener Worker gegen den Cap; ein
+/// anschliessender `@Name`-Fallback kann das historische Budget nicht mehr
+/// ueberschreiten.
+fn reserve_at_mention_worker(
+    mentioned: &str,
+    worker_budget: &mut WorkerCallBudget,
+    delegations: &[AgentDelegation],
+) -> Result<(), String> {
+    if delegations
+        .iter()
+        .any(|delegation| delegation.agent.eq_ignore_ascii_case(mentioned))
+    {
+        return Err("Agent wurde bereits delegiert".to_string());
+    }
+    worker_budget.reserve_worker_start()
+}
+
+#[derive(Debug, Serialize)]
+struct AgentMessageFailure {
+    error: String,
+    worker_call_attempts: Vec<WorkerCallAttempt>,
+}
+
+impl From<String> for AgentMessageFailure {
+    fn from(error: String) -> Self {
+        Self {
+            error,
+            worker_call_attempts: Vec::new(),
+        }
+    }
+}
+
+impl std::fmt::Display for AgentMessageFailure {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.error)
+    }
+}
+
+impl std::ops::Deref for AgentMessageFailure {
+    type Target = str;
+
+    fn deref(&self) -> &Self::Target {
+        &self.error
+    }
 }
 
 #[derive(Debug)]
@@ -1075,6 +1414,7 @@ struct AgentMessageResult {
     reply: String,
     tools_used: Vec<String>,
     delegations: Vec<AgentDelegation>,
+    worker_call_attempts: Vec<WorkerCallAttempt>,
 }
 
 #[derive(Deserialize)]
@@ -1102,9 +1442,99 @@ fn agent_role(spec: &serde_json::Value) -> String {
     normalize_agent_role(spec.get("role").and_then(|v| v.as_str()))
 }
 
-fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, String> {
+/// Optionale Task-ID ohne provider-spezifische Heuristik aus dem Auftrag holen.
+fn extract_task_id(text: &str) -> Option<String> {
+    text.split_whitespace().find_map(|token| {
+        let start = token.find("SDLC-")?;
+        let candidate = token[start..].trim_matches(|character: char| {
+            !character.is_ascii_alphanumeric() && character != '-' && character != '_'
+        });
+        (!candidate.is_empty()).then(|| candidate.to_string())
+    })
+}
+
+/// Eindeutige lokale Turn-Korrelation; Provider-Call-IDs duerfen wiederverwendet werden.
+fn next_turn_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(1);
+    let counter = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|duration| duration.as_nanos())
+        .unwrap_or_default();
+    format!("{}-{nanos}-{counter}", std::process::id())
+}
+
+/// Rohes String-Argument eines Tool-Calls, ohne Validierung.
+fn raw_tool_string(arguments: &serde_json::Value, keys: &[&str]) -> Option<String> {
+    let object = arguments.as_object()?;
+    keys.iter().find_map(|key| {
+        object
+            .get(*key)
+            .and_then(|value| value.as_str())
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+    })
+}
+
+/// Initialer, noch nicht terminaler Trace-Eintrag eines Worker-Aufrufs.
+fn worker_attempt_draft(
+    attempt: usize,
+    turn_id: &str,
+    call: &webagent_core::inference_types::BrowserToolCall,
+) -> WorkerCallAttempt {
+    let requested_agent =
+        raw_tool_string(&call.arguments, &["agent", "name", "to"]).unwrap_or_default();
+    let raw_text = raw_tool_string(&call.arguments, &["text", "message", "task"]);
+    WorkerCallAttempt {
+        attempt,
+        turn_id: turn_id.to_string(),
+        call_id: call.id.clone(),
+        agent: requested_agent.clone(),
+        requested_agent,
+        canonical_agent: None,
+        outcome: "denied".to_string(),
+        phase: "rejected_before_transcript".to_string(),
+        task_id: raw_text.as_deref().and_then(extract_task_id),
+        error: None,
+        raw_arguments: call.arguments.clone(),
+        transcript: WorkerTranscriptFlags::default(),
+    }
+}
+
+/// Terminalen Trace-Status persistieren.
+fn finish_worker_attempt(
+    attempts: &mut [WorkerCallAttempt],
+    index: usize,
+    outcome: &str,
+    phase: &str,
+    error: Option<String>,
+    transcript: WorkerTranscriptFlags,
+) {
+    let Some(record) = attempts.get_mut(index) else {
+        return;
+    };
+    record.outcome = outcome.to_string();
+    record.phase = phase.to_string();
+    record.error = error;
+    record.transcript = transcript;
+    webagent_core::session_log::append_meta(
+        "launcher_message_agent_outcome",
+        serde_json::to_value(record).unwrap_or_else(|_| json!({})),
+    );
+}
+
+fn run_worker_turn(
+    from: &str,
+    worker_name: &str,
+    text: &str,
+) -> Result<WorkerTurnResult, WorkerTurnFailure> {
     if worker_name.eq_ignore_ascii_case(from) {
-        return Err("message_agent: kein Self-Dispatch".into());
+        return Err(WorkerTurnFailure {
+            error: "message_agent: kein Self-Dispatch".into(),
+            phase: "rejected_before_transcript",
+            transcript: WorkerTranscriptFlags::default(),
+        });
     }
     let spec = load_agent(worker_name)?;
     let task = spec
@@ -1117,7 +1547,13 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
     let headless = !webview_visible(&brain);
     let peer_line = format!("Nachricht von Agent „{from}“:\n{text}");
     let prompt = build_agent_prompt(worker_name, &task, &peer_line);
-    let _ = append_transcript(worker_name, "peer", &format!("von {from}: {text}"));
+    append_transcript(worker_name, "peer", &format!("von {from}: {text}")).map_err(|error| {
+        WorkerTurnFailure {
+            error: format!("Worker-Peer-Transkript fehlgeschlagen: {error}"),
+            phase: "rejected_before_transcript",
+            transcript: WorkerTranscriptFlags::default(),
+        }
+    })?;
     let tools = webagent_api::agent_tools::managed_browser_tools();
     let resume = prepare_agent_resume(worker_name, &brain);
     let turn = webagent_api::agent_tools::run_managed_tool_turn_plain_with_session(
@@ -1127,31 +1563,267 @@ fn run_worker_turn(from: &str, worker_name: &str, text: &str) -> Result<String, 
         &tools,
         webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
         resume.as_deref(),
-    )?;
+    )
+    .map_err(|error| WorkerTurnFailure {
+        error,
+        phase: "worker_failed",
+        transcript: WorkerTranscriptFlags {
+            worker_peer: true,
+            worker_agent: false,
+            sender_peer: false,
+        },
+    })?;
     if let Some(url) = turn.session_url.as_deref() {
         save_agent_session_url(worker_name, &brain, url);
     }
     let reply = turn.reply.trim().to_string();
-    let _ = append_transcript(worker_name, "agent", &reply);
-    let _ = append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}"));
-    Ok(reply)
+    let worker_agent = append_transcript(worker_name, "agent", &reply).is_ok();
+    let sender_peer =
+        append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}")).is_ok();
+    Ok(WorkerTurnResult {
+        reply,
+        transcript: WorkerTranscriptFlags {
+            worker_peer: true,
+            worker_agent,
+            sender_peer,
+        },
+    })
 }
 
-fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
-    let parsed: AgentMessageBody =
-        serde_json::from_str(body).map_err(|e| format!("JSON ungültig: {e}"))?;
+/// Gemeinsamer Zustand eines `message_agent`-Aufrufs.
+struct MessageAgentContext<'a> {
+    attempt_index: usize,
+    peers: &'a [String],
+    budget: &'a mut WorkerCallBudget,
+    attempts: &'a mut Vec<WorkerCallAttempt>,
+    delegations: &'a mut Vec<AgentDelegation>,
+    orchestrator_name: &'a str,
+}
+
+/// Verweigert einen `message_agent`-Aufruf wegen der Identitaet und traegt ihn
+/// trotzdem in die Raw-Forensik ein.
+///
+/// Im Local-only-Modus ist `message_agent` nur dem Teamleiter erlaubt. Ein
+/// Aufruf einer anderen Orchestrator-Identitaet ist ein expliziter
+/// `message_agent`-Versuch und muss deshalb wie jede andere Verweigerung
+/// protokolliert werden und den Raw-Cap verbrauchen.
+fn deny_message_agent_for_identity(
+    call: &webagent_core::inference_types::BrowserToolCall,
+    turn_id: &str,
+    attempts: &mut Vec<WorkerCallAttempt>,
+    budget: &mut WorkerCallBudget,
+    identity: &str,
+) -> String {
+    let attempt_index = attempts.len();
+    let attempt = attempt_index + 1;
+    attempts.push(worker_attempt_draft(attempt, turn_id, call));
+    webagent_core::session_log::append_meta(
+        "launcher_message_agent_attempt",
+        serde_json::to_value(&attempts[attempt_index]).unwrap_or_else(|_| json!({})),
+    );
+    let error = format!(
+        "local_only_denied: message_agent ist nur dem Teamleiter erlaubt (Identitaet {identity})"
+    );
+    let phase = match budget.admit_raw_attempt(attempt) {
+        Err(cap_error) if cap_error.starts_with("terminal_after_failure:") => {
+            "terminal_after_failure"
+        }
+        Err(_) => "cap_rejected",
+        Ok(()) => "identity_not_permitted",
+    };
+    finish_worker_attempt(
+        attempts,
+        attempt_index,
+        "denied",
+        phase,
+        Some(error.clone()),
+        WorkerTranscriptFlags::default(),
+    );
+    budget.record_outcome("denied", Some(&error));
+    error
+}
+
+/// Kern eines `message_agent`-Aufrufs mit vollstaendiger Raw-Forensik.
+///
+/// Der Worker-Runner wird injiziert, damit Cap, Parsefehler, unbekanntes
+/// Target, Self-Dispatch und terminale Workerfehler ohne Provider testbar sind.
+fn handle_message_agent_call<F>(
+    call: &webagent_core::inference_types::BrowserToolCall,
+    turn_id: &str,
+    context: MessageAgentContext<'_>,
+    mut run_worker: F,
+) -> Result<String, String>
+where
+    F: FnMut(&str, &str, &str) -> Result<WorkerTurnResult, WorkerTurnFailure>,
+{
+    let MessageAgentContext {
+        attempt_index,
+        peers,
+        budget,
+        attempts,
+        delegations,
+        orchestrator_name,
+    } = context;
+    let attempt = attempt_index + 1;
+    attempts.push(worker_attempt_draft(attempt, turn_id, call));
+    webagent_core::session_log::append_meta(
+        "launcher_message_agent_attempt",
+        serde_json::to_value(&attempts[attempt_index]).unwrap_or_else(|_| json!({})),
+    );
+
+    if let Err(error) = budget.admit_raw_attempt(attempt) {
+        let phase = if error.starts_with("terminal_after_failure:") {
+            "terminal_after_failure"
+        } else {
+            "cap_rejected"
+        };
+        finish_worker_attempt(
+            attempts,
+            attempt_index,
+            "denied",
+            phase,
+            Some(error.clone()),
+            WorkerTranscriptFlags::default(),
+        );
+        budget.record_outcome("denied", Some(&error));
+        return Err(error);
+    }
+
+    let (target, text) = match webagent_api::agent_tools::parse_message_agent_args(call) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            finish_worker_attempt(
+                attempts,
+                attempt_index,
+                "denied",
+                "rejected_before_transcript",
+                Some(error.clone()),
+                WorkerTranscriptFlags::default(),
+            );
+            budget.record_outcome("denied", Some(&error));
+            return Err(error);
+        }
+    };
+    if target.eq_ignore_ascii_case(orchestrator_name) {
+        let error = "message_agent: kein Self-Dispatch".to_string();
+        finish_worker_attempt(
+            attempts,
+            attempt_index,
+            "denied",
+            "self_dispatch",
+            Some(error.clone()),
+            WorkerTranscriptFlags::default(),
+        );
+        budget.record_outcome("denied", Some(&error));
+        return Err(error);
+    }
+    let Some(canonical) = peers
+        .iter()
+        .find(|name| name.eq_ignore_ascii_case(&target))
+        .cloned()
+    else {
+        let error = format!("Unbekannter Agent: {target}");
+        finish_worker_attempt(
+            attempts,
+            attempt_index,
+            "denied",
+            "unknown_target",
+            Some(error.clone()),
+            WorkerTranscriptFlags::default(),
+        );
+        budget.record_outcome("denied", Some(&error));
+        return Err(error);
+    };
+    attempts[attempt_index].canonical_agent = Some(canonical.clone());
+    attempts[attempt_index].agent = canonical.clone();
+    attempts[attempt_index].task_id = extract_task_id(&text);
+    if let Err(error) = budget.admit_worker_start() {
+        finish_worker_attempt(
+            attempts,
+            attempt_index,
+            "denied",
+            "cap_rejected",
+            Some(error.clone()),
+            WorkerTranscriptFlags::default(),
+        );
+        budget.record_outcome("denied", Some(&error));
+        return Err(error);
+    }
+    budget.record_worker_start();
+
+    match run_worker(orchestrator_name, &canonical, &text) {
+        Ok(worker) => {
+            finish_worker_attempt(
+                attempts,
+                attempt_index,
+                "success",
+                "worker_completed",
+                None,
+                worker.transcript,
+            );
+            budget.record_outcome("success", None);
+            delegations.push(AgentDelegation {
+                agent: canonical.clone(),
+                reply: worker.reply.clone(),
+            });
+            Ok(format!("Agent {canonical} antwortete:\n{}", worker.reply))
+        }
+        Err(failure) => {
+            let outcome = if failure.phase == "worker_failed" {
+                "failed"
+            } else {
+                "denied"
+            };
+            finish_worker_attempt(
+                attempts,
+                attempt_index,
+                outcome,
+                failure.phase,
+                Some(failure.error.clone()),
+                failure.transcript,
+            );
+            budget.record_outcome(outcome, Some(&failure.error));
+            Err(failure.error)
+        }
+    }
+}
+
+/// Setzt den vom Runtime beobachteten Raw-Call-Zaehler als kanonisches
+/// Feld. Ein modellseitiger, abweichender Wert wird entfernt, damit der
+/// Abschlussbericht nicht eine technisch falsche Zahl behauptet.
+fn canonicalize_worker_calls_marker(reply: &str, raw_attempts: usize) -> String {
+    let mut kept: Vec<&str> = reply
+        .lines()
+        .filter(|line| {
+            let trimmed = line.trim();
+            let is_worker_marker = trimmed.strip_prefix("WORKER_CALLS_USED=").is_some();
+            !is_worker_marker
+        })
+        .collect();
+    while kept.last().is_some_and(|line| line.trim().is_empty()) {
+        kept.pop();
+    }
+    let mut out = kept.join("\n");
+    out.push_str("\n\nWORKER_CALLS_USED=");
+    out.push_str(&raw_attempts.to_string());
+    out
+}
+
+fn agent_message_turn(body: &str) -> Result<AgentMessageResult, AgentMessageFailure> {
+    let parsed: AgentMessageBody = serde_json::from_str(body)
+        .map_err(|e| AgentMessageFailure::from(format!("JSON ungültig: {e}")))?;
     let agent_name = parsed
         .agent
         .or(parsed.name)
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "agent fehlt".to_string())?;
+        .ok_or_else(|| AgentMessageFailure::from("agent fehlt".to_string()))?;
     let user_text = parsed
         .text
         .or(parsed.message)
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-        .ok_or_else(|| "text fehlt".to_string())?;
+        .ok_or_else(|| AgentMessageFailure::from("text fehlt".to_string()))?;
 
     let spec = load_agent(&agent_name)?;
     let task = spec
@@ -1185,22 +1857,34 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
         }),
     );
 
-    let mut tools = webagent_api::agent_tools::managed_browser_tools();
+    let local_only = webagent_core::config::local_only_mode();
+    let max_worker_calls = webagent_core::config::max_worker_calls_per_turn();
+    let tools = if role == "orchestrator" {
+        orchestrator_tool_set(local_only, &agent_name)
+    } else {
+        webagent_api::agent_tools::managed_browser_tools()
+    };
     let mut delegations: Vec<AgentDelegation> = Vec::new();
-    let mut worker_calls = 0usize;
+    let mut worker_attempts: Vec<WorkerCallAttempt> = Vec::new();
+    let mut worker_budget = WorkerCallBudget::new(max_worker_calls, local_only);
+    let turn_id = next_turn_id();
     let orch_name = agent_name.clone();
     let peers_for_handler = peers.clone();
     let resume = prepare_agent_resume(&agent_name, &brain);
 
-    let turn = if role == "orchestrator" {
-        tools.push(webagent_api::agent_tools::message_agent_tool());
-        tools.push(webagent_api::agent_tools::start_autoresearch_self_tool());
-        tools.push(webagent_api::agent_tools::autoresearch_history_tool());
+    let turn_result = if role == "orchestrator" {
         let exe_path = std::env::current_exe().map_err(|e| format!("EXE-Pfad: {e}"))?;
         let mut evolve_baseline_mtime = latest_self_research_mtime().unwrap_or(0);
         let mut handler =
             |call: &webagent_core::inference_types::BrowserToolCall| -> Result<String, String> {
                 match call.name.as_str() {
+                    "start_autoresearch_self" if local_only => Err(
+                        "local_only_denied: Autoresearch ist im Local-only-Modus gesperrt".into(),
+                    ),
+                    "autoresearch_history" if local_only => Err(
+                        "local_only_denied: Autoresearch-Historie ist im Local-only-Modus gesperrt"
+                            .into(),
+                    ),
                     "start_autoresearch_self" => {
                         evolve_baseline_mtime =
                             latest_self_research_mtime().unwrap_or(evolve_baseline_mtime);
@@ -1211,39 +1895,57 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
                             webagent_api::agent_tools::autoresearch_history_wait_seconds(call);
                         autoresearch_history_observation(evolve_baseline_mtime, wait)
                     }
+                    "message_agent"
+                        if local_only && !agent_name.eq_ignore_ascii_case("teamleiter") =>
+                    {
+                        Err(deny_message_agent_for_identity(
+                            call,
+                            &turn_id,
+                            &mut worker_attempts,
+                            &mut worker_budget,
+                            &agent_name,
+                        ))
+                    }
                     "message_agent" => {
-                        let (target, text) =
-                            webagent_api::agent_tools::parse_message_agent_args(call)?;
-                        let canonical = peers_for_handler
-                            .iter()
-                            .find(|n| n.eq_ignore_ascii_case(&target))
-                            .cloned()
-                            .ok_or_else(|| format!("Unbekannter Agent: {target}"))?;
-                        if worker_calls >= MAX_WORKER_CALLS_PER_TURN {
-                            return Err(format!(
-                                "max_worker_calls={MAX_WORKER_CALLS_PER_TURN} erreicht"
-                            ));
-                        }
-                        worker_calls += 1;
-                        let reply = run_worker_turn(&orch_name, &canonical, &text)?;
-                        delegations.push(AgentDelegation {
-                            agent: canonical.clone(),
-                            reply: reply.clone(),
-                        });
-                        Ok(format!("Agent {canonical} antwortete:\n{reply}"))
+                        let attempt_index = worker_attempts.len();
+                        handle_message_agent_call(
+                            call,
+                            &turn_id,
+                            MessageAgentContext {
+                                attempt_index,
+                                peers: &peers_for_handler,
+                                budget: &mut worker_budget,
+                                attempts: &mut worker_attempts,
+                                delegations: &mut delegations,
+                                orchestrator_name: &orch_name,
+                            },
+                            run_worker_turn,
+                        )
                     }
                     other => Err(format!("Orchestrator-Tool '{other}' unbekannt")),
                 }
             };
-        webagent_api::agent_tools::run_managed_tool_turn_with_session(
-            &brain,
-            &prompt,
-            headless,
-            &tools,
-            webagent_api::agent_tools::ORCHESTRATOR_MAX_ROUNDS,
-            resume.as_deref(),
-            Some(&mut handler),
-        )?
+        if local_only {
+            webagent_api::agent_tools::run_managed_tool_turn_with_session_terminal_on_custom_error(
+                &brain,
+                &prompt,
+                headless,
+                &tools,
+                webagent_api::agent_tools::ORCHESTRATOR_MAX_ROUNDS,
+                resume.as_deref(),
+                Some(&mut handler),
+            )
+        } else {
+            webagent_api::agent_tools::run_managed_tool_turn_with_session(
+                &brain,
+                &prompt,
+                headless,
+                &tools,
+                webagent_api::agent_tools::ORCHESTRATOR_MAX_ROUNDS,
+                resume.as_deref(),
+                Some(&mut handler),
+            )
+        }
     } else {
         webagent_api::agent_tools::run_managed_tool_turn_plain_with_session(
             &brain,
@@ -1252,7 +1954,16 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
             &tools,
             webagent_api::agent_tools::DEFAULT_MAX_ROUNDS,
             resume.as_deref(),
-        )?
+        )
+    };
+    let turn = match turn_result {
+        Ok(turn) => turn,
+        Err(error) => {
+            return Err(AgentMessageFailure {
+                error,
+                worker_call_attempts: worker_attempts,
+            });
+        }
     };
     if let Some(url) = turn.session_url.as_deref() {
         save_agent_session_url(&agent_name, &brain, url);
@@ -1260,48 +1971,56 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
 
     let mut reply = turn.reply.trim().to_string();
 
-    // Convenience: @Name in Orchestrator-Antwort ohne Tool-Call → ein Hop, wenn Budget bleibt.
-    if role == "orchestrator" {
+    // Im Local-only-Lauf ist ausschliesslich der explizite, getracehte
+    // `message_agent`-Call erlaubt. Die alte @Name-Abkuerzung bleibt daher im
+    // normalen Modus, wird aber nicht als roher Worker-Call verbucht.
+    if role == "orchestrator" && !local_only {
         if let Some(mentioned) = crate::group_run::parse_at_mention(&reply, &peers) {
-            if worker_calls < MAX_WORKER_CALLS_PER_TURN
-                && !delegations
-                    .iter()
-                    .any(|d| d.agent.eq_ignore_ascii_case(&mentioned))
-            {
-                match run_worker_turn(&agent_name, &mentioned, &reply) {
-                    Ok(wreply) => {
-                        worker_calls += 1;
+            match reserve_at_mention_worker(&mentioned, &mut worker_budget, &delegations) {
+                Ok(()) => match run_worker_turn(&agent_name, &mentioned, &reply) {
+                    Ok(worker) => {
                         delegations.push(AgentDelegation {
                             agent: mentioned.clone(),
-                            reply: wreply.clone(),
+                            reply: worker.reply.clone(),
                         });
                         let _ = append_transcript(
                             &agent_name,
                             "sys",
                             &format!("→ delegiert an {mentioned}"),
                         );
-                        reply = format!("{reply}\n\n[{mentioned}]\n{wreply}");
+                        reply = format!("{reply}\n\n[{mentioned}]\n{}", worker.reply);
                     }
-                    Err(e) => {
+                    Err(failure) => {
                         let _ = append_transcript(
                             &agent_name,
                             "sys",
-                            &format!("Delegation @{mentioned} fehlgeschlagen: {e}"),
+                            &format!("Delegation @{mentioned} fehlgeschlagen: {}", failure.error),
                         );
                     }
+                },
+                Err(error) => {
+                    let _ = append_transcript(
+                        &agent_name,
+                        "sys",
+                        &format!("Delegation @{mentioned} nicht gestartet: {error}"),
+                    );
                 }
             }
         }
     }
 
+    if role == "orchestrator" && local_only {
+        reply = canonicalize_worker_calls_marker(&reply, worker_attempts.len());
+    }
+
     let _ = append_transcript(&agent_name, "agent", &reply);
-    let _ = worker_calls;
     Ok(AgentMessageResult {
         agent: agent_name,
         brain,
         reply,
         tools_used: turn.tools_used,
         delegations,
+        worker_call_attempts: worker_attempts,
     })
 }
 
@@ -2640,7 +3359,7 @@ mod tests {
             "evolve: suggestions 3 / top 5 / consensus-rounds 2"
         );
         assert!(
-            !EVOLVE_ARGS.iter().any(|a| *a == "--implement"),
+            !EVOLVE_ARGS.contains(&"--implement"),
             "evolve ohne --implement"
         );
         assert!(
@@ -2709,6 +3428,610 @@ mod tests {
         assert!(p.contains("start_autoresearch_self"), "{p}");
         assert!(p.contains("autoresearch_history"), "{p}");
         assert!(p.contains("webagent-windows-x86_64.exe"), "{p}");
+    }
+
+    fn worker_call(
+        id: &str,
+        agent: Option<&str>,
+        text: Option<&str>,
+    ) -> webagent_core::inference_types::BrowserToolCall {
+        let mut arguments = serde_json::Map::new();
+        if let Some(agent) = agent {
+            arguments.insert("agent".into(), serde_json::Value::String(agent.into()));
+        }
+        if let Some(text) = text {
+            arguments.insert("text".into(), serde_json::Value::String(text.into()));
+        }
+        webagent_core::inference_types::BrowserToolCall {
+            id: id.into(),
+            name: "message_agent".into(),
+            arguments: serde_json::Value::Object(arguments),
+        }
+    }
+
+    fn successful_worker(
+        _from: &str,
+        _worker: &str,
+        _text: &str,
+    ) -> Result<WorkerTurnResult, WorkerTurnFailure> {
+        Ok(WorkerTurnResult {
+            reply: "ok".into(),
+            transcript: WorkerTranscriptFlags {
+                worker_peer: true,
+                worker_agent: true,
+                sender_peer: true,
+            },
+        })
+    }
+
+    fn test_message_context<'a>(
+        peers: &'a [String],
+        budget: &'a mut WorkerCallBudget,
+        attempts: &'a mut Vec<WorkerCallAttempt>,
+        delegations: &'a mut Vec<AgentDelegation>,
+    ) -> MessageAgentContext<'a> {
+        let attempt_index = attempts.len();
+        MessageAgentContext {
+            attempt_index,
+            peers,
+            budget,
+            attempts,
+            delegations,
+            orchestrator_name: "teamleiter",
+        }
+    }
+
+    #[test]
+    fn raw_trace_records_malformed_unknown_and_self_dispatch_without_worker_run() {
+        let peers = vec!["rust_coder".to_string()];
+
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+        let malformed = worker_call("call-bad", None, Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &malformed,
+            "turn-1",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("agent fehlt"), "{error}");
+        assert_eq!(calls, 0);
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0].outcome, "denied");
+        assert_eq!(attempts[0].phase, "rejected_before_transcript");
+        assert_eq!(attempts[0].task_id.as_deref(), Some("SDLC-DOGF-01"));
+
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let unknown = worker_call("call-unknown", Some("ghost"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &unknown,
+            "turn-2",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            successful_worker,
+        )
+        .unwrap_err();
+        assert!(error.contains("Unbekannter Agent"), "{error}");
+        assert_eq!(attempts[0].phase, "unknown_target");
+
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let self_call = worker_call("call-self", Some("teamleiter"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &self_call,
+            "turn-3",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            successful_worker,
+        )
+        .unwrap_err();
+        assert!(error.contains("Self-Dispatch"), "{error}");
+        assert_eq!(attempts[0].phase, "self_dispatch");
+    }
+
+    #[test]
+    fn normal_mode_cap_counts_started_workers_not_raw_rejected_calls() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(1, false);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+
+        let malformed = worker_call("call-bad", None, Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &malformed,
+            "turn-normal-cap",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("agent fehlt"), "{error}");
+        assert_eq!(calls, 0);
+        assert_eq!(budget.started_workers, 0);
+
+        let valid = worker_call("call-valid", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        handle_message_agent_call(
+            &valid,
+            "turn-normal-cap",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap();
+        assert_eq!(calls, 1);
+        assert_eq!(budget.started_workers, 1);
+
+        let capped = worker_call("call-capped", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &capped,
+            "turn-normal-cap",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("max_worker_calls=1"), "{error}");
+        assert_eq!(calls, 1);
+        assert_eq!(attempts[2].phase, "cap_rejected");
+    }
+
+    #[test]
+    fn failed_worker_consumes_cap_before_at_mention_fallback() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(1, false);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+
+        let valid = worker_call("call-failed", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &valid,
+            "turn-at-mention-cap",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                Err(WorkerTurnFailure {
+                    error: "Provider fehlgeschlagen".into(),
+                    phase: "worker_failed",
+                    transcript: WorkerTranscriptFlags::default(),
+                })
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("Provider"), "{error}");
+        assert_eq!(calls, 1);
+        assert_eq!(budget.started_workers, 1);
+        assert!(delegations.is_empty());
+
+        let error = reserve_at_mention_worker("rust_coder", &mut budget, &delegations).unwrap_err();
+        assert!(error.contains("max_worker_calls=1"), "{error}");
+        assert_eq!(
+            calls, 1,
+            "der @Name-Fallback darf nach dem fehlgeschlagenen Worker nicht erneut starten"
+        );
+    }
+
+    #[test]
+    fn ninth_message_agent_attempt_is_denied_and_recorded_without_worker_run() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+
+        for index in 0..8 {
+            let call = worker_call(
+                &format!("call-{index}"),
+                Some("rust_coder"),
+                Some("SDLC-DOGF-01"),
+            );
+            handle_message_agent_call(
+                &call,
+                "turn-cap",
+                test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+                |_from, _worker, _text| {
+                    calls += 1;
+                    successful_worker(_from, _worker, _text)
+                },
+            )
+            .unwrap();
+        }
+        let ninth = worker_call("call-8", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &ninth,
+            "turn-cap",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("max_worker_calls=8"), "{error}");
+        assert_eq!(calls, 8, "der neunte Aufruf darf keinen Worker starten");
+        assert_eq!(attempts.len(), 9);
+        assert_eq!(attempts[8].attempt, 9);
+        assert_eq!(attempts[8].outcome, "denied");
+        assert_eq!(attempts[8].phase, "cap_rejected");
+        assert_eq!(delegations.len(), 8);
+    }
+
+    #[test]
+    fn denied_worker_attempt_is_terminal_for_following_calls() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+        let denied = worker_call("call-unknown", Some("ghost"), Some("SDLC-DOGF-01"));
+        handle_message_agent_call(
+            &denied,
+            "turn-denied",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        let next = worker_call("call-next", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &next,
+            "turn-denied",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("terminal_after_failure"), "{error}");
+        assert_eq!(calls, 0);
+        assert_eq!(attempts[1].outcome, "denied");
+        assert_eq!(attempts[1].phase, "terminal_after_failure");
+    }
+
+    #[test]
+    fn failed_worker_is_terminal_and_next_attempt_is_recorded_as_denied() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut calls = 0usize;
+        let first = worker_call("call-fail", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &first,
+            "turn-fail",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                Err(WorkerTurnFailure {
+                    error: "Provider fehlgeschlagen".into(),
+                    phase: "worker_failed",
+                    transcript: WorkerTranscriptFlags {
+                        worker_peer: true,
+                        worker_agent: false,
+                        sender_peer: false,
+                    },
+                })
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("Provider"), "{error}");
+        assert_eq!(attempts[0].outcome, "failed");
+
+        let second = worker_call("call-after-fail", Some("reviewer"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &second,
+            "turn-fail",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            |_from, _worker, _text| {
+                calls += 1;
+                successful_worker(_from, _worker, _text)
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("terminal_after_failure"), "{error}");
+        assert_eq!(
+            calls, 1,
+            "nach Workerfehler darf kein weiterer Worker laufen"
+        );
+        assert_eq!(attempts[1].outcome, "denied");
+        assert_eq!(attempts[1].phase, "terminal_after_failure");
+    }
+
+    #[test]
+    fn local_only_identity_denial_is_traced_and_ends_the_turn() {
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+
+        let call = worker_call("call-identity", Some("rust_coder"), Some("SDLC-DOGF-01"));
+        let error = deny_message_agent_for_identity(
+            &call,
+            "turn-identity",
+            &mut attempts,
+            &mut budget,
+            "planer",
+        );
+        assert!(error.contains("local_only_denied"), "{error}");
+        assert_eq!(attempts.len(), 1, "jeder Versuch muss getrackt werden");
+        assert_eq!(attempts[0].outcome, "denied");
+        assert_eq!(attempts[0].phase, "identity_not_permitted");
+
+        // Der verweigerte Versuch zaehlt als Fehlschlag: Folgeaufrufe sind
+        // terminale Verweigerungen.
+        let second = worker_call("call-identity-2", Some("reviewer"), Some("SDLC-DOGF-01"));
+        let error = handle_message_agent_call(
+            &second,
+            "turn-identity",
+            test_message_context(&peers, &mut budget, &mut attempts, &mut delegations),
+            successful_worker,
+        )
+        .unwrap_err();
+        assert!(error.contains("terminal_after_failure"), "{error}");
+        assert_eq!(attempts[1].outcome, "denied");
+        assert_eq!(attempts[1].phase, "terminal_after_failure");
+    }
+
+    #[test]
+    fn local_only_batch_traces_success_failure_and_terminal_call_without_next_relay() {
+        use webagent_core::inference_types::TOOL_ENVELOPE;
+
+        let calls = serde_json::json!({
+            "tool_calls": [
+                {"id":"call-one","name":"message_agent","arguments":{"agent":"rust_coder","text":"SDLC-DOGF-01"}},
+                {"id":"call-two","name":"message_agent","arguments":{"agent":"rust_coder","text":"SDLC-DOGF-01"}},
+                {"id":"call-three","name":"message_agent","arguments":{"agent":"rust_coder","text":"SDLC-DOGF-01"}}
+            ]
+        });
+        let envelope = format!("```text\n{TOOL_ENVELOPE}\n{calls}\n```");
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(8, true);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut worker_runs = 0usize;
+        let mut handler = |call: &webagent_core::inference_types::BrowserToolCall| {
+            let attempt_index = attempts.len();
+            handle_message_agent_call(
+                call,
+                "turn-batch-e2e",
+                MessageAgentContext {
+                    attempt_index,
+                    peers: &peers,
+                    budget: &mut budget,
+                    attempts: &mut attempts,
+                    delegations: &mut delegations,
+                    orchestrator_name: "teamleiter",
+                },
+                |_from, _worker, _text| {
+                    worker_runs += 1;
+                    if worker_runs == 1 {
+                        successful_worker(_from, _worker, _text)
+                    } else {
+                        Err(WorkerTurnFailure {
+                            error: "Provider fehlgeschlagen".into(),
+                            phase: "worker_failed",
+                            transcript: WorkerTranscriptFlags {
+                                worker_peer: true,
+                                worker_agent: false,
+                                sender_peer: false,
+                            },
+                        })
+                    }
+                },
+            )
+        };
+        let tools = vec![webagent_api::agent_tools::message_agent_tool()];
+        let mut relay_calls = 0usize;
+        let result = webagent_api::agent_tools::run_managed_tool_turn_with_request_and_relay(
+            webagent_api::agent_tools::ManagedTurnRequest {
+                brain: "gemini",
+                user_prompt: "SDLC-DOGF-01",
+                headless: true,
+                tools: &tools,
+                max_rounds: 4,
+                resume_url: None,
+                custom: Some(&mut handler),
+                stop_on_custom_error: true,
+            },
+            |_brain, _prompt, _headless, _resume| {
+                relay_calls += 1;
+                Ok(webagent_api::relay::AgentRelayOutcome {
+                    text: envelope.clone(),
+                    session_url: None,
+                })
+            },
+        );
+
+        assert!(
+            result.is_err(),
+            "terminaler Workerfehler muss den Turn beenden"
+        );
+        assert_eq!(
+            relay_calls, 1,
+            "nach dem Fehler darf keine Provider-Runde folgen"
+        );
+        assert_eq!(
+            worker_runs, 2,
+            "der terminale Call darf keinen Worker starten"
+        );
+        assert_eq!(
+            attempts.len(),
+            3,
+            "alle Calls des Batches muessen getractet sein"
+        );
+        assert_eq!(attempts[0].phase, "worker_completed");
+        assert_eq!(attempts[1].phase, "worker_failed");
+        assert_eq!(attempts[2].phase, "terminal_after_failure");
+        assert_eq!(attempts[2].outcome, "denied");
+    }
+
+    #[test]
+    fn normal_mode_worker_error_remains_provider_observable() {
+        use webagent_core::inference_types::TOOL_ENVELOPE;
+
+        let calls = serde_json::json!({
+            "tool_calls": [
+                {"id":"call-failed","name":"message_agent","arguments":{"agent":"rust_coder","text":"SDLC-DOGF-01"}}
+            ]
+        });
+        let envelope = format!("```text\n{TOOL_ENVELOPE}\n{calls}\n```");
+        let peers = vec!["rust_coder".to_string()];
+        let mut budget = WorkerCallBudget::new(12, false);
+        let mut attempts = Vec::new();
+        let mut delegations = Vec::new();
+        let mut handler = |call: &webagent_core::inference_types::BrowserToolCall| {
+            let attempt_index = attempts.len();
+            handle_message_agent_call(
+                call,
+                "turn-normal",
+                MessageAgentContext {
+                    attempt_index,
+                    peers: &peers,
+                    budget: &mut budget,
+                    attempts: &mut attempts,
+                    delegations: &mut delegations,
+                    orchestrator_name: "teamleiter",
+                },
+                |_from, _worker, _text| {
+                    Err(WorkerTurnFailure {
+                        error: "normaler Workerfehler".into(),
+                        phase: "worker_failed",
+                        transcript: WorkerTranscriptFlags::default(),
+                    })
+                },
+            )
+        };
+        let tools = vec![webagent_api::agent_tools::message_agent_tool()];
+        let mut relay_calls = 0usize;
+        let mut relay_prompts = Vec::new();
+        let result = webagent_api::agent_tools::run_managed_tool_turn_with_request_and_relay(
+            webagent_api::agent_tools::ManagedTurnRequest {
+                brain: "gemini",
+                user_prompt: "SDLC-DOGF-01",
+                headless: true,
+                tools: &tools,
+                max_rounds: 3,
+                resume_url: None,
+                custom: Some(&mut handler),
+                stop_on_custom_error: false,
+            },
+            |_brain, prompt, _headless, _resume| {
+                relay_calls += 1;
+                relay_prompts.push(prompt.to_string());
+                if relay_calls == 1 {
+                    Ok(webagent_api::relay::AgentRelayOutcome {
+                        text: envelope.clone(),
+                        session_url: None,
+                    })
+                } else {
+                    Ok(webagent_api::relay::AgentRelayOutcome {
+                        text: "recovered".into(),
+                        session_url: None,
+                    })
+                }
+            },
+        )
+        .expect("Normalmodus muss den Workerfehler als Tool-Beobachtung weiterreichen");
+
+        assert_eq!(result.reply, "recovered");
+        assert_eq!(relay_calls, 2);
+        assert!(relay_prompts[1].contains("tool_error"));
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0].outcome, "failed");
+    }
+
+    #[test]
+    fn local_only_route_lock_keeps_only_controlled_message_and_read_routes() {
+        for (method, path) in [
+            ("POST", "/api/login"),
+            ("POST", "/api/login-all"),
+            ("POST", "/api/agents"),
+            ("POST", "/api/chat"),
+            ("POST", "/api/restart"),
+            ("POST", "/api/evolve"),
+            ("POST", "/api/update"),
+            ("GET", "/api/info"),
+            ("GET", "/api/update/check"),
+            ("GET", "/api/evolve/history"),
+            ("DELETE", "/api/agents/teamleiter"),
+        ] {
+            assert!(
+                local_only_forbidden_route(method, path),
+                "Local-only liess {method} {path} durch"
+            );
+        }
+        for (method, path) in [
+            ("POST", "/api/agents/message"),
+            ("GET", "/api/agents"),
+            ("GET", "/api/agents/transcript"),
+            ("GET", "/api/status"),
+        ] {
+            assert!(
+                !local_only_forbidden_route(method, path),
+                "Local-only sperrte erlaubten Controllerroute {method} {path}"
+            );
+        }
+    }
+
+    #[test]
+    fn local_only_orchestrator_tool_set_omits_discovery_tools() {
+        let local: Vec<String> = orchestrator_tool_set(true, "teamleiter")
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert_eq!(
+            local,
+            vec!["read", "bash", "edit", "write", "message_agent"]
+        );
+        assert!(!local.iter().any(|name| name.contains("autoresearch")));
+
+        let other_local: Vec<String> = orchestrator_tool_set(true, "other_lead")
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert_eq!(other_local, vec!["read", "bash", "edit", "write"]);
+        assert!(!other_local.iter().any(|name| name == "message_agent"));
+
+        let normal: Vec<String> = orchestrator_tool_set(false, "other_lead")
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect();
+        assert!(normal.contains(&"message_agent".to_string()));
+        assert!(normal.contains(&"start_autoresearch_self".to_string()));
+        assert!(normal.contains(&"autoresearch_history".to_string()));
+        assert!(LOCAL_ONLY_POLICY.contains("--offline"));
+        assert!(LOCAL_ONLY_POLICY.contains("cargo fmt"));
+        assert!(LOCAL_ONLY_POLICY.contains("ohne --offline"));
+        assert!(!LOCAL_ONLY_POLICY.contains("start_autoresearch_self"));
+    }
+
+    #[test]
+    fn canonical_worker_call_marker_uses_runtime_observation() {
+        let reply = canonicalize_worker_calls_marker(
+            "HEAD=abc\nWORKER_CALLS_USED=99\nWORKER_CALLS_USED=９\nREVIEW_OK",
+            3,
+        );
+        assert!(reply.contains("WORKER_CALLS_USED=3"), "{reply}");
+        assert!(!reply.contains("WORKER_CALLS_USED=99"), "{reply}");
+        assert!(!reply.contains("WORKER_CALLS_USED=９"), "{reply}");
+        assert!(reply.contains("REVIEW_OK"), "{reply}");
     }
 
     #[test]

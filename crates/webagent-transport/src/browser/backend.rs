@@ -7,8 +7,8 @@
 //! Sichtbarkeitsaenderung.
 
 use super::{
-    block_phrase_in_text, classify_completion, stable_norm, Completion, SessionState,
-    WebBrainBackend,
+    block_phrase_in_text, classify_completion, next_phase, stable_norm, Completion,
+    GenerationPhase, PhaseObservation, SessionState, WebBrainBackend,
 };
 use webagent_core::brain::{
     BackendFactory, BrainBackend, BrainResponse, ImageGenerationBackend, PageProbe, RelayBackend,
@@ -174,6 +174,12 @@ impl WebBrainBackend {
         let mut target =
             latest_response_target(self.probe_generation(&assistant_js, &stop_js, -1).0);
         let mut response_started = false;
+        // Zustandsautomat des Generierungsverlaufs: Submitted → Waiting →
+        // Streaming → Completed. Er traegt das autoritative Fertigsignal
+        // (Stop-Knopf sichtbar und danach weg) und verhindert, dass eine
+        // bereits vorhandene Antwort nach der DOM-Rehydration als „fertig"
+        // geerntet wird.
+        let mut phase = GenerationPhase::Submitted;
 
         let mut p2_polls = 0u32;
         loop {
@@ -191,6 +197,9 @@ impl WebBrainBackend {
             response_started |=
                 response_has_started(count, baseline_count, &current, &baseline_text);
 
+            // Waechst der Text gerade? Nur echte Token zaehlen — reiner
+            // Whitespace-Churn startet die Stabilitaets-Uhr nicht neu.
+            let mut text_grew = false;
             if current != last_text {
                 // Der Text waechst gerade, also generiert die Oberflaeche
                 // gerade — und trotzdem kennt kein Selektor den Stop-Button.
@@ -226,9 +235,20 @@ impl WebBrainBackend {
                 if norm != last_norm {
                     last_norm = norm;
                     stable_since = Instant::now();
+                    text_grew = true;
                 }
             }
             let stable_secs = stable_since.elapsed().as_secs_f64();
+            // Der Zustandsautomat traegt das autoritative Fertigsignal: nur ein
+            // sichtbarer Stop-Knopf und sein spaeteres Verschwinden zaehlen.
+            phase = next_phase(
+                phase,
+                PhaseObservation {
+                    response_started,
+                    text_grew,
+                    stop_visible,
+                },
+            );
 
             // Auch in Phase 2 frueh auf ein Block-Banner pruefen (~alle 2 s), solange
             // noch kein echter Text steht — sonst kostet ein Limit den vollen Timeout.
@@ -242,6 +262,31 @@ impl WebBrainBackend {
             if p2_polls.is_multiple_of(3) {
                 self.wake_renderer();
                 self.ensure_renderer_responsive()?;
+            }
+            // Diagnose (nur mit WEBAGENT_GENERATION_TRACE=1): Zustand der
+            // Fertig-Erkennung protokollieren. Ein vorzeitiger Abbruch (Text
+            // stabil, Provider arbeitet weiter) ist sonst nicht nachvollziehbar.
+            if std::env::var_os("WEBAGENT_GENERATION_TRACE").is_some()
+                && p2_polls.is_multiple_of(10)
+            {
+                let inventar = self.visible_button_inventory();
+                let dom = self.generation_dom_signature();
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: trace phase={:?} stop_seen={} stop_visible={} stable={:.1}s chars={} baseline_chars={} same_as_baseline={} buttons={}",
+                    self.brain_id,
+                    phase,
+                    stop_seen_ever,
+                    stop_visible,
+                    stable_secs,
+                    current.chars().count(),
+                    baseline_text.chars().count(),
+                    current == baseline_text,
+                    inventar
+                ));
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: dom {}",
+                    self.brain_id, dom
+                ));
             }
             if last_text.trim().is_empty() && p2_polls.is_multiple_of(7) {
                 if let Some(banner) = self.detect_block_banner() {
@@ -257,7 +302,7 @@ impl WebBrainBackend {
                 classify_completion(
                     &current,
                     has_stop,
-                    stop_seen_ever,
+                    phase,
                     stop_visible,
                     stable_secs,
                     !self.sel("rate_limit_banner").is_empty(),

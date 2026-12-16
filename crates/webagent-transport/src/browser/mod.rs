@@ -31,7 +31,9 @@ mod surface;
 pub(crate) use blocking::{
     banner_is_prompt_echo, PROSE_STABILITY_SECONDS, STABILITY_SECONDS, TRUNCATED_STABILITY_SECONDS,
 };
-pub(crate) use blocking::{classify_completion, stable_norm, Completion};
+pub(crate) use blocking::{
+    classify_completion, next_phase, stable_norm, Completion, GenerationPhase, PhaseObservation,
+};
 pub use send::is_send_disabled_error;
 #[cfg(test)]
 pub(crate) use send::submit_verify_rounds;
@@ -948,7 +950,7 @@ mod tests {
         let r = classify_completion(
             "Antworttext ohne JSON",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             PROSE_STABILITY_SECONDS + 0.1,
             true,
@@ -959,22 +961,70 @@ mod tests {
     #[test]
     fn keep_waiting_while_stop_button_visible() {
         // Solange der Stop-Button sichtbar ist, weiter warten (kein Timeout im Stream).
-        let r = classify_completion("Teiltext, streamt noch", true, true, true, 5.0, true);
+        let r = classify_completion(
+            "Teiltext, streamt noch",
+            true,
+            GenerationPhase::Streaming,
+            true,
+            5.0,
+            true,
+        );
         assert_eq!(r, Completion::Continue);
     }
 
     #[test]
     fn valid_protocol_json_completes_immediately() {
-        // Vollständiges JSON gilt sofort als fertig, selbst wenn der Stop-Button
-        // scheinbar noch sichtbar ist (Polling-Timing).
-        let r = classify_completion(VALID_JSON, true, true, true, 0.0, true);
+        // Vollständiges JSON gilt sofort als fertig — aber nur, wenn der
+        // Stop-Button NICHT sichtbar ist. Solange er sichtbar ist, arbeitet
+        // der Provider (harte Invariante, Fix-Runde 9).
+        let r = classify_completion(
+            VALID_JSON,
+            true,
+            GenerationPhase::Completed,
+            false,
+            0.0,
+            true,
+        );
         assert_eq!(r, Completion::Complete);
+    }
+
+    #[test]
+    fn valid_protocol_json_keeps_waiting_while_stop_button_visible() {
+        // Regression zum P1-Befund des unabhängigen Reviews (Runde 7):
+        // `classify_completion` lieferte bei gültigem Protokoll-JSON `Complete`,
+        // BEVOR die Phasenentscheidung griff — also auch bei sichtbarem
+        // Stop-Knopf. Damit war die Antwort vorzeitig geerntet.
+        let r = classify_completion(
+            VALID_JSON,
+            true,
+            GenerationPhase::Streaming,
+            true,
+            0.0,
+            true,
+        );
+        assert_eq!(r, Completion::Continue);
+    }
+
+    #[test]
+    fn stop_button_visible_never_completes_regardless_of_text_state() {
+        // Die Invariante gilt unabhaengig vom Textzustand: Protokoll-JSON,
+        // Prosa, abgeschnittener Text und stabiler Text liefern bei sichtbarem
+        // Stop-Knopf niemals `Complete`.
+        let cases = [
+            VALID_JSON,
+            "Antwort, streamt noch",
+            r#"{"protocol":"webagent/1","actions":[{"id":"a","type":"shell","command":"unterminated"#,
+        ];
+        for text in cases {
+            let r = classify_completion(text, true, GenerationPhase::Streaming, true, 120.0, true);
+            assert_eq!(r, Completion::Continue, "text={text}");
+        }
     }
 
     #[test]
     fn truncated_json_keeps_waiting() {
         let partial = r#"{"protocol":"webagent/1","actions":[{"id":"a","type":"shell","command":"unterminated"#;
-        let r = classify_completion(partial, true, true, false, 5.0, true);
+        let r = classify_completion(partial, true, GenerationPhase::Completed, false, 5.0, true);
         assert_eq!(r, Completion::Continue);
     }
 
@@ -985,7 +1035,7 @@ mod tests {
         let r = classify_completion(
             partial,
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             TRUNCATED_STABILITY_SECONDS + 0.1,
             false,
@@ -996,7 +1046,14 @@ mod tests {
 
     #[test]
     fn transient_label_keeps_waiting() {
-        let r = classify_completion("Thinking…", true, false, true, 0.0, true);
+        let r = classify_completion(
+            "Thinking…",
+            true,
+            GenerationPhase::Streaming,
+            true,
+            0.0,
+            true,
+        );
         assert_eq!(r, Completion::Continue);
     }
 
@@ -1005,7 +1062,7 @@ mod tests {
         let r = classify_completion(
             "You have reached your usage limit for Claude.",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             0.0,
             true,
@@ -1021,7 +1078,7 @@ mod tests {
         let r = classify_completion(
             "You have reached your usage limit for Claude.",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             0.0,
             false, // rate_limit_aware=false
@@ -1032,12 +1089,19 @@ mod tests {
     #[test]
     fn no_stop_button_falls_back_to_stability() {
         // UI ohne Stop-Button: erst nach Stabilitätsfenster fertig.
-        let unstable = classify_completion("{\"a\":1}", false, false, false, 0.5, true);
+        let unstable = classify_completion(
+            "{\"a\":1}",
+            false,
+            GenerationPhase::Waiting,
+            false,
+            0.5,
+            true,
+        );
         assert_eq!(unstable, Completion::Continue);
         let stable = classify_completion(
             "{\"a\":1}",
             false,
-            false,
+            GenerationPhase::Waiting,
             false,
             STABILITY_SECONDS + 0.1,
             true,
@@ -1049,14 +1113,14 @@ mod tests {
     fn closed_invalid_message_reaches_repair_after_stability() {
         let text = "WEBAGENT/1 MESSAGE\nid: final\n---CONTENT---\nfertig\n---END MESSAGE---";
         assert_eq!(
-            classify_completion(text, true, false, false, 0.5, false),
+            classify_completion(text, true, GenerationPhase::Waiting, false, 0.5, false),
             Completion::Continue
         );
         assert_eq!(
             classify_completion(
                 text,
                 true,
-                false,
+                GenerationPhase::Waiting,
                 false,
                 PROSE_STABILITY_SECONDS + 0.1,
                 false
@@ -1198,7 +1262,7 @@ mod tests {
         let r = classify_completion(
             "{\"kurze\":\"Antwort\"}",
             true,
-            false,
+            GenerationPhase::Waiting,
             false,
             STABILITY_SECONDS * 1.5 + 0.1,
             true,
@@ -1215,14 +1279,15 @@ mod tests {
                      WebAgent-Runner gestartet. Ich muss zuerst den aktuellen Zustand \
                      des Projekts erfassen, um zu verstehen, welche der offenen Tasks \
                      machbar sind. Die Langzeiterinnerungen zeigen drei offene";
-        let fruch = classify_completion(prosa, true, false, false, 3.0, true);
+        let fruch = classify_completion(prosa, true, GenerationPhase::Waiting, false, 3.0, true);
         assert_eq!(fruch, Completion::Continue, "Prosa zu früh als fertig");
-        let transition = classify_completion(prosa, true, true, false, 3.0, true);
+        let transition =
+            classify_completion(prosa, true, GenerationPhase::Completed, false, 3.0, true);
         assert_eq!(transition, Completion::Continue);
         let spaet = classify_completion(
             prosa,
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             PROSE_STABILITY_SECONDS + 0.1,
             true,
