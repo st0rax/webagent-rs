@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-16",
   "branch": "fix/managed-tool-reframe-runtime",
-  "sha": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
+  "sha": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The fifth independent READ-ONLY confirmation review (round 5, session ses_d8398ffb1ffeV1isRlWbMMODGn, 2026-12-16T02:32:19Z) returned REJECTED with 0 P0, 0 P1, 4 P2 and 1 P3 and additionally reported DOC_TRUTHFULNESS: FALSE because the documentation claimed more than the state delivered: fully denied provider scopes, dangerous environment targets and script files without an extension. All five findings are closed in fix round 4 (863d9b0a165dd98aab622004d190713ba5ffe8bc). An external READ-ONLY review of that fix commit found further gaps and false positives; every point was verified against the code and with probes before it was implemented (before/after evidence: fix-round5-inline-behavior-comparison.json). Genuinely open were the pipeline stage, the environment assignment and the env prefix inside wrapper inline text (bash -c 'echo ok | payload', bash -c 'NAME=value payload', bash -c 'env payload'), static .NET invocations (Write-Output ([System.Diagnostics.Process]::Start(...))) and the false positives git switch -c feature master, git checkout -b feature master and New-PSDrive Alias. The review example bash -c 'git push' was already denied by the recursive local-only check before that round and was not a gap. All findings of that external review are closed in fix round 5 (172b97fa4f3871d85e4c8fab36fbf5ae8c7622af). The next external READ-ONLY review of 172b97f confirmed one reproducible P2: Git long options with an appended value (--orphan=master, --create=master, --force-create=master) bypassed the master protection; the empirical Git probe is archived as git-master-syntax-probe.ps1. That gap is closed in fix round 6 (f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558): long options with an appended value are evaluated, the creation options are resolved per subcommand (switch: -c/--create/--force-create/--orphan; checkout: -b/--orphan), and the git branch master rule is re-worded per operation (create/move/copy/delete versus start point). No merge, tag, release or deployment has happened yet.",
-  "next_action": "Obtain the independent READ-ONLY confirmation review (round 6) of the final HEAD; on APPROVED, regenerate the manifest, release build and controller pins from that HEAD, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
+  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The external READ-ONLY review of f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558 (round 6, bound to the final HEAD 366034cdfe3c59e9e6146a036961241c31ed736b, reviewed at 2026-12-16T08:16:32Z) returned REJECTED with 0 P0, 0 P1, 1 P2 and 1 P3 and additionally reported DOC_TRUTHFULNESS: FALSE. P2: git checkout and git switch rejected dynamic targets fail-closed, git branch did not, so git branch \"$name\", git branch -m \"$old\" \"$new\", git branch -d \"$name\" and git branch -c feature \"$new\" bypassed the master protection. P3: scope_limit and risks claimed that push, merge, tag, release and deployment were not authorized while the authorization field records the owner's explicit authorization of 2026-12-15; risk entries were also stale and duplicated. P2 is closed in fix round 7 (d75f5664327681c42f95f3a38ce9cb90a5a8e6cb): the target arguments of git branch are determined per operation (all for -d/-m, the last for -c, the first when creating) and are rejected fail-closed when they cannot be resolved statically; the regression test local_only_blocks_master_via_dynamic_git_branch_targets covers negative and positive cases. P3 is closed by this documentation commit (the release statements are consistent, the risk entries are deduplicated and updated). The gate run at the implementation commit d75f5664327681c42f95f3a38ce9cb90a5a8e6cb is 12/12 green (frozen artifact: C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-d75f566\\summary.json, SHA-256 39e3a597b676311d1bd7a59552e56250c37b3e435a1f303f6c068a3d397723cc). No merge, tag, release or deployment has happened yet.",
+  "next_action": "Obtain the independent READ-ONLY confirmation review (round 7) of the final HEAD; on APPROVED, regenerate the manifest, release build and controller pins from that HEAD, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -28,8 +28,8 @@
     "prompt_budget_clippy": "passed with cargo +stable-x86_64-pc-windows-gnu clippy --locked -p webagent-api --all-targets -- -D warnings",
     "prompt_budget_release_build": "passed with cargo +stable-x86_64-pc-windows-gnu build --locked --release -p webagent -j 1 in 4m57s",
     "controlled_teamleiter_smoke": "passed with documented findings: HTTP 200, reply PONG teamleiter smoke ok, tools_used empty, delegations empty, panic markers absent, 0 cleanup survivors",
-    "runtime_final_cargo_fmt_check": "passed at clean HEAD f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
-    "runtime_core_shell_policy_tests": "72 passed, 0 failed",
+    "runtime_final_cargo_fmt_check": "passed at clean HEAD d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
+    "runtime_core_shell_policy_tests": "73 passed, 0 failed",
     "runtime_core_tool_runner_tests": "8 passed, 0 failed",
     "runtime_core_worker_pool_tests": "12 passed, 0 failed",
     "runtime_api_tests": "217 passed, 0 failed",
@@ -40,8 +40,8 @@
     "runtime_api_clippy": "passed with -D warnings",
     "runtime_webui_clippy": "passed with -D warnings",
     "runtime_committed_diff_check": "passed; HEAD unchanged and status clean before and after every gate",
-    "runtime_final_gate_summary": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-f40b0ad\\summary.json",
-    "runtime_final_gate_summary_sha256": "22ec81b4cb99b2e90bedc47dd7807e59a9bb814eb76982b8361e857c23a78b76"
+    "runtime_final_gate_summary": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-d75f566\\summary.json",
+    "runtime_final_gate_summary_sha256": "39e3a597b676311d1bd7a59552e56250c37b3e435a1f303f6c068a3d397723cc"
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
   "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451. The independent read-only confirmation review of the committed runtime state returned REJECTED with 0 P0, 0 P1, 2 P2 and 2 P3 (session ses_d845216f0ffeqOX7EJ0JwW0cB1, 2026-12-15T22:07:33Z). Those four findings were closed in fix round 1 (422e8b26): the alias-provider denial now covers the built-in short forms ni/si/... and the Function:/Filter: providers, the heredoc/here-string exemption only applies to the data span, script-file execution (.\\\\payload.ps1, .psm1, .bat, .cmd, .vbs) is denied, and clustered or attached value flags such as git commit -am \"fix {bug}\" or git commit -mfix {bug} are allowed again. The second independent READ-ONLY confirmation review of that fix state returned REJECTED again with 0 P0, 0 P1, 2 P2 and 2 P3 (session ses_d842a3656ffeBjJbHOBUC7wJT2, 2026-12-15T23:03:20Z). All four findings of that round are closed in fix round 2 (ec191b6): a provider-scope switch into Alias:/Function:/Filter: is denied and a non-literal ItemType value is rejected fail-closed, the built-in execution aliases start/saps/ii/Invoke-Item and Import-Module are denied, the script-file rule inspects every wrapper argument before the help/version exemption, and the here-string terminator is located by character instead of byte offset. The third independent READ-ONLY confirmation review (round 4, session ses_d83eb6ef1ffeS5G2N1n4bTFSup, 2026-12-16T00:31:14Z) returned REJECTED with 0 P0, 0 P1, 4 P2 and 1 P3 and reported DOC_TRUTHFULNESS: FALSE. All five findings of that round are closed in fix round 3 (fd1c86d14b219f5ea079002d070c3a0714e31576): dynamically built provider-scope and alias paths are detected through the compact argument value and fail closed, the module form python -m <module> is no longer an exemption from the interpreter denial, shell control words as direct wrapper arguments and the Windows code loaders mshta/rundll32/regsvr32/msiexec/wmic/schtasks/installutil/odbcconf/reg/regedit are denied, dynamically built environment targets no longer bypass the git/container env guard, and a script file without a listed extension is denied as well. The .git guarantee was re-worded precisely: direct .git write paths and structural git write commands (git worktree add, git init, git config, git remote, git push, git submodule, git update-ref) stay denied, while the ordinary local work commands remain allowed because the SDLC run requires local commits; this matches the long-standing implementation rule in crates/webagent-core/src/tool_runner.rs. Confirmed closed in every round: the PowerShell dot-source operator token, the traced message_agent identity denial with phase identity_not_permitted and the hash-pinned evidence pointer. Round 5, the confirmation review of the final HEAD, is commissioned; its verdict is carried by the manifest and the independent approval artifact. The runtime gate run on the clean committed HEAD fd1c86d14b219f5ea079002d070c3a0714e31576 passed 12 of 12 gates, and the release binary must be rebuilt from the final HEAD, so no attempt-six launch is authorized yet and no merge, release or deployment is published from this state.  Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
@@ -49,7 +49,7 @@
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
     "sha256": null,
     "size_bytes": null,
-    "source_commit": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
+    "source_commit": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
     "source_commit_note": "The release is rebuilt from the committed runtime implementation after this documentation commit; the documentation commit only changes docs/CURRENT_WORK.md/.json and therefore changes no compiled code.",
     "build_command": "cargo +stable-x86_64-pc-windows-gnu build --offline --locked --release -p webagent -j 1",
     "runtime_manifest": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\runtime-manifest.json",
@@ -69,7 +69,8 @@
       "proof_banners": "7a2497416bad7ace07db4d52d15b210a855e4616",
       "fix_round_4": "863d9b0a165dd98aab622004d190713ba5ffe8bc",
       "fix_round_5": "172b97fa4f3871d85e4c8fab36fbf5ae8c7622af",
-      "fix_round_6": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558"
+      "fix_round_6": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
+      "fix_round_7": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb"
     },
     "branch": "fix/managed-tool-reframe-runtime",
     "purpose": "Technical enforcement of the attempt-six continuation guarantees inside the runtime process instead of via role prompts.",
@@ -98,23 +99,24 @@
       "Global git options are only read before the subcommand, so git switch -c feature is an ordinary work command.",
       "Add-Type, New-Object and new are denied as inline code loaders; static .NET invocations such as Write-Output ([System.Diagnostics.Process]::Start(...)) are denied as well.",
       "Cargo commands require --offline; a renamed cargo binary is treated like cargo and a cargo call without a recognizable subcommand is denied fail-closed.",
-      "Git long options with an appended value (--orphan=master, --create=master, --force-create=master) are evaluated; the creation options are resolved per subcommand (switch: -c/--create/--force-create/--orphan; checkout: -b/--orphan), and the git branch master rule is re-worded per operation (create/move/copy/delete versus start point)."
+      "Git long options with an appended value (--orphan=master, --create=master, --force-create=master) are evaluated; the creation options are resolved per subcommand (switch: -c/--create/--force-create/--orphan; checkout: -b/--orphan), and the git branch master rule is re-worded per operation (create/move/copy/delete versus start point).",
+      "git branch determines its target arguments per operation (all positional arguments for -d/-m, the last for -c, the first when creating) and rejects them fail-closed when they cannot be resolved statically, so git branch \"$name\", git branch -m \"$old\" \"$new\", git branch -d \"$name\" and git branch -c feature \"$new\" can no longer reach master at runtime; the start point of a creation (git branch feature master) stays allowed."
     ],
     "start_hardening": [
       "The local-only environment guard runs centrally in main() before chat, repl, play, ui and api serve and again before every bash tool call.",
       "Inherited remote container endpoints and a persisted remote Docker context are rejected fail-closed."
     ],
     "final_gate_run": {
-      "head": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
-      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-f40b0ad\\summary.json",
-      "summary_sha256": "22ec81b4cb99b2e90bedc47dd7807e59a9bb814eb76982b8361e857c23a78b76",
+      "head": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-d75f566\\summary.json",
+      "summary_sha256": "39e3a597b676311d1bd7a59552e56250c37b3e435a1f303f6c068a3d397723cc",
       "evidence_note": "The gate runner overwrites runtime-final-gates-v5; this frozen copy is the hash-pinned reference for the implementation commit.",
       "gates": 12,
       "gates_passed": 12,
       "head_unchanged": true,
       "status_clean_before_and_after": true,
       "semantic_counts": {
-        "shell_policy": 72,
+        "shell_policy": 73,
         "tool_runner": 8,
         "worker_pool": 12,
         "api": 217,
@@ -122,22 +124,26 @@
         "root": 26
       },
       "previous_fix_round_gate_run": {
-        "head": "172b97fa4f3871d85e4c8fab36fbf5ae8c7622af",
-        "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-172b97f\\summary.json",
-        "summary_sha256": "9dd14f3cb2aa687072d1932f2bd518355e5e5478921025a0ad33191fdf8ed267",
-        "note": "Historical evidence for fix round 5; it does not replace the gate run of the fix round 6 commit."
+        "head": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
+        "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-f40b0ad\\summary.json",
+        "summary_sha256": "22ec81b4cb99b2e90bedc47dd7807e59a9bb814eb76982b8361e857c23a78b76",
+        "note": "Historical evidence for fix round 6; it does not replace the gate run of the fix round 7 commit."
+      },
+      "final_head_gate_run": {
+        "pattern": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-<short-final-head>\\summary.json",
+        "note": "The final-HEAD gate run is created after this documentation commit and is bound by path and SHA-256 in runtime-continuation/runtime-manifest.json and in the independent approval artifact."
       }
     },
     "review": {
-      "mode": "independent read-only confirmation review of the committed runtime state plus external read-only reviews of the fix commits 863d9b0 and 172b97f",
-      "verdict": "ROUND_6_COMMISSIONED",
-      "reviewed_head": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
+      "mode": "independent read-only confirmation review of the committed runtime state plus external read-only reviews of the fix commits 863d9b0, 172b97f and f40b0ad",
+      "verdict": "ROUND_7_COMMISSIONED",
+      "reviewed_head": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
       "p0": 0,
       "p1": 0,
       "p2": 0,
       "p3": 0,
       "doc_truthfulness": null,
-      "note": "Round 6 is the confirmation review of the final HEAD; its verdict is carried by the manifest and the independent approval artifact.",
+      "note": "Round 7 is the confirmation review of the final HEAD; its verdict is carried by the manifest and the independent approval artifact.",
       "history": [
         {
           "round": 5,
@@ -162,10 +168,29 @@
           "verdict": "one reproducible P2: git long options with an appended value bypassed the master protection",
           "closed_in_fix_round": "f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558",
           "evidence": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\git-master-syntax-probe.ps1"
+        },
+        {
+          "round": 6,
+          "review_kind": "external read-only review of f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558, bound to the final HEAD 366034cdfe3c59e9e6146a036961241c31ed736b",
+          "reviewed_at": "2026-12-16T08:16:32Z",
+          "verdict": "REJECTED",
+          "p0": 0,
+          "p1": 0,
+          "p2": 1,
+          "p3": 1,
+          "doc_truthfulness": false,
+          "closed_in_fix_round": "d75f5664327681c42f95f3a38ce9cb90a5a8e6cb",
+          "evidence": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-review-confirmation-round6-20261216.txt",
+          "evidence_sha256": "c00f8f71ddb5ca9a5cef57b5014d20373a49be5893c2895ce2a7915695d23ef3",
+          "conversation": "https://chatgpt.com/c/6b22446f-5cfc-83eb-87b1-361fc23e94e1",
+          "findings": [
+            "P2: git branch did not reject dynamic targets fail-closed while git checkout/switch did (git branch \"$name\", git branch -m \"$old\" \"$new\", git branch -d \"$name\", git branch -c feature \"$new\").",
+            "P3: docs/CURRENT_WORK.json stated in scope_limit and risks that no push, merge, tag, release or deployment is authorized, which contradicts the authorization field; risk entries were stale and duplicated."
+          ]
         }
       ]
     },
-    "scope_limit": "Local-only remains a policy and not an operating-system sandbox. Arbitrary interpreters and unknown preconfigured user aliases stay outside static verifiability. No push, merge, tag, release, deployment or PR is authorized."
+    "scope_limit": "Local-only remains a policy and not an operating-system sandbox. Arbitrary interpreters and unknown preconfigured user aliases stay outside static verifiability. The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published."
   },
   "teamleiter_smoke": {
     "classification": "successful_controlled_teamleiter_smoke_with_documented_harness_and_product_findings",
@@ -208,7 +233,7 @@
       "evidence_path": "docs/proofs/supervisor/smoke-review-evidence-20261214.json",
       "evidence_sha256": "9c5ea9458cf5d47cadd7c5a3b984af86f6bcfb4348ce9edc244f84a138719800",
       "review_history_path": "docs/proofs/supervisor/smoke-review-history",
-      "scope": "Accepts accuracy of the controlled smoke proof and authorizes a new clean origin/master worktree for the subsequent full dogfooding SDLC; does not claim F-2 fixed, the original panic known, the requested supervisor model used, the full SDLC complete, or publication authorized."
+      "scope": "Accepts accuracy of the controlled smoke proof and authorizes a new clean origin/master worktree for the subsequent full dogfooding SDLC; does not claim F-2 fixed, the original panic known, the requested supervisor model used, the full SDLC complete, or publication authorized. That smoke acceptance itself did not authorize publication; the owner authorized the publish wave separately on 2026-12-15."
     }
   },
   "managed_tool_reframe": {
@@ -260,7 +285,7 @@
     "attempt_4_diagnosis_sha256": "ea3bf9f639720d56ab7779e6a764c54ce895585b3db7d065bc2976c5d19c6bc8",
     "attempt_5_session_reset_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\attempt-5-budgeted-tools-fresh-sessions\\fresh-session-reset.json",
     "attempt_5_session_reset_sha256": "abe70ba43c75ada1bba48feb4e1c4ea708e2ecbe597dea3a2f25e633cff9c725",
-    "scope_limit": "Local harness infrastructure only. It does not claim F-2 fixed, the original panic known, actual parallel message_agent execution, or publication authorized."
+    "scope_limit": "Local harness infrastructure only. It does not claim F-2 fixed, the original panic known, actual parallel message_agent execution, or publication authorized. That harness scope itself did not authorize publication; the owner authorized the publish wave separately on 2026-12-15."
   },
   "attempt_5": {
     "classification": "incomplete_not_accepted_not_successful_sdlc",
@@ -408,7 +433,7 @@
     "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
     "The launcher HTTP Content-Length body-read defect is open and is not fixed by the panic-hook branch.",
     "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately; the independent review accepts the corroborating artifacts without claiming stronger evidence.",
-    "The repair is not integrated upstream; no push, merge, tag, release or deployment is authorized.",
+    "The repair is not integrated upstream yet. The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published.",
     "The managed-tool reframe is local runtime infrastructure only; until it is integrated, a master-built runtime can lose tool schemas after the first round.",
     "The prompt-budget repair is also local runtime infrastructure only; until it is integrated, a master-built runtime can send an over-budget continuation.",
     "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency.",
@@ -419,14 +444,13 @@
     "The selected Brain-JSON candidate matches the historical self-research run 20261213-044159; selection freshness in attempt 5 is not proven.",
     "The existing controller's per-response role check is not a semantic completion gate: it yields a false negative for a genuine continuation and a false positive for a shallow role-only continuation.",
     "A failed worker does not save its provider resume context, so a retry starts that role without the failed provider thread.",
-    "The literal WORK_CONTRACT done-after-merge state cannot be truthfully claimed under the current no-merge authorization; local acceptance must state integration pending and a separately authorized integration/final-acceptance step remains.",
+    "The literal WORK_CONTRACT done-after-merge state cannot be truthfully claimed under the current not-yet-merged state; local acceptance must state integration pending and a separately authorized integration/final-acceptance step remains.",
     "The runtime branch is not integrated into master yet. The publish wave is authorized but not executed; a merge, tag, release or deployment is only claimed once it actually happened.",
     "The owner authorized push, merge, tag, release, deployment and PR on 2026-12-15, but the publish wave still waits for the fix round of the four open confirmation-review findings, a green gate suite and a fresh independent review.",
-    "The attempt-six continuation has not been started yet: the runtime confirmation review rejected the current state, so the fix round, gate rerun, manifest, controller repin and the approval artifact are still missing.",
+    "The attempt-six continuation has not been started yet: the round-7 confirmation review of the final HEAD, the regenerated manifest, the release build from the final HEAD, the controller repin and the approval artifact are still missing.",
     "The git master protection was incomplete until fix round 6 (f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558): Git long options with an appended value (--orphan=master, --create=master, --force-create=master) bypassed the master denial. The gap is closed and regression-tested; the empirical Git probe is archived as git-master-syntax-probe.ps1.",
-    "The attempt-six continuation has not been started yet: the round-6 confirmation review of the final HEAD, the regenerated manifest, the controller repin and the approval artifact are still missing.",
-    "The git master protection was incomplete until fix round 6 (f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558): Git long options with an appended value (--orphan=master, --create=master, --force-create=master) bypassed the master denial. The gap is closed and regression-tested; the empirical Git probe is archived as git-master-syntax-probe.ps1.",
-    "The attempt-six continuation has not been started yet: the round-6 confirmation review of the final HEAD, the regenerated manifest, the controller repin and the approval artifact are still missing."
+    "The git master protection was incomplete until fix round 7 (d75f5664327681c42f95f3a38ce9cb90a5a8e6cb): git branch did not reject dynamic targets fail-closed while git checkout/switch already did, so git branch \"$name\", git branch -m \"$old\" \"$new\", git branch -d \"$name\" and git branch -c feature \"$new\" could reach master at runtime. The gap is closed and regression-tested (local_only_blocks_master_via_dynamic_git_branch_targets).",
+    "The round-6 external READ-ONLY review of f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558 (bound to the final HEAD 366034cdfe3c59e9e6146a036961241c31ed736b, 2026-12-16T08:16:32Z) returned REJECTED with 0 P0, 0 P1, 1 P2 and 1 P3 and DOC_TRUTHFULNESS: FALSE; the raw review is archived as C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-review-confirmation-round6-20261216.txt (SHA-256 c00f8f71ddb5ca9a5cef57b5014d20373a49be5893c2895ce2a7915695d23ef3)."
   ],
-  "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15 with the goal of publishing as soon as possible and keeping the current state retrievable from GitHub at any time. The authorization does not lower the quality gate: only a gated, independently re-reviewed state may be merged, tagged, released or deployed. The Taskboard entry stays claimed/in_progress and the acceptance keeps reporting integration pending until the merge actually happened."
+  "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published."
 }
