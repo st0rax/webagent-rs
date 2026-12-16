@@ -830,7 +830,15 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     let strict_resume = AGENT_RESUME_STRICT.with(|c| c.get());
     if let Some(url) = AGENT_RESUME_URL.with(|c| c.borrow_mut().take()) {
         let strict = strict_resume;
-        match backend.relay_restore_conversation(&url) {
+        // Im strikten Pfad wird von Anfang an erzwungen neu geladen: ein blosser
+        // Navigationsaufruf kann von der SPA uebergangen werden, wenn die
+        // Origin bereits offen ist.
+        let restore_result = if strict {
+            backend.relay_restore_conversation_forced(&url)
+        } else {
+            backend.relay_restore_conversation(&url)
+        };
+        match restore_result {
             Ok(true) => {
                 if strict {
                     // Ein Restore, der nur die Navigation meldet, ist nicht genug:
@@ -839,9 +847,9 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
                     // verifizieren und einmal nachnavigieren, bevor gesendet wird.
                     if !conversation_reached(backend, &url, conversation_verify_secs()) {
                         webagent_core::bench_events::eprint_line(&format!(
-                            "[relay] {brain_id}: Konversation {url} nicht erreicht — erneut navigieren"
+                            "[relay] {brain_id}: Konversation {url} nicht erreicht — erneut laden"
                         ));
-                        let _ = backend.relay_restore_conversation(&url);
+                        let _ = backend.relay_restore_conversation_forced(&url);
                         if !conversation_reached(backend, &url, conversation_verify_secs()) {
                             let now = backend.relay_conversation_ref();
                             let reason = format!(
@@ -1563,6 +1571,7 @@ mod tests {
         new_chats: u32,
         sends: u32,
         restores: Vec<String>,
+        forced_restores: Vec<String>,
         current_url: Option<String>,
     }
 
@@ -1574,6 +1583,11 @@ mod tests {
         fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
             self.restores.push(reference.to_string());
             // Die Navigation "klappt", die Seite bleibt aber auf der Landingpage.
+            self.current_url = Some("https://chatgpt.com/".to_string());
+            Ok(true)
+        }
+        fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+            self.forced_restores.push(reference.to_string());
             self.current_url = Some("https://chatgpt.com/".to_string());
             Ok(true)
         }
@@ -1618,6 +1632,7 @@ mod tests {
             new_chats: 0,
             sends: 0,
             restores: Vec::new(),
+            forced_restores: Vec::new(),
             current_url: Some("https://chatgpt.com/".to_string()),
         };
         let presence = crate::api_bridge::TestPresence::connected(true);
@@ -1644,9 +1659,14 @@ mod tests {
             "bei Drift darf keine Nachricht gesendet werden"
         );
         assert_eq!(backend.new_chats, 0, "bei Drift darf kein new_chat laufen");
-        // Einmal Restore, dann die Verifikation, dann ein zweiter Restore.
+        // Der strikte Pfad nutzt ausschliesslich den erzwungenen Reload:
+        // einmal Restore, dann die Verifikation, dann ein zweiter Restore.
+        assert!(
+            backend.restores.is_empty(),
+            "der strikte Pfad darf den Soft-Reuse-Restore nicht benutzen"
+        );
         assert_eq!(
-            backend.restores.len(),
+            backend.forced_restores.len(),
             2,
             "erwartet: Restore, Verify, Restore"
         );

@@ -148,6 +148,18 @@ pub trait BrainBackend {
     /// Stellt eine gespeicherte Conversation wieder her.
     fn restore_conversation(&mut self, reference: &str) -> Result<bool, String>;
 
+    /// Stellt eine gespeicherte Conversation wieder her und laedt die Seite
+    /// dabei **wirklich** neu.
+    ///
+    /// Der Standard laedt genauso wie [`BrainBackend::restore_conversation`];
+    /// das Browser-Backend ueberschreibt die Methode, weil eine blosse
+    /// Navigation von der SPA uebergangen werden kann, wenn die Origin schon
+    /// offen ist. Dann laedt die Konversation nicht nach und eine Nachricht
+    /// landet in einem neuen Chat.
+    fn restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        self.restore_conversation(reference)
+    }
+
     /// Gibt Zugriff auf die Playwright-Page für Diagnose (optional).
     fn page(&self) -> Option<&dyn std::any::Any> {
         None
@@ -195,6 +207,17 @@ pub trait RelayBackend {
     /// Provider-Thread wiederherstellen (Launcher-Agent-Kontext). Default: no-op.
     fn relay_restore_conversation(&mut self, _reference: &str) -> Result<bool, String> {
         Ok(false)
+    }
+    /// Provider-Thread wiederherstellen und dabei die Seite **wirklich** neu
+    /// laden.
+    ///
+    /// Der Browser-Tab kann bereits auf derselben Origin stehen (z. B. auf der
+    /// Landingpage). Dann genuegt eine blosse Navigation nicht: die SPA laedt
+    /// die Konversation nicht nach, und eine Nachricht landet in einem neuen
+    /// Chat. Der strikte Resume-Pfad nutzt diese Variante; der Default
+    /// delegiert, damit bestehende Backends unveraendert bleiben.
+    fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        self.relay_restore_conversation(reference)
     }
     fn relay_send_with_attachments(
         &mut self,
