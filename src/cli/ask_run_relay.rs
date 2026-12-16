@@ -115,6 +115,22 @@ pub struct AskArgs {
     pub chat_turn: ChatTurnArgs,
 }
 
+/// Conversation-Wiederaufnahme — nur auf `relay`.
+///
+/// Ohne diese Flags bleibt das Verhalten unveraendert (neuer Chat je Relay).
+/// Mit `--conversation-url` oder `--resume-last` wird in einer bestehenden
+/// Provider-Konversation gesendet; die URL muss zum Provider passen.
+#[derive(Args, Debug, Clone)]
+pub struct ConversationResumeArgs {
+    /// Bestehende Provider-Konversation (URL) verwenden
+    #[arg(long, conflicts_with = "resume_last")]
+    pub conversation_url: Option<String>,
+
+    /// Zuletzt gespeicherte Conversation-URL des Brains verwenden
+    #[arg(long)]
+    pub resume_last: bool,
+}
+
 #[derive(Args, Debug, Clone)]
 pub struct RelayArgs {
     #[command(flatten)]
@@ -125,4 +141,7 @@ pub struct RelayArgs {
 
     #[command(flatten)]
     pub chat_turn: ChatTurnArgs,
+
+    #[command(flatten)]
+    pub conversation: ConversationResumeArgs,
 }

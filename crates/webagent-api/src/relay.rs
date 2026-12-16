@@ -14,14 +14,29 @@ use webagent_core::timeouts::resolve_timeout;
 thread_local! {
     static AGENT_RESUME_URL: RefCell<Option<String>> = const { RefCell::new(None) };
     static AGENT_CAPTURED_URL: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// Wenn gesetzt: ein fehlgeschlagenes Wiederherstellen ist ein Fehler.
+    /// Ohne dieses Flag bleibt das bisherige Verhalten (neuer Chat als
+    /// Rueckfall) fuer den Launcher-Agenten unveraendert.
+    static AGENT_RESUME_STRICT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 struct AgentRelayGuard;
 
 impl AgentRelayGuard {
     fn enter(resume: Option<&str>) -> Self {
+        Self::enter_with(resume, false)
+    }
+
+    /// Wie [`AgentRelayGuard::enter`], aber das Wiederherstellen ist Pflicht:
+    /// scheitert es, darf der Lauf nicht still in einen neuen Chat wechseln.
+    fn enter_strict(resume: &str) -> Self {
+        Self::enter_with(Some(resume), true)
+    }
+
+    fn enter_with(resume: Option<&str>, strict: bool) -> Self {
         AGENT_RESUME_URL.with(|c| *c.borrow_mut() = resume.map(str::to_string));
         AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = None);
+        AGENT_RESUME_STRICT.with(|c| c.set(strict));
         webagent_core::session_log::pin_agent_conversation(None);
         Self
     }
@@ -34,6 +49,7 @@ impl AgentRelayGuard {
 impl Drop for AgentRelayGuard {
     fn drop(&mut self) {
         AGENT_RESUME_URL.with(|c| *c.borrow_mut() = None);
+        AGENT_RESUME_STRICT.with(|c| c.set(false));
         webagent_core::session_log::pin_agent_conversation(None);
     }
 }
@@ -288,6 +304,27 @@ pub fn relay_agent_turn(
 ) -> Result<AgentRelayOutcome, RelayError> {
     let _guard = AgentRelayGuard::enter(resume_url);
     let text = relay_single_turn(brain_id, message, headless, None, None)?;
+    Ok(AgentRelayOutcome {
+        text,
+        session_url: AgentRelayGuard::take_captured(),
+    })
+}
+
+/// Relay in einer bestehenden Provider-Konversation.
+///
+/// Das Wiederherstellen der Konversation ist Pflicht: scheitert es, ist der
+/// Lauf ein Fehler und es gibt keinen stillen Wechsel in einen neuen Chat.
+/// Der Verlauf waere sonst verloren und die Nachricht laege woanders.
+pub fn relay_agent_turn_required_conversation(
+    brain_id: &str,
+    message: &str,
+    headless: bool,
+    timeout_override: Option<f64>,
+    model: Option<&str>,
+    resume_url: &str,
+) -> Result<AgentRelayOutcome, RelayError> {
+    let _guard = AgentRelayGuard::enter_strict(resume_url);
+    let text = relay_single_turn(brain_id, message, headless, timeout_override, model)?;
     Ok(AgentRelayOutcome {
         text,
         session_url: AgentRelayGuard::take_captured(),
@@ -714,6 +751,7 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     // Erfolg erzwingt continue_chat fuer diesen Lauf (ohne globale Env).
     let mut agent_restored = false;
     if let Some(url) = AGENT_RESUME_URL.with(|c| c.borrow_mut().take()) {
+        let strict = AGENT_RESUME_STRICT.with(|c| c.get());
         match backend.relay_restore_conversation(&url) {
             Ok(true) => {
                 agent_restored = true;
@@ -723,11 +761,37 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
                 ));
             }
             Ok(false) => {
+                if strict {
+                    // Kein stiller Wechsel in einen neuen Chat: die Konversation
+                    // ist Pflicht, sonst landet die Nachricht im falschen Verlauf.
+                    let reason = format!(
+                        "conversation_not_resumable: {brain_id}: {url} ist nicht fortsetzbar"
+                    );
+                    webagent_core::brain_score::record_event(
+                        brain_id,
+                        false,
+                        Some(&reason),
+                        started.elapsed().as_millis() as u64,
+                        prompt_chars,
+                    );
+                    return Err(RelayError(reason));
+                }
                 webagent_core::bench_events::eprint_line(&format!(
                     "[relay] {brain_id}: Agent-Session-URL nicht fortsetzbar — neuer Chat ({url})"
                 ));
             }
             Err(e) => {
+                if strict {
+                    let reason = format!("conversation_restore_failed: {brain_id}: {e} ({url})");
+                    webagent_core::brain_score::record_event(
+                        brain_id,
+                        false,
+                        Some(&reason),
+                        started.elapsed().as_millis() as u64,
+                        prompt_chars,
+                    );
+                    return Err(RelayError(reason));
+                }
                 webagent_core::bench_events::eprint_line(&format!(
                     "[relay] {brain_id}: Agent-Session-Restore fehlgeschlagen ({e}) — neuer Chat"
                 ));
@@ -1254,6 +1318,115 @@ mod tests {
         assert_eq!(backend.new_chats, 0, "Resume darf keinen new_chat starten");
         assert_eq!(backend.restores, vec![url.to_string()]);
         assert_eq!(AgentRelayGuard::take_captured().as_deref(), Some(url));
+    }
+
+    /// Mock, dessen Restore fehlschlaegt (URL nicht fortsetzbar).
+    struct RestoreFehlschlagMock {
+        new_chats: u32,
+        restores: Vec<String>,
+    }
+
+    impl RelayBackend for RestoreFehlschlagMock {
+        fn relay_new_chat(&mut self) -> Result<(), String> {
+            self.new_chats += 1;
+            Ok(())
+        }
+        fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
+            self.restores.push(reference.to_string());
+            Ok(false)
+        }
+        fn relay_conversation_ref(&self) -> Option<String> {
+            None
+        }
+        fn relay_conversation_active(&self) -> bool {
+            false
+        }
+        fn relay_send_with_attachments(
+            &mut self,
+            _text: &str,
+            _attachments: &[BrowserAttachment],
+        ) -> Result<i32, String> {
+            Ok(1)
+        }
+        fn relay_wait_response_streaming(
+            &mut self,
+            _baseline: i32,
+            _timeout: f64,
+            _on_update: &mut dyn FnMut(&str),
+            _cancelled: &dyn Fn() -> bool,
+        ) -> Result<BrainResponse, String> {
+            Ok(BrainResponse {
+                text: "mit Kontext".into(),
+                backend_status: "ok".into(),
+                ..Default::default()
+            })
+        }
+        fn relay_stop(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn strikter_resume_fehlschlag_ist_ein_fehler_kein_neuer_chat() {
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        let _guard = AgentRelayGuard::enter_strict(url);
+        let mut backend = RestoreFehlschlagMock {
+            new_chats: 0,
+            restores: Vec::new(),
+        };
+        let presence = crate::api_bridge::TestPresence::connected(true);
+        let error = run_turn_loop(
+            &mut backend,
+            "mock_strict_resume",
+            "weiter im Verlauf",
+            &[],
+            5.0,
+            Instant::now(),
+            17,
+            None,
+            &mut |_| {},
+            None,
+            &presence,
+        )
+        .expect_err("strikter Restore muss scheitern");
+        assert!(
+            error.0.contains("conversation_not_resumable"),
+            "unerwartete Fehlermeldung: {error}"
+        );
+        assert_eq!(
+            backend.new_chats, 0,
+            "nach fehlgeschlagenem Restore darf kein new_chat laufen"
+        );
+        assert_eq!(backend.restores, vec![url.to_string()]);
+    }
+
+    #[test]
+    fn laxer_resume_fehlschlag_behaelt_den_alten_fallback() {
+        // Der Launcher-Agent-Pfad (nicht strikt) darf weiterhin in einen neuen
+        // Chat fallen — diese Semantik bleibt unveraendert.
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        let _guard = AgentRelayGuard::enter(Some(url));
+        let mut backend = RestoreFehlschlagMock {
+            new_chats: 0,
+            restores: Vec::new(),
+        };
+        let presence = crate::api_bridge::TestPresence::connected(true);
+        let text = run_turn_loop(
+            &mut backend,
+            "mock_lax_resume",
+            "weiter im Verlauf",
+            &[],
+            5.0,
+            Instant::now(),
+            17,
+            None,
+            &mut |_| {},
+            None,
+            &presence,
+        )
+        .expect("laxer Restore faellt auf neuen Chat zurueck");
+        assert_eq!(text, "mit Kontext");
+        assert_eq!(backend.new_chats, 1, "laxer Pfad startet einen new_chat");
     }
 
     #[test]
