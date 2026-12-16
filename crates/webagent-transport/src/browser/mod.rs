@@ -974,8 +974,26 @@ mod tests {
 
     #[test]
     fn valid_protocol_json_completes_immediately() {
-        // Vollständiges JSON gilt sofort als fertig, selbst wenn der Stop-Button
-        // scheinbar noch sichtbar ist (Polling-Timing).
+        // Vollständiges JSON gilt sofort als fertig — aber nur, wenn der
+        // Stop-Button NICHT sichtbar ist. Solange er sichtbar ist, arbeitet
+        // der Provider (harte Invariante, Fix-Runde 9).
+        let r = classify_completion(
+            VALID_JSON,
+            true,
+            GenerationPhase::Completed,
+            false,
+            0.0,
+            true,
+        );
+        assert_eq!(r, Completion::Complete);
+    }
+
+    #[test]
+    fn valid_protocol_json_keeps_waiting_while_stop_button_visible() {
+        // Regression zum P1-Befund des unabhängigen Reviews (Runde 7):
+        // `classify_completion` lieferte bei gültigem Protokoll-JSON `Complete`,
+        // BEVOR die Phasenentscheidung griff — also auch bei sichtbarem
+        // Stop-Knopf. Damit war die Antwort vorzeitig geerntet.
         let r = classify_completion(
             VALID_JSON,
             true,
@@ -984,7 +1002,23 @@ mod tests {
             0.0,
             true,
         );
-        assert_eq!(r, Completion::Complete);
+        assert_eq!(r, Completion::Continue);
+    }
+
+    #[test]
+    fn stop_button_visible_never_completes_regardless_of_text_state() {
+        // Die Invariante gilt unabhaengig vom Textzustand: Protokoll-JSON,
+        // Prosa, abgeschnittener Text und stabiler Text liefern bei sichtbarem
+        // Stop-Knopf niemals `Complete`.
+        let cases = [
+            VALID_JSON,
+            "Antwort, streamt noch",
+            r#"{"protocol":"webagent/1","actions":[{"id":"a","type":"shell","command":"unterminated"#,
+        ];
+        for text in cases {
+            let r = classify_completion(text, true, GenerationPhase::Streaming, true, 120.0, true);
+            assert_eq!(r, Completion::Continue, "text={text}");
+        }
     }
 
     #[test]

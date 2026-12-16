@@ -214,12 +214,18 @@ pub(crate) fn next_phase(phase: GenerationPhase, obs: PhaseObservation) -> Gener
 
 /// Reine, testbare Entscheidung, ob eine Antwort vollständig ist.
 ///
+/// Harte Invariante: solange der Stop-Knopf sichtbar ist, wird **nie**
+/// `Completion::Complete` geliefert — auch nicht bei einem bereits
+/// vollständig geparsten Protokoll-Dokument. Der Provider arbeitet dann noch,
+/// und eine vorzeitig geerntete Antwort ist eine Teilantwort.
+///
 /// Autoritatives Fertigsignal ist das Verschwinden des Stop-/Generating-Buttons
-/// (bzw. ein bereits vollständiges Protokoll-Dokument). Reine Textstabilität ist
-/// nur der Fallback für UIs ohne erkennbaren Stop-Button. Damit werden die zwei
-/// Hauptprobleme adressiert: (a) Timeout mitten im Stream (wir warten, solange der
-/// Stop-Button sichtbar ist) und (b) fälschlich „unvollständig" (ein vollständiges
-/// JSON gilt sofort als fertig, unabhängig vom Stabilitätsfenster).
+/// (bzw. ein bereits vollständiges Protokoll-Dokument, sobald kein Stop-Knopf
+/// mehr sichtbar ist). Reine Textstabilität ist nur der Fallback für UIs ohne
+/// erkennbaren Stop-Button. Damit werden die zwei Hauptprobleme adressiert:
+/// (a) Timeout mitten im Stream (wir warten, solange der Stop-Button sichtbar
+/// ist) und (b) fälschlich „unvollständig" (ein vollständiges JSON gilt
+/// sofort als fertig, unabhängig vom Stabilitätsfenster).
 pub(crate) fn classify_completion(
     text: &str,
     has_stop_selectors: bool,
@@ -233,6 +239,26 @@ pub(crate) fn classify_completion(
     // generisch; ob sie terminal wirkt, entscheidet der Aufrufer.
     if rate_limit_aware && is_limit_response_text(text) {
         return Completion::RateLimited;
+    }
+
+    // Harte Invariante (Fix-Runde 9): solange der Stop-Knopf sichtbar ist,
+    // wird NIE abgeschlossen — auch nicht bei einem bereits vollständig
+    // geparsten Protokoll-Dokument.
+    //
+    // Vorher lag die Protokoll-Fast-Path-Prüfung ("volltständiges JSON ist
+    // immer fertig") VOR der Phasenentscheidung. Dadurch lieferte
+    // `classify_completion` auch dann `Complete`, wenn der Provider sichtbar
+    // noch generierte (`phase == Streaming`, `stop_visible == true`). Das
+    // brach die Invariante "Stop sichtbar => nie abschließen" und wurde vom
+    // unabhängigen Review als P1 beanstandet (der zugehörige Test
+    // `valid_protocol_json_completes_immediately` schrieb das Verhalten sogar
+    // fest).
+    //
+    // Das Protokoll-Fast-Path gilt damit nur noch, wenn der Stop-Knopf NICHT
+    // sichtbar ist — dann ist es weiterhin der schnelle Weg, ein fertiges
+    // Protokoll-Dokument ohne Stabilitätsfenster zu ernten.
+    if stop_visible {
+        return Completion::Continue;
     }
 
     // Chrome / CoT-only snapshots (Thinking..., UI clock, Kimi reasoning echo)
@@ -255,8 +281,10 @@ pub(crate) fn classify_completion(
         };
     }
 
-    // Ein vollständig geparstes Protokoll-Dokument ist immer fertig — auch wenn
-    // der Stop-Button (durch Polling-Timing) noch kurz sichtbar wirkt.
+    // Ein vollständig geparstes Protokoll-Dokument ist fertig — aber nur, wenn
+    // der Stop-Knopf nicht (mehr) sichtbar ist. Die Sichtbarkeit wird oben
+    // bereits fail-closed behandelt: bei sichtbarem Stop-Knopf kommt die
+    // Funktion vorher mit `Continue` zurück.
     if webagent_core::protocol::parse(text).valid {
         return Completion::Complete;
     }
