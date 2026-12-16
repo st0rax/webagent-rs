@@ -1314,6 +1314,18 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
                 );
             }
         }
+        if subcommand == "checkout" || subcommand == "switch" {
+            // `git checkout -B master`, `git switch -C master`,
+            // `git checkout -b master` und `git switch --orphan master` legen
+            // master an oder verschieben ihn. Der master-Schutz lag vorher nur
+            // im `branch`-Zweig, sodass diese Formen durchkamen.
+            let branch_args = arguments_after_subcommand(&args, &subcommand);
+            if branch_args.iter().any(|arg| is_local_only_master_ref(arg)) {
+                return Some(
+                    "Verschieben oder Anlegen von master ist im Local-only-Modus gesperrt",
+                );
+            }
+        }
         return None;
     }
 
@@ -1367,7 +1379,9 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
         return Some(label);
     }
 
-    if token == "cargo" {
+    // Ein umbenanntes Cargo (`mycargo.exe`) darf die Offline-Pflicht nicht
+    // umgehen. Der Name wird deshalb wie `cargo` behandelt.
+    if token == "cargo" || token.contains("cargo") {
         let cargo_args = cargo_arguments(stage);
         if cargo_args.iter().any(|arg| {
             let low = arg.to_ascii_lowercase();
@@ -1379,7 +1393,26 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
         }) {
             return Some("Cargo-Inline-Konfiguration ist im Local-only-Modus gesperrt");
         }
-        let subcommand = cargo_subcommand(&cargo_args)?;
+        // Ein reiner Versions- oder Hilfeaufruf fuehrt keinen Code aus und
+        // braucht daher keinen Subcommand. Die Ausnahme gilt nur, wenn alle
+        // Argumente globale Flags ohne Wirkung sind.
+        if !cargo_args.is_empty()
+            && cargo_args.iter().all(|arg| {
+                matches!(
+                    arg.to_ascii_lowercase().as_str(),
+                    "--version" | "-v" | "--help" | "-h" | "--verbose" | "--quiet"
+                )
+            })
+        {
+            return None;
+        }
+        let Some(subcommand) = cargo_subcommand(&cargo_args) else {
+            // Ohne erkennbaren Subcommand laesst sich die Offline-Pflicht
+            // nicht pruefen: fail-closed.
+            return Some(
+                "Cargo-Subcommand ist im Local-only-Modus nicht erkennbar und deshalb gesperrt",
+            );
+        };
         const LOCAL_ONLY_CARGO_ALLOWED: &[&str] = &[
             "add",
             "bench",
@@ -1554,6 +1587,17 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
             // Ein importiertes Modul kann Aliase und Funktionen definieren.
             "import-module",
             "im",
+            // `Add-Type` kompiliert beliebigen C#-/VB-Code und laedt die
+            // Assembly in die laufende Sitzung. Danach laesst sich ueber
+            // `New-Object` beliebiger Constructor-Code ausfuehren. Beide
+            // Wege sind Inline-Code-Ausfuehrung und deshalb gesperrt.
+            "add-type",
+            // `New-Object` erzeugt Objekte beliebiger .NET-Typen. Ueber
+            // `System.Diagnostics.Process`, `Assembly` oder `CodeDom` laesst
+            // sich damit beliebiger Code starten; ohne Typangabe ist der
+            // Aufruf nicht statisch pruefbar.
+            "new-object",
+            "new",
             // Windows-Loader, die beliebigen Code ausfuehren koennen
             // (COM-Handler, Skript-Engines, Installationsprogramme).
             "mshta",
@@ -2336,42 +2380,7 @@ fn is_remote_container_environment_assignment(token: &str) -> bool {
 /// erkennen, dass ein Shell-Aufruf eine Container-Environment-Variable
 /// im laufenden Prozess veraendert.
 fn mutates_remote_container_environment(stage: &str, token: &str, args: &[String]) -> bool {
-    if token == "export" || token == "set" {
-        return args.iter().any(|arg| {
-            let name = arg.split_once('=').map(|(name, _)| name).unwrap_or(arg);
-            is_remote_container_environment_name(name)
-                || (is_dynamic_local_only_value(name) && is_environment_provider_target(name))
-        });
-    }
-    if token == "setx" {
-        return args.iter().any(|arg| {
-            is_remote_container_environment_name(arg)
-                || (is_dynamic_local_only_value(arg) && is_environment_provider_target(arg))
-        });
-    }
-    if matches!(
-        token,
-        "set-item" | "set-itemproperty" | "new-item" | "new-itemproperty"
-    ) {
-        return args.iter().any(|arg| {
-            is_remote_container_environment_name(arg)
-                || (is_dynamic_local_only_value(arg) && is_environment_provider_target(arg))
-        }) || local_only_environment_targets(args).iter().any(|target| {
-            // Ein dynamisch gebildetes Environment-Ziel laesst sich statisch
-            // nicht pruefen: fail-closed.
-            is_dynamic_local_only_value(target) && is_environment_provider_target(target)
-        });
-    }
-    if is_powershell_environment_token(token) {
-        let name = token.split_once('=').map(|(name, _)| name).unwrap_or(token);
-        return is_remote_container_environment_name(name)
-            || (is_dynamic_local_only_value(name) && is_environment_provider_target(name));
-    }
-    let stage_low = stage.to_ascii_lowercase();
-    stage_low.contains("setenvironmentvariable")
-        && shell_tokens(stage)
-            .iter()
-            .any(|arg| is_remote_container_environment_name(arg))
+    mutates_environment_variable(stage, token, args, is_remote_container_environment_name)
 }
 
 /// Container-/Registry-CLIs werden auf lesende Diagnosebefehle begrenzt.
@@ -3135,12 +3144,12 @@ fn local_only_provider_scope_denial(stage: &str) -> bool {
     while index < arguments.len() {
         let low = arguments[index].to_ascii_lowercase();
         let value = if let Some((name, inline)) = low.split_once('=') {
-            if LOCAL_ONLY_PROVIDER_OPTIONS.contains(&name) {
+            if is_local_only_provider_option(name) {
                 Some(inline.to_string())
             } else {
                 None
             }
-        } else if LOCAL_ONLY_PROVIDER_OPTIONS.contains(&low.as_str()) {
+        } else if is_local_only_provider_option(&low) {
             arguments
                 .get(index + 1)
                 .map(|value| value.to_ascii_lowercase())
@@ -3175,6 +3184,13 @@ fn local_only_provider_scope_denial(stage: &str) -> bool {
         {
             return true;
         }
+        // Der Provider kann auch positional benannt werden:
+        // `New-PSDrive -Name zz -Root '' Alias` legt einen Alias-Provider-Drive
+        // an, ohne dass ein Pfad und keine vollstaendige Option sichtbar ist.
+        // Deshalb wird jeder Argumentwert auf einen Provider-Namen geprueft.
+        if matches!(compact.as_str(), "alias" | "function" | "filter") {
+            return true;
+        }
         // Ein dynamisch gebildetes Ziel laesst sich statisch nicht pruefen:
         // fail-closed, weil sonst ein Provider-Wechsel unbemerkt bliebe.
         is_dynamic_local_only_value(argument)
@@ -3183,6 +3199,36 @@ fn local_only_provider_scope_denial(stage: &str) -> bool {
 
 /// Flags, deren Wert den PowerShell-Provider benennt.
 const LOCAL_ONLY_PROVIDER_OPTIONS: &[&str] = &["-psprovider", "-provider"];
+
+/// Bezeichnet das Argument `master` (oder den vollen Ref)?
+///
+/// `refs/heads/master` ist derselbe Branch in der Schreibweise, die Git in
+/// `.git/refs/heads` ablegt.
+fn is_local_only_master_ref(argument: &str) -> bool {
+    let low = argument.trim().to_ascii_lowercase();
+    low == "master" || low == "refs/heads/master"
+}
+
+/// Ist der Optionsname eine Provider-Angabe?
+///
+/// PowerShell erlaubt eindeutige Abkuerzungen: `-PSP` ist ein zulaessiges
+/// `-PSProvider`. Die vollstaendige Namensliste reicht deshalb nicht, weil
+/// `New-PSDrive -PSP Alias` sonst den Alias-Provider waehlt.
+fn is_local_only_provider_option(name: &str) -> bool {
+    let low = name.trim_start_matches('-').to_ascii_lowercase();
+    if low.is_empty() {
+        return false;
+    }
+    // `-PS...` ist eine eindeutige Abkuerzung von `-PSProvider`.
+    if low.len() >= 2 && "psprovider".starts_with(&low) {
+        return true;
+    }
+    // `-Pro...` ist eine eindeutige Abkuerzung von `-Provider`.
+    if low.len() >= 3 && "provider".starts_with(&low) {
+        return true;
+    }
+    LOCAL_ONLY_PROVIDER_OPTIONS.contains(&name.to_ascii_lowercase().as_str())
+}
 
 /// Ist der Token ein Interpreter, der beliebigen Code ausfuehren kann?
 fn is_local_only_interpreter(token: &str) -> bool {
@@ -3500,6 +3546,199 @@ fn local_only_script_executing_command(executable: &str) -> bool {
         || matches!(executable, "invoke-item" | "ii" | "import-module" | "im")
 }
 
+/// Kommandos, die als Inline-Text eines Wrappers gefuehrt werden duerfen.
+///
+/// `bash -c "cargo test"` ist ein statisch pruefbarer Aufruf; `bash -c
+/// payload` wuerde dagegen eine lokale Datei ohne Endung ausfuehren. Die
+/// beiden Formen sind am Kommando nicht unterscheidbar, deshalb muss das
+/// erste Wort des Inline-Textes ein bekanntes lokales Kommando sein.
+///
+/// Die Liste enthaelt nur lokale, nicht netzwerkfaehige Kommandos. Die
+/// inhaltliche Pruefung des Inline-Textes bleibt davon unberuehrt: das
+/// Innenkommando wird zusaetzlich vollstaendig gegen alle Local-only-Regeln
+/// geprueft.
+const LOCAL_ONLY_INLINE_COMMAND_NAMES: &[&str] = &[
+    // Shell-Grundbefehle.
+    "echo",
+    "printf",
+    "pwd",
+    "ls",
+    "dir",
+    "cat",
+    "head",
+    "tail",
+    "wc",
+    "sort",
+    "uniq",
+    "cut",
+    "grep",
+    "egrep",
+    "fgrep",
+    "find",
+    "sed",
+    "awk",
+    "diff",
+    "cp",
+    "mv",
+    "rm",
+    "mkdir",
+    "rmdir",
+    "touch",
+    "chmod",
+    "stat",
+    "file",
+    "du",
+    "df",
+    "tree",
+    "env",
+    "which",
+    "whoami",
+    "date",
+    "sleep",
+    "true",
+    "false",
+    "test",
+    "basename",
+    "dirname",
+    "realpath",
+    "readlink",
+    "tee",
+    "seq",
+    "tr",
+    "od",
+    "sha256sum",
+    "md5sum",
+    "tar",
+    "zip",
+    "unzip",
+    "gzip",
+    "gunzip",
+    // Lokale Entwicklungswerkzeuge.
+    "cargo",
+    "rustc",
+    "rustup",
+    "rustfmt",
+    "git",
+    "make",
+    "cmake",
+    "ninja",
+    "gcc",
+    "g++",
+    "clang",
+    "clang-format",
+    "shellcheck",
+    "python",
+    "python3",
+    "pip",
+    "pip3",
+    "node",
+    "npm",
+    "go",
+    "java",
+    "javac",
+    "dotnet",
+    // PowerShell-Cmdlets, die lokal lesen oder schreiben.
+    "get-content",
+    "set-content",
+    "add-content",
+    "out-file",
+    "tee-object",
+    "get-childitem",
+    "get-item",
+    "test-path",
+    "select-string",
+    "measure-object",
+    "foreach-object",
+    "where-object",
+    "sort-object",
+    "group-object",
+    "compare-object",
+    "new-item",
+    "remove-item",
+    "copy-item",
+    "move-item",
+    "rename-item",
+    "join-path",
+    "split-path",
+    "resolve-path",
+    "get-location",
+    "set-location",
+    "push-location",
+    "pop-location",
+    "set-variable",
+    "write-host",
+    "write-output",
+    "format-table",
+    "format-list",
+    "convertto-json",
+    "convertfrom-json",
+    "get-date",
+    "start-sleep",
+    "get-command",
+    "get-help",
+    "get-process",
+    "export-csv",
+    "import-csv",
+    // Eingebaute Kurzformen der obigen Cmdlets.
+    "gci",
+    "gi",
+    "cat",
+    "gc",
+    "gm",
+    "gp",
+    "gps",
+    "sls",
+    "sl",
+    "cd",
+    "pwd",
+    "ls",
+    "dir",
+    "echo",
+    "select",
+    "where",
+    "foreach",
+    "measure",
+    "sort",
+    "compare",
+    "date",
+    "sleep",
+];
+
+/// Ist der Inline-Text eines Wrappers statisch pruefbar?
+///
+/// Jedes Statement des Inline-Textes muss mit einem bekannten lokalen
+/// Kommando beginnen. Alles andere koennte eine lokale Datei, ein Alias
+/// oder ein Skript ohne Endung sein.
+fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
+    let statements = if matches!(wrapper, "bash" | "sh" | "zsh" | "dash" | "cmd") {
+        split_posix_statements(inner)
+    } else {
+        split_statements(inner)
+    };
+    for statement in statements {
+        let trimmed = statement.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(first) = trimmed.split_whitespace().next() else {
+            continue;
+        };
+        let name = executable_name(first).to_ascii_lowercase();
+        if name.is_empty() {
+            continue;
+        }
+        // Eine Zuweisung (`NAME=value`) ist keine Kommandozeile; die
+        // Environment-Pruefung uebernimmt sie getrennt.
+        if name.contains('=') {
+            continue;
+        }
+        if !LOCAL_ONLY_INLINE_COMMAND_NAMES.contains(&name.as_str()) {
+            return true;
+        }
+    }
+    false
+}
+
 /// Wrapper, die ein Dateiargument als Skript ausfuehren.
 ///
 /// Bei diesen Wrappern ist jedes nicht-optionartige Argument eine
@@ -3543,9 +3782,12 @@ fn local_only_script_file_denial(stage: &str) -> bool {
         return false;
     }
     // Bei einem pruefbaren Innenkommando (`bash -c "..."`) wird der Text
-    // separat geprueft; ein Dateiname darin ist kein Skriptargument.
-    if wrapped_command_text(stage).is_some() {
-        return false;
+    // separat geprueft. Das erste Wort dieses Textes muss aber selbst ein
+    // bekanntes lokales Kommando sein: sonst koennte `bash -c payload` eine
+    // lokale Datei ohne Endung ausfuehren, deren Inhalt nicht Teil der
+    // Kommandozeile ist und daher nicht geprueft werden kann.
+    if let Some(inner) = wrapped_command_text(stage) {
+        return local_only_inline_text_is_unverifiable(&inner, &executable);
     }
     let arguments = &tokens[index + 1..];
     if arguments
@@ -3837,25 +4079,107 @@ fn is_dangerous_git_environment_assignment(token: &str) -> bool {
 /// PowerShell `Set-Item Env:...`, POSIX `export ...=...`, `set ...=...`,
 /// `setx` und direkte `$env:...`-Zuweisungen werden fail-closed behandelt.
 fn mutates_dangerous_git_environment(stage: &str, token: &str, args: &[String]) -> bool {
+    mutates_environment_variable(stage, token, args, is_dangerous_git_environment_name)
+}
+
+/// Cmdlets und Kurzformen, die eine Environment-Variable setzen koennen.
+///
+/// Die vollstaendigen Cmdlet-Namen reichen nicht: `si` ist `Set-Item`, `ni`
+/// ist `New-Item`, `sc` ist `Set-Content`. Ohne die Kurzformen und ohne die
+/// schreibenden Content-Cmdlets blieb `si Env:GIT_DIR ...` und
+/// `Set-Content Env:GIT_DIR ...` ungeprueft.
+const LOCAL_ONLY_ENVIRONMENT_MUTATING_COMMANDS: &[&str] = &[
+    "set-item",
+    "set-itemproperty",
+    "new-item",
+    "new-itemproperty",
+    "si",
+    "ni",
+    "sp",
+    "set-content",
+    "add-content",
+    "out-file",
+    "tee-object",
+    "clear-content",
+    "sc",
+    "ac",
+];
+
+/// Cmdlets, bei denen nur das erste Zielargument der Pfad ist.
+///
+/// Bei `Set-Content out.txt "GIT_DIR"` ist `GIT_DIR` der Dateiinhalt und kein
+/// Environment-Ziel; eine Pruefung aller Argumente wuerde hier faelschlich
+/// anschlagen.
+const LOCAL_ONLY_ENVIRONMENT_TARGET_FIRST_COMMANDS: &[&str] = &[
+    "set-content",
+    "add-content",
+    "out-file",
+    "tee-object",
+    "clear-content",
+    "sc",
+    "ac",
+];
+
+/// Zielargument eines Environment-schreibenden Cmdlets.
+fn local_only_environment_write_target(args: &[String]) -> Option<String> {
+    let mut index = 0;
+    while index < args.len() {
+        let low = args[index].to_ascii_lowercase();
+        if let Some((name, inline)) = low.split_once('=') {
+            if matches!(name, "-path" | "-literalpath" | "-filepath") {
+                return Some(inline.to_string());
+            }
+            if LOCAL_ONLY_ENVIRONMENT_VALUE_FLAGS.contains(&name) {
+                index += 1;
+                continue;
+            }
+        }
+        if matches!(low.as_str(), "-path" | "-literalpath" | "-filepath") {
+            return args.get(index + 1).cloned();
+        }
+        if LOCAL_ONLY_ENVIRONMENT_VALUE_FLAGS.contains(&low.as_str()) {
+            index += 2;
+            continue;
+        }
+        if !low.starts_with('-') {
+            return Some(args[index].clone());
+        }
+        index += 1;
+    }
+    None
+}
+
+/// Veraendert der Aufruf eine Environment-Variable mit gefaehrlichem Namen?
+fn mutates_environment_variable(
+    stage: &str,
+    token: &str,
+    args: &[String],
+    is_dangerous: fn(&str) -> bool,
+) -> bool {
     if token == "export" || token == "set" {
         return args.iter().any(|arg| {
             let name = arg.split_once('=').map(|(name, _)| name).unwrap_or(arg);
-            is_dangerous_git_environment_name(name)
+            is_dangerous(name)
                 || (is_dynamic_local_only_value(name) && is_environment_provider_target(name))
         });
     }
     if token == "setx" {
         return args.iter().any(|arg| {
-            is_dangerous_git_environment_name(arg)
+            is_dangerous(arg)
                 || (is_dynamic_local_only_value(arg) && is_environment_provider_target(arg))
         });
     }
-    if matches!(
-        token,
-        "set-item" | "set-itemproperty" | "new-item" | "new-itemproperty"
-    ) {
+    if LOCAL_ONLY_ENVIRONMENT_MUTATING_COMMANDS.contains(&token) {
+        if LOCAL_ONLY_ENVIRONMENT_TARGET_FIRST_COMMANDS.contains(&token) {
+            // Nur das Zielargument zaehlt; der Inhalt ist kein Env-Ziel.
+            return local_only_environment_write_target(args).is_some_and(|target| {
+                is_dangerous(&target)
+                    || (is_dynamic_local_only_value(&target)
+                        && is_environment_provider_target(&target))
+            });
+        }
         return args.iter().any(|arg| {
-            is_dangerous_git_environment_name(arg)
+            is_dangerous(arg)
                 || (is_dynamic_local_only_value(arg) && is_environment_provider_target(arg))
         }) || local_only_environment_targets(args).iter().any(|target| {
             // Ein dynamisch gebildetes Environment-Ziel laesst sich statisch
@@ -3865,13 +4189,13 @@ fn mutates_dangerous_git_environment(stage: &str, token: &str, args: &[String]) 
     }
     if is_powershell_environment_token(token) {
         let name = token.split_once('=').map(|(name, _)| name).unwrap_or(token);
-        return is_dangerous_git_environment_name(name)
+        return is_dangerous(name)
             || (is_dynamic_local_only_value(name) && is_environment_provider_target(name));
     }
     let stage_low = stage.to_ascii_lowercase();
     stage_low.contains("setenvironmentvariable")
         && shell_tokens(stage).iter().any(|arg| {
-            is_dangerous_git_environment_name(arg)
+            is_dangerous(arg)
                 || (is_dynamic_local_only_value(arg) && is_environment_provider_target(arg))
         })
 }
@@ -4840,6 +5164,188 @@ mod tests {
                 evaluate_with_modes(command, false, true),
                 Decision::Allow,
                 "Local-only blockierte einen erlaubten Versionsaufruf: {command}"
+            );
+        }
+    }
+
+    /// Runde 5, Befund 1: der Provider liess sich positionsweise und ueber
+    /// eine zulaessige Parameterabkuerzung benennen.
+    #[test]
+    fn local_only_blocks_positional_and_abbreviated_provider_scope() {
+        for command in [
+            "New-PSDrive -Name zz -Root '' Alias",
+            "New-PSDrive -PSP Alias",
+            "New-PSDrive -PSPr Alias",
+            "New-PSDrive -Provider Alias",
+            "New-PSDrive -Provid Alias",
+            "New-PSDrive x -PSProvider ('Al'+'ias')",
+            "New-PSDrive -Name zz -Root '' Function",
+            "New-PSDrive -Name zz -Root '' Filter",
+            "Set-Location -Path alias",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess den Provider-Scope durch: {command}"
+            );
+        }
+        // Normale Providerwechsel bleiben erlaubt.
+        for command in [
+            "New-PSDrive x -PSProvider FileSystem",
+            "New-PSDrive -Name data -Root C:\\Users\\lonov",
+            "Set-Location C:\\Users\\lonov",
+            "cd ..",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Providerwechsel: {command}"
+            );
+        }
+    }
+
+    /// Runde 5, Befund 2: gefaehrliche Environment-Werte liessen sich ueber
+    /// Cmdlet-Kurzformen und schreibende Content-Cmdlets setzen.
+    #[test]
+    fn local_only_blocks_dangerous_environment_through_aliases_and_content() {
+        for command in [
+            "si Env:GIT_DIR value",
+            "ni Env:GIT_DIR value",
+            "Set-Content Env:GIT_DIR value",
+            "Add-Content Env:GIT_DIR value",
+            "Out-File Env:GIT_DIR value",
+            "sc Env:GIT_DIR value",
+            "ac Env:GIT_DIR value",
+            "Set-Content env:DOCKER_HOST value",
+            "Set-Content Env:GIT_CONFIG_COUNT 1",
+            "ni Env:GIT_WORK_TREE value",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess das gefaehrliche Environment-Ziel durch: {command}"
+            );
+        }
+        // Der Dateiinhalt ist kein Environment-Ziel.
+        for command in [
+            "Set-Content out.txt GIT_DIR",
+            "Get-Content Cargo.toml",
+            "ni -ItemType Directory -Path out",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte ein erlaubtes Environment-/Datei-Kommando: {command}"
+            );
+        }
+    }
+
+    /// Runde 5, Befund 3: `master` liess sich ueber `checkout`/`switch`
+    /// anlegen oder verschieben.
+    #[test]
+    fn local_only_blocks_master_creation_through_checkout_and_switch() {
+        for command in [
+            "git checkout -B master",
+            "git checkout -b master",
+            "git switch -C master",
+            "git switch -c master",
+            "git switch --orphan master",
+            "git checkout refs/heads/master",
+            "git switch master",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die master-Anlage durch: {command}"
+            );
+        }
+        // Normale Branch-Wechsel bleiben erlaubt.
+        for command in [
+            "git checkout feature/local-only",
+            "git switch feature/local-only",
+            "git checkout -- crates/webagent-core/src/shell_policy.rs",
+            "git switch --detach HEAD",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Branch-Wechsel: {command}"
+            );
+        }
+    }
+
+    /// Runde 5, Befund 4: `Add-Type` und `New-Object` waren Inline-Code-Lader.
+    #[test]
+    fn local_only_blocks_inline_code_loaders() {
+        for command in [
+            "Add-Type -TypeDefinition 'public class X {}'",
+            "Add-Type -Path payload.dll",
+            "add-type -MemberDefinition 'public int F() => 1;' -Name X -Namespace N",
+            "New-Object System.Diagnostics.Process",
+            "New-Object System.Reflection.Assembly",
+            "new-object System.CodeDom.Compiler.CompilerParameters",
+            "New-Object -TypeName System.Net.WebClient",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess den Inline-Code-Lader durch: {command}"
+            );
+        }
+    }
+
+    /// Runde 5: ein umbenanntes Cargo darf die Offline-Pflicht nicht umgehen.
+    #[test]
+    fn local_only_blocks_renamed_cargo_without_offline() {
+        for command in ["mycargo build", "cargo2 test", "cargo"] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess das umbenannte Cargo durch: {command}"
+            );
+        }
+        // Der regulaere Aufruf mit `--offline` bleibt erlaubt.
+        for command in [
+            "cargo build --offline --locked",
+            "cargo +stable-x86_64-pc-windows-gnu test --offline --locked -p webagent-core --lib",
+            "mycargo build --offline --locked",
+            "cargo --version",
+            "cargo --version --verbose",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Cargo-Aufruf: {command}"
+            );
+        }
+    }
+
+    /// Runde 5, Befund 5: der Inline-Text eines Wrappers umging die
+    /// Skriptdateiregel.
+    #[test]
+    fn local_only_blocks_extensionless_script_in_inline_wrapper_text() {
+        for command in [
+            "bash -c payload --help",
+            "bash -c payload",
+            "sh -c payload --help",
+            "bash -c './payload --help'",
+            "bash -c 'cd /tmp && ./payload'",
+            "zsh -c payload",
+            "powershell -Command 'payload --help'",
+            "pwsh -c payload",
+            "cmd /c payload --help",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die Wrapper-Text-Ausfuehrung durch: {command}"
+            );
+        }
+        // Bekannte lokale Kommandos im Inline-Text bleiben erlaubt.
+        for command in [
+            "bash -c \"echo hallo\"",
+            "cmd /c echo hallo",
+            "bash -c \"cargo test --offline\"",
+            "bash -c \"git status --short\"",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Wrapper-Aufruf: {command}"
             );
         }
     }
