@@ -3506,22 +3506,60 @@ fn local_only_git_branch_master_denial(args: &[String]) -> bool {
     }
     if deletes {
         // `git branch -d master` loescht den geschuetzten Branch.
-        return positionals.iter().any(|arg| is_local_only_master_ref(arg));
+        return local_only_git_branch_targets_deny(&positionals, GitBranchTargetSelection::All);
     }
     if moves {
         // `git branch -m [<old>] <new>`: alter und neuer Branch betreffen master.
-        return positionals.iter().any(|arg| is_local_only_master_ref(arg));
+        return local_only_git_branch_targets_deny(&positionals, GitBranchTargetSelection::All);
     }
     if copies {
         // `git branch -c [<old>] <new>`: nur das Ziel betrifft master.
-        return positionals
-            .last()
-            .is_some_and(|arg| is_local_only_master_ref(arg));
+        return local_only_git_branch_targets_deny(&positionals, GitBranchTargetSelection::Last);
     }
     // `git branch <name> [<start-point>]`: nur der neue Branch betrifft master.
-    positionals
-        .first()
-        .is_some_and(|arg| is_local_only_master_ref(arg))
+    local_only_git_branch_targets_deny(&positionals, GitBranchTargetSelection::First)
+}
+
+/// Welche Positionsargumente eines `git branch`-Aufrufs sind Ziele?
+#[derive(Clone, Copy)]
+enum GitBranchTargetSelection {
+    /// Alle Positionsargumente (`git branch -d`, `git branch -m`).
+    All,
+    /// Nur der letzte (der neue Name bei `git branch -c`).
+    Last,
+    /// Nur der erste (der neue Name beim Anlegen; der Startpunkt ist nur eine
+    /// Lesequelle und darf `master` sein).
+    First,
+}
+
+/// Treffen die Zielargumente eines `git branch`-Aufrufs den geschuetzten
+/// Branch `master` — oder lassen sie sich statisch nicht auflösen?
+///
+/// Fail-closed: ein zur Laufzeit zusammengesetztes Ziel (`$name`,
+/// `$(...)`) kann `master` treffen und wird deshalb genauso abgewiesen wie
+/// der statische Treffer. Ohne diese Pruefung umging `git branch "$name"`
+/// den master-Schutz, obwohl `git checkout -b "$name"` gesperrt ist.
+fn local_only_git_branch_targets_deny(
+    positionals: &[String],
+    selection: GitBranchTargetSelection,
+) -> bool {
+    let targets: Vec<&String> = match selection {
+        GitBranchTargetSelection::All => positionals.iter().collect(),
+        GitBranchTargetSelection::Last => positionals.last().into_iter().collect(),
+        GitBranchTargetSelection::First => positionals.first().into_iter().collect(),
+    };
+    if targets.is_empty() {
+        return false;
+    }
+    if targets
+        .iter()
+        .any(|target| local_only_is_dynamic_branch_target(target))
+    {
+        return true;
+    }
+    targets
+        .iter()
+        .any(|target| is_local_only_master_ref(target))
 }
 
 /// Optionen von `git branch`, deren Wert kein Branch-Name ist.
@@ -5802,6 +5840,51 @@ mod tests {
             "git branch --contains master",
             "git branch -d feature",
             "git branch -m feature other",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Branch-Befehl: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 7 (externes Review von `f40b0ad`, neuer P2-Befund):
+    /// `git branch` pruefte dynamische Ziele nicht fail-closed. `git checkout
+    /// -b "$name"` war gesperrt, `git branch "$name"` kam durch — obwohl ein
+    /// zur Laufzeit aufgeloestes Argument `master` treffen kann.
+    #[test]
+    fn local_only_blocks_master_via_dynamic_git_branch_targets() {
+        for command in [
+            "git branch $name",
+            "git branch \"$name\"",
+            "git branch -m $old $new",
+            "git branch -M $old $new",
+            "git branch --move $old $new",
+            "git branch -d $name",
+            "git branch -D $name",
+            "git branch --delete $name",
+            "git branch -c feature $new",
+            "git branch -C feature $new",
+            "git branch --copy feature $new",
+            "git branch $(git branch --show-current)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein dynamisches git-branch-Ziel durch: {command}"
+            );
+        }
+        // Legitime Aufrufe bleiben erlaubt: statische Ziele, Startpunkt
+        // `master`, Auflisten und Loeschen eines Feature-Branches.
+        for command in [
+            "git branch feature",
+            "git branch feature master",
+            "git branch feature origin/master",
+            "git branch --list master",
+            "git branch --contains master",
+            "git branch -d feature",
+            "git branch -m feature other",
+            "git branch -c feature other",
         ] {
             assert_eq!(
                 evaluate_with_modes(command, false, true),
