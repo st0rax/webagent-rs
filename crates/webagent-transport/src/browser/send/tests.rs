@@ -314,6 +314,11 @@ fn qwen_soft_accepts_native_ok_when_input_vanishes() {
 /// blockieren (8s-Page-Befehl-Timeout bei lebendiger Seite, blinkender
 /// Cursor): fill_composer stueckelt insert_text in Bloecke, kleine Texte
 /// bleiben ein einziger Aufruf.
+///
+/// Die Blockgroesse liegt bei 500 Zeichen: ein einzelner `insertText` ueber
+/// ~2 kB verlor bei ChatGPT den Inhalt bis auf ein Zeichen (ProseMirror-
+/// Reflow), der 8s-Recv-Timeout der Page-Befehle kann zudem greifen, bevor
+/// der Block uebertragen ist.
 #[test]
 fn fill_composer_chunks_large_prompts() {
     let state = MockPageState::new().with_default_eval(json!({"x": 5.0, "y": 5.0}));
@@ -325,8 +330,8 @@ fn fill_composer_chunks_large_prompts() {
     let payloads = state.insert_text_payloads();
     assert_eq!(
         payloads.len(),
-        3,
-        "5000 Zeichen muessen in 3 Bloecken a 2000 landen"
+        10,
+        "5000 Zeichen muessen in 10 Bloecken a 500 landen"
     );
     assert_eq!(
         payloads.concat(),

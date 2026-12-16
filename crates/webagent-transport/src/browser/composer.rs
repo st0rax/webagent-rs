@@ -570,7 +570,11 @@ impl WebBrainBackend {
         {
             let mut guard = self.driver.borrow_mut();
             if let Some(driver) = guard.as_mut() {
-                const INSERT_CHUNK_CHARS: usize = 2000;
+                // 500 statt 2000 Zeichen pro Block: ein einzelner `insertText`
+                // ueber ~2 kB verlor bei ChatGPT den Inhalt bis auf ein
+                // Zeichen (ProseMirror-Reflow). Kleinere Bloecke sind
+                // robuster und der Aufpreis ist ein paar CDP-Roundtrips.
+                const INSERT_CHUNK_CHARS: usize = 500;
                 let chars: Vec<char> = text.chars().collect();
                 if chars.len() <= INSERT_CHUNK_CHARS {
                     let _ = driver.insert_text(text);

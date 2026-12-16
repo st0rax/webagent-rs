@@ -366,6 +366,72 @@ return cand.slice(0,12).map(function(c){return c.s;}).join(' ');})()"#;
         self.eval_str(js)
     }
 
+    /// DOM-Signatur der sichtbaren Bedienelemente — als Diagnose fuer die
+    /// Fertig-Erkennung.
+    ///
+    /// Die [`Self::visible_button_inventory`] filtert Sidebar und
+    /// Navigation heraus; fuer die Frage "welches Element zeigt an, dass der
+    /// Provider noch arbeitet?" brauchen wir aber *alles* Sichtbare:
+    /// `data-testid`, `aria-label`, `title` und kurzer Text. Der Befund fuer
+    /// ChatGPT war: die Inventur war leer, obwohl die Oberflaeche waehrend der
+    /// Generierung einen Stop-Knopf zeigt — ohne diese Signatur bleibt die
+    /// Ursache unsichtbar.
+    pub(crate) fn generation_dom_signature(&self) -> String {
+        let js = r#"(function(){
+var out=[];
+function push(el,kind){
+  try{
+    var r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+    var parts=[kind];
+    var dt=el.getAttribute('data-testid');if(dt)parts.push('testid='+dt);
+    var al=el.getAttribute('aria-label');if(al)parts.push('aria='+al);
+    var ti=el.getAttribute('title');if(ti)parts.push('title='+ti);
+    var sv='';try{var st=el.querySelector('svg title,svg desc');if(st)sv=(st.textContent||'').trim();}catch(e){}
+    if(sv)parts.push('svg='+sv);
+    var tx=((el.innerText||el.textContent||'')+'').replace(/\s+/g,' ').trim().slice(0,40);
+    if(tx)parts.push('txt='+tx);
+    var cls=((el.className||'')+'').toString().slice(0,60);
+    if(cls)parts.push('cls='+cls);
+    out.push(parts.join(' '));
+  }catch(e){}
+}
+// (1) Der Composer zuerst: dort sitzt der Stop-Knopf. Die Seitenleiste hat
+// Dutzende Knoepfe und wuerde die Liste sonstFuell der Sichtbarkeit zuschieben.
+var form=document.querySelector('form');
+if(form){
+  var fl=[];
+  form.querySelectorAll('button,[role=button]').forEach(function(e){
+    try{
+      var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+      var parts=['composer-btn'];
+      ['data-testid','aria-label','title','data-state','data-tooltip-content','id'].forEach(function(a){
+        var v=e.getAttribute(a);if(v)parts.push(a+'='+v);
+      });
+      var sv='';try{var st=e.querySelector('svg title,svg desc');if(st)sv=(st.textContent||'').trim();}catch(x){}
+      if(sv)parts.push('svg='+sv);
+      var cls=((e.className||'')+'').toString().slice(0,50);
+      if(cls)parts.push('cls='+cls);
+      fl.push(parts.join(' '));
+    }catch(e){}
+  });
+  if(fl.length)out.push('COMPOSER['+fl.join(' | ')+']');
+}
+// (2) Alle sichtbaren data-testid-Elemente (ChatGPT markiert damit die
+// relevanten Knoepfe) — ohne die Seitenleiste.
+var dts=[];
+document.querySelectorAll('[data-testid]').forEach(function(e){
+  try{
+    var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+    var p=(e.tagName||'')+' testid='+e.getAttribute('data-testid');
+    var al=e.getAttribute('aria-label');if(al)p+=' aria='+al;
+    dts.push(p);
+  }catch(e){}
+});
+if(dts.length)out.push('TESTIDS['+dts.slice(0,40).join(' | ')+']');
+return out.join(' || ');})()"#;
+        self.eval_str(js)
+    }
+
     /// Baut das JS für [`Self::account_label`] — getrennt, damit prüfbar ist,
     /// dass es das Prelude mitbringt.
     ///
