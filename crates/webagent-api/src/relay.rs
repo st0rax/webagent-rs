@@ -710,6 +710,82 @@ fn skip_provider_new_chat(continue_chat: bool, conversation_active: bool) -> boo
     continue_chat && conversation_active
 }
 
+/// Wartezeit, in der eine Provider-SPA die angeforderte Konversation zeigen darf.
+///
+/// Die Navigation gilt erst als erfolgreich, wenn die Seite tatsaechlich in
+/// der Konversation steht — die SPA kann kurzzeitig auf der Landingpage
+/// landen und von dort einen neuen Chat eroeffnen.
+const CONVERSATION_VERIFY_SECS: f64 = 15.0;
+
+// Testuebersteuerung der Verifikationswartezeit (Produktion: nie gesetzt).
+thread_local! {
+    static CONVERSATION_VERIFY_OVERRIDE: std::cell::Cell<Option<f64>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// Wartezeit fuer die Konversationsverifikation.
+fn conversation_verify_secs() -> f64 {
+    CONVERSATION_VERIFY_OVERRIDE
+        .with(|c| c.get())
+        .unwrap_or(CONVERSATION_VERIFY_SECS)
+}
+
+/// Sind zwei URLs dieselbe Provider-Konversation?
+///
+/// Verglichen werden Origin und Pfad (ohne Query/Fragment und ohne
+/// abschliessenden Slash). Damit bleibt `.../c/<id>` unabhaengig davon gleich,
+/// ob der Browser die URL mit oder ohne Trailing-Slash meldet.
+fn same_conversation(current: Option<&str>, want: &str) -> bool {
+    let Some(current) = current else {
+        return false;
+    };
+    fn identity(url: &str) -> Option<(String, String)> {
+        let url = url.trim();
+        let (scheme, rest) = url.split_once("://")?;
+        let (authority, path) = match rest.find('/') {
+            Some(index) => (&rest[..index], &rest[index..]),
+            None => (rest, ""),
+        };
+        let path = path.split(['?', '#']).next().unwrap_or("");
+        let path = path.trim_end_matches('/');
+        Some((
+            format!(
+                "{}://{}",
+                scheme.to_ascii_lowercase(),
+                authority.to_ascii_lowercase()
+            ),
+            path.to_string(),
+        ))
+    }
+    match (identity(current), identity(want)) {
+        (Some(left), Some(right)) => left == right,
+        _ => false,
+    }
+}
+
+/// Wartet, bis der Browser die erwartete Konversation anzeigt.
+///
+/// `true` heisst: die Konversation ist sichtbar. `false` heisst: der Browser
+/// steht woanders (z. B. auf der Landingpage) — im strikten Pfad ist das ein
+/// Fehler und kein Grund fuer einen neuen Chat.
+fn conversation_reached<B: RelayBackend + ?Sized>(
+    backend: &mut B,
+    want: &str,
+    timeout_secs: f64,
+) -> bool {
+    let deadline = Instant::now() + std::time::Duration::from_secs_f64(timeout_secs.max(0.0));
+    loop {
+        let now = backend.relay_conversation_ref();
+        if same_conversation(now.as_deref(), want) {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_turn_loop<B: RelayBackend + ?Sized>(
     backend: &mut B,
@@ -750,11 +826,41 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     // Launcher-Agenten: gespeicherte Provider-URL vor dem ersten Turn laden.
     // Erfolg erzwingt continue_chat fuer diesen Lauf (ohne globale Env).
     let mut agent_restored = false;
+    let mut agent_pin: Option<String> = None;
+    let strict_resume = AGENT_RESUME_STRICT.with(|c| c.get());
     if let Some(url) = AGENT_RESUME_URL.with(|c| c.borrow_mut().take()) {
-        let strict = AGENT_RESUME_STRICT.with(|c| c.get());
+        let strict = strict_resume;
         match backend.relay_restore_conversation(&url) {
             Ok(true) => {
+                if strict {
+                    // Ein Restore, der nur die Navigation meldet, ist nicht genug:
+                    // die SPA kann auf die Landingpage zurueckfallen. Dann landet
+                    // die Nachricht in einem neuen Chat. Deshalb die Konversation
+                    // verifizieren und einmal nachnavigieren, bevor gesendet wird.
+                    if !conversation_reached(backend, &url, conversation_verify_secs()) {
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[relay] {brain_id}: Konversation {url} nicht erreicht — erneut navigieren"
+                        ));
+                        let _ = backend.relay_restore_conversation(&url);
+                        if !conversation_reached(backend, &url, conversation_verify_secs()) {
+                            let now = backend.relay_conversation_ref();
+                            let reason = format!(
+                                "conversation_not_resumable: {brain_id}: {url} nicht erreichbar (aktuell: {})",
+                                now.as_deref().unwrap_or("(none)")
+                            );
+                            webagent_core::brain_score::record_event(
+                                brain_id,
+                                false,
+                                Some(&reason),
+                                started.elapsed().as_millis() as u64,
+                                prompt_chars,
+                            );
+                            return Err(RelayError(reason));
+                        }
+                    }
+                }
                 agent_restored = true;
+                agent_pin = Some(url.clone());
                 webagent_core::session_log::pin_agent_conversation(Some(&url));
                 webagent_core::bench_events::eprint_line(&format!(
                     "[relay] {brain_id}: Agent-Session wiederhergestellt ({url})"
@@ -870,6 +976,28 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
             break;
         }
         let turn_wait = remaining.as_secs_f64().min(wait_timeout);
+        // Strikter Resume-Pfad: unmittelbar vor dem Senden muss die Seite
+        // tatsaechlich in der gepinnten Konversation stehen. Sonst landet die
+        // Nachricht in einem neuen Chat und der Verlauf geht verloren.
+        if strict_resume && agent_restored {
+            if let Some(pin) = agent_pin.as_deref() {
+                let now = backend.relay_conversation_ref();
+                if !same_conversation(now.as_deref(), pin) {
+                    let reason = format!(
+                        "conversation_drift_before_send: {brain_id}: erwartet {pin}, aktuell {}",
+                        now.as_deref().unwrap_or("(none)")
+                    );
+                    webagent_core::brain_score::record_event(
+                        brain_id,
+                        false,
+                        Some(&reason),
+                        started.elapsed().as_millis() as u64,
+                        prompt_chars,
+                    );
+                    return Err(RelayError(reason));
+                }
+            }
+        }
         let baseline = match backend.relay_send_with_attachments(message, attachments) {
             Ok(b) => {
                 sends += 1;
@@ -1427,6 +1555,130 @@ mod tests {
         .expect("laxer Restore faellt auf neuen Chat zurueck");
         assert_eq!(text, "mit Kontext");
         assert_eq!(backend.new_chats, 1, "laxer Pfad startet einen new_chat");
+    }
+
+    /// Mock, dessen Restore erfolgreich meldet, die Seite aber auf der
+    /// Landingpage stehen bleibt (die SPA faellt nach der Navigation zurueck).
+    struct DriftNachRestoreMock {
+        new_chats: u32,
+        sends: u32,
+        restores: Vec<String>,
+        current_url: Option<String>,
+    }
+
+    impl RelayBackend for DriftNachRestoreMock {
+        fn relay_new_chat(&mut self) -> Result<(), String> {
+            self.new_chats += 1;
+            Ok(())
+        }
+        fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
+            self.restores.push(reference.to_string());
+            // Die Navigation "klappt", die Seite bleibt aber auf der Landingpage.
+            self.current_url = Some("https://chatgpt.com/".to_string());
+            Ok(true)
+        }
+        fn relay_conversation_ref(&self) -> Option<String> {
+            self.current_url.clone()
+        }
+        fn relay_conversation_active(&self) -> bool {
+            false
+        }
+        fn relay_send_with_attachments(
+            &mut self,
+            _text: &str,
+            _attachments: &[BrowserAttachment],
+        ) -> Result<i32, String> {
+            self.sends += 1;
+            Ok(1)
+        }
+        fn relay_wait_response_streaming(
+            &mut self,
+            _baseline: i32,
+            _timeout: f64,
+            _on_update: &mut dyn FnMut(&str),
+            _cancelled: &dyn Fn() -> bool,
+        ) -> Result<BrainResponse, String> {
+            Ok(BrainResponse {
+                text: "antwort".into(),
+                backend_status: "ok".into(),
+                ..Default::default()
+            })
+        }
+        fn relay_stop(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn strikter_resume_drift_bremst_vor_dem_senden() {
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        let _guard = AgentRelayGuard::enter_strict(url);
+        CONVERSATION_VERIFY_OVERRIDE.with(|c| c.set(Some(0.2)));
+        let mut backend = DriftNachRestoreMock {
+            new_chats: 0,
+            sends: 0,
+            restores: Vec::new(),
+            current_url: Some("https://chatgpt.com/".to_string()),
+        };
+        let presence = crate::api_bridge::TestPresence::connected(true);
+        let error = run_turn_loop(
+            &mut backend,
+            "mock_strict_drift",
+            "weiter im Verlauf",
+            &[],
+            5.0,
+            Instant::now(),
+            17,
+            None,
+            &mut |_| {},
+            None,
+            &presence,
+        )
+        .expect_err("strikter Restore mit Drift muss scheitern");
+        assert!(
+            error.0.contains("conversation_not_resumable"),
+            "unerwartete Fehlermeldung: {error}"
+        );
+        assert_eq!(
+            backend.sends, 0,
+            "bei Drift darf keine Nachricht gesendet werden"
+        );
+        assert_eq!(backend.new_chats, 0, "bei Drift darf kein new_chat laufen");
+        // Einmal Restore, dann die Verifikation, dann ein zweiter Restore.
+        assert_eq!(
+            backend.restores.len(),
+            2,
+            "erwartet: Restore, Verify, Restore"
+        );
+        CONVERSATION_VERIFY_OVERRIDE.with(|c| c.set(None));
+    }
+
+    #[test]
+    fn same_conversation_vergleicht_origin_und_pfad() {
+        assert!(same_conversation(
+            Some("https://chatgpt.com/c/abcdef12-3456"),
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
+        assert!(same_conversation(
+            Some("https://chatgpt.com/c/abcdef12-3456/"),
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
+        assert!(same_conversation(
+            Some("https://chatgpt.com/c/abcdef12-3456?x=1"),
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
+        assert!(!same_conversation(
+            Some("https://chatgpt.com/"),
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
+        assert!(!same_conversation(
+            Some("https://chatgpt.com/c/99999999-9999"),
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
+        assert!(!same_conversation(
+            None,
+            "https://chatgpt.com/c/abcdef12-3456"
+        ));
     }
 
     #[test]
