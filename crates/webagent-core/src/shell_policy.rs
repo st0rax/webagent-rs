@@ -1320,14 +1320,7 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
         }
         if subcommand == "branch" {
             let branch_args = arguments_after_subcommand(&args, "branch");
-            let read_only_list = branch_args
-                .iter()
-                .any(|arg| arg.eq_ignore_ascii_case("--list") || arg == "-l");
-            if !read_only_list
-                && branch_args
-                    .iter()
-                    .any(|arg| arg.eq_ignore_ascii_case("master"))
-            {
+            if local_only_git_branch_master_denial(&branch_args) {
                 return Some(
                     "Verschieben oder Anlegen von master ist im Local-only-Modus gesperrt",
                 );
@@ -1344,7 +1337,7 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
             // `master` nur als Ausgangspunkt; das ist ein normaler
             // Arbeitsbefehl und bleibt erlaubt.
             let branch_args = arguments_after_subcommand(&args, &subcommand);
-            match local_only_git_branch_target(&branch_args) {
+            match local_only_git_branch_target(&subcommand, &branch_args) {
                 Some(LocalOnlyBranchTarget::Dynamic) => {
                     return Some(
                         "Branch-Ziel ist im Local-only-Modus nicht statisch aufloesbar und deshalb gesperrt",
@@ -3359,32 +3352,52 @@ fn is_local_only_master_ref(argument: &str) -> bool {
 /// master` legt `feature` an und benutzt `master` nur als Ausgangspunkt.
 /// Nur der Zielbranch wird deshalb geprüft.
 ///
-/// Kurze Optionen mit angehängtem Wert (`-Bmaster`) und der Separator `--`
-/// (danach folgen Pfade, keine Branches) werden berücksichtigt. Ein Ziel,
+/// Kurze Optionen mit angehängtem Wert (`-Bmaster`) und Long-Optionen mit
+/// angehängtem Wert (`--orphan=master`, `--create=master`,
+/// `--force-create=master`) werden berücksichtigt; der Separator `--` (danach
+/// folgen Pfade, keine Branches) beendet die Optionsauswertung. Ein Ziel,
 /// das sich statisch nicht auflösen lässt (`$name`, `$(...)`), ist dynamisch
 /// und wird deshalb fail-closed abgewiesen.
-fn local_only_git_branch_target(args: &[String]) -> Option<LocalOnlyBranchTarget> {
+fn local_only_git_branch_target(
+    subcommand: &str,
+    args: &[String],
+) -> Option<LocalOnlyBranchTarget> {
+    let creation_options = local_only_git_branch_creation_options(subcommand);
+    let creation_shorts = local_only_git_branch_creation_shorts(subcommand);
     let mut index = 0;
     let mut created: Option<String> = None;
     let mut selected: Option<String> = None;
-    while index < args.len() {
+    'scan: while index < args.len() {
         let low = args[index].to_ascii_lowercase();
         if low == "--" {
             // Danach folgen Pfade, keine Branch-Namen.
             break;
         }
+        // Long-Option mit angehängtem Wert (`--orphan=master`).
+        if let Some((name, value)) = low.split_once('=') {
+            if name.starts_with("--") {
+                if creation_options.contains(&name) {
+                    created = Some(value.to_string());
+                }
+                // Der Wert einer anderen Long-Option ist kein Branch-Ziel.
+                index += 1;
+                continue;
+            }
+        }
         // Optionen, die den neuen Branch benennen.
-        if matches!(low.as_str(), "-b" | "-c" | "--orphan") {
+        if creation_options.contains(&low.as_str()) {
             created = args.get(index + 1).cloned();
             index += 2;
             continue;
         }
         // Kurze Option mit angehängtem Wert (`-Bmaster`).
-        if let Some(value) = low.strip_prefix("-b").or_else(|| low.strip_prefix("-c")) {
-            if !value.is_empty() {
-                created = Some(value.to_string());
-                index += 1;
-                continue;
+        for short in creation_shorts {
+            if let Some(value) = low.strip_prefix(short) {
+                if !value.is_empty() {
+                    created = Some(value.to_string());
+                    index += 1;
+                    continue 'scan;
+                }
             }
         }
         // Optionen mit eigenem Wert.
@@ -3407,6 +3420,127 @@ fn local_only_git_branch_target(args: &[String]) -> Option<LocalOnlyBranchTarget
     }
     Some(LocalOnlyBranchTarget::Name(target))
 }
+
+/// Optionen, die bei `checkout`/`switch` einen neuen Branch benennen.
+///
+/// `git checkout -b/-B` und `git switch -c/-C` sind die Kurzformen,
+/// `git switch --create/--force-create` und `git checkout/switch --orphan`
+/// die Langformen. Git erlaubt bei Langformen den angehängten Wert
+/// (`--orphan=master`).
+fn local_only_git_branch_creation_options(subcommand: &str) -> &'static [&'static str] {
+    match subcommand {
+        "switch" => &["-c", "--create", "--force-create", "--orphan"],
+        _ => &["-b", "--orphan"],
+    }
+}
+
+/// Kurzformen, bei denen der Branchwert direkt angehängt sein darf.
+///
+/// `git switch -cfeature` und `git checkout -Bmaster` sind gueltige Git-
+/// Schreibweisen; die Langformen `--create=master` und `--orphan=master`
+/// werden ueber [`local_only_git_branch_creation_options`] abgedeckt.
+fn local_only_git_branch_creation_shorts(subcommand: &str) -> &'static [&'static str] {
+    match subcommand {
+        "switch" => &["-c"],
+        _ => &["-b"],
+    }
+}
+
+/// Betrifft ein `git branch`-Aufruf den Branch `master`?
+///
+/// `git branch master` legt master an, `git branch -m feature master` zieht
+/// master auf `feature` um, `git branch -d master` loescht ihn. Dagegen legt
+/// `git branch feature master` nur `feature` an und laesst master
+/// unveraendert; das ist ein normaler Arbeitsbefehl und bleibt erlaubt.
+///
+/// Das read-only-Auflisten (`git branch --list`) bleibt erlaubt.
+fn local_only_git_branch_master_denial(args: &[String]) -> bool {
+    if args.iter().any(|arg| {
+        let low = arg.to_ascii_lowercase();
+        low == "--list" || low == "-l" || low.starts_with("--list=")
+    }) {
+        return false;
+    }
+    let mut positionals: Vec<String> = Vec::new();
+    let mut deletes = false;
+    let mut moves = false;
+    let mut copies = false;
+    let mut index = 0;
+    while index < args.len() {
+        let low = args[index].to_ascii_lowercase();
+        // Long-Option mit angehängtem Wert: der Wert ist kein Branch-Name.
+        if let Some((name, _value)) = low.split_once('=') {
+            if name.starts_with("--") {
+                index += 1;
+                continue;
+            }
+        }
+        match low.as_str() {
+            "-d" | "-D" | "--delete" => {
+                deletes = true;
+                index += 1;
+                continue;
+            }
+            "-m" | "-M" | "--move" => {
+                moves = true;
+                index += 1;
+                continue;
+            }
+            "-c" | "-C" | "--copy" => {
+                copies = true;
+                index += 1;
+                continue;
+            }
+            _ => {}
+        }
+        if local_only_option_matches(&low, LOCAL_ONLY_GIT_BRANCH_VALUE_OPTIONS) {
+            index += 2;
+            continue;
+        }
+        if low.starts_with('-') {
+            index += 1;
+            continue;
+        }
+        positionals.push(args[index].clone());
+        index += 1;
+    }
+    if deletes {
+        // `git branch -d master` loescht den geschuetzten Branch.
+        return positionals.iter().any(|arg| is_local_only_master_ref(arg));
+    }
+    if moves {
+        // `git branch -m [<old>] <new>`: alter und neuer Branch betreffen master.
+        return positionals.iter().any(|arg| is_local_only_master_ref(arg));
+    }
+    if copies {
+        // `git branch -c [<old>] <new>`: nur das Ziel betrifft master.
+        return positionals
+            .last()
+            .is_some_and(|arg| is_local_only_master_ref(arg));
+    }
+    // `git branch <name> [<start-point>]`: nur der neue Branch betrifft master.
+    positionals
+        .first()
+        .is_some_and(|arg| is_local_only_master_ref(arg))
+}
+
+/// Optionen von `git branch`, deren Wert kein Branch-Name ist.
+const LOCAL_ONLY_GIT_BRANCH_VALUE_OPTIONS: &[&str] = &[
+    "--contains",
+    "--no-contains",
+    "--merged",
+    "--no-merged",
+    "--points-at",
+    "--format",
+    "--sort",
+    "--column",
+    "--set-upstream-to",
+    "-u",
+    "--recurse-submodules",
+    "--edit-description",
+    "--color",
+    "--ignore-case",
+];
 
 /// Zielbranch eines `checkout`/`switch`-Aufrufs.
 enum LocalOnlyBranchTarget {
@@ -5627,6 +5761,52 @@ mod tests {
             assert!(
                 matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
                 "Local-only liess ein dynamisches Branch-Ziel durch: {command}"
+            );
+        }
+    }
+
+    /// Fix-Runde 6 (externes Review von `172b97f`): Long-Optionen mit
+    /// angehaengtem Wert (`--orphan=master`) legen in Git 2.56 erfolgreich
+    /// einen Branch `master` an und umgingen den master-Schutz.
+    #[test]
+    fn local_only_blocks_master_via_long_options_with_equal_sign() {
+        for command in [
+            "git switch --orphan=master",
+            "git checkout --orphan=master",
+            "git switch --create=master",
+            "git switch --force-create=master",
+            "git switch --orphan master",
+            "git switch --create master",
+            "git switch --force-create master",
+            "git branch master",
+            "git branch -m feature master",
+            "git branch -M feature master",
+            "git branch --move feature master",
+            "git branch -d master",
+            "git branch --delete master",
+            "git branch -c feature master",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess die master-Anlage durch: {command}"
+            );
+        }
+        // Legitime Feature-Branch-Aufrufe bleiben erlaubt.
+        for command in [
+            "git switch --orphan=feature",
+            "git switch --create=feature",
+            "git switch --force-create=feature",
+            "git checkout --orphan=feature",
+            "git branch feature master",
+            "git branch --list master",
+            "git branch --contains master",
+            "git branch -d feature",
+            "git branch -m feature other",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only blockierte einen erlaubten Branch-Befehl: {command}"
             );
         }
     }
