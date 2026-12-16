@@ -4,8 +4,8 @@
   "sha": "52da677e74530d8ab920f8ff41aae575e1885474",
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The external READ-ONLY review of round 7 (bound to the implementation commit 9a4e81e1e391d5ef3601d8b3acddd079793d055d and the final HEAD 06b69a987087518d7d7605bb9b68d9c1ca93c3c2, reviewed at 2026-12-16T15:07:00Z) returned REJECTED with 0 P0, 1 P1, 0 P2 and 1 P3 and additionally reported DOC_TRUTHFULNESS: FALSE. P1: classify_completion() returned Completion::Complete for a valid protocol JSON before the phase decision, so a turn could also complete while the stop control was visible; the test valid_protocol_json_completes_immediately() codified that wrong behaviour. P3: the documentation claimed the stop invariant as guaranteed although code and test proved the opposite. Fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474) closes P1: classify_completion() checks the stop visibility first and returns Continue whenever the stop control is visible, regardless of the text state (protocol JSON, prose, truncated text, stable text); the protocol fast path applies only when the stop control is not visible. Regression tests: valid_protocol_json_keeps_waiting_while_stop_button_visible and stop_button_visible_never_completes_regardless_of_text_state (new), valid_protocol_json_completes_immediately now with stop_visible=false. P3 is closed by the code fix and this documentation commit, which pins the invariant to the concrete code path instead of claiming it in general. The gate run at the implementation commit 52da677e74530d8ab920f8ff41aae575e1885474 is 13/13 green (frozen artifact: C:\\\\Users\\\\lonov\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\sdlc-dogfooding-run-20261214-211351\\\\runtime-final-gates-v5-52da677\\\\summary.json, SHA-256 77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49). No merge, tag, release or deployment has happened yet.",
-  "next_action": "Obtain the independent READ-ONLY confirmation review (round 8) of the final HEAD - compact, with the state bound to the commits on GitHub; on APPROVED, regenerate the manifest, release build and controller pins from that HEAD, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
+  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The external READ-ONLY review of round 8 (bound to the implementation commit 52da677e74530d8ab920f8ff41aae575e1885474 and the final HEAD c2c5a8598a317d4dbb9038dd6fb98bbd0801fed1, reviewed at 2026-12-16T17:55:00Z) confirmed all 15 findings as RESOLVED - including the round-7 P1, where classify_completion() now returns Continue whenever the stop control is visible, regardless of the text state - and still rejected the overall state with 0 P0, 0 P1, 0 P2 and 1 P3 and DOC_TRUTHFULNESS: FALSE. The single open finding DOC-1 (P3): two entries of the risks list in docs/CURRENT_WORK.json stated at the final HEAD that the round-7 confirmation review was still pending or missing, although it had already completed with REJECTED at 2026-12-16T15:07:00Z. That is a wrong status statement, not a merely historical note, and it is closed by this documentation commit: both entries now state the actual review status (rounds 7 and 8 complete, round 9 pending), the review history carries round 8, and the risk list of the markdown file states the same. The gate run at the implementation commit 52da677e74530d8ab920f8ff41aae575e1885474 is 13/13 green (frozen artifact: C:\\\\Users\\\\lonov\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\sdlc-dogfooding-run-20261214-211351\\\\runtime-final-gates-v5-52da677\\\\summary.json, SHA-256 77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49). No merge, tag, release or deployment has happened yet.",
+  "next_action": "Obtain the independent READ-ONLY confirmation review (round 9) of the final HEAD - compact, with the state bound to the commits on GitHub; on APPROVED, regenerate the manifest, release build and controller pins from that HEAD, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
   "gates": {
     "diff_check": "passed",
@@ -141,14 +141,14 @@
     },
     "review": {
       "mode": "independent read-only confirmation reviews of the committed runtime state plus external read-only reviews of the fix commits 863d9b0, 172b97f, f40b0ad, 9a4e81e and of the operational relay findings",
-      "verdict": "ROUND_8_COMMISSIONED",
+      "verdict": "ROUND_9_COMMISSIONED",
       "reviewed_head": "52da677e74530d8ab920f8ff41aae575e1885474",
       "p0": 0,
       "p1": 0,
       "p2": 0,
       "p3": 0,
       "doc_truthfulness": null,
-      "note": "Round 8 is the confirmation review of the final HEAD; its verdict is carried by the manifest and the independent approval artifact.",
+      "note": "Round 9 is the confirmation review of the final HEAD; its verdict is carried by the manifest and the independent approval artifact.",
       "history": [
         {
           "round": 5,
@@ -213,11 +213,33 @@
             "P1: classify_completion() returned Completion::Complete for a valid protocol JSON before the phase decision, so a turn could complete while the stop control was visible; the test valid_protocol_json_completes_immediately() codified that wrong behaviour.",
             "P3: the documentation claimed the stop invariant as guaranteed although the code and a test proved the opposite."
           ]
+        },
+        {
+          "round": 8,
+          "review_kind": "external read-only review of the fix commit 52da677e74530d8ab920f8ff41aae575e1885474 bound to the final HEAD c2c5a8598a317d4dbb9038dd6fb98bbd0801fed1",
+          "reviewed_at": "2026-12-16T17:55:00Z",
+          "verdict": "REJECTED",
+          "p0": 0,
+          "p1": 0,
+          "p2": 0,
+          "p3": 1,
+          "doc_truthfulness": false,
+          "closed_in_fix_round": "documentation commit of round 11",
+          "evidence": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-review-confirmation-round8-20261216.txt",
+          "evidence_sha256": "f4e3e4403d741d1a69792359c8eacac55f52aacd215f239afee952affc525a7f",
+          "request_artifact": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\reviewer-message-round8-compact.txt",
+          "request_sha256": "7b559da5bce091cdcf5f94013320aa447977a3a7c2ab64d22b21805eb756f31f",
+          "conversation": "https://chatgpt.com/c/6b224f6a-1488-83eb-b895-b44983fe1f3a",
+          "findings_resolved": 15,
+          "findings": [
+            "All 15 findings of the earlier rounds were confirmed as RESOLVED, including the round-7 P1 (classify_completion returns Continue whenever the stop control is visible, regardless of the text state).",
+            "DOC-1 (P3): two risk entries in docs/CURRENT_WORK.json stated at the final HEAD that the round-7 confirmation review was still pending or missing, although it had completed with REJECTED at 2026-12-16T15:07:00Z. This is a wrong status statement and is closed by this documentation commit."
+          ]
         }
       ]
     },
     "scope_limit": "Local-only remains a policy and not an operating-system sandbox. Arbitrary interpreters and unknown preconfigured user aliases stay outside static verifiability. The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published.",
-    "doc_truthfulness_note": "The P3 finding of the round-6 review (contradictory release statements) was still present in the round-8 documentation commit a6c033ed1b9d9999af86cc64cabe0e8b990eca1b; it is closed by this documentation commit."
+    "doc_truthfulness_note": "The P3 finding DOC-1 of the round-8 review (two risk entries in this file still stated that the round-7 confirmation review was pending although it had completed with REJECTED) is closed by this documentation commit."
   },
   "teamleiter_smoke": {
     "classification": "successful_controlled_teamleiter_smoke_with_documented_harness_and_product_findings",
@@ -473,8 +495,8 @@
     "A failed worker does not save its provider resume context, so a retry starts that role without the failed provider thread.",
     "The literal WORK_CONTRACT done-after-merge state cannot be truthfully claimed under the current not-yet-merged state; local acceptance must state integration pending and a separately authorized integration/final-acceptance step remains.",
     "The runtime branch is not integrated into master yet. The publish wave is authorized but not executed; a merge, tag, release or deployment is only claimed once it actually happened.",
-    "The owner authorized push, merge, tag, release, deployment and PR on 2026-12-15. The publish wave still waits for the round-7 confirmation review of the final HEAD, a green gate suite at that final HEAD, the hash-pinned runtime manifest and the independent approval artifact; it is authorized but not executed.",
-    "The attempt-six continuation has not been started yet: the round-7 confirmation review of the final HEAD, the regenerated manifest, the release build from the final HEAD, the controller repin and the approval artifact are still missing.",
+    "The owner authorized push, merge, tag, release, deployment and PR on 2026-12-15. The publish wave still waits for the round-9 confirmation review of the final HEAD, a green gate suite at that final HEAD, the hash-pinned runtime manifest and the independent approval artifact; it is authorized but not executed. The round-7 review (2026-12-16T15:07:00Z, REJECTED with 1 P1 and 1 P3) and the round-8 review (2026-12-16T17:55:00Z, REJECTED with 1 P3, all 15 findings RESOLVED) are complete; the gate suites at 52da677 and c2c5a85 are green (13/13).",
+    "The attempt-six continuation has not been started yet: the round-9 confirmation review of the final HEAD, the regenerated manifest, the controller repin and the approval artifact are still missing. The round-7 review (2026-12-16T15:07:00Z, REJECTED) and the round-8 review (2026-12-16T17:55:00Z, REJECTED with all 15 findings RESOLVED and one P3 about a wrong review-status statement in this risk list) are complete; that P3 is closed by this documentation commit.",
     "The git master protection was incomplete until fix round 6 (f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558): Git long options with an appended value (--orphan=master, --create=master, --force-create=master) bypassed the master denial. The gap is closed and regression-tested; the empirical Git probe is archived as git-master-syntax-probe.ps1.",
     "The git master protection was incomplete until fix round 7 (d75f5664327681c42f95f3a38ce9cb90a5a8e6cb): git branch did not reject dynamic targets fail-closed while git checkout/switch already did. The gap is closed and regression-tested (local_only_blocks_master_via_dynamic_git_branch_targets).",
     "The round-6 external READ-ONLY review of f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558 (bound to the final HEAD 366034cdfe3c59e9e6146a036961241c31ed736b, 2026-12-16T08:16:32Z) returned REJECTED with 0 P0, 0 P1, 1 P2 and 1 P3 and DOC_TRUTHFULNESS: FALSE; the raw review is archived as C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-review-confirmation-round6-20261216.txt (SHA-256 c00f8f71ddb5ca9a5cef57b5014d20373a49be5893c2895ce2a7915695d23ef3).",
