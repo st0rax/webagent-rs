@@ -32,6 +32,7 @@ mod response_protocol;
 mod routing;
 mod store;
 #[cfg(test)]
+#[path = "../../../tests/api/api_bridge.rs"]
 mod tests;
 mod transport;
 mod wire;

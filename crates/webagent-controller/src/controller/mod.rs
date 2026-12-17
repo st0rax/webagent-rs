@@ -267,4 +267,5 @@ impl<B: BrainBackend, E: ShellExecutor> AgentController<B, E> {
 }
 
 #[cfg(test)]
+#[path = "../../../../tests/controller/controller.rs"]
 mod tests;
