@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-17",
   "branch": "feat/relay-conversation-resume",
-  "sha": "6ea053147c78d8c2a795b1e3320631f1cdfad6ef",
+  "sha": "418241d4ab98adede799a87896149ef3c706ab07",
   "base_sha": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
   "branch_base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "status": "The runtime strand is published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence upload done (8 assets) and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 d3d60bbc3173aecdbfd4febeeff712a21a089e6e4ff489cc1ef79d542b9b20e5). The single authorized attempt-six continuation FAILED terminally at the first worker call (HTTP 502, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'; worker rust_coder on gemini, outcome failed, tools_used 0, delegations 0) while every gate of that run stayed green - the blockers were in the provider path (B1 stale provider session pin on a legitimately new conversation, B2 the local-only shell policy denying a static command chain). The feature strand feat/relay-conversation-resume merged master a4c5d4a conflict-free as merge commit c6354e4 (no rebase, hence no force-push onto the published branch) and is proven with 12/12 green gates at the merge HEAD; its independent review, pull request, merge, tag, release and deployment are still outstanding.",
-  "next_action": "Feature strand: push the branch, request its own independent READ-ONLY review (round 1 for this branch) and, on APPROVED, run the publish wave (pull request, merge commit to master, tag, GitHub release asset, deployment from the asset only). Attempt six: the owner decides whether a further run is authorized (fix B1 and B2 in code / only change the worker brain assignment / narrow the scope); the budget of exactly one attempt is consumed, so no further run starts without an explicit release.",
+  "status": "The runtime strand is published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence upload done (8 assets) and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 d3d60bbc3173aecdbfd4febeeff712a21a089e6e4ff489cc1ef79d542b9b20e5). The single authorized attempt-six continuation FAILED terminally at the first worker call (HTTP 502, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'; worker rust_coder on gemini, outcome failed, tools_used 0, delegations 0) while every gate of that run stayed green - the blockers were in the provider path (B1 stale provider session pin on a legitimately new conversation, B2 the local-only shell policy denying a static command chain). The feature strand feat/relay-conversation-resume merged master a4c5d4a conflict-free as merge commit c6354e4 (no rebase, hence no force-push onto the published branch). Its own independent READ-ONLY review round 1 (bound to implementation commit 6ea053147c78d8c2a795b1e3320631f1cdfad6ef / head c2892aeb89692afea7ed9be948f04db73491c3b4) returned REJECTED (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0): P1 stale provider session pin - after sending, the old URL was kept and persisted as the session URL, so --resume-last repeatedly pointed at a stale conversation (B1); P2 strict/lax resume was not explicitly selectable. Both findings are closed in the fix commit 418241d4ab98adede799a87896149ef3c706ab07: the pin follows a legitimate provider relocation (same origin, same path prefix, plausible conversation id), anything else keeps the pin, and --resume-lax explicitly selects the lax resume behaviour. Proof:  green gates at the fix commit (summary SHA-256 2ad80eaf187c697cc180a05c9963e219a28b8620cd9b877a907861444a2c1255). Review round 2, pull request, merge, tag, release and deployment are still outstanding.",
+  "next_action": "Feature strand: request independent READ-ONLY review round 2 bound to the final HEAD; on APPROVED run the publish wave (pull request, merge commit to master, tag, GitHub release asset, deployment from the asset only). Attempt six: the owner decides whether a further run is authorized (fix B1 and B2 in code / only change the worker brain assignment / narrow the scope); the budget of exactly one attempt is consumed, so no further run starts without an explicit release.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD. The attempt-six task SDLC-DOGF-01 stays claimed/in_progress: the continuation failed terminally at the first worker call and no implementation commit exists.",
   "gates": {
     "diff_check": "passed",
@@ -44,31 +44,32 @@
     "runtime_final_gate_summary_sha256": "77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49",
     "runtime_transport_tests": "297 passed, 0 failed",
     "feature_wave_relay_conversation_resume": {
-      "summary_path": "C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/feature-gates-relay-resume/feature-gates.json",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\feature-gates-relay-resume-round2\\feature-gates.json",
       "gate_count": 12,
       "all_passed": true,
-      "head": "c6354e4e459d4f58946e774713625da99e499001",
+      "head": "418241d4ab98adede799a87896149ef3c706ab07",
       "base": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
       "gates": [
         "loader_repair",
         "cargo_fmt_check",
-        "api_tests (221 passed)",
+        "api_tests (224 passed)",
         "root_tests (26 passed)",
         "root_clippy",
         "api_clippy",
         "committed_diff_check",
-        "root_bin_tests (28 passed)",
-        "focused_cli_conversation_tests (5 passed)",
-        "focused_cli_resume_tests (3 passed)",
-        "focused_relay_resume_tests (4 passed)",
+        "root_bin_tests (32 passed)",
+        "focused_cli_conversation_tests (7 passed)",
+        "focused_cli_resume_tests (7 passed)",
+        "focused_relay_resume_tests (7 passed)",
         "focused_provider_session_tests (2 passed)"
       ],
       "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed",
-      "note": "the CLI/ops tests live in the root crate's bin target (src/main.rs -> mod cli; mod commands;) and are not covered by 'cargo test --lib'; root_bin_tests and the focused bin gates close that gap"
+      "note": "the CLI/ops tests live in the root crate's bin target (src/main.rs -> mod cli; mod commands;) and are not covered by 'cargo test --lib'; root_bin_tests and the focused bin gates close that gap. The focused gates now cover the new paths explicitly (nach_dem_senden, same_conversation_shape, resume_lax).",
+      "summary_sha256": "2ad80eaf187c697cc180a05c9963e219a28b8620cd9b877a907861444a2c1255"
     }
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json; attempt-6 outcome report (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md); attempt-6 raw evidence (attempt-6-tight-continuation/summary.json, response.json, stderr.log, supervisor-gates/*.log); feature-wave gate evidence (feature-gates-relay-resume/feature-gates.json); known issues (KNOWN-ISSUES-2026-12-17.md)",
-  "acceptance": "The runtime strand was accepted by the independent read-only review of round 9 (APPROVED, 0 P0-P3, 16 findings resolved, DOC_TRUTHFULNESS TRUE) and was published on that basis; its deployment is verified. The attempt-six continuation of 2026-12-17 was NOT accepted: it failed terminally at the first worker call, so integration stays pending and no acceptance is claimed for it. The feature strand feat/relay-conversation-resume has 12/12 green gates at merge commit c6354e4 but no independent review yet; acceptance and integration are explicitly pending that review.",
+  "acceptance": "The runtime strand was accepted by the independent read-only review of round 9 (APPROVED, 0 P0-P3, 16 findings resolved, DOC_TRUTHFULNESS TRUE) and was published on that basis; its deployment is verified. The attempt-six continuation of 2026-12-17 was NOT accepted: it failed terminally at the first worker call, so integration stays pending and no acceptance is claimed for it. The feature strand feat/relay-conversation-resume has 12/12 green gates at merge commit c6354e4 but no independent review yet; acceptance and integration are explicitly pending that review. The feature strand feat/relay-conversation-resume has its own independent READ-ONLY review: round 1 returned REJECTED (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0, reviewer conversation https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025, reviewed at 2026-12-17T08:36:00Z, bound to implementation commit 6ea053147c78d8c2a795b1e3320631f1cdfad6ef and head c2892aeb89692afea7ed9be948f04db73491c3b4); both findings are closed in the fix commit 418241d4ab98adede799a87896149ef3c706ab07; its acceptance binds the final head and the integration stays pending until the publish wave has actually happened.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
     "sha256": null,
@@ -608,9 +609,10 @@
       "bfc70ff",
       "7534c29",
       "72e2c87",
-      "6ea0531"
+      "6ea0531",
+      "418241d"
     ],
-    "implementation_head": "6ea053147c78d8c2a795b1e3320631f1cdfad6ef",
+    "implementation_head": "418241d4ab98adede799a87896149ef3c706ab07",
     "master_base": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
     "merge_commit": "c6354e4e459d4f58946e774713625da99e499001",
     "merge_strategy": "merge commit of master into the feature branch; conflict free, no rebase - a rebase would have required a force-push onto the already published branch 6ea0531",
@@ -625,15 +627,33 @@
       "master_tree": "3cd07f9df8336617cbf3cdc681c5b8a8079ea83d"
     },
     "scope": [
-      "relay --conversation-url <url>",
-      "relay --resume-last",
+      "relay --conversation-url <url> (strict)",
+      "relay --resume-last (strict)",
+      "relay --resume-lax (explicitly lax, falls back to a new chat)",
       "crates/webagent-core/src/provider_sessions.rs (last conversation per brain)",
       "crates/webagent-transport/src/page_driver.rs",
       "crates/webagent-api/src/relay.rs, crates/webagent-core/src/brain.rs",
       "crates/webagent-transport/src/webview_runtime/*, src/cli/*, src/commands/ops.rs"
     ],
-    "gates": "12/12 green at merge commit c6354e4 (see gates.feature_wave_relay_conversation_resume)",
-    "review": "outstanding - the external review of round 8 explicitly excluded this branch, so it needs its own independent READ-ONLY review bound to the implementation commit and the final HEAD",
-    "publish_state": "pull request, merge to master, tag, release asset and deployment have NOT happened yet"
+    "gates": "12/12 green at the fix commit 418241d4ab98adede799a87896149ef3c706ab07 (see gates.feature_wave_relay_conversation_resume)",
+    "review": {
+      "round_1": {
+        "verdict": "REJECTED",
+        "severity": "P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0",
+        "reviewer_conversation": "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025",
+        "reviewed_at": "2026-12-17T08:36:00Z",
+        "implementation_commit": "6ea053147c78d8c2a795b1e3320631f1cdfad6ef",
+        "reviewed_head": "c2892aeb89692afea7ed9be948f04db73491c3b4",
+        "doc_truthfulness": "TRUE",
+        "findings": [
+          "P1: stale provider session pin - after sending, the old URL was kept as the pin and persisted as the session URL, so --resume-last repeatedly pointed at a stale conversation (B1)",
+          "P2: strict and lax resume were not explicitly selectable on the CLI"
+        ],
+        "closed_in": "418241d4ab98adede799a87896149ef3c706ab07",
+        "closure": "resolve_post_send_conversation() decides from origin, path prefix and plausible conversation id whether the reported URL is a legitimate continuation of the pinned conversation; the pin and the persisted store follow it, anything else keeps the pin and reloads the pinned conversation. The normal relay path now also returns the effective conversation so the per-brain store follows the actual thread. --resume-lax explicitly selects the lax resume, --conversation-url and --resume-last stay strict."
+      },
+      "round_2": "outstanding - the publish wave (PR, merge, tag, release, deploy) is blocked until a review bound to the final HEAD returns APPROVED"
+    },
+    "publish_state": "review round 2, pull request, merge to master, tag, release asset and deployment have NOT happened yet"
   }
 }
