@@ -40,8 +40,10 @@ jobs:
       - name: Build
         run: cargo build --locked --no-default-features --verbose
       - name: Test
-        run: cargo test --locked --no-default-features --verbose
-        # Kern-Unit-Tests ohne Embedded WebView (kein GTK/WebView2 in CI).
+        run: cargo test --locked --workspace --no-default-features --verbose
+        # Workspace-weite Tests: die unter tests/ über #[path] in die Crates
+        # eingeliederten Integrationstests (T-1089) laufen mit. --lib allein
+        # deckt nur das Root-Paket ab.
 
   audit:
     name: dependency audit
@@ -134,4 +136,5 @@ jobs:
       - name: Build (volle Features)
         run: cargo build --locked --verbose
       - name: Test (volle Features)
-        run: cargo test --lib --locked --verbose
+        run: cargo test --locked --workspace --verbose
+        # Workspace-weite Tests (siehe Linux-Job, T-1089).
