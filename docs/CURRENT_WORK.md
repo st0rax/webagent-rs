@@ -133,3 +133,23 @@
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
 - Die Review-Abnahme belegt den aktuellen Hash- und Prozesszustand, ersetzt aber keine separat gespeicherten Pre-Smoke-Transkriptbytes und keinen vollständigen rohen HTTP-Wire-Capture; diese Grenzen bleiben ausdrücklich bestehen
+
+## T-1089 — Test-Organisation: Integration-Tests in tests/ (Branch refactor/T-1089-test-organisation)
+
+- Integrationstests aus den Crates nach tests/ verschoben, nach Feature gruppiert:
+  - `crates/webagent-api/src/api_bridge/tests.rs` -> `tests/api/api_bridge.rs`
+  - `crates/webagent-controller/src/controller/tests.rs` -> `tests/controller/controller.rs`
+  - `crates/webagent-webui/src/web_ui_api.rs` (inline) -> `tests/webui/web_ui_api.rs`
+  - `crates/webagent-webui/src/web_ui.rs` (inline) -> `tests/webui/web_ui.rs`
+- Crate-Quellen binden die Module via `#[path]` ein; Test-Dateien inhaltlich unverändert (keine Assertions entfernt/geaendert).
+- Crate-interne Unit-Test-Module (`brain_probe`, `browser/send`, `browser/verify`, `webview_runtime`, `run_store`, `memory`, `session/*` etc.) bleiben in den Crates.
+- `docs/proofs/T-1089/README.md` als Beleg angelegt.
+- `cargo test --jobs 1 -p webagent-api -p webagent-controller -p webagent-webui --locked`: in Verifikation (s. unten).
+- Offen: `cargo test --workspace` schlaegt am vorbestehenden, nicht zu T-1089 gehoerenden Build-Bruch in `webagent-tui` (parallele `chat_tui/`-Aufspaltung eines anderen Mesh-Arbeiters, `chat_tui.rs` bereits entfernt, nicht compilierend) fehl; keine von T-1089 beruehrte Datei.
+
+## T-1081: repl/mod.rs zerlegen (Branch refactor/T-1081-repl-modules, Basis master)
+
+- **Status:** erledigt (lokal committed, Push/PR gegen master ausstehend)
+- **Umfang:** `crates/webagent-tui/src/repl/mod.rs` (1194 LOC) in `mod.rs` (34, Wurzel/Re-exports), `session.rs` (145), `banner.rs` (204), `slash.rs` (436), `run.rs` (114, Hauptschleife; `loop` ist Keyword), `history.rs` (62, `/memory`/`/remember`/`/forget`), `completion.rs` (90, reservierte Tab-Vervollstaendigung) aufgeteilt; `commands.rs` Parser unverändert, Parser-Tests aus `mod.rs` mitgezogen; `docs/proofs/T-1081/README.md` angelegt
+- **Verifikation:** `cargo test -p webagent-tui --locked repl::`: 27 passed, 0 failed; `cargo check -p webagent-tui --locked`: grün; `cargo clippy -p webagent-tui --locked --no-deps --all-targets -- -D warnings`: sauber; `rustfmt --edition 2021 -- check` auf `repl/*.rs`: sauber; `git diff --check`: sauber
+- **Hinweis:** Vorbestehender, von T-1081 unabhaengiger Build-Bruch im Test-Ziel von `webagent-tui` (`chat_tui`/`brain_grid`/`brain_wall` brauchen `test-support`/`test`-Cfg; `webagent-core/src/doctor/` vorbestehend) bleibt unberuehrt.

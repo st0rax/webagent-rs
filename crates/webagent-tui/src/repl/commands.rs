@@ -566,4 +566,298 @@ mod tests {
             SessionSlashEffect::Unhandled
         );
     }
+
+    // --- aus repl::mod (T-1081) mitgezogene Parser-Tests -------------------
+
+    #[test]
+    fn parse_slash_commands() {
+        assert_eq!(parse_slash_command("/exit"), Some(SlashCommand::Exit));
+        assert_eq!(parse_slash_command("/help"), Some(SlashCommand::Help));
+        assert_eq!(parse_slash_command("/?"), Some(SlashCommand::Help));
+        assert_eq!(parse_slash_command("/new"), Some(SlashCommand::New));
+        assert_eq!(
+            parse_slash_command("/memory foo"),
+            Some(SlashCommand::Memory {
+                query: Some("foo".into())
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/remember test"),
+            Some(SlashCommand::Remember {
+                text: "test".into()
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/forget 42"),
+            Some(SlashCommand::Forget { id: 42 })
+        );
+        assert_eq!(
+            parse_slash_command("/switch claude"),
+            Some(SlashCommand::Switch {
+                target: Some("claude".into())
+            })
+        );
+        assert_eq!(parse_slash_command("/login"), Some(SlashCommand::Login));
+        assert_eq!(
+            parse_slash_command("/login-all"),
+            Some(SlashCommand::LoginAll { parallel: None })
+        );
+        assert_eq!(
+            parse_slash_command("/login-all parallel=2"),
+            Some(SlashCommand::LoginAll { parallel: Some(2) })
+        );
+        assert_eq!(
+            parse_slash_command("/login-all parallel=99"),
+            Some(SlashCommand::LoginAll { parallel: Some(99) }) // Cap greift erst in login_all
+        );
+        assert_eq!(
+            parse_slash_command("/login-all parallel=foo"),
+            Some(SlashCommand::Unknown {
+                raw: "/login-all parallel=foo".into()
+            }) // ungueltiger Wert -> verwirft statt sequenziell zu laufen
+        );
+        assert_eq!(
+            parse_slash_command("/login-all unsinn"),
+            Some(SlashCommand::Unknown {
+                raw: "/login-all unsinn".into()
+            }) // nicht-paralleles Argument -> verwirft (kann sonst 40 min sequenziell sein)
+        );
+        assert_eq!(
+            parse_slash_command("/login-all   "),
+            Some(SlashCommand::LoginAll { parallel: None })
+        ); // nur Whitespace -> Default-sequenziell
+        assert_eq!(
+            parse_slash_command("/login-all 2"),
+            Some(SlashCommand::Unknown {
+                raw: "/login-all 2".into()
+            }) // Zahl ohne parallel=-Prefix -> verwirft
+        );
+        assert_eq!(
+            parse_slash_command("/chat hi"),
+            Some(SlashCommand::Chat {
+                message: "hi".into()
+            })
+        );
+        assert_eq!(parse_slash_command("run task"), None);
+    }
+
+    #[test]
+    fn parse_model_is_switch_alias() {
+        assert_eq!(
+            parse_slash_command("/model claude"),
+            Some(SlashCommand::Switch {
+                target: Some("claude".into())
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/model"),
+            Some(SlashCommand::Switch { target: None })
+        );
+    }
+
+    #[test]
+    fn parse_goal_and_swarm() {
+        assert_eq!(
+            parse_slash_command("/goal alles testen"),
+            Some(SlashCommand::Goal {
+                arg: Some("alles testen".into())
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/goal"),
+            Some(SlashCommand::Goal { arg: None })
+        );
+        assert_eq!(
+            parse_slash_command("/swarm Was ist 2+2?"),
+            Some(SlashCommand::Swarm {
+                orchestrator: None,
+                prompt: "Was ist 2+2?".into()
+            })
+        );
+        // Führender 1-8-Index wählt den Orchestrator fest.
+        assert_eq!(
+            parse_slash_command("/swarm 3 Fasse zusammen"),
+            Some(SlashCommand::Swarm {
+                orchestrator: Some(3),
+                prompt: "Fasse zusammen".into()
+            })
+        );
+        // Zahl außerhalb 1-8 ist Teil des Prompts, kein Orchestrator.
+        assert_eq!(
+            parse_slash_command("/swarm 42 Dinge"),
+            Some(SlashCommand::Swarm {
+                orchestrator: None,
+                prompt: "42 Dinge".into()
+            })
+        );
+    }
+
+    #[test]
+    fn parse_autoresearch() {
+        // Regulärer Fall: Eval-Befehl (darf Leerzeichen/Pipes enthalten) :: Ziel.
+        assert_eq!(
+            parse_slash_command("/autoresearch cargo test --lib :: mehr Tests grün"),
+            Some(SlashCommand::Autoresearch {
+                eval_cmd: "cargo test --lib".into(),
+                goal: "mehr Tests grün".into()
+            })
+        );
+        // Fehlender " :: "-Trenner → leere Felder = Usage-Pfad.
+        assert_eq!(
+            parse_slash_command("/autoresearch nur text ohne trenner"),
+            Some(SlashCommand::Autoresearch {
+                eval_cmd: String::new(),
+                goal: String::new()
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/autoresearch"),
+            Some(SlashCommand::Autoresearch {
+                eval_cmd: String::new(),
+                goal: String::new()
+            })
+        );
+        // Leerer Goal-Teil zählt ebenfalls als Usage-Fall.
+        assert_eq!(
+            parse_slash_command("/autoresearch cargo test :: "),
+            Some(SlashCommand::Autoresearch {
+                eval_cmd: String::new(),
+                goal: String::new()
+            })
+        );
+    }
+
+    #[test]
+    fn parse_autoresearch_self() {
+        // Ohne Argumente → Defaults (Handler nutzt N=10, K=10, Runden=3).
+        assert_eq!(
+            parse_slash_command("/autoresearch.self"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: None,
+                top: None,
+                rounds: None,
+                implement: false,
+            })
+        );
+        // Nur N.
+        assert_eq!(
+            parse_slash_command("/autoresearch.self 5"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: Some(5),
+                top: None,
+                rounds: None,
+                implement: false,
+            })
+        );
+        // N und --top K.
+        assert_eq!(
+            parse_slash_command("/autoresearch.self 8 --top 3"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: Some(8),
+                top: Some(3),
+                rounds: None,
+                implement: false,
+            })
+        );
+        // --top=K-Schreibweise, N kann fehlen.
+        assert_eq!(
+            parse_slash_command("/autoresearch.self --top=4"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: None,
+                top: Some(4),
+                rounds: None,
+                implement: false,
+            })
+        );
+        // --rounds + --implement.
+        assert_eq!(
+            parse_slash_command("/autoresearch.self 5 --top 3 --rounds 2 --implement"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: Some(5),
+                top: Some(3),
+                rounds: Some(2),
+                implement: true,
+            })
+        );
+        assert_eq!(
+            parse_slash_command("/autoresearch.self --consensus-rounds=4"),
+            Some(SlashCommand::AutoresearchSelf {
+                suggestions: None,
+                top: None,
+                rounds: Some(4),
+                implement: false,
+            })
+        );
+        // Kollidiert NICHT mit dem metrik-getriebenen /autoresearch.
+        assert_eq!(
+            parse_slash_command("/autoresearch cargo test :: mehr grün"),
+            Some(SlashCommand::Autoresearch {
+                eval_cmd: "cargo test".into(),
+                goal: "mehr grün".into()
+            })
+        );
+    }
+
+    #[test]
+    fn parse_wiki() {
+        // Ohne Argument: Index anzeigen.
+        assert_eq!(
+            parse_slash_command("/wiki"),
+            Some(SlashCommand::Wiki { arg: None })
+        );
+        // Mit Suchbegriff (darf Leerzeichen enthalten).
+        assert_eq!(
+            parse_slash_command("/wiki deployment ablauf"),
+            Some(SlashCommand::Wiki {
+                arg: Some("deployment ablauf".into())
+            })
+        );
+        // "lint" ist ein reguläres Argument; der Handler unterscheidet.
+        assert_eq!(
+            parse_slash_command("/wiki lint"),
+            Some(SlashCommand::Wiki {
+                arg: Some("lint".into())
+            })
+        );
+        // Nur Whitespace hinter /wiki → leeres Argument (Handler zeigt Index).
+        assert_eq!(
+            parse_slash_command("/wiki   "),
+            Some(SlashCommand::Wiki { arg: None })
+        );
+    }
+
+    #[test]
+    fn parse_score() {
+        assert_eq!(parse_slash_command("/score"), Some(SlashCommand::Score));
+        assert_eq!(
+            parse_slash_command("/leaderboard"),
+            Some(SlashCommand::Score)
+        );
+    }
+
+    #[test]
+    fn parse_canary() {
+        assert_eq!(parse_slash_command("/canary"), Some(SlashCommand::Canary));
+    }
+
+    #[test]
+    fn repl_action_roundtrip() {
+        assert_eq!(parse_slash_command("/quit"), Some(SlashCommand::Exit));
+        assert_eq!(
+            parse_slash_command("/pool"),
+            Some(SlashCommand::Pool { active: None })
+        );
+        assert_eq!(
+            parse_slash_command("/tui"),
+            Some(SlashCommand::Pool { active: None })
+        );
+        assert_eq!(
+            parse_slash_command("/pool 4"),
+            Some(SlashCommand::Pool { active: Some(4) })
+        );
+        assert_eq!(
+            parse_slash_command("/pool quatsch"),
+            Some(SlashCommand::Pool { active: None })
+        );
+    }
 }

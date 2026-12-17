@@ -12,7 +12,7 @@ use webagent_core::observer::{chat_answer_text, classify_stream_delta, StreamDel
 use webagent_core::timeouts::resolve_timeout;
 use webagent_transport::browser::WebBrainBackend;
 
-use super::ReplSession;
+use super::session::ReplSession;
 
 /// Erkennbarer Abbruch eines Streaming-Turns (ESC / Cancel-Flag).
 pub const TURN_CANCELLED: &str = "abgebrochen";

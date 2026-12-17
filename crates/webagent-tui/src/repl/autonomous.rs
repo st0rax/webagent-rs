@@ -5,7 +5,8 @@
 //! Der `impl ReplSession`-Block erreicht die privaten Felder/Methoden des
 //! Elternmoduls als Kindmodul (gleiche Technik wie `pool.rs`).
 
-use super::{isolated_query, ReplSession};
+use super::isolated_query;
+use super::session::ReplSession;
 use webagent_controller::controller::RunOptions;
 use webagent_core::config::{available_brain_ids, data_dir};
 
