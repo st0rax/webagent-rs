@@ -18,6 +18,7 @@ fn status_is_external_block(status: &str) -> bool {
     .any(|p| low.contains(p))
 }
 
+#[test]
 fn session_state_run_status_uses_canonical_run_store_values() {
     assert_eq!(session_state_run_status(SessionState::Ready), "running");
     assert_eq!(

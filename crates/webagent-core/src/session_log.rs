@@ -103,6 +103,35 @@ pub fn ensure_started(kind: &str, brain: Option<&str>) -> Option<PathBuf> {
     Some(path_log)
 }
 
+/// Test-only: Session-Dateien an explizite Pfade binden.
+///
+/// Wird ausschliesslich im isolierten Panic-Hook-Subprozess verwendet. So
+/// kann der Regressionstest die echte Session-Persistenz pruefen, ohne
+/// Produktivdaten oder den prozessglobalen Testpfad zu benutzen.
+#[cfg(test)]
+pub(crate) fn set_test_session_files(log_path: &Path, jsonl_path: &Path) -> std::io::Result<()> {
+    let log = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(log_path)?;
+    let jsonl = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(jsonl_path)?;
+    let files = SessionFiles {
+        log: Mutex::new(log),
+        jsonl: Mutex::new(jsonl),
+        path_log: log_path.to_path_buf(),
+        path_jsonl: jsonl_path.to_path_buf(),
+    };
+    SESSION.set(files).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::AlreadyExists,
+            "Test-Session ist bereits initialisiert",
+        )
+    })
+}
+
 /// Pfad der aktuellen `.log`, falls gestartet.
 pub fn current_log_path() -> Option<PathBuf> {
     SESSION.get().map(|s| s.path_log.clone())
@@ -113,11 +142,58 @@ pub fn current_jsonl_path() -> Option<PathBuf> {
     SESSION.get().map(|s| s.path_jsonl.clone())
 }
 
+/// Welche Session-Senke einen Bench-Event nicht akzeptiert hat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum BenchEventPersistSink {
+    Log,
+    Jsonl,
+}
+
+/// Ergebnis der Bench-Event-Persistenz.
+///
+/// Die Unterscheidung ist fuer den Panic-Hook wichtig: `Unavailable` ist
+/// kein Schreibfehler einer aktiven Session, `Partial` bedeutet, dass eine
+/// der beiden Dateien den Event angenommen hat, und `Failed` bedeutet, dass
+/// beide Senken fehlgeschlagen sind.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum BenchEventPersistStatus {
+    Persisted,
+    Unavailable,
+    Partial {
+        failed_sink: BenchEventPersistSink,
+        error: String,
+    },
+    Failed {
+        log_error: String,
+        jsonl_error: String,
+    },
+}
+
 /// Bench-/Konsolen-Event unverändert (volle Details) in beide Dateien.
+///
+/// Diese oeffentliche Funktion behaelt ihre bisherige Unit-Signatur fuer
+/// semver-kompatible Aufrufer. Der Panic-Hook nutzt intern
+/// [`append_bench_event_checked`], um Persistenzfehler sichtbar zu machen.
 pub fn append_bench_event(ev: &BenchEvent) {
+    let _ = append_bench_event_checked(ev);
+}
+
+/// Bench-Event persistieren und den tatsaechlichen Senkenstatus melden.
+pub(crate) fn append_bench_event_checked(ev: &BenchEvent) -> BenchEventPersistStatus {
     let Some(session) = SESSION.get() else {
-        return;
+        return BenchEventPersistStatus::Unavailable;
     };
+    append_bench_event_to_session(session, ev)
+}
+
+/// Persistenz gegen eine explizite Session ausfuehren.
+///
+/// Die Trennung vom globalen OnceLock ermoeglicht Tests mit echten Datei-
+/// und Mutex-Fehlern, ohne den prozessglobalen Session-Zustand zu veraendern.
+fn append_bench_event_to_session(
+    session: &SessionFiles,
+    ev: &BenchEvent,
+) -> BenchEventPersistStatus {
     let level = match ev.level {
         Level::Info => "info",
         Level::Progress => "progress",
@@ -138,10 +214,12 @@ pub fn append_bench_event(ev: &BenchEvent) {
         }
     }
     text_block.push('\n');
-    if let Ok(mut f) = session.log.lock() {
-        let _ = f.write_all(text_block.as_bytes());
-        let _ = f.flush();
-    }
+    let log_result = match session.log.lock() {
+        Ok(mut f) => f.write_all(text_block.as_bytes()).and_then(|_| f.flush()),
+        Err(poisoned) => Err(std::io::Error::other(format!(
+            "Session-Log-Mutex vergiftet: {poisoned}"
+        ))),
+    };
     let rec = json!({
         "ts": ev.ts,
         "kind": "bench",
@@ -151,7 +229,22 @@ pub fn append_bench_event(ev: &BenchEvent) {
         "text": ev.text,
         "detail": ev.detail,
     });
-    write_jsonl(session, &rec);
+    let jsonl_result = write_jsonl(session, &rec);
+    match (log_result, jsonl_result) {
+        (Ok(()), Ok(())) => BenchEventPersistStatus::Persisted,
+        (Err(log_err), Ok(())) => BenchEventPersistStatus::Partial {
+            failed_sink: BenchEventPersistSink::Log,
+            error: log_err.to_string(),
+        },
+        (Ok(()), Err(jsonl_err)) => BenchEventPersistStatus::Partial {
+            failed_sink: BenchEventPersistSink::Jsonl,
+            error: jsonl_err.to_string(),
+        },
+        (Err(log_err), Err(jsonl_err)) => BenchEventPersistStatus::Failed {
+            log_error: log_err.to_string(),
+            jsonl_error: jsonl_err.to_string(),
+        },
+    }
 }
 
 /// Freies strukturiertes Event (Chat-Nachricht, Launcher-Status, …).
@@ -174,7 +267,7 @@ pub fn append_meta(kind: &str, mut fields: serde_json::Value) {
         let _ = f.write_all(line.as_bytes());
         let _ = f.flush();
     }
-    write_jsonl(session, &fields);
+    let _ = write_jsonl(session, &fields);
 }
 
 /// Chat-Viewport-Zeile (user/assistant/system/tool/…).
@@ -194,14 +287,19 @@ pub fn append_chat(role: &str, text: &str, extra: Option<serde_json::Value>) {
     append_meta("chat", body);
 }
 
-fn write_jsonl(session: &SessionFiles, value: &serde_json::Value) {
-    if let Ok(mut f) = session.jsonl.lock() {
-        if let Ok(line) = serde_json::to_string(value) {
-            let _ = f.write_all(line.as_bytes());
-            let _ = f.write_all(b"\n");
-            let _ = f.flush();
-        }
-    }
+fn write_jsonl(session: &SessionFiles, value: &serde_json::Value) -> std::io::Result<()> {
+    let mut f = session.jsonl.lock().map_err(|poisoned| {
+        std::io::Error::other(format!("Session-JSONL-Mutex vergiftet: {poisoned}"))
+    })?;
+    let line = serde_json::to_string(value).map_err(|err| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            format!("Session-JSONL nicht serialisierbar: {err}"),
+        )
+    })?;
+    f.write_all(line.as_bytes())?;
+    f.write_all(b"\n")?;
+    f.flush()
 }
 
 fn sanitize_segment(raw: &str) -> String {
@@ -317,6 +415,231 @@ pub fn log_provider_session_url(brain_id: &str, url: Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn append_bench_event_meldet_fehlende_session_initialisierung() {
+        // Im normalen Unit-Testprozess ist das Session-Log absichtlich nicht
+        // initialisiert. Der Panic-Hook braucht genau diesen Status als
+        // sichtbaren Fallback, statt ihn still zu verschlucken.
+        let ev = BenchEvent {
+            id: 1,
+            ts: "00:00:00".into(),
+            level: Level::Fail,
+            brain: None,
+            text: "PANIC-Test".into(),
+            detail: Some("Testdetail".into()),
+        };
+        assert_eq!(
+            append_bench_event_checked(&ev),
+            BenchEventPersistStatus::Unavailable
+        );
+    }
+
+    struct TempSessionDir {
+        path: PathBuf,
+    }
+
+    impl TempSessionDir {
+        fn new(tag: &str) -> Self {
+            let path = std::env::temp_dir().join(format!(
+                "webagent-session-persist-{tag}-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .expect("Systemzeit")
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&path).expect("Temp-Sessionverzeichnis anlegen");
+            Self { path }
+        }
+    }
+
+    impl Drop for TempSessionDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.path);
+        }
+    }
+
+    fn bench_event() -> BenchEvent {
+        BenchEvent {
+            id: 1,
+            ts: "00:00:00".into(),
+            level: Level::Fail,
+            brain: None,
+            text: "PANIC-Test".into(),
+            detail: Some("Testdetail".into()),
+        }
+    }
+
+    fn writable_file(path: &Path) -> File {
+        OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .expect("beschreibbare Testdatei oeffnen")
+    }
+
+    fn read_only_file(path: &Path) -> File {
+        // Ein read-only geoeffneter File-Handle liefert beim Schreiben einen
+        // echten OS-Fehler. Damit wird nicht nur ein synthetischer Status
+        // getestet, sondern die Fehlerklassifikation aus realem I/O.
+        drop(writable_file(path));
+        OpenOptions::new()
+            .read(true)
+            .open(path)
+            .expect("read-only Testdatei oeffnen")
+    }
+
+    fn poisoned_file_mutex(path: &Path) -> Mutex<File> {
+        let mutex = Mutex::new(writable_file(path));
+        let poisoned = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _guard = mutex.lock().expect("Mutex vor Poisoning sperren");
+            panic!("Mutex absichtlich vergiften");
+        }));
+        assert!(poisoned.is_err(), "Mutex poisoning muss fehlschlagen");
+        mutex
+    }
+
+    fn local_session(
+        log: Mutex<File>,
+        jsonl: Mutex<File>,
+        path_log: &Path,
+        path_jsonl: &Path,
+    ) -> SessionFiles {
+        SessionFiles {
+            log,
+            jsonl,
+            path_log: path_log.to_path_buf(),
+            path_jsonl: path_jsonl.to_path_buf(),
+        }
+    }
+
+    #[test]
+    fn persistenzstatus_klassifiziert_echte_io_fehler_aller_senken() {
+        let temp = TempSessionDir::new("io");
+        let ev = bench_event();
+
+        let log_path = temp.path.join("ok.log");
+        let jsonl_path = temp.path.join("ok.jsonl");
+        let session = local_session(
+            Mutex::new(writable_file(&log_path)),
+            Mutex::new(writable_file(&jsonl_path)),
+            &log_path,
+            &jsonl_path,
+        );
+        assert_eq!(
+            append_bench_event_to_session(&session, &ev),
+            BenchEventPersistStatus::Persisted
+        );
+
+        let failed_log_path = temp.path.join("readonly.log");
+        let ok_jsonl_path = temp.path.join("partial-log.jsonl");
+        let session = local_session(
+            Mutex::new(read_only_file(&failed_log_path)),
+            Mutex::new(writable_file(&ok_jsonl_path)),
+            &failed_log_path,
+            &ok_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Partial {
+                failed_sink: BenchEventPersistSink::Log,
+                error,
+            } => assert!(!error.is_empty(), "Log-Fehler braucht Text"),
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+
+        let ok_log_path = temp.path.join("partial-jsonl.log");
+        let failed_jsonl_path = temp.path.join("readonly.jsonl");
+        let session = local_session(
+            Mutex::new(writable_file(&ok_log_path)),
+            Mutex::new(read_only_file(&failed_jsonl_path)),
+            &ok_log_path,
+            &failed_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Partial {
+                failed_sink: BenchEventPersistSink::Jsonl,
+                error,
+            } => assert!(!error.is_empty(), "JSONL-Fehler braucht Text"),
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+
+        let failed_log_path = temp.path.join("readonly-both.log");
+        let failed_jsonl_path = temp.path.join("readonly-both.jsonl");
+        let session = local_session(
+            Mutex::new(read_only_file(&failed_log_path)),
+            Mutex::new(read_only_file(&failed_jsonl_path)),
+            &failed_log_path,
+            &failed_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Failed {
+                log_error,
+                jsonl_error,
+            } => {
+                assert!(!log_error.is_empty(), "Log-Fehler braucht Text");
+                assert!(!jsonl_error.is_empty(), "JSONL-Fehler braucht Text");
+            }
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn persistenzstatus_meldet_vergiftete_session_mutexe() {
+        let temp = TempSessionDir::new("poison");
+        let ev = bench_event();
+
+        let poisoned_log_path = temp.path.join("poison.log");
+        let ok_jsonl_path = temp.path.join("ok.jsonl");
+        let session = local_session(
+            poisoned_file_mutex(&poisoned_log_path),
+            Mutex::new(writable_file(&ok_jsonl_path)),
+            &poisoned_log_path,
+            &ok_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Partial {
+                failed_sink: BenchEventPersistSink::Log,
+                error,
+            } => assert!(error.contains("vergiftet"), "Fehlertext fehlt: {error}"),
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+
+        let ok_log_path = temp.path.join("ok-poison.log");
+        let poisoned_jsonl_path = temp.path.join("poison.jsonl");
+        let session = local_session(
+            Mutex::new(writable_file(&ok_log_path)),
+            poisoned_file_mutex(&poisoned_jsonl_path),
+            &ok_log_path,
+            &poisoned_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Partial {
+                failed_sink: BenchEventPersistSink::Jsonl,
+                error,
+            } => assert!(error.contains("vergiftet"), "Fehlertext fehlt: {error}"),
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+
+        let poisoned_log_path = temp.path.join("poison-both.log");
+        let poisoned_jsonl_path = temp.path.join("poison-both.jsonl");
+        let session = local_session(
+            poisoned_file_mutex(&poisoned_log_path),
+            poisoned_file_mutex(&poisoned_jsonl_path),
+            &poisoned_log_path,
+            &poisoned_jsonl_path,
+        );
+        match append_bench_event_to_session(&session, &ev) {
+            BenchEventPersistStatus::Failed {
+                log_error,
+                jsonl_error,
+            } => {
+                assert!(log_error.contains("vergiftet"), "Fehlertext fehlt");
+                assert!(jsonl_error.contains("vergiftet"), "Fehlertext fehlt");
+            }
+            other => panic!("falscher Persistenzstatus: {other:?}"),
+        }
+    }
 
     #[test]
     fn sanitize_ersetzt_sonderzeichen() {

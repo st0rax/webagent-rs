@@ -63,6 +63,13 @@ fn run() -> i32 {
     let _ = webagent::backend_factory::install::<webagent::WebBackendFactory>();
 
     let cli = Cli::parse();
+    // Local-only ist prozesslokal. Der Start-Guard muss deshalb vor jedem
+    // Dispatch greifen, sonst wuerden `chat`, `repl`, `play` oder `api serve`
+    // einen geerbten Remote-Container-Endpunkt ungeprueft uebernehmen.
+    if let Err(error) = webagent::config::ensure_local_only_environment() {
+        eprintln!("[local-only] {error}");
+        return 2;
+    }
     // Lokale Diagnose-/Registry-Befehle benÃ¶tigen weder persistierte
     // TUI-Einstellungen noch den Browser-Probe-Hook. Der frÃ¼he RÃ¼ckweg
     // hÃ¤lt ihre Zusage "kein Browser, kein Profil, kein Netz" ein.
