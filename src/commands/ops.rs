@@ -353,16 +353,28 @@ pub fn cmd_measure_limits(
     }
 }
 
-pub fn cmd_relay(
-    brain: &str,
-    message: &str,
-    message_file: Option<&str>,
-    headless: bool,
-    timeout: f64,
-    json: bool,
-    model: Option<&str>,
-) -> i32 {
-    let text = match message_file {
+/// Parameter von `cmd_relay`.
+///
+/// Als Struct, damit die optionale Conversation-Wiederaufnahme (`--conversation-url`
+/// / `--resume-last`) dazukommt, ohne die Argumentliste weiter zu wachsen.
+pub struct RelayOptions<'a> {
+    pub brain: &'a str,
+    pub message: &'a str,
+    pub message_file: Option<&'a str>,
+    pub headless: bool,
+    pub timeout: f64,
+    pub json: bool,
+    pub model: Option<&'a str>,
+    /// Bestehende Provider-Konversation (URL); `None` = neuer Chat.
+    pub conversation_url: Option<&'a str>,
+    /// Zuletzt gespeicherte Conversation-URL des Brains verwenden (strikt).
+    pub resume_last: bool,
+    /// Laxer Resume: gespeicherte Conversation best-effort verwenden.
+    pub resume_lax: bool,
+}
+
+pub fn cmd_relay(opts: RelayOptions<'_>) -> i32 {
+    let text = match opts.message_file {
         Some(p) => match std::fs::read_to_string(p) {
             Ok(s) => s,
             Err(e) => {
@@ -370,24 +382,95 @@ pub fn cmd_relay(
                 return 2;
             }
         },
-        None => message.to_string(),
+        None => opts.message.to_string(),
     };
     if text.trim().is_empty() {
         eprintln!("[relay] leere Nachricht — --message oder --message-file angeben");
         return 2;
     }
     let message = text.as_str();
-    let to = if timeout > 0.0 { Some(timeout) } else { None };
-    let brain = match resolve_brain_for_task(brain, message) {
+    let to = if opts.timeout > 0.0 {
+        Some(opts.timeout)
+    } else {
+        None
+    };
+    let brain = match resolve_brain_for_task(opts.brain, message) {
         Ok(b) => b,
         Err(e) => {
             eprintln!("[relay] {e}");
             return 2;
         }
     };
+    let target = match resolve_conversation_target(
+        &brain,
+        opts.conversation_url,
+        opts.resume_last,
+        opts.resume_lax,
+    ) {
+        Ok(target) => target,
+        Err(error) => {
+            eprintln!("[relay] {error}");
+            return 2;
+        }
+    };
     let started = std::time::Instant::now();
-    match webagent::relay::relay_single_turn(&brain, message, headless, to, model) {
-        Ok(reply) => {
+    // Ohne Conversation-Ziel bleibt der bisherige Pfad (neuer Chat je Relay).
+    // Mit Ziel wird in dieser Konversation gesendet; ein fehlgeschlagenes
+    // Wiederherstellen ist ein Fehler und kein stiller Wechsel — ausser der
+    // ausdruecklich gewaehlte laxer Resume (`--resume-lax`).
+    let outcome = match target.as_deref() {
+        None => webagent::relay::relay_single_turn_with_session_url(
+            &brain,
+            message,
+            opts.headless,
+            to,
+            opts.model,
+        )
+        .map(|outcome| (outcome.text, outcome.session_url)),
+        Some(url) if opts.resume_lax => webagent::relay::relay_agent_turn_optional_conversation(
+            &brain,
+            message,
+            opts.headless,
+            to,
+            opts.model,
+            url,
+        )
+        .map(|outcome| (outcome.text, outcome.session_url)),
+        Some(url) => webagent::relay::relay_agent_turn_required_conversation(
+            &brain,
+            message,
+            opts.headless,
+            to,
+            opts.model,
+            url,
+        )
+        .map(|outcome| (outcome.text, outcome.session_url)),
+    };
+    match outcome {
+        Ok((reply, session_url)) => {
+            // Der Stand folgt der **wirksamen** Konversation: der Provider darf
+            // sie nach dem Senden legitim verschieben (B1). Gespeichert wird
+            // nur eine URL, die zum Provider passt — sonst bleibt der
+            // bisherige Stand unveraendert (fail-closed, keine Fremd-URLs).
+            let effective = session_url.as_deref().or(target.as_deref());
+            if let Some(url) = effective {
+                match webagent_core::provider_sessions::validate_conversation_url(&brain, url) {
+                    Ok(validated) => {
+                        if let Err(error) =
+                            webagent_core::provider_sessions::save_last_conversation_url(
+                                &brain, &validated,
+                            )
+                        {
+                            eprintln!("[relay] Conversation-URL nicht gespeichert: {error}");
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!(
+                            "[relay] Conversation-URL nicht gespeichert (keine Provider-Konversation): {error}"
+                        );
+                    }
+                }
+            }
             let r = BrainIoResult {
                 brain: brain.to_string(),
                 ok: true,
@@ -395,7 +478,7 @@ pub fn cmd_relay(
                 latency_ms: started.elapsed().as_millis() as u64,
                 reason: "ok".into(),
             };
-            if json {
+            if opts.json {
                 println!("{}", brain_io_json(&r));
             } else {
                 println!("{reply}");
@@ -410,13 +493,62 @@ pub fn cmd_relay(
                 latency_ms: started.elapsed().as_millis() as u64,
                 reason: e.to_string(),
             };
-            if json {
+            if opts.json {
                 println!("{}", brain_io_json(&r));
             } else {
                 eprintln!("[relay] error: {e}");
             }
             1
         }
+    }
+}
+
+/// Conversation-Ziel fuer den Relay bestimmen.
+///
+/// `None` = bisheriges Verhalten (neuer Chat je Relay). `Some(url)` = in
+/// dieser Konversation senden; die URL muss zum konfigurierten Provider
+/// passen (Origin + Conversation-Pfad).
+///
+/// `resume_lax` waehlt **ausdruecklich** das laxes Verhalten: die
+/// gespeicherte URL wird best-effort verwendet und der Lauf darf bei
+/// fehlgeschlagenem Wiederherstellen in einen neuen Chat fallen. Ohne das
+/// Flag ist der Resume strikt (Fehler statt stiller Wechsel).
+fn resolve_conversation_target(
+    brain: &str,
+    conversation_url: Option<&str>,
+    resume_last: bool,
+    resume_lax: bool,
+) -> Result<Option<String>, String> {
+    match (conversation_url, resume_last, resume_lax) {
+        (Some(_), true, _) | (Some(_), _, true) => Err(
+            "--conversation-url und --resume-last/--resume-lax schliessen sich gegenseitig aus"
+                .to_string(),
+        ),
+        // Strikt und lax sind widerspruechliche Wahlen: sie schliessen sich
+        // auch dann aus, wenn die CLI-Pruefung umgangen wurde (z. B. Aufruf
+        // aus dem Code statt ueber die Kommandozeile). Ohne diese Abwehr
+        // entschaede die Match-Reihenfolge still, welches Verhalten gilt.
+        (None, true, true) => {
+            Err("--resume-last und --resume-lax schliessen sich gegenseitig aus".to_string())
+        }
+        (Some(url), false, false) => {
+            let validated = webagent_core::provider_sessions::validate_conversation_url(brain, url)
+                .map_err(|e| format!("ungueltige Conversation-URL: {e}"))?;
+            Ok(Some(validated))
+        }
+        // `--resume-lax` nutzt den gespeicherten Stand wie `--resume-last`;
+        // der Unterschied ist ausschliesslich die Strenge des Wiederherstellens.
+        (None, true, false) | (None, false, true) => {
+            let stored = webagent_core::provider_sessions::last_conversation_url(brain)
+                .ok_or_else(|| {
+                    format!("keine gespeicherte Conversation-URL fuer {brain} — erst senden")
+                })?;
+            let validated =
+                webagent_core::provider_sessions::validate_conversation_url(brain, &stored)
+                    .map_err(|e| format!("gespeicherte Conversation-URL ungueltig: {e}"))?;
+            Ok(Some(validated))
+        }
+        (None, false, false) => Ok(None),
     }
 }
 
@@ -1996,6 +2128,124 @@ fn cmd_verify_inner(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Der Provider-Session-Store liegt im gemeinsamen Test-Datenverzeichnis
+    /// (`%TEMP%\webagent_test_data`). Tests, die dieselbe Datei beschreiben,
+    /// muessen sich serialisieren — sonst kollidierenLoesch- und Schreibzugriffe
+    /// (Windows: „Zugriff verweigert").
+    static PROVIDER_SESSION_STORE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn conversation_ziel_ohne_flag_bleibt_neuer_chat() {
+        assert_eq!(
+            resolve_conversation_target("chatgpt", None, false, false).unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn conversation_ziel_mit_beiden_flags_ist_ein_fehler() {
+        let error = resolve_conversation_target(
+            "chatgpt",
+            Some("https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df"),
+            true,
+            false,
+        )
+        .expect_err("beide Flags zusammen sind unzulaessig");
+        assert!(error.contains("schliessen sich"), "unerwartet: {error}");
+    }
+
+    #[test]
+    fn conversation_url_und_resume_lax_schliessen_sich_aus() {
+        let error = resolve_conversation_target(
+            "chatgpt",
+            Some("https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df"),
+            false,
+            true,
+        )
+        .expect_err("conversation-url und resume-lax sind unzulaessig");
+        assert!(error.contains("schliessen sich"), "unerwartet: {error}");
+    }
+
+    #[test]
+    fn resume_last_und_resume_lax_schliessen_sich_aus() {
+        // Strikt und lax sind widerspruechliche Wahlen: der Resolver darf
+        // sie auch dann nicht still priorisieren, wenn die CLI-Pruefung
+        // umgangen wurde.
+        let error = resolve_conversation_target("chatgpt", None, true, true)
+            .expect_err("resume-last und resume-lax sind unzulaessig");
+        assert!(error.contains("schliessen sich"), "unerwartet: {error}");
+    }
+
+    #[test]
+    fn conversation_ziel_prueft_die_url_gegen_den_provider() {
+        let ok = resolve_conversation_target(
+            "chatgpt",
+            Some("https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df"),
+            false,
+            false,
+        )
+        .expect("gueltige URL wird angenommen");
+        assert_eq!(
+            ok.as_deref(),
+            Some("https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df")
+        );
+        // Fremder Origin, falscher Pfad und Landing-Seite sind abgelehnt.
+        for url in [
+            "https://evil.example/c/6b221439-3be8-83ed-b3d3-0cfb341565df",
+            "https://chatgpt.com/backend-api/conversation",
+            "https://chatgpt.com/",
+        ] {
+            assert!(
+                resolve_conversation_target("chatgpt", Some(url), false, false).is_err(),
+                "ungueltige URL wurde angenommen: {url}"
+            );
+        }
+    }
+
+    #[test]
+    fn resume_last_braucht_einen_gespeicherten_stand() {
+        let _serial = PROVIDER_SESSION_STORE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // Ohne gespeicherte URL ist --resume-last ein klarer Fehler.
+        let store = webagent_core::provider_sessions::store_path("chatgpt");
+        let _ = std::fs::remove_file(&store);
+        let error = resolve_conversation_target("chatgpt", None, true, false)
+            .expect_err("ohne gespeicherte URL gibt es kein Ziel");
+        assert!(error.contains("keine gespeicherte"), "unerwartet: {error}");
+
+        // Mit gespeicherter URL wird genau diese verwendet.
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        webagent_core::provider_sessions::save_last_conversation_url("chatgpt", url)
+            .expect("store schreibbar");
+        let target = resolve_conversation_target("chatgpt", None, true, false)
+            .expect("gespeicherte URL wird verwendet");
+        assert_eq!(target.as_deref(), Some(url));
+        let _ = std::fs::remove_file(&store);
+    }
+
+    #[test]
+    fn resume_lax_zeigt_auf_den_gespeicherten_stand() {
+        let _serial = PROVIDER_SESSION_STORE_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        // --resume-lax nutzt denselben gespeicherten Stand wie --resume-last;
+        // der Unterschied ist ausschliesslich die Strenge des Wiederherstellens.
+        let store = webagent_core::provider_sessions::store_path("chatgpt");
+        let _ = std::fs::remove_file(&store);
+        let error = resolve_conversation_target("chatgpt", None, false, true)
+            .expect_err("ohne gespeicherte URL gibt es kein Ziel");
+        assert!(error.contains("keine gespeicherte"), "unerwartet: {error}");
+
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        webagent_core::provider_sessions::save_last_conversation_url("chatgpt", url)
+            .expect("store schreibbar");
+        let target = resolve_conversation_target("chatgpt", None, false, true)
+            .expect("gespeicherte URL wird verwendet");
+        assert_eq!(target.as_deref(), Some(url));
+        let _ = std::fs::remove_file(&store);
+    }
 
     #[test]
     fn test_startup_reconcile_runs_does_not_panic() {
