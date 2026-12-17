@@ -1,6 +1,11 @@
 # Push-/Reflog-Nachweis — Branch `feat/relay-conversation-resume`
 
-Erzeugt: 2026-12-17T15:47:11Z
+**Referenz:** Historischer Beleg der Push-Historie des Branches `feat/relay-conversation-resume`;
+der laufende Stand steht in `docs/CURRENT_WORK.md`.
+
+**Datum:** 2026-12-17
+
+Erzeugt: 2026-12-17T18:43:09Z
 Worktree: `C:\Users\lonov\AppData\Local\Temp\opencode\webagent-rs-relay-resume`
 Zweck: Beleg fuer `FINDING_12` aus Review-Runde 3 (P3) — "Dass historisch
 tatsaechlich kein Force-Push ausgefuehrt wurde, laesst sich aus dem
@@ -14,6 +19,8 @@ weiterbewegt. Es gibt **keinen** `reset`, **keinen** `rebase`, **kein**
 `update-ref` und **keinen** Checkout auf diesem Branch.
 
 ```
+c1be5cf feat/relay-conversation-resume@{2026-12-17 19:19:57 +0100}: commit: release(relay-resume): Version 0.12.31, Push-Beleg im Repo, Review-Runde 4 dokumentiert
+4c3d7f6 feat/relay-conversation-resume@{2026-12-17 17:00:16 +0100}: commit: docs(relay-resume): Belegpaket-Referenz auf den verankerten Stand korrigiert
 8f8a7f6 feat/relay-conversation-resume@{2026-12-17 16:41:06 +0100}: commit: docs(relay-resume): Review-Runde 3 (REJECTED, P3) dokumentiert, Push-Nachweis ergaenzt
 b17daf8 feat/relay-conversation-resume@{2026-12-17 15:21:25 +0100}: commit: docs(relay-resume): Review-Runde 2 (REJECTED, P2) dokumentiert, Konflikt geschlossen
 e902fa3 feat/relay-conversation-resume@{2026-12-17 14:55:46 +0100}: commit: fix(relay-resume): --resume-last und --resume-lax schliessen sich aus (P2)
@@ -36,6 +43,8 @@ Treffer auf umschreibende Reflog-Aktionen: **0**
 ## 2. HEAD-Reflog des Worktrees
 
 ```
+c1be5cf HEAD@{2026-12-17 19:19:57 +0100}: commit: release(relay-resume): Version 0.12.31, Push-Beleg im Repo, Review-Runde 4 dokumentiert
+4c3d7f6 HEAD@{2026-12-17 17:00:16 +0100}: commit: docs(relay-resume): Belegpaket-Referenz auf den verankerten Stand korrigiert
 8f8a7f6 HEAD@{2026-12-17 16:41:06 +0100}: commit: docs(relay-resume): Review-Runde 3 (REJECTED, P3) dokumentiert, Push-Nachweis ergaenzt
 b17daf8 HEAD@{2026-12-17 15:21:25 +0100}: commit: docs(relay-resume): Review-Runde 2 (REJECTED, P2) dokumentiert, Konflikt geschlossen
 e902fa3 HEAD@{2026-12-17 14:55:46 +0100}: commit: fix(relay-resume): --resume-last und --resume-lax schliessen sich aus (P2)
@@ -61,6 +70,8 @@ No-op auf HEAD und liegt **vor** dem Branch-Commit `1c4ba19`.
 ## 3. Parent-Kette des Branch (Vollstaendigkeitsnachweis)
 
 ```
+c1be5cf6d2280c6844a6086dad7ffb39261c0e07 4c3d7f614276afd2a02de62ba7267c5df6e93d3c
+4c3d7f614276afd2a02de62ba7267c5df6e93d3c 8f8a7f6b6bb38b514bd74628c9827bea45340757
 8f8a7f6b6bb38b514bd74628c9827bea45340757 b17daf8441f85cfc90b10b588e3229b698beb3c7
 b17daf8441f85cfc90b10b588e3229b698beb3c7 e902fa3f82d65909e7f971802837140287ec84a2
 e902fa3f82d65909e7f971802837140287ec84a2 6b6b2f8fe03c8df681b23dbcd07113e8b059a5cc
@@ -71,13 +82,13 @@ c6354e4e459d4f58946e774713625da99e499001 6ea053147c78d8c2a795b1e3320631f1cdfad6e
 a4c5d4aa130836ff17ed12c029a682378c0d682e 6366324cc18df8ff212cb4f54e906056443ca7ee f4785ace88879aa4c92d5c913c4dcc913c111906
 f4785ace88879aa4c92d5c913c4dcc913c111906 c2c5a8598a317d4dbb9038dd6fb98bbd0801fed1
 c2c5a8598a317d4dbb9038dd6fb98bbd0801fed1 52da677e74530d8ab920f8ff41aae575e1885474
-6ea053147c78d8c2a795b1e3320631f1cdfad6ef 72e2c879b330275f2d3f29b737988179e888d4a7
-52da677e74530d8ab920f8ff41aae575e1885474 06b69a987087518d7d7605bb9b68d9c1ca93c3c2
 ```
 
 Jeder Zwischen-Tip ist Ancestor des Branch-Heads:
 
 ```
+c1be5cf6d228  ancestor_of_head
+4c3d7f614276  ancestor_of_head
 8f8a7f6b6bb3  ancestor_of_head
 b17daf8441f8  ancestor_of_head
 e902fa3f82d6  ancestor_of_head
@@ -102,7 +113,7 @@ ueber die Reflogs identisch nachpruefbar.
 
 ```
 $ git ls-remote origin refs/heads/feat/relay-conversation-resume
-8f8a7f6b6bb38b514bd74628c9827bea45340757	refs/heads/feat/relay-conversation-resume
+c1be5cf6d2280c6844a6086dad7ffb39261c0e07	refs/heads/feat/relay-conversation-resume
 ```
 
 ```
@@ -110,7 +121,7 @@ $ git push --dry-run origin feat/relay-conversation-resume
 Everything up-to-date
 ```
 
-Lokaler HEAD: `8f8a7f6b6bb38b514bd74628c9827bea45340757`
+Lokaler HEAD: `c1be5cf6d2280c6844a6086dad7ffb39261c0e07`
 
 ## 5. Wörtliche Push-Ausgaben (Session-Transcript)
 
