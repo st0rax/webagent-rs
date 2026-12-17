@@ -524,14 +524,21 @@ fn resolve_conversation_target(
             "--conversation-url und --resume-last/--resume-lax schliessen sich gegenseitig aus"
                 .to_string(),
         ),
+        // Strikt und lax sind widerspruechliche Wahlen: sie schliessen sich
+        // auch dann aus, wenn die CLI-Pruefung umgangen wurde (z. B. Aufruf
+        // aus dem Code statt ueber die Kommandozeile). Ohne diese Abwehr
+        // entschaede die Match-Reihenfolge still, welches Verhalten gilt.
+        (None, true, true) => {
+            Err("--resume-last und --resume-lax schliessen sich gegenseitig aus".to_string())
+        }
         (Some(url), false, false) => {
             let validated = webagent_core::provider_sessions::validate_conversation_url(brain, url)
                 .map_err(|e| format!("ungueltige Conversation-URL: {e}"))?;
             Ok(Some(validated))
         }
-        // `--resume-lax` impliziert den gespeicherten Stand wie `--resume-last`;
+        // `--resume-lax` nutzt den gespeicherten Stand wie `--resume-last`;
         // der Unterschied ist ausschliesslich die Strenge des Wiederherstellens.
-        (None, true, _) | (None, false, true) => {
+        (None, true, false) | (None, false, true) => {
             let stored = webagent_core::provider_sessions::last_conversation_url(brain)
                 .ok_or_else(|| {
                     format!("keine gespeicherte Conversation-URL fuer {brain} — erst senden")
@@ -2157,6 +2164,16 @@ mod tests {
             true,
         )
         .expect_err("conversation-url und resume-lax sind unzulaessig");
+        assert!(error.contains("schliessen sich"), "unerwartet: {error}");
+    }
+
+    #[test]
+    fn resume_last_und_resume_lax_schliessen_sich_aus() {
+        // Strikt und lax sind widerspruechliche Wahlen: der Resolver darf
+        // sie auch dann nicht still priorisieren, wenn die CLI-Pruefung
+        // umgangen wurde.
+        let error = resolve_conversation_target("chatgpt", None, true, true)
+            .expect_err("resume-last und resume-lax sind unzulaessig");
         assert!(error.contains("schliessen sich"), "unerwartet: {error}");
     }
 

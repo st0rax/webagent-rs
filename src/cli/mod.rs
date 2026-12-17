@@ -1379,6 +1379,30 @@ mod tests {
     }
 
     #[test]
+    fn relay_lehnt_resume_last_und_resume_lax_zusammen_ab() {
+        // Strikt und lax sind widerspruechliche Wahlen — keine kombinierbaren
+        // Optionen. Der Konflikt muss auf der CLI sichtbar sein.
+        let error = match Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--resume-last",
+            "--resume-lax",
+            "--message",
+            "hallo",
+        ]) {
+            Ok(_) => panic!("resume-last und resume-lax sind unzulaessig"),
+            Err(e) => e,
+        };
+        let text = error.to_string();
+        assert!(
+            text.contains("cannot be used with") || text.contains("resume_lax"),
+            "unerwartete Fehlermeldung: {text}"
+        );
+    }
+
+    #[test]
     fn root_help_blendet_flache_aliasse_aus() {
         let commands = root_help_commands_section();
         let command_names: Vec<&str> = commands

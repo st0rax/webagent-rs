@@ -135,7 +135,10 @@ pub struct ConversationResumeArgs {
     pub conversation_url: Option<String>,
 
     /// Zuletzt gespeicherte Conversation-URL des Brains verwenden (strikt)
-    #[arg(long)]
+    ///
+    /// Schliesst sich mit `--resume-lax` aus: strikt und lax sind
+    /// widerspruechliche Wahlen, keine kombinierbaren Optionen.
+    #[arg(long, conflicts_with = "resume_lax")]
     pub resume_last: bool,
 
     /// Laxer Resume: gespeicherte Conversation best-effort verwenden
@@ -143,6 +146,7 @@ pub struct ConversationResumeArgs {
     /// Nutzt die gespeicherte Conversation-URL des Brains, faellt aber bei
     /// fehlgeschlagenem Wiederherstellen in einen neuen Chat zurueck (der
     /// Verlauf kann verloren gehen). Ohne dieses Flag ist ein Resume strikt.
+    /// Ersetzt `--resume-last` (die beiden schliessen sich aus).
     #[arg(long)]
     pub resume_lax: bool,
 }
