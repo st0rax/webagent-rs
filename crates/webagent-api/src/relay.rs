@@ -331,6 +331,51 @@ pub fn relay_agent_turn_required_conversation(
     })
 }
 
+/// Relay im Normalpfad (neuer Chat je Relay) **mit** der wirksamen
+/// Provider-Konversation.
+///
+/// Der normale Relay-Pfad liefert die tatsaechlich benutzte Konversation
+/// mit, damit der Stand je Brain persistiert werden kann. Ohne diese
+/// Rueckgabe bliebe der gespeicherte Stand auf einer alten Konversation
+/// stehen und `--resume-last` zeigte wiederholt auf eine veraltete
+/// Konversation.
+pub fn relay_single_turn_with_session_url(
+    brain_id: &str,
+    message: &str,
+    headless: bool,
+    timeout_override: Option<f64>,
+    model: Option<&str>,
+) -> Result<AgentRelayOutcome, RelayError> {
+    let _guard = AgentRelayGuard::enter_with(None, false);
+    let text = relay_single_turn(brain_id, message, headless, timeout_override, model)?;
+    Ok(AgentRelayOutcome {
+        text,
+        session_url: AgentRelayGuard::take_captured(),
+    })
+}
+
+/// Relay in einer bestehenden Provider-Konversation, **ohne** strikte Pflicht.
+///
+/// Schlaegt das Wiederherstellen fehl, wird wie im bisherigen Launcher-Pfad
+/// in einen neuen Chat gefallen — der Verlauf kann dabei verloren gehen.
+/// Das ist der **ausdruecklich gewaehlte** laxe Resume (`--resume-lax`); der
+/// Default bleibt strikt (Fehler statt stiller Fallback).
+pub fn relay_agent_turn_optional_conversation(
+    brain_id: &str,
+    message: &str,
+    headless: bool,
+    timeout_override: Option<f64>,
+    model: Option<&str>,
+    resume_url: &str,
+) -> Result<AgentRelayOutcome, RelayError> {
+    let _guard = AgentRelayGuard::enter_with(Some(resume_url), false);
+    let text = relay_single_turn(brain_id, message, headless, timeout_override, model)?;
+    Ok(AgentRelayOutcome {
+        text,
+        session_url: AgentRelayGuard::take_captured(),
+    })
+}
+
 /// Single-Turn-Relay mit wachsenden Text-Snapshots fuer Transport-Streaming.
 pub fn relay_single_turn_streaming(
     brain_id: &str,
@@ -739,28 +784,78 @@ fn same_conversation(current: Option<&str>, want: &str) -> bool {
     let Some(current) = current else {
         return false;
     };
-    fn identity(url: &str) -> Option<(String, String)> {
-        let url = url.trim();
-        let (scheme, rest) = url.split_once("://")?;
-        let (authority, path) = match rest.find('/') {
-            Some(index) => (&rest[..index], &rest[index..]),
-            None => (rest, ""),
-        };
-        let path = path.split(['?', '#']).next().unwrap_or("");
-        let path = path.trim_end_matches('/');
-        Some((
-            format!(
-                "{}://{}",
-                scheme.to_ascii_lowercase(),
-                authority.to_ascii_lowercase()
-            ),
-            path.to_string(),
-        ))
-    }
-    match (identity(current), identity(want)) {
+    match (conversation_identity(current), conversation_identity(want)) {
         (Some(left), Some(right)) => left == right,
         _ => false,
     }
+}
+
+/// Origin und Pfad einer URL (ohne Query/Fragment, ohne Trailing-Slash).
+///
+/// Leerer Pfad = Landingpage. Die Aufteilung erlaubt sowohl den
+/// Identitaetsvergleich (`same_conversation`) als auch den Formvergleich
+/// (`same_conversation_shape`).
+fn conversation_identity(url: &str) -> Option<(String, String)> {
+    let url = url.trim();
+    let (scheme, rest) = url.split_once("://")?;
+    let (authority, path) = match rest.find('/') {
+        Some(index) => (&rest[..index], &rest[index..]),
+        None => (rest, ""),
+    };
+    if authority.is_empty() {
+        return None;
+    }
+    let path = path.split(['?', '#']).next().unwrap_or("");
+    let path = path.trim_end_matches('/');
+    Some((
+        format!(
+            "{}://{}",
+            scheme.to_ascii_lowercase(),
+            authority.to_ascii_lowercase()
+        ),
+        path.to_string(),
+    ))
+}
+
+/// Ist `candidate` dieselbe **Art** von Provider-Konversation wie `pinned`?
+///
+/// Gleicher Origin und gleicher Pfad-Praefix (alle Segmente ausser dem
+/// letzten) plus eine plausible Conversation-ID als letztes Segment.
+/// Damit gilt `https://chatgpt.com/c/<neu>` als Fortsetzung von
+/// `https://chatgpt.com/c/<alt>`, ein Platzhalter (`local-chatgpt:...`), eine
+/// Landingpage oder eine fremde Origin dagegen nicht.
+///
+/// Der Vergleich ist **relativ zum Pin** und braucht deshalb keine
+/// Provider-Konfiguration: massgeblich ist, dass die neue URL dieselbe
+/// Konversationsart desselben Providers traegt.
+fn same_conversation_shape(pinned: &str, candidate: &str) -> bool {
+    let (Some((pin_origin, pin_path)), Some((now_origin, now_path))) = (
+        conversation_identity(pinned),
+        conversation_identity(candidate),
+    ) else {
+        return false;
+    };
+    if pin_origin != now_origin {
+        return false;
+    }
+    let pin_segments: Vec<&str> = pin_path.split('/').filter(|s| !s.is_empty()).collect();
+    let now_segments: Vec<&str> = now_path.split('/').filter(|s| !s.is_empty()).collect();
+    // Mindestens Prefix + ID, und exakt dieselbe Segmentzahl.
+    if pin_segments.len() < 2 || now_segments.len() != pin_segments.len() {
+        return false;
+    }
+    if pin_segments[..pin_segments.len() - 1] != now_segments[..now_segments.len() - 1] {
+        return false;
+    }
+    is_plausible_conversation_id(now_segments[now_segments.len() - 1])
+}
+
+/// Plausible Conversation-ID: 8..=128 Zeichen aus `[A-Za-z0-9_-]`.
+fn is_plausible_conversation_id(id: &str) -> bool {
+    (8..=128).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// Wartet, bis der Browser die erwartete Konversation anzeigt.
@@ -784,6 +879,47 @@ fn conversation_reached<B: RelayBackend + ?Sized>(
         }
         std::thread::sleep(std::time::Duration::from_millis(500));
     }
+}
+
+/// Die wirksame Konversation **nach** dem Senden bestimmen.
+///
+/// Der Provider darf die Konversation nach dem Senden **legitim** auf eine
+/// neue Conversation-ID verschieben (ChatGPT forkt haeufig erst unmittelbar
+/// vor dem Klick). Die Nachricht liegt dann in der neuen Konversation.
+/// Pin und Persistenz muessen dieser Verschiebung folgen — sonst zeigt
+/// `--resume-last` dauerhaft auf eine veraltete Konversation, in der die
+/// zuletzt gesendete Nachricht fehlt (B1).
+///
+/// Ist die gemeldete URL **keine** Provider-Konversation (Platzhalter wie
+/// `local-chatgpt:...`, Landingpage, fremde Origin, unplausible ID), bleibt
+/// der Pin massgeblich und die gepinnte Konversation wird wieder geladen.
+fn resolve_post_send_conversation<B: RelayBackend + ?Sized>(
+    backend: &mut B,
+    brain_id: &str,
+    pin: &str,
+) -> String {
+    let Some(now) = backend.relay_conversation_ref() else {
+        webagent_core::bench_events::eprint_line(&format!(
+            "[relay] {brain_id}: keine URL nach dem Senden — behalte Pin {pin}"
+        ));
+        return pin.to_string();
+    };
+    if same_conversation(Some(&now), pin) {
+        return pin.to_string();
+    }
+    if same_conversation_shape(pin, &now) {
+        // Legitime Provider-Fortsetzung: der Pin folgt der neuen URL.
+        webagent_core::session_log::pin_agent_conversation(Some(&now));
+        webagent_core::bench_events::eprint_line(&format!(
+            "[relay] {brain_id}: Provider hat die Konversation verschoben — Pin {pin} -> {now}"
+        ));
+        return now;
+    }
+    webagent_core::bench_events::eprint_line(&format!(
+        "[relay] {brain_id}: URL {now} ist keine Provider-Konversation — behalte Pin {pin}"
+    ));
+    let _ = backend.relay_restore_conversation(pin);
+    pin.to_string()
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1202,23 +1338,18 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
         break;
     }
     // Vor dem Stop: Thread-URL sichern (Gemini `/app/<id>`, ChatGPT `/c/<id>`, …).
-    // Bei Agent-Pin: wenn die SPA nach dem Send trotzdem eine neue ID zeigt,
-    // die Pin-URL behalten — sonst speichern wir den Fork ohne Verlauf.
+    // Bei Agent-Pin: hat der Provider die Konversation nach dem Senden legitim
+    // verschoben, folgt Pin und Persistenz der neuen URL (B1). Ist die
+    // gemeldete URL keine Provider-Konversation, bleibt der Pin massgeblich.
     if answer.is_some() {
-        let mut conv = backend.relay_conversation_ref();
-        if let Some(pin) = webagent_core::session_log::pinned_agent_conversation() {
-            if let Some(ref now) = conv {
-                if now.as_str() != pin.as_str() {
-                    webagent_core::bench_events::eprint_line(&format!(
-                        "[relay] {brain_id}: post-send URL {now} != pin {pin} — behalte Pin"
-                    ));
-                    let _ = backend.relay_restore_conversation(&pin);
-                    conv = Some(pin);
-                }
-            } else {
-                conv = Some(pin);
-            }
-        }
+        let conv = match webagent_core::session_log::pinned_agent_conversation() {
+            Some(pin) => Some(resolve_post_send_conversation(backend, brain_id, &pin)),
+            None => backend
+                .relay_conversation_ref()
+                // Ohne Pin zaehlt nur eine URL, die den Verlauf traegt: eine
+                // Landingpage oder ein Platzhalter ist als Session-Stand wertlos.
+                .filter(|url| webagent_core::session_log::is_durable_conversation_url(url)),
+        };
         if let Some(ref url) = conv {
             AGENT_CAPTURED_URL.with(|c| *c.borrow_mut() = Some(url.clone()));
         }
@@ -1699,6 +1830,201 @@ mod tests {
             None,
             "https://chatgpt.com/c/abcdef12-3456"
         ));
+    }
+
+    #[test]
+    fn same_conversation_shape_erkennt_nur_die_gleiche_konversationsart() {
+        let pin = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        // Legitime Fortsetzung: gleiche Origin, gleicher Praefix, neue ID.
+        assert!(same_conversation_shape(
+            pin,
+            "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025"
+        ));
+        // Trailing-Slash und Query stoeren nicht.
+        assert!(same_conversation_shape(
+            pin,
+            "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025/?x=1"
+        ));
+        // Fremde Origin, andere Konversationsart, Landingpage, Platzhalter
+        // und unplausible ID sind keine Fortsetzung.
+        assert!(!same_conversation_shape(
+            pin,
+            "https://evil.example/c/6b239f1d-6cb0-83eb-8f78-1a5230149025"
+        ));
+        assert!(!same_conversation_shape(
+            pin,
+            "https://chatgpt.com/g/6b239f1d-6cb0-83eb-8f78-1a5230149025"
+        ));
+        assert!(!same_conversation_shape(pin, "https://chatgpt.com/"));
+        assert!(!same_conversation_shape(
+            pin,
+            "local-chatgpt:%3A6b239f1d-6cb0-83eb-8f78-1a5230149025"
+        ));
+        assert!(!same_conversation_shape(pin, "https://chatgpt.com/c/kurz"));
+        assert!(!same_conversation_shape(
+            pin,
+            "https://chatgpt.com/c/mit%20Leerzeichen"
+        ));
+        // Ein Pin ohne Konversationspfad ist keine brauchbare Basis.
+        assert!(!same_conversation_shape(
+            "https://chatgpt.com/",
+            "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025"
+        ));
+    }
+
+    /// Mock, dessen Provider die Konversation **nach** dem Senden auf eine
+    /// andere URL setzt (ChatGPT forkt haeufig erst unmittelbar vor dem
+    /// Klick). `url_nach_send` bestimmt, was der Provider meldet.
+    struct ProviderVerschiebtMock {
+        restores: Vec<String>,
+        forced_restores: Vec<String>,
+        current_url: Option<String>,
+        url_nach_send: String,
+    }
+
+    impl RelayBackend for ProviderVerschiebtMock {
+        fn relay_new_chat(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
+            self.restores.push(reference.to_string());
+            self.current_url = Some(reference.to_string());
+            Ok(true)
+        }
+        fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+            self.forced_restores.push(reference.to_string());
+            self.current_url = Some(reference.to_string());
+            Ok(true)
+        }
+        fn relay_conversation_ref(&self) -> Option<String> {
+            self.current_url.clone()
+        }
+        fn relay_conversation_active(&self) -> bool {
+            self.current_url.is_some()
+        }
+        fn relay_send_with_attachments(
+            &mut self,
+            _text: &str,
+            _attachments: &[BrowserAttachment],
+        ) -> Result<i32, String> {
+            // Der Provider meldet nach dem Senden eine andere Konversation.
+            self.current_url = Some(self.url_nach_send.clone());
+            Ok(1)
+        }
+        fn relay_wait_response_streaming(
+            &mut self,
+            _baseline: i32,
+            _timeout: f64,
+            _on_update: &mut dyn FnMut(&str),
+            _cancelled: &dyn Fn() -> bool,
+        ) -> Result<BrainResponse, String> {
+            Ok(BrainResponse {
+                text: "antwort".into(),
+                backend_status: "ok".into(),
+                ..Default::default()
+            })
+        }
+        fn relay_stop(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    /// Der Provider verschiebt die Konversation nach dem Senden legitim auf
+    /// eine neue Conversation-ID: Pin und Rueckgabe folgen der neuen URL
+    /// (sonst zeigte `--resume-last` dauerhaft auf die alte Konversation).
+    #[test]
+    fn provider_verschiebung_nach_dem_senden_folgt_der_neuen_url() {
+        let pin = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        let neu = "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025";
+        let _guard = AgentRelayGuard::enter_strict(pin);
+        let mut backend = ProviderVerschiebtMock {
+            restores: Vec::new(),
+            forced_restores: Vec::new(),
+            current_url: None,
+            url_nach_send: neu.to_string(),
+        };
+        let presence = crate::api_bridge::TestPresence::connected(true);
+        let text = run_turn_loop(
+            &mut backend,
+            "mock_provider_move",
+            "weiter im Verlauf",
+            &[],
+            5.0,
+            Instant::now(),
+            17,
+            None,
+            &mut |_| {},
+            None,
+            &presence,
+        )
+        .expect("turn ok");
+        assert_eq!(text, "antwort");
+        assert_eq!(
+            AgentRelayGuard::take_captured().as_deref(),
+            Some(neu),
+            "die wirksame Konversation ist die neue, nicht die gepinnte"
+        );
+        assert_eq!(
+            webagent_core::session_log::pinned_agent_conversation().as_deref(),
+            Some(neu),
+            "der Pin muss der Provider-Verschiebung folgen"
+        );
+        assert!(
+            backend.restores.is_empty(),
+            "eine Provider-Fortsetzung darf den Pin nicht ueberladen"
+        );
+    }
+
+    /// Keine Provider-Konversation (fremde Origin, Landingpage, Platzhalter):
+    /// der Pin bleibt massgeblich und die gepinnte Konversation wird wieder
+    /// geladen.
+    #[test]
+    fn fremde_url_nach_dem_senden_behaelt_den_pin() {
+        let pin = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        for fremd in [
+            "https://evil.example/c/6b239f1d-6cb0-83eb-8f78-1a5230149025",
+            "https://chatgpt.com/",
+            "local-chatgpt:%3A6b239f1d-6cb0-83eb-8f78-1a5230149025",
+            "https://chatgpt.com/c/kurz",
+        ] {
+            let _guard = AgentRelayGuard::enter_strict(pin);
+            let mut backend = ProviderVerschiebtMock {
+                restores: Vec::new(),
+                forced_restores: Vec::new(),
+                current_url: None,
+                url_nach_send: fremd.to_string(),
+            };
+            let presence = crate::api_bridge::TestPresence::connected(true);
+            run_turn_loop(
+                &mut backend,
+                "mock_provider_foreign",
+                "weiter im Verlauf",
+                &[],
+                5.0,
+                Instant::now(),
+                17,
+                None,
+                &mut |_| {},
+                None,
+                &presence,
+            )
+            .expect("turn ok");
+            assert_eq!(
+                AgentRelayGuard::take_captured().as_deref(),
+                Some(pin),
+                "der Pin muss bleiben: {fremd}"
+            );
+            assert_eq!(
+                webagent_core::session_log::pinned_agent_conversation().as_deref(),
+                Some(pin),
+                "der Pin muss bleiben: {fremd}"
+            );
+            assert_eq!(
+                backend.restores,
+                vec![pin.to_string()],
+                "die gepinnte Konversation wird wieder geladen: {fremd}"
+            );
+        }
     }
 
     #[test]

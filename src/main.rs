@@ -292,6 +292,7 @@ fn dispatch(command: Commands) -> i32 {
             model: chat_turn.model.as_deref(),
             conversation_url: conversation.conversation_url.as_deref(),
             resume_last: conversation.resume_last,
+            resume_lax: conversation.resume_lax,
         }),
 
         Commands::Swarm {

@@ -120,15 +120,31 @@ pub struct AskArgs {
 /// Ohne diese Flags bleibt das Verhalten unveraendert (neuer Chat je Relay).
 /// Mit `--conversation-url` oder `--resume-last` wird in einer bestehenden
 /// Provider-Konversation gesendet; die URL muss zum Provider passen.
+///
+/// **Strikt vs. lax:** `--conversation-url` und `--resume-last` sind
+/// **strikt** — schlaegt das Wiederherstellen fehl, endet der Lauf mit einem
+/// Fehler, statt still in einen neuen Chat zu wechseln (der Verlauf waere
+/// verloren). `--resume-lax` ist die **ausdrueckliche** Wahl des laxen
+/// Verhaltens: die gespeicherte Konversation wird best-effort verwendet, und
+/// scheitert das Wiederherstellen, faellt der Lauf in einen neuen Chat
+/// zurueck.
 #[derive(Args, Debug, Clone)]
 pub struct ConversationResumeArgs {
-    /// Bestehende Provider-Konversation (URL) verwenden
-    #[arg(long, conflicts_with = "resume_last")]
+    /// Bestehende Provider-Konversation (URL) verwenden (strikt)
+    #[arg(long, conflicts_with_all = ["resume_last", "resume_lax"])]
     pub conversation_url: Option<String>,
 
-    /// Zuletzt gespeicherte Conversation-URL des Brains verwenden
+    /// Zuletzt gespeicherte Conversation-URL des Brains verwenden (strikt)
     #[arg(long)]
     pub resume_last: bool,
+
+    /// Laxer Resume: gespeicherte Conversation best-effort verwenden
+    ///
+    /// Nutzt die gespeicherte Conversation-URL des Brains, faellt aber bei
+    /// fehlgeschlagenem Wiederherstellen in einen neuen Chat zurueck (der
+    /// Verlauf kann verloren gehen). Ohne dieses Flag ist ein Resume strikt.
+    #[arg(long)]
+    pub resume_lax: bool,
 }
 
 #[derive(Args, Debug, Clone)]
