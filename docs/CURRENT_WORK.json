@@ -1,12 +1,12 @@
 {
-  "updated": "2026-12-16",
-  "branch": "fix/managed-tool-reframe-runtime",
-  "sha": "52da677e74530d8ab920f8ff41aae575e1885474",
-  "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
-  "status": "The Local-only runtime is implemented, committed, pushed and locally verified: Local-only overrides conflicting role prompts, omits the autoresearch/discovery tools, caps raw worker attempts at eight, makes a failed or denied worker terminal, traces every raw message_agent attempt, and denies remote/publish/deploy commands plus direct .git metadata writes. The external READ-ONLY review of round 8 (bound to the implementation commit 52da677e74530d8ab920f8ff41aae575e1885474 and the final HEAD c2c5a8598a317d4dbb9038dd6fb98bbd0801fed1, reviewed at 2026-12-16T17:55:00Z) confirmed all 15 findings as RESOLVED - including the round-7 P1, where classify_completion() now returns Continue whenever the stop control is visible, regardless of the text state - and still rejected the overall state with 0 P0, 0 P1, 0 P2 and 1 P3 and DOC_TRUTHFULNESS: FALSE. The single open finding DOC-1 (P3): two entries of the risks list in docs/CURRENT_WORK.json stated at the final HEAD that the round-7 confirmation review was still pending or missing, although it had already completed with REJECTED at 2026-12-16T15:07:00Z. That is a wrong status statement, not a merely historical note, and it is closed by this documentation commit: both entries now state the actual review status (rounds 7 and 8 complete, round 9 pending), the review history carries round 8, and the risk list of the markdown file states the same. The gate run at the implementation commit 52da677e74530d8ab920f8ff41aae575e1885474 is 13/13 green (frozen artifact: C:\\\\Users\\\\lonov\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\sdlc-dogfooding-run-20261214-211351\\\\runtime-final-gates-v5-52da677\\\\summary.json, SHA-256 77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49). No merge, tag, release or deployment has happened yet.",
-  "next_action": "Obtain the independent READ-ONLY confirmation review (round 9) of the final HEAD - compact, with the state bound to the commits on GitHub; on APPROVED, regenerate the manifest, release build and controller pins from that HEAD, then run the authorized publish wave (branch push, pull request, merge to master, tag, GitHub release asset, Spielewiese deployment) and finally launch exactly one attempt-six continuation.",
-  "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD",
+  "updated": "2026-12-17",
+  "branch": "feat/relay-conversation-resume",
+  "sha": "6ea053147c78d8c2a795b1e3320631f1cdfad6ef",
+  "base_sha": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
+  "branch_base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
+  "status": "The runtime strand is published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence upload done (8 assets) and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 d3d60bbc3173aecdbfd4febeeff712a21a089e6e4ff489cc1ef79d542b9b20e5). The single authorized attempt-six continuation FAILED terminally at the first worker call (HTTP 502, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'; worker rust_coder on gemini, outcome failed, tools_used 0, delegations 0) while every gate of that run stayed green - the blockers were in the provider path (B1 stale provider session pin on a legitimately new conversation, B2 the local-only shell policy denying a static command chain). The feature strand feat/relay-conversation-resume merged master a4c5d4a conflict-free as merge commit c6354e4 (no rebase, hence no force-push onto the published branch) and is proven with 12/12 green gates at the merge HEAD; its independent review, pull request, merge, tag, release and deployment are still outstanding.",
+  "next_action": "Feature strand: push the branch, request its own independent READ-ONLY review (round 1 for this branch) and, on APPROVED, run the publish wave (pull request, merge commit to master, tag, GitHub release asset, deployment from the asset only). Attempt six: the owner decides whether a further run is authorized (fix B1 and B2 in code / only change the worker brain assignment / narrow the scope); the budget of exactly one attempt is consumed, so no further run starts without an explicit release.",
+  "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD. The attempt-six task SDLC-DOGF-01 stays claimed/in_progress: the continuation failed terminally at the first worker call and no implementation commit exists.",
   "gates": {
     "diff_check": "passed",
     "fmt": "passed",
@@ -42,10 +42,33 @@
     "runtime_committed_diff_check": "passed; HEAD unchanged and status clean before and after every gate",
     "runtime_final_gate_summary": "C:\\\\Users\\\\lonov\\\\AppData\\\\Local\\\\Temp\\\\opencode\\\\sdlc-dogfooding-run-20261214-211351\\\\runtime-final-gates-v5-52da677\\\\summary.json",
     "runtime_final_gate_summary_sha256": "77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49",
-    "runtime_transport_tests": "297 passed, 0 failed"
+    "runtime_transport_tests": "297 passed, 0 failed",
+    "feature_wave_relay_conversation_resume": {
+      "summary_path": "C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/feature-gates-relay-resume/feature-gates.json",
+      "gate_count": 12,
+      "all_passed": true,
+      "head": "c6354e4e459d4f58946e774713625da99e499001",
+      "base": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
+      "gates": [
+        "loader_repair",
+        "cargo_fmt_check",
+        "api_tests (221 passed)",
+        "root_tests (26 passed)",
+        "root_clippy",
+        "api_clippy",
+        "committed_diff_check",
+        "root_bin_tests (28 passed)",
+        "focused_cli_conversation_tests (5 passed)",
+        "focused_cli_resume_tests (3 passed)",
+        "focused_relay_resume_tests (4 passed)",
+        "focused_provider_session_tests (2 passed)"
+      ],
+      "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed",
+      "note": "the CLI/ops tests live in the root crate's bin target (src/main.rs -> mod cli; mod commands;) and are not covered by 'cargo test --lib'; root_bin_tests and the focused bin gates close that gap"
+    }
   },
-  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json",
-  "acceptance": "Independent read-only source review of the panic repair found no P0-P2; stale artifact and stale core-count findings were resolved. Independent managed smoke review run 20261214_191031_e91e2ed0 returned VERDICT: ACCEPTED. Independent read-only review of the managed-tool reframe found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent prompt-budget review initially returned REJECTED; all findings were fixed and the re-review found no blocker/high/medium/low findings and returned VERDICT: APPROVED. The independent re-review of the Local-only runtime diff returned APPROVED with 0 P0, 0 P1, 3 P2 and 2 P3; all five follow-up findings are implemented in commit 386a0451. The independent read-only confirmation review of the committed runtime state returned REJECTED with 0 P0, 0 P1, 2 P2 and 2 P3 (session ses_d845216f0ffeqOX7EJ0JwW0cB1, 2026-12-15T22:07:33Z). Those four findings were closed in fix round 1 (422e8b26): the alias-provider denial now covers the built-in short forms ni/si/... and the Function:/Filter: providers, the heredoc/here-string exemption only applies to the data span, script-file execution (.\\\\payload.ps1, .psm1, .bat, .cmd, .vbs) is denied, and clustered or attached value flags such as git commit -am \"fix {bug}\" or git commit -mfix {bug} are allowed again. The second independent READ-ONLY confirmation review of that fix state returned REJECTED again with 0 P0, 0 P1, 2 P2 and 2 P3 (session ses_d842a3656ffeBjJbHOBUC7wJT2, 2026-12-15T23:03:20Z). All four findings of that round are closed in fix round 2 (ec191b6): a provider-scope switch into Alias:/Function:/Filter: is denied and a non-literal ItemType value is rejected fail-closed, the built-in execution aliases start/saps/ii/Invoke-Item and Import-Module are denied, the script-file rule inspects every wrapper argument before the help/version exemption, and the here-string terminator is located by character instead of byte offset. The third independent READ-ONLY confirmation review (round 4, session ses_d83eb6ef1ffeS5G2N1n4bTFSup, 2026-12-16T00:31:14Z) returned REJECTED with 0 P0, 0 P1, 4 P2 and 1 P3 and reported DOC_TRUTHFULNESS: FALSE. All five findings of that round are closed in fix round 3 (fd1c86d14b219f5ea079002d070c3a0714e31576): dynamically built provider-scope and alias paths are detected through the compact argument value and fail closed, the module form python -m <module> is no longer an exemption from the interpreter denial, shell control words as direct wrapper arguments and the Windows code loaders mshta/rundll32/regsvr32/msiexec/wmic/schtasks/installutil/odbcconf/reg/regedit are denied, dynamically built environment targets no longer bypass the git/container env guard, and a script file without a listed extension is denied as well. The .git guarantee was re-worded precisely: direct .git write paths and structural git write commands (git worktree add, git init, git config, git remote, git push, git submodule, git update-ref) stay denied, while the ordinary local work commands remain allowed because the SDLC run requires local commits; this matches the long-standing implementation rule in crates/webagent-core/src/tool_runner.rs. Confirmed closed in every round: the PowerShell dot-source operator token, the traced message_agent identity denial with phase identity_not_permitted and the hash-pinned evidence pointer. Round 5, the confirmation review of the final HEAD, is commissioned; its verdict is carried by the manifest and the independent approval artifact. The runtime gate run on the clean committed HEAD fd1c86d14b219f5ea079002d070c3a0714e31576 passed 12 of 12 gates, and the release binary must be rebuilt from the final HEAD, so no attempt-six launch is authorized yet and no merge, release or deployment is published from this state.  Attempt 5 itself is not accepted. Its independent read-only audit completed with recommendation CONTINUE_WITH_TIGHT_PROMPT. F-2 and the unknown original panic remain explicitly open.",
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json; attempt-6 outcome report (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md); attempt-6 raw evidence (attempt-6-tight-continuation/summary.json, response.json, stderr.log, supervisor-gates/*.log); feature-wave gate evidence (feature-gates-relay-resume/feature-gates.json); known issues (KNOWN-ISSUES-2026-12-17.md)",
+  "acceptance": "The runtime strand was accepted by the independent read-only review of round 9 (APPROVED, 0 P0-P3, 16 findings resolved, DOC_TRUTHFULNESS TRUE) and was published on that basis; its deployment is verified. The attempt-six continuation of 2026-12-17 was NOT accepted: it failed terminally at the first worker call, so integration stays pending and no acceptance is claimed for it. The feature strand feat/relay-conversation-resume has 12/12 green gates at merge commit c6354e4 but no independent review yet; acceptance and integration are explicitly pending that review.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
     "sha256": null,
@@ -475,6 +498,26 @@
       "id": "F-7",
       "state": "open",
       "summary": "Two full-core baseline failures remain outside the runtime patch: the historical T-1059 branch-prefix invariant in docs/TASKBOARD.json (feat/ instead of feature/) and timeouts::tests::test_env_multiplier, which depends on the local brain_score p95 cache. Both predate the patch; the focused runtime gate run on the clean committed HEAD is green."
+    },
+    {
+      "id": "F-9",
+      "state": "resolved",
+      "summary": "docs/CURRENT_WORK.md in master carried the unsubstituted template placeholder '{IMPL[:7]}' instead of the fix commit; replaced with 52da677 in this wave's documentation commit"
+    },
+    {
+      "id": "F-10",
+      "state": "open",
+      "summary": "The local-only shell policy denies a static command chain as a dynamic command invocation, which blocked the first attempt-six worker from inspecting the repository"
+    },
+    {
+      "id": "F-11",
+      "state": "open",
+      "summary": "The relay keeps the provider session pin when the provider legitimately creates a new conversation, so every turn re-navigated and the worker never produced a text completion"
+    },
+    {
+      "id": "F-12",
+      "state": "resolved",
+      "summary": "The standard gate set ran 'cargo test --lib' on the root crate and therefore never covered the bin target that holds the CLI/ops tests; root_bin_tests and focused bin gates close the gap"
     }
   ],
   "risks": [
@@ -482,12 +525,12 @@
     "The dirty canonical worktree's unchecked SingletonLock deletion is a plausible contributor, not a proven cause.",
     "The launcher HTTP Content-Length body-read defect is open and is not fixed by the panic-hook branch.",
     "The pre-smoke transcript bytes and a complete raw HTTP wire capture were not retained separately; the independent review accepts the corroborating artifacts without claiming stronger evidence.",
-    "The repair is not integrated upstream yet. The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published.",
+    "The runtime repair is integrated and published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence uploaded, deployment to the Spielewiese verified from the release asset. The deployed binary is the pure release asset; state.json still lists the historical patch entries whose worktree clones no longer exist (those patches are upstream merged).",
     "The managed-tool reframe is local runtime infrastructure only; until it is integrated, a master-built runtime can lose tool schemas after the first round.",
     "The prompt-budget repair is also local runtime infrastructure only; until it is integrated, a master-built runtime can send an over-budget continuation.",
     "The current launcher executes message_agent calls in one parsed tool batch sequentially; any SDLC report must distinguish batch emission from actual concurrency.",
     "The original canonical-worktree preflight hash method was defective; the corrected raw porcelain hash is e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e, and no canonical status file changed after the attempt-4 preflight.",
-    "Attempt 5 is incomplete: twelve worker calls were attempted, eight succeeded and four failed; rust_coder was attempted once and failed, reviewer and acceptance_agent were never called, and no implementation or acceptance evidence exists.",
+    "Attempt 5 is incomplete: twelve worker calls were attempted, eight succeeded and four failed; rust_coder was attempted once and failed, reviewer and acceptance_agent were never called. The single authorized attempt-six continuation of 2026-12-17 failed terminally at its first worker call (rust_coder on gemini, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'); the gates of that run were green, the blockers were the stale provider session pin (F-11) and the shell policy denial (F-10). The task remains claimed/in_progress.",
     "The attempt-5 preflight found all provider-session references absent, while the runtime log immediately records a restored teamleiter session; full provider-session freshness is not independently proven for every turn.",
     "Two self-research profile-preparation failures reported Windows os error 32 during attempt 5; autoresearch continued, but the lock handling remains a secondary harness finding.",
     "The selected Brain-JSON candidate matches the historical self-research run 20261213-044159; selection freshness in attempt 5 is not proven.",
@@ -503,7 +546,94 @@
     "The generation completion of the browser backend was wrong until fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474): the ChatGPT stop control (aria-label='Stoppen' in the German UI) was matched by no selector and the previous answer counted as changed text after the DOM rehydration, so a turn could end with the previous answer while the provider was still generating; in addition classify_completion() returned Complete for a valid protocol JSON before the phase decision, so the invariant 'stop visible => never complete' was still broken. The stop labels are exact, the state machine Submitted -> Waiting -> Streaming -> Completed decides the completion, and since fix round 9 a turn is never completed while the stop control is visible.",
     "The GNU toolchain needs the WebView2Loader import library (WebView2Loader.dll.lib) next to the loader in the OUT_DIR of webview2-com-sys; if it is missing, every link step of the root crate fails with 'ld.exe: cannot find -lWebView2Loader.dll'. The gate runner and the release build script repair this from the cargo registry cache before building.",
     "A relay request of 66124 characters was submitted successfully on 2026-12-16 (sends=1, pasted_chars=66179 in the brain_score event), but no answer arrived within the 420 second timeout; the relay returned the previous answer (same_as_baseline=true, chars constant at 9661). The cause is not proven (a provider length limit or a provider-side delay are both possible); the retry request is therefore sent as a compact message. The code state is not affected by this incident - the stop detection of fix round 8 reported stop_seen=true in the same run.",
-    "The stop visibility invariant was only enforced from fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474): before that, classify_completion() returned Completion::Complete for a valid protocol JSON before the phase decision, and the test valid_protocol_json_completes_immediately() codified that wrong behaviour. The gap is closed and regression-tested (valid_protocol_json_keeps_waiting_while_stop_button_visible, stop_button_visible_never_completes_regardless_of_text_state)."
+    "The stop visibility invariant was only enforced from fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474): before that, classify_completion() returned Completion::Complete for a valid protocol JSON before the phase decision, and the test valid_protocol_json_completes_immediately() codified that wrong behaviour. The gap is closed and regression-tested (valid_protocol_json_keeps_waiting_while_stop_button_visible, stop_button_visible_never_completes_regardless_of_text_state).",
+    "Blocker B1 (open): the relay keeps the provider session pin although the provider legitimately creates a new conversation, so every turn re-navigates and no text completion is reached.",
+    "Blocker B2 (open): the local-only shell policy denies a static command chain as a dynamic command invocation, which blocks repository inspection by a worker.",
+    "The attempt-six budget of exactly one continuation is consumed by the failed run of 2026-12-17; a further attempt requires an explicit owner release and no 'fertig' was issued for the failed run.",
+    "Test coverage gap (closed): the CLI/ops tests live in the root crate's bin target and were not run by 'cargo test --lib'; root_bin_tests (28 tests) and focused bin gates were added in this wave.",
+    "Operations (open, outside the repository): the Spielewiese bridge showed roughly 20 percent failures in the SSE path ('auto_attach_timeout' / 'Navigation timeout ... WebView moeglicherweise eingefroren'); the cause is the headed WebView2 freeze of NOACTIVATE tiles, not the SSE code.",
+    "Documentation truthfulness (closed): docs/CURRENT_WORK.md carried the unsubstituted placeholder '{IMPL[:7]}' in master; it was replaced with 52da677 in this wave's documentation commit."
   ],
-  "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published."
+  "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15 for reviewed state only; a merge, tag, release or deployment is only claimed once it actually happened, and only a gated and independently reviewed state may be published. The attempt-six budget of exactly one continuation is consumed by the failed run of 2026-12-17; a further attempt-six run requires an explicit owner release. No 'fertig' is issued for the failed run, so the cleanup ownership stays with attempt six.",
+  "attempt_6": {
+    "classification": "failed_terminally_at_first_worker_call",
+    "run_dir": "C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-tight-continuation",
+    "outcome_report": "C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md",
+    "request_started_at": "2026-12-17T06:19:05.677242+00:00",
+    "request_finished_at": "2026-12-17T06:24:10.960305+00:00",
+    "http_status": 502,
+    "error": "Agent-Loop: max_rounds=12 erreicht ohne Textabschluss",
+    "controller_sha256": "0a8f6df373b04b4917616f0993ce9cc52b517f680587713a95168664fa02a1a4",
+    "controller_sha256_note": "identical to the approved artifact; the pinned controller was not modified",
+    "attempt_count": 1,
+    "successful_worker_calls": 0,
+    "failed_worker_calls": 1,
+    "first_failed_worker": {
+      "agent": "rust_coder",
+      "task_id": "SDLC-DOGF-01",
+      "brain": "gemini",
+      "outcome": "failed",
+      "phase": "worker_failed"
+    },
+    "tools_used": 0,
+    "delegations": 0,
+    "gates_of_that_run": {
+      "api_tests": "217 passed, 0 failed",
+      "root_tests": "26 passed, 0 failed",
+      "api_clippy": "clean (-D warnings)",
+      "root_clippy": "clean (-D warnings)",
+      "cargo_fmt_check": "clean",
+      "committed_diff_check": "empty log - no implementation commit exists (consequence of the worker failure)",
+      "focused_brain_json_tests": "running 0 tests - the required test names do not exist yet (same consequence)"
+    },
+    "blocker_b1_relay_session_pin": "Gemini creates a new conversation id after sending; the relay keeps the old pin ('behalte Pin'), restores it in the next turn, detects the drift again and re-navigates - all 12 rounds were burned without a text completion",
+    "blocker_b2_local_only_shell_policy": "the policy denies a static command chain ('Set-Location ...; git branch --show-current; git status -s; ...') as a dynamic command invocation, so the worker cannot inspect the repository state",
+    "integrity_after_the_run": {
+      "target_worktree_head": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
+      "target_worktree_clean": true,
+      "canonical_porcelain_sha256": "e356e47c69a24d937232564e146721e8fe7caa3ccfba9637520525c6b306793e",
+      "canonical_lines": 29,
+      "origin_master": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
+      "commits_tags_pushes": "none",
+      "surviving_processes": 0,
+      "preflight_after_the_run": "22/22 ok, failed 0"
+    },
+    "budget_note": "the budget of exactly one attempt-six continuation is consumed; a further run requires an explicit owner release; no 'fertig' is issued and the cleanup ownership stays with attempt six"
+  },
+  "relay_conversation_resume": {
+    "branch": "feat/relay-conversation-resume",
+    "implementation_commits": [
+      "1c4ba19",
+      "8326c91",
+      "bfc70ff",
+      "7534c29",
+      "72e2c87",
+      "6ea0531"
+    ],
+    "implementation_head": "6ea053147c78d8c2a795b1e3320631f1cdfad6ef",
+    "master_base": "a4c5d4aa130836ff17ed12c029a682378c0d682e",
+    "merge_commit": "c6354e4e459d4f58946e774713625da99e499001",
+    "merge_strategy": "merge commit of master into the feature branch; conflict free, no rebase - a rebase would have required a force-push onto the already published branch 6ea0531",
+    "tree_equality": {
+      "identical_to_master_blobs": {
+        "crates/webagent-transport/src/browser/blocking.rs": "73fdf082",
+        "crates/webagent-transport/src/browser/mod.rs": "b03c573b",
+        "crates/webagent-transport/src/browser/surface.rs": "f7c1f520",
+        "crates/webagent-core/selectors/chatgpt.json": "412fa694"
+      },
+      "merge_tree": "5f7dc394a29113e21c9c93f8a29ef3e7f0f0f7e1",
+      "master_tree": "3cd07f9df8336617cbf3cdc681c5b8a8079ea83d"
+    },
+    "scope": [
+      "relay --conversation-url <url>",
+      "relay --resume-last",
+      "crates/webagent-core/src/provider_sessions.rs (last conversation per brain)",
+      "crates/webagent-transport/src/page_driver.rs",
+      "crates/webagent-api/src/relay.rs, crates/webagent-core/src/brain.rs",
+      "crates/webagent-transport/src/webview_runtime/*, src/cli/*, src/commands/ops.rs"
+    ],
+    "gates": "12/12 green at merge commit c6354e4 (see gates.feature_wave_relay_conversation_resume)",
+    "review": "outstanding - the external review of round 8 explicitly excluded this branch, so it needs its own independent READ-ONLY review bound to the implementation commit and the final HEAD",
+    "publish_state": "pull request, merge to master, tag, release asset and deployment have NOT happened yet"
+  }
 }
