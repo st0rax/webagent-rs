@@ -1,4 +1,19 @@
-﻿## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
+﻿## T-1080: commands/ui.rs in Module zerlegt (abgeschlossen, committet)
+
+- **Branch:** `refactor/T-1080-commands-ui-modules` (auf `master` basierend)
+- **Umfang:** `src/commands/ui.rs` (1203 LOC) verhaltenstreu in
+  `src/commands/ui/{mod,handlers,capture,probe,quests}.rs` aufgeteilt
+  (alle < 1000 LOC); `src/commands/mod.rs` unverändert
+- **Tests:** 4 Unit-Tests mitgezogen, `cargo test --locked commands::ui::`
+  4 passed
+- **Gates:** `rustfmt --check` sauber, `cargo clippy -p webagent
+  --no-deps --all-targets -- -D warnings` sauber, `git diff --check` sauber
+- **Beleg:** `docs/proofs/T-1080/README.md` (LOC vorher/nachher)
+- **Commit:** auf dem Branch, PR gegen `master` vorgesehen
+
+---
+
+## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
 - **Branch:** `fix/managed-tool-reframe-runtime`; Runtime-Härtung `fd1c86d14b219f5ea079002d070c3a0714e31576` (Code `5dc504799fb9365a551537e6ba655055aa442e88`, Fail-closed `386a04516d62ef2467f93e6e22bdc159de09bd89`, Evasion-Fixes `58760edd561f308ebfcd54d8e66fb1eb6be2e0be`, Heredoc-Abgrenzung `cba14279efff0d2bb3665582ec68c7097e0b6186`, Proof-Banner `7a2497416bad7ace07db4d52d15b210a855e4616`, Fix-Runde 1 `422e8b268f83ead4c4850163ba8a8a2976e4ddce`, Fix-Runde 2 `ec191b6fb8ff8c1b15d07588d5c463333d329682`, Fix-Runde 3 `fd1c86d14b219f5ea079002d070c3a0714e31576`, Fix-Runde 4 `863d9b0a165dd98aab622004d190713ba5ffe8bc`, Fix-Runde 5 `172b97fa4f3871d85e4c8fab36fbf5ae8c7622af`, Fix-Runde 6 `f40b0ad2e0d0e4bdf81616b662db7fa11c0f8558`, Fix-Runde 7 `d75f5664327681c42f95f3a38ce9cb90a5a8e6cb`, Fix-Runde 8 `9a4e81e1e391d5ef3601d8b3acddd079793d055d`, Fix-Runde 9 `52da677e74530d8ab920f8ff41aae575e1885474`) — Basis `18fcfffe62bc978575973c04a95f3114fbca2324` / `origin/master` @ `6366324cc18df8ff212cb4f54e906056443ca7ee`
 - **Status:** Die Local-only-Laufzeit ist für den Versuch-6-Continuation implementiert, committed, gepusht und lokal verifiziert: Local-only überschreibt widersprechende Rollen-Prompts, blendet die Autoresearch-/Discovery-Tools aus, begrenzt die rohen Worker-Versuche auf 8, macht einen fehlgeschlagenen oder verweigerten Worker terminal, verfolgt jeden rohen `message_agent`-Versuch, sperrt Remote-/Publish-/Deploy-Kommandos sowie direkte `.git`-Schreibpfade. Das **externe READ-ONLY-Review der Runde 8** (gebunden an den Implementierungs-Commit `52da677` und den finalen HEAD `c2c5a85`, 2026-12-16T17:55:00Z) hat **alle 15 Befunde als `RESOLVED` bestätigt** — darunter der P1 der Runde 7 (`classify_completion()` liefert bei sichtbarem Stop-Knopf jetzt immer `Continue`, unabhängig vom Textzustand) — und den Gesamtstand dennoch wegen **eines** P3 abgelehnt (`REJECTED`, 0 P0 / 0 P1 / 0 P2 / 1 P3, `DOC_TRUTHFULNESS: FALSE`): **DOC-1** — zwei Risiken in `docs/CURRENT_WORK.json` behaupteten am finalen HEAD noch, die Runde-7-Bestätigungsprüfung stehe aus, obwohl sie am 2026-12-16T15:07:00Z bereits mit `REJECTED` abgeschlossen war. Das ist mit diesem Doku-Commit geschlossen: die beiden Risiken nennen jetzt den tatsächlichen Review-Stand (Runde 7 und Runde 8 abgeschlossen, Runde 9 steht aus), die Review-Historie führt die Runde 8, und die Markdown-Risikoliste nennt denselben Stand. Der **Gate-Lauf am Implementierungs-Commit `52da677` ist 13/13 grün** (eingefrorener Beleg: `C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-final-gates-v5-52da677\\summary.json`, SHA-256 `77db2e28327397c9e289bd769f513b0769cb8034953277d2ba626cb66a0d4e49`). Merge, Tag, Release und Deployment sind weiterhin **nicht** erfolgt

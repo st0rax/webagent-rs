@@ -452,5 +452,33 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1060 | done |
 | T-1061 | done |
 | T-1062 | in_progress |
+| T-1063 | free |
+| T-1064 | free |
+| T-1065 | free |
+| T-1066 | free |
+| T-1067 | free |
+| T-1068 | free |
+| T-1069 | free |
+| T-1070 | free |
+| T-1071 | free |
+| T-1072 | free |
+| T-1073 | free |
+| T-1074 | free |
+| T-1075 | free |
+| T-1076 | free |
+| T-1077 | free |
+| T-1078 | free |
+| T-1079 | free |
+| T-1080 | claimed |
+| T-1081 | done |
+| T-1082 | free |
+| T-1083 | free |
+| T-1084 | free |
+| T-1085 | free |
+| T-1086 | claimed |
+| T-1087 | free |
+| T-1088 | free |
+| T-1089 | claimed |
+| T-1090 | free |
 <!-- TASKBOARD-MIRROR-END -->
 

@@ -4554,7 +4554,9 @@
       "owner": "grok-agent",
       "branch": "master",
       "claimed_at": "2026-12-12",
-      "depends_on": ["T-1059"],
+      "depends_on": [
+        "T-1059"
+      ],
       "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
       "dod": "POST /api/agents/message + transcript API; Launcher-HTML Chat-Pfad; Unit/HTTP-Tests gruen; PR #231 gemergt; Tag v0.12.26 + GitHub-Release-Asset; Live-Smoke mit eingeloggtem Brain.",
       "non_goals": [
@@ -4587,7 +4589,9 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "feat/launcher-agent-mesh-tools",
-      "depends_on": ["T-1060"],
+      "depends_on": [
+        "T-1060"
+      ],
       "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
       "dod": "role+primary im Agent-JSON; webagent-api tool-loop (kein tui-Dep); launcher Dispatch + Direktchat; UI Role/Hints/Peer-Zeilen; Unit/HTTP/Embed-Tests; CURRENT_WORK+Proof T-1061; PR; nach Merge Tag/Release.",
       "non_goals": [
@@ -4627,7 +4631,9 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "master",
-      "depends_on": ["T-1061"],
+      "depends_on": [
+        "T-1061"
+      ],
       "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
       "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
       "non_goals": [
@@ -4653,6 +4659,765 @@
         "crates/webagent-api/src/relay.rs",
         "crates/webagent-webui/src/launcher.rs"
       ]
+    },
+    {
+      "id": "T-1063",
+      "title": "shell_policy.rs zerlegen (Policy / Detection / Guards / Checks)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/shell_policy.rs (~7045 LOC) verhaltenstreu in fokussierte Module splitten: detection.rs (Shell/Binary-Erkennung), policy.rs (Core-Policy/Config), guards/git.rs, guards/container.rs, guards/interpreter.rs, guards/alias.rs, checks.rs (Orchestrierung). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1063-shell-policy-modules.",
+      "dod": "Module unter shell_policy/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked gruen; fmt/clippy -D warnings; Beleg docs/proofs/T-1063/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an ShellPolicy/Violation/CheckResult.",
+        "Kein tool_runner- oder worker_pool-Split (eigene Tasks).",
+        "Kein Feature-Flag-/Platform-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/shell_policy.rs",
+        "crates/webagent-core/src/shell_policy/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1063/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1063/README.md",
+      "verification": "cargo test -p webagent-core --locked shell_policy:: 73 passed; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1064",
+      "title": "launcher.rs zerlegen (TUI / Dispatch / Session / HTML)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-webui/src/launcher.rs (~4302 LOC) verhaltenstreu in fokussierte Module splitten: dispatch.rs (Agent-Routing), session.rs (Provider-Session/URL), tui.rs (TUI-spezifisch), html.rs (Launcher-HTML-Generierung), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1064-launcher-modules.",
+      "dod": "Module unter launcher/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-webui --locked gruen; fmt/clippy -D warnings; Beleg docs/proofs/T-1064/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Launcher-Agent/Session/Dispatch.",
+        "Kein web_ui- oder group_run-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/src/launcher/",
+        "crates/webagent-webui/src/lib.rs",
+        "docs/proofs/T-1064/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1064/README.md",
+      "verification": "cargo test -p webagent-webui --locked launcher::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1065",
+      "title": "relay.rs zerlegen (Provider-Routing / Session / HTTP-Transport)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-api/src/relay.rs (~1921 LOC) verhaltenstreu in fokussierte Module splitten: routing.rs (Provider-Auswahl), session.rs (Session-URL/Resume/Capture), transport.rs (HTTP/SSE-Transport), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1065-relay-modules.",
+      "dod": "Module unter relay/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-api --locked gruen; fmt/clippy -D warnings; Beleg docs/proofs/T-1065/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an relay_agent_turn/Provider-Session.",
+        "Kein agent_tools- oder browser_inference-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-api/src/relay.rs",
+        "crates/webagent-api/src/relay/",
+        "crates/webagent-api/src/lib.rs",
+        "docs/proofs/T-1065/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1065/README.md",
+      "verification": "cargo test -p webagent-api --locked relay::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1066",
+      "title": "config/mod.rs zerlegen (Profiles / Writeback / Validation)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/config/mod.rs (~1867 LOC) verhaltenstreu in fokussierte Module splitten: profiles.rs (Profile-Definition/Serialisierung), writeback.rs (Config-Schreiben/Migration), validation.rs (Validierung/Defaults), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1066-config-modules.",
+      "dod": "Module unter config/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked config::; fmt/clippy -D warnings; Beleg docs/proofs/T-1066/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Config/Profile/Writeback.",
+        "Kein shell_policy- oder run_store-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/config/mod.rs",
+        "crates/webagent-core/src/config/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1066/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1066/README.md",
+      "verification": "cargo test -p webagent-core --locked config::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1067",
+      "title": "free_cloud_chat.rs zerlegen (Adapters / Registry / Decision)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-api/src/free_cloud_chat.rs (~1752 LOC) verhaltenstreu in fokussierte Module splitten: adapters.rs (VerifiedFree-Adapter), registry.rs (Adapter-Registry/Discovery), decision.rs (Auto-Routing/Decision), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1067-free-cloud-chat-modules.",
+      "dod": "Module unter free_cloud_chat/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-api --locked free_cloud_chat::; fmt/clippy -D warnings; Beleg docs/proofs/T-1067/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an free_only-Invariante/Adapter-Vertrag.",
+        "Kein relay- oder agent_tools-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-api/src/free_cloud_chat.rs",
+        "crates/webagent-api/src/free_cloud_chat/",
+        "crates/webagent-api/src/lib.rs",
+        "docs/proofs/T-1067/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1067/README.md",
+      "verification": "cargo test -p webagent-api --locked free_cloud_chat::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1068",
+      "title": "cli/mod.rs zerlegen (Command-Groups / Parsing / Execution)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "src/cli/mod.rs (~1670 LOC) verhaltenstreu in fokussierte Module splitten: groups.rs (Command-Gruppen/Subcommands), parsing.rs (Argument-Parsing/Validation), execution.rs (Befehls-Ausführung/Dispatch), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1068-cli-modules.",
+      "dod": "Module unter cli/ oder gleichwertig; Tests mitgezogen; cargo test --locked cli::; fmt/clippy -D warnings; Beleg docs/proofs/T-1068/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an CLI-Commands/Flags.",
+        "Kein commands/ops.rs-Split (eigener Task).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "src/cli/mod.rs",
+        "src/cli/",
+        "Cargo.toml",
+        "docs/proofs/T-1068/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1068/README.md",
+      "verification": "cargo test --locked cli::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1069",
+      "title": "browser/operations.rs zerlegen (Navigation / Input / Extraction)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-transport/src/browser/operations.rs (~1635 LOC) verhaltenstreu in fokussierte Module splitten: navigation.rs (Navigate/Wait/Reload), input.rs (Click/Type/Select/File), extraction.rs (Text/HTML/Attribute/Network), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1069-browser-operations-modules.",
+      "dod": "Module unter browser/operations/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-transport --locked browser::operations::; fmt/clippy -D warnings; Beleg docs/proofs/T-1069/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an PageDriver/Browser-Pool.",
+        "Kein browser/surface.rs- oder browser/mod.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/operations.rs",
+        "crates/webagent-transport/src/browser/operations/",
+        "crates/webagent-transport/src/lib.rs",
+        "docs/proofs/T-1069/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1069/README.md",
+      "verification": "cargo test -p webagent-transport --locked browser::operations::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1070",
+      "title": "self_research.rs zerlegen (Wiki / Survey / Verify)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-benchmark/src/self_research.rs (~1580 LOC) verhaltenstreu in fokussierte Module splitten: wiki.rs (Wiki-Lookup/Cache), survey.rs (Selector-Survey/Collect), verify.rs (Verify/Measure/Proof), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1070-self-research-modules.",
+      "dod": "Module unter self_research/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-benchmark --locked self_research::; fmt/clippy -D warnings; Beleg docs/proofs/T-1070/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an SelfResearch/Capability-Proof.",
+        "Kein benchmark/pipeline- oder brain_probe-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-benchmark/src/self_research.rs",
+        "crates/webagent-benchmark/src/self_research/",
+        "crates/webagent-benchmark/src/lib.rs",
+        "docs/proofs/T-1070/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1070/README.md",
+      "verification": "cargo test -p webagent-benchmark --locked self_research::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1071",
+      "title": "doctor.rs zerlegen (Checks / Reporters / Remediation)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/doctor.rs (~1579 LOC) verhaltenstreu in fokussierte Module splitten: checks.rs (Health-Checks/Validierung), reporters.rs (Report-Formate/Output), remediation.rs (Auto-Fix/Vorschläge), types.rs (gemeinsame Typen). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1071-doctor-modules.",
+      "dod": "Module unter doctor/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked doctor::; fmt/clippy -D warnings; Beleg docs/proofs/T-1071/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Doctor/Health-Check.",
+        "Kein config/ oder shell_policy-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/doctor.rs",
+        "crates/webagent-core/src/doctor/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1071/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1071/README.md",
+      "verification": "cargo test -p webagent-core --locked doctor::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1072",
+      "title": "commands/ops.rs zerlegen (Build / Test / Lint / Run Commands)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "src/commands/ops.rs (~2036 LOC) verhaltenstreu in fokussierte Module splitten: build.rs (cargo build/check/clippy), test.rs (cargo test/nextest), lint.rs (fmt/clippy/audit), run.rs (webagent run/repl/play/ui/api). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1072-commands-ops-modules.",
+      "dod": "Module unter commands/ops/ oder gleichwertig; Tests mitgezogen; cargo test --locked commands::ops::; fmt/clippy -D warnings; Beleg docs/proofs/T-1072/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an CLI-Commands.",
+        "Kein cli/mod.rs-Split (T-1068).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "src/commands/ops.rs",
+        "src/commands/ops/",
+        "src/commands/mod.rs",
+        "docs/proofs/T-1072/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1072/README.md",
+      "verification": "cargo test --locked commands::ops::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1073",
+      "title": "bench_events.rs zerlegen (Ringbuffer / File-Sync / Events / Query)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/bench_events.rs (~1081 LOC) verhaltenstreu in fokussierte Module splitten: ringbuffer.rs (In-Memory-Ringpuffer), filesync.rs (JSONL-Persistenz/Rotation), events.rs (Event-Typen/Serialisierung), query.rs (Filter/Aggregation/Export). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1073-bench-events-modules.",
+      "dod": "Module unter bench_events/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked bench_events::; fmt/clippy -D warnings; Beleg docs/proofs/T-1073/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an BenchEvent/EventBus.",
+        "Kein benchmark/pipeline-Split (T-1042).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/bench_events.rs",
+        "crates/webagent-core/src/bench_events/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1073/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1073/README.md",
+      "verification": "cargo test -p webagent-core --locked bench_events::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1074",
+      "title": "protocol/mod.rs zerlegen (Envelope / Actions / Observations / Errors)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/protocol/mod.rs (~1069 LOC) verhaltenstreu in fokussierte Module splitten: envelope.rs (Envelope/Sequence/Metadata), actions.rs (Action-Varianten/Serialisierung), observations.rs (Observation-Varianten/Serialisierung), errors.rs (Error-Codes/Mapping). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1074-protocol-modules.",
+      "dod": "Module unter protocol/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked protocol::; fmt/clippy -D warnings; Beleg docs/proofs/T-1074/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Protokoll-Parser/Validator.",
+        "Kein protocol/parser.rs-Split (eigener Task).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/protocol/mod.rs",
+        "crates/webagent-core/src/protocol/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1074/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1074/README.md",
+      "verification": "cargo test -p webagent-core --locked protocol::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1075",
+      "title": "account_slots.rs zerlegen (Slot-Management / Locking / Persistence / Allocation)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/account_slots.rs (~1393 LOC) verhaltenstreu in fokussierte Module splitten: slots.rs (Slot-Struktur/State), locking.rs (File-Lock/Lease), persistence.rs (Speichern/Laden/Migration), allocation.rs (Allokations-Strategien/Scoring). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1075-account-slots-modules.",
+      "dod": "Module unter account_slots/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked account_slots::; fmt/clippy -D warnings; Beleg docs/proofs/T-1075/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an AccountSlot/Lease.",
+        "Kein config/ oder shell_policy-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/account_slots.rs",
+        "crates/webagent-core/src/account_slots/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1075/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1075/README.md",
+      "verification": "cargo test -p webagent-core --locked account_slots::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1076",
+      "title": "browser/mod.rs zerlegen (Pool / Backend / Config / Lifecycle)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-transport/src/browser/mod.rs (~1384 LOC) verhaltenstreu in fokussierte Module splitten: pool.rs (BrowserPool/Checkout/Return), backend.rs (WebView2/WebKitGTK/Headless), config.rs (BrowserConfig/Profile/Args), lifecycle.rs (Start/Stop/Health/Restart). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1076-browser-mod-modules.",
+      "dod": "Module unter browser/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-transport --locked browser::; fmt/clippy -D warnings; Beleg docs/proofs/T-1076/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an BrowserPool/PageDriver.",
+        "Kein browser/operations.rs-Split (T-1069).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/mod.rs",
+        "crates/webagent-transport/src/browser/",
+        "crates/webagent-transport/src/lib.rs",
+        "docs/proofs/T-1076/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1076/README.md",
+      "verification": "cargo test -p webagent-transport --locked browser::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1077",
+      "title": "chat_tui.rs zerlegen (Render / Input / State / Layout)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-tui/src/chat_tui.rs (~1369 LOC) verhaltenstreu in fokussierte Module splitten: render.rs (Frame-Rendering/Widgets), input.rs (Key-Event-Handling), state.rs (TUI-State/Messages/Scroll), layout.rs (Area-Splitting/Constraints). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1077-chat-tui-modules.",
+      "dod": "Module unter chat_tui/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-tui --locked chat_tui::; fmt/clippy -D warnings; Beleg docs/proofs/T-1077/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an TUI-Chat.",
+        "Kein tui.rs- oder tui_state.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-tui/src/chat_tui.rs",
+        "crates/webagent-tui/src/chat_tui/",
+        "crates/webagent-tui/src/lib.rs",
+        "docs/proofs/T-1077/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1077/README.md",
+      "verification": "cargo test -p webagent-tui --locked chat_tui::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1078",
+      "title": "benchmark/mod.rs zerlegen (Config / Runner / Reporter / Matrix)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-benchmark/src/benchmark/mod.rs (~1352 LOC) verhaltenstreu in fokussierte Module splitten: config.rs (BenchmarkConfig/Matrix), runner.rs (Run-Orchestrierung), reporter.rs (Report-Generierung/Export), matrix.rs (Brain×Area-Matrix/Scoring). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1078-benchmark-mod-modules.",
+      "dod": "Module unter benchmark/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-benchmark --locked benchmark::; fmt/clippy -D warnings; Beleg docs/proofs/T-1078/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Benchmark/Scoring.",
+        "Kein benchmark/pipeline.rs-Split (T-1042).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-benchmark/src/benchmark/mod.rs",
+        "crates/webagent-benchmark/src/benchmark/",
+        "crates/webagent-benchmark/src/lib.rs",
+        "docs/proofs/T-1078/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1078/README.md",
+      "verification": "cargo test -p webagent-benchmark --locked benchmark::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1079",
+      "title": "browser_pool.rs zerlegen (Pool / Strategy / Metrics / Health)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-transport/src/browser_pool.rs (~1255 LOC) verhaltenstreu in fokussierte Module splitten: pool.rs (Pool-Core/Checkout/Return), strategy.rs (Allokations-Strategien/RoundRobin/LeastUsed), metrics.rs (Pool-Metriken/Stats), health.rs (Health-Checks/Auto-Recovery). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1079-browser-pool-modules.",
+      "dod": "Module unter browser_pool/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-transport --locked browser_pool::; fmt/clippy -D warnings; Beleg docs/proofs/T-1079/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an BrowserPool.",
+        "Kein browser/mod.rs-Split (T-1076).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser_pool.rs",
+        "crates/webagent-transport/src/browser_pool/",
+        "crates/webagent-transport/src/lib.rs",
+        "docs/proofs/T-1079/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1079/README.md",
+      "verification": "cargo test -p webagent-transport --locked browser_pool::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1080",
+      "title": "commands/ui.rs zerlegen (Server / Assets / WebSocket / Handlers)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "claimed",
+      "depends_on": [],
+      "objective": "src/commands/ui.rs (~1203 LOC) verhaltenstreu in fokussierte Module splitten: server.rs (HTTP-Server/Router), assets.rs (Embedded Assets/SPA), websocket.rs (WS-Upgrade/Message-Handling), handlers.rs (Route-Handler/Session-Management). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1080-commands-ui-modules.",
+      "dod": "Module unter commands/ui/ oder gleichwertig; Tests mitgezogen; cargo test --locked commands::ui::; fmt/clippy -D warnings; Beleg docs/proofs/T-1080/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Web-UI-Server.",
+        "Kein web_ui.rs- oder launcher.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "src/commands/ui.rs",
+        "src/commands/ui/",
+        "src/commands/mod.rs",
+        "docs/proofs/T-1080/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1080/README.md",
+      "verification": "cargo test --locked commands::ui::; clippy -D warnings; git diff --check",
+      "owner": "local/opencode",
+      "branch": "refactor/T-1080-commands-ui-modules",
+      "claimed_at": "2026-12-17T11:23:41Z"
+    },
+    {
+      "id": "T-1081",
+      "title": "repl/mod.rs zerlegen (Loop / Commands / History / Completion)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "done",
+      "depends_on": [],
+      "objective": "crates/webagent-tui/src/repl/mod.rs (~1194 LOC) verhaltenstreu in fokussierte Module splitten: loop.rs (REPL-Hauptschleife), commands.rs (Builtin-Commands/:help/:quit), history.rs (History-Persistenz/Suche), completion.rs (Tab-Completion/Vorschläge). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1081-repl-modules.",
+      "dod": "Module unter repl/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-tui --locked repl::; fmt/clippy -D warnings; Beleg docs/proofs/T-1081/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an REPL.",
+        "Kein chat_tui.rs- oder tui.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-tui/src/repl/mod.rs",
+        "crates/webagent-tui/src/repl/",
+        "crates/webagent-tui/src/lib.rs",
+        "docs/proofs/T-1081/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1081/README.md",
+      "verification": "cargo test -p webagent-tui --locked repl::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1082",
+      "title": "browser/surface.rs zerlegen (DOM / Selector / Screenshot / Accessibility)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-transport/src/browser/surface.rs (~1398 LOC) verhaltenstreu in fokussierte Module splitten: dom.rs (DOM-Traversierung/Queries), selector.rs (Selector-Engine/Matching), screenshot.rs (Screenshot/Visual-Diff), accessibility.rs (AX-Tree/Roles/Attributes). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1082-browser-surface-modules.",
+      "dod": "Module unter browser/surface/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-transport --locked browser::surface::; fmt/clippy -D warnings; Beleg docs/proofs/T-1082/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an PageSurface/DOM.",
+        "Kein browser/operations.rs- oder browser/mod.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-transport/src/browser/surface.rs",
+        "crates/webagent-transport/src/browser/surface/",
+        "crates/webagent-transport/src/lib.rs",
+        "docs/proofs/T-1082/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1082/README.md",
+      "verification": "cargo test -p webagent-transport --locked browser::surface::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1083",
+      "title": "tui_state.rs zerlegen (AppState / Sessions / Agents / UI-State)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-tui/src/tui_state.rs (~1051 LOC) verhaltenstreu in fokussierte Module splitten: app.rs (AppState/Mode/Flags), sessions.rs (Session-Management/History), agents.rs (Agent-Liste/Status/Selection), ui.rs (UI-spezifischer State/Focus/Scroll). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1083-tui-state-modules.",
+      "dod": "Module unter tui_state/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-tui --locked tui_state::; fmt/clippy -D warnings; Beleg docs/proofs/T-1083/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an TUI-State.",
+        "Kein chat_tui.rs- oder tui_render.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-tui/src/tui_state.rs",
+        "crates/webagent-tui/src/tui_state/",
+        "crates/webagent-tui/src/lib.rs",
+        "docs/proofs/T-1083/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1083/README.md",
+      "verification": "cargo test -p webagent-tui --locked tui_state::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1084",
+      "title": "protocol/parser.rs zerlegen (Lexer / Parser / Validator / AST)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/protocol/parser.rs (~1035 LOC) verhaltenstreu in fokussierte Module splitten: lexer.rs (Tokenisierung), parser.rs (Parsing/AST), validator.rs (Validierung/Constraints), ast.rs (AST-Nodes/Visitor). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1084-protocol-parser-modules.",
+      "dod": "Module unter protocol/parser/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked protocol::parser::; fmt/clippy -D warnings; Beleg docs/proofs/T-1084/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an Protokoll-Parser.",
+        "Kein protocol/mod.rs-Split (T-1074).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/protocol/parser.rs",
+        "crates/webagent-core/src/protocol/parser/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1084/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1084/README.md",
+      "verification": "cargo test -p webagent-core --locked protocol::parser::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1085",
+      "title": "circuit_breaker.rs zerlegen (State / Policy / Metrics / Recovery)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/circuit_breaker.rs (~1035 LOC) verhaltenstreu in fokussierte Module splitten: state.rs (Circuit-State/Open/HalfOpen/Closed), policy.rs (Thresholds/Timeouts/Backoff), metrics.rs (Metrics/Stats/Export), recovery.rs (Auto-Recovery/Manual-Reset). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1085-circuit-breaker-modules.",
+      "dod": "Module unter circuit_breaker/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked circuit_breaker::; fmt/clippy -D warnings; Beleg docs/proofs/T-1085/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an CircuitBreaker.",
+        "Kein bench_events- oder brain_score-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/circuit_breaker.rs",
+        "crates/webagent-core/src/circuit_breaker/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1085/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1085/README.md",
+      "verification": "cargo test -p webagent-core --locked circuit_breaker::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1086",
+      "title": "file_actions.rs zerlegen (Read / Write / Edit / Glob / Grep)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "claimed",
+      "owner": "aider",
+      "branch": "refactor/T-1086-file-actions-modules",
+      "claimed_at": "2026-12-17T10:44:23Z",
+      "depends_on": [],
+      "objective": "crates/webagent-core/src/file_actions.rs (~1025 LOC) verhaltenstreu in fokussierte Module splitten: read.rs (Read/Head/Tail), write.rs (Write/Append/Create), edit.rs (Edit/Patch/Diff), search.rs (Glob/Grep/Find). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1086-file-actions-modules.",
+      "dod": "Module unter file_actions/ oder gleichwertig; Tests mitgezogen; cargo test -p webagent-core --locked file_actions::; fmt/clippy -D warnings; Beleg docs/proofs/T-1086/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an FileActions/Managed-Tools.",
+        "Kein tool_runner.rs- oder shell_policy.rs-Split (eigene Tasks).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "crates/webagent-core/src/file_actions.rs",
+        "crates/webagent-core/src/file_actions/",
+        "crates/webagent-core/src/lib.rs",
+        "docs/proofs/T-1086/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1086/README.md",
+      "verification": "cargo test -p webagent-core --locked file_actions::; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1087",
+      "title": "main.rs zerlegen (Args / Commands / Setup / Entry)",
+      "type": "refactor",
+      "phase": 23,
+      "status": "free",
+      "depends_on": [],
+      "objective": "src/main.rs (~1011 LOC) verhaltenstreu in fokussierte Module splitten: args.rs (Argument-Parsing/Subcommands), commands.rs (Command-Dispatch/Execution), setup.rs (Logging/Config/Environment), entry.rs (Main-Entry-Point/Panic-Hook). Produktionsdateien ideal <1000 Zeilen. Intended branch on claim: refactor/T-1087-main-modules.",
+      "dod": "Module unter main/ oder gleichwertig; Tests mitgezogen; cargo test --locked; fmt/clippy -D warnings; Beleg docs/proofs/T-1087/ mit LOC vorher/nachher; PR gegen master.",
+      "non_goals": [
+        "Kein Verhalten/API-Bruch an CLI-Entry.",
+        "Kein cli/mod.rs-Split (T-1068).",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "src/main.rs",
+        "src/main/",
+        "Cargo.toml",
+        "docs/proofs/T-1087/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/arch/STRUCTURE_BAZAAR.md"
+      ],
+      "proof_path": "docs/proofs/T-1087/README.md",
+      "verification": "cargo test --locked; clippy -D warnings; git diff --check"
+    },
+    {
+      "id": "T-1088",
+      "title": "Architektur: Core-Crate weitere Business-Crates definieren (Phase 24 Design)",
+      "type": "docs",
+      "phase": 24,
+      "status": "free",
+      "depends_on": [
+        "T-1044"
+      ],
+      "objective": "Basierend auf T-1044 (core/transport/api) die nächsten Crate-Grenzen festlegen: webagent-benchmark, webagent-controller, webagent-webui, webagent-tui, webagent-cli als Workspace-Member. Modul→Crate-Tabelle, depends_on-Graph, Migrationsreihenfolge, Risiken. Nur Design — kein Code-Move. Intended branch on claim: docs/T-1088-phase24-crate-design.",
+      "dod": "docs/arch/CRATE_SPLIT_PHASE24.md mit Modul→Crate-Tabelle, Abhängigkeitsgraph, Migrationsplan, Nicht-Ziele; Beleg docs/proofs/T-1088/; PR; keine Rust-Moves.",
+      "non_goals": [
+        "Keine Code-Änderung außer Links/Status.",
+        "Keine unbewiesenen Laufzeitfähigkeiten behaupten."
+      ],
+      "scope": [
+        "docs/arch/CRATE_SPLIT_PHASE24.md",
+        "docs/arch/STRUCTURE_BAZAAR.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/proofs/T-1088/"
+      ],
+      "proof_path": "docs/proofs/T-1088/README.md",
+      "verification": "git diff --check; Dokument gegen aktuelle Workspace-Struktur abgleichen"
+    },
+    {
+      "id": "T-1089",
+      "title": "Test-Organisation: Integration-Tests in tests/ verschieben (Top-Level)",
+      "type": "refactor",
+      "phase": 24,
+      "status": "claimed",
+      "depends_on": [],
+      "objective": "Alle Integrationstests aus den Crates (api_bridge/tests.rs, controller/tests.rs, webui_tests.rs, etc.) in das workspace-weite tests/-Verzeichnis verschieben, nach Feature gruppiert (api/, browser/, tui/, benchmark/). Cargo workspace test-target nutzen. Intended branch on claim: refactor/T-1089-test-organisation.",
+      "dod": "tests/ Verzeichnis mit Feature-Ordnern; crate-interne test-Module bleiben für Unit-Tests; cargo test --workspace gruen; CI angepasst; Beleg docs/proofs/T-1089/; PR.",
+      "non_goals": [
+        "Keine Unit-Tests aus den Crates entfernen.",
+        "Keine Test-Logik ändern, nur verschieben.",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "tests/",
+        "crates/*/src/**/tests.rs",
+        "Cargo.toml",
+        "docs/proofs/T-1089/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1089/README.md",
+      "verification": "cargo test --workspace; git diff --check",
+      "owner": "local/opencode",
+      "branch": "refactor/T-1089-test-organisation",
+      "claimed_at": "2026-12-17T00:00:00+01:00"
+    },
+    {
+      "id": "T-1090",
+      "title": "CI: Clippy/Fmt/Test Gates als Required-Checks in GitHub Actions erzwingen",
+      "type": "code",
+      "phase": 24,
+      "status": "free",
+      "depends_on": [],
+      "objective": "GitHub Actions Workflows so anpassen, dass fmt/clippy/test als required status checks für PRs gegen master konfiguriert sind (branch protection). Matrix: stable + beta, Windows + Linux, Features: webview, --no-default-features. Intended branch on claim: ci/T-1090-required-gates.",
+      "dod": ".github/workflows/ci.yml mit required checks; branch protection rules dokumentiert; Beleg docs/proofs/T-1090/; PR.",
+      "non_goals": [
+        "Keine neuen Test-Jobs erfinden, nur existing gates erzwingen.",
+        "Keine Self-Hosted-Runner-Änderungen."
+      ],
+      "scope": [
+        ".github/workflows/",
+        "docs/proofs/T-1090/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1090/README.md",
+      "verification": "git diff --check; Workflow-YAML valid; Branch-Protection simuliert"
     }
   ]
 }
