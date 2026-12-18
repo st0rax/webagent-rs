@@ -45,8 +45,7 @@ Gegenprobe mit einem Symbol, das vorher schon existierte, gehört dazu.
 
 ## 0b. Neuer Agent/Contributor?
 
-Lies zuerst `docs/ONBOARDING.md` (5 Min) und `docs/ROLES.md`.
-Dann zurück hier und weiter mit §1.
+Die Tür ist die README, Abschnitt „Sent here to contribute?“. Diese Datei ist Schritt 2 der dort genannten Lesereihenfolge. Nicht in `docs/ONBOARDING.md` oder `docs/AGENTS_QUICK.md` anfangen; die verweisen zurück auf die README. `docs/ROLES.md` erst lesen, wenn die Aufgabe eine Rolle nennt.
 
 ## 1. Was ist dieses Repo?
 
