@@ -395,6 +395,36 @@ fn deny_label_for_statement_depth(stmt: &str, depth: u8) -> Option<&'static str>
     if let Some(label) = deny_label_for_parenthesized_groups(stmt, depth) {
         return Some(label);
     }
+    // Ein **einzelnes** `&` ist in POSIX ein Statement-Trenner und in
+    // PowerShell der Aufrufoperator — beides fuehrt das folgende Kommando
+    // aus. Die Stage-Pruefungen oben sahen nur die erste Stage der Kette,
+    // `echo ok & rm -rf /` blieb dadurch erlaubt (2026-12-18, Review-Runde 3
+    // / Eigenbefund). Die Zerlegung erfolgt **zusaetzlich** zu den Mustern
+    // ueber den Gesamtausdruck, damit musteruebergreifende Formen (z. B.
+    // die Fork-Bomb) unveraendert erkannt werden.
+    if let Some(label) = deny_label_for_ampersand_parts(stmt, depth) {
+        return Some(label);
+    }
+    None
+}
+
+/// Denylist-Pruefung fuer die Teile einer `&`-Kette.
+///
+/// `echo ok & rm -rf /` ist in POSIX eine Verkettung und in PowerShell ein
+/// Aufruf (`& rm -rf /`) — das zweite Kommando laeuft in beiden Faellen.
+/// Die Zerlegung nutzt denselben quote- und escape-bewussten Splitter wie
+/// der Local-only-Pfad; jede Teil-Anweisung wird mit derselben Denylist
+/// geprueft.
+fn deny_label_for_ampersand_parts(stmt: &str, depth: u8) -> Option<&'static str> {
+    let parts = split_posix_statements(stmt);
+    if parts.len() < 2 {
+        return None;
+    }
+    for part in &parts {
+        if let Some(label) = deny_label_for_statement_depth(part, depth) {
+            return Some(label);
+        }
+    }
     None
 }
 
@@ -684,11 +714,25 @@ fn wsl_inner_command(args: &[String]) -> Option<String> {
 
 /// POSIX-Statement-Trenner fuer den Inhalt von `bash -c`/`sh -c`.
 ///
+/// Zerlegt einen Text in Anweisungen an `;`, Zeilenumbruch, `&` und `||`.
+///
 /// **Klammer-bewusst** (2026-12-18): ein Trenner innerhalb einer Klammergruppe
 /// trennt auch in POSIX keine Anweisung. `(echo ok & git push)` ist eine
 /// Gruppe mit zwei Kommandos — der Gruppeninhalt wird rekursiv geprueft
 /// (siehe [`local_only_parenthesized_group_denial`]), statt die Gruppe an
 /// ihren `&` zu zerreissen.
+///
+/// **PowerShell-quote-bewusst** (2026-12-18, Review-Runde 3 / NEW_FINDING_1):
+/// Ein Backtick escaptet das naechste Zeichen — auch innerhalb eines
+/// Double-Quoted-Strings. `\"` ist damit **kein** Quote-Ende; der String
+/// laeuft weiter. Ohne diese Regel konnte ein destruktives Kommando hinter
+/// einem scheinbar harmlosen String versteckt werden:
+/// `Write-Output "x`"; echo harmless"; rm -rf /` fuehrt in PowerShell
+/// `rm -rf /` aus, waehrend die Zerlegung den Rest als Stringinhalt sah.
+/// Innerhalb eines Single-Quoted-Strings ist `''` ein escaptes
+/// Anfuehrungszeichen, kein Stringende. Auch ausserhalb von Strings escaptet
+/// ein Backtick das naechste Zeichen: `` `; `` ist ein literales Semikolon
+/// und kein Anweisungstrenner.
 fn split_posix_statements(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut statements = Vec::new();
@@ -701,6 +745,12 @@ fn split_posix_statements(command: &str) -> Vec<String> {
         match quote {
             Some('\'') => {
                 current.push(character);
+                if character == '\'' && chars.get(index + 1) == Some(&'\'') {
+                    // `''` ist ein escaptes Anfuehrungszeichen, kein Ende.
+                    current.push('\'');
+                    index += 2;
+                    continue;
+                }
                 if character == '\'' {
                     quote = None;
                 }
@@ -708,6 +758,13 @@ fn split_posix_statements(command: &str) -> Vec<String> {
             }
             Some('"') => {
                 current.push(character);
+                if character == '`' && index + 1 < chars.len() {
+                    // Backtick-Escape: das naechste Zeichen ist literal — ein
+                    // escaptes `"` beendet den String NICHT.
+                    current.push(chars[index + 1]);
+                    index += 2;
+                    continue;
+                }
                 if character == '"' {
                     quote = None;
                 }
@@ -718,6 +775,14 @@ fn split_posix_statements(command: &str) -> Vec<String> {
                 index += 1;
             }
             None => {
+                if character == '`' && index + 1 < chars.len() {
+                    // Auch ausserhalb von Strings escaptet ein Backtick das
+                    // naechste Zeichen; ein escaptes `"` oeffnet keinen String.
+                    current.push('`');
+                    current.push(chars[index + 1]);
+                    index += 2;
+                    continue;
+                }
                 if character == '\'' || character == '"' {
                     quote = Some(character);
                     current.push(character);
@@ -5349,6 +5414,7 @@ fn top_level_parenthesized_spans(text: &str) -> Vec<(usize, usize, usize, bool)>
         match chars[index] {
             '\'' => index = skip_single_quoted_chars(&chars, index),
             '"' => index = skip_double_quoted_chars(&chars, index),
+            '`' => index = skip_backtick_escaped_chars(&chars, index),
             '(' => {
                 let (inner_end, group_end, balanced) = match_parenthesized_chars(&chars, index);
                 spans.push((
@@ -5397,6 +5463,20 @@ fn skip_double_quoted_chars(chars: &[char], start: usize) -> usize {
     index
 }
 
+/// Index hinter einem Backtick-Escape **ausserhalb** von Strings.
+///
+/// Auch ausserhalb von Strings escaptet ein Backtick das naechste Zeichen:
+/// `` `" `` ist ein literales Anfuehrungszeichen und oeffnet keinen String.
+/// (2026-12-18, Review-Runde 3: sonst wichen Klammergruppen-Spanne und
+/// Anweisungszerlegung voneinander ab.)
+fn skip_backtick_escaped_chars(chars: &[char], start: usize) -> usize {
+    if start + 1 < chars.len() {
+        start + 2
+    } else {
+        start + 1
+    }
+}
+
 /// Passende schliessende Klammer ab `start` suchen.
 ///
 /// Rueckgabe: (Index der schliessenden Klammer, Index dahinter, ausbalanciert).
@@ -5411,6 +5491,10 @@ fn match_parenthesized_chars(chars: &[char], start: usize) -> (usize, usize, boo
             }
             '"' => {
                 index = skip_double_quoted_chars(chars, index);
+                continue;
+            }
+            '`' => {
+                index = skip_backtick_escaped_chars(chars, index);
                 continue;
             }
             '(' => depth += 1,
@@ -5541,6 +5625,19 @@ fn map_quotes(stmt: &str, keep_inner: bool) -> String {
                     }
                     i += 1;
                 }
+            }
+            '`' => {
+                // Backtick escaptet das naechste Zeichen auch ausserhalb von
+                // Strings: `` `" `` ist ein literales Anfuehrungszeichen und
+                // oeffnet **keinen** String. Ohne diese Regel wuerde der Rest
+                // der Anweisung als Stringinhalt unsichtbar (Under-Detection).
+                out.push('`');
+                if i + 1 < chars.len() {
+                    out.push(chars[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                i += 1;
             }
             other => {
                 out.push(other);
@@ -8146,5 +8243,139 @@ mod tests {
                 "Local-only liess einen Aufruf hinter einem Klammerausdruck durch: {command}"
             );
         }
+    }
+
+    /// B2, Review-Runde 3 (Eigenbefund neben NEW_FINDING_1): Ein **einzelnes**
+    /// `&` ist in POSIX ein Statement-Trenner und in PowerShell der
+    /// Aufrufoperator — beides fuehrt das folgende Kommando aus. Die
+    /// Stage-Pruefungen sahen nur die erste Stage der Kette, deshalb blieb
+    /// `echo ok & rm -rf /` von **beiden** Schichten (generische Denylist und
+    /// Local-only) erlaubt.
+    #[test]
+    fn ampersand_trenner_ist_gesperrt() {
+        for command in [
+            "echo ok & rm -rf /",
+            "echo ok & Remove-Item C:\\data -Recurse -Force",
+            "echo ok & rm -rf ~",
+            "echo ok & rm -rf *",
+            "echo ok & format C: /q",
+            "echo ok & mkfs.ext4 /dev/sda1",
+            "(echo ok & rm -rf /)",
+            "Write-Output \"x`\"; echo harmless\"& rm -rf /",
+        ] {
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein Kommando hinter einem `&` durch: {command}"
+            );
+        }
+        // Remote-Kommandos sind nur im Local-only-Modus gesperrt.
+        for command in ["echo ok & git push", "(echo ok & git push)"] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein Kommando hinter einem `&` durch: {command}"
+            );
+        }
+        // Keine Falsch-Positive: harmlose Ketten, Umleitungen und `&` in
+        // Quotes bleiben erlaubt.
+        for command in [
+            "echo ok 2>&1",
+            "echo a && echo b",
+            "echo 'a & b'",
+            "Write-Output \"a & b\"",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, false), Decision::Allow),
+                "Denylist verweigerte eine harmlose Kette: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 3 (NEW_FINDING_1, P2): Ein Backtick escaptet in
+    /// PowerShell das naechste Zeichen — auch innerhalb eines Double-Quoted-
+    /// Strings. Die Anweisungszerlegung (`split_posix_statements`) behandelte
+    /// ein escaptes `\"` als Quote-Ende und versteckte damit ein Kommando
+    /// hinter einem scheinbar harmlosen String:
+    ///
+    /// ```text
+    /// Write-Output "x`"; echo harmless"; rm -rf /
+    /// ```
+    ///
+    /// In PowerShell ist der erste String `x"; echo harmless"`; danach folgt
+    /// `rm -rf /` als eigenes Statement. Die Zerlegung sah stattdessen eine
+    /// harmlose `echo`-Stage mit verstecktem `rm -rf /` im String.
+    #[test]
+    fn backtick_quote_evasion_ist_gesperrt() {
+        for command in [
+            "(Write-Output \"x`\"; echo harmless\"; rm -rf /)",
+            "(Write-Output \"x`\"; echo harmless\"; Remove-Item C:\\data -Recurse -Force)",
+            "(echo \"x`\"; harmless\"; rm -rf ~)",
+            "(echo \"x`\"; harmless\"; rm -rf *)",
+            "(echo \"x`\"; harmless\"; format C: /q)",
+            // Backtick ausserhalb von Strings: `` `\" `` ist ein literales
+            // Anfuehrungszeichen und oeffnet keinen String — das `;` trennt
+            // also wirklich zwei Anweisungen.
+            "(echo `\" ; rm -rf /)",
+            "echo `\" ; rm -rf /",
+            // Doppelter Backtick: `` `` `` escaptet ein literales Backtick,
+            // das folgende `"` schliesst den String.
+            "Write-Output \"a``\"; rm -rf /",
+            // Der `&`-Trenner nach dem Stringende.
+            "Write-Output \"x`\"; echo harmless\"& rm -rf /",
+            "(Write-Output \"x`\"; echo harmless\"& rm -rf /)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein per Backtick verstecktes Kommando durch: {command}"
+            );
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein per Backtick verstecktes Kommando durch: {command}"
+            );
+        }
+        // Remote-/Publish-Kommandos sind nur im Local-only-Modus gesperrt.
+        for command in [
+            "(echo \"x`\"; harmless\"; git push)",
+            "(echo \"x`\"; harmless\"; git push origin master)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein per Backtick verstecktes Remote-Kommando durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 3 (NEW_FINDING_1, P2): Die Zerlegung selbst muss
+    /// PowerShell-Escapes respektieren — sonst bleibt die Erkennung an der
+    /// falschen Stellegrenze haengen.
+    #[test]
+    fn split_posix_statements_respektiert_backtick_escapes() {
+        // Das escapte `"` beendet den String NICHT; der String endet erst beim
+        // `"` nach `harmless`. Erst danach trennt das `;`.
+        assert_eq!(
+            split_posix_statements("Write-Output \"x`\"; echo harmless\"; rm -rf /"),
+            vec!["Write-Output \"x`\"; echo harmless\"", "rm -rf /"]
+        );
+        // Ausserhalb von Strings escaptet ein Backtick ebenfalls: `` `; `` ist
+        // ein literales Semikolon, kein Anweisungstrenner.
+        assert_eq!(
+            split_posix_statements("echo a`; rm -rf /"),
+            vec!["echo a`; rm -rf /"]
+        );
+    }
+
+    /// B2, Review-Runde 3: Innerhalb eines Single-Quoted-Strings ist `''` ein
+    /// escaptes Anfuehrungszeichen und kein Stringende.
+    #[test]
+    fn split_posix_statements_respektiert_single_quote_escapes() {
+        assert_eq!(
+            split_posix_statements("Write-Output 'a''; rm -rf /'"),
+            vec!["Write-Output 'a''; rm -rf /'"]
+        );
     }
 }
