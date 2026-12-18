@@ -4699,7 +4699,7 @@
       "title": "G-003: Lokalen Host dokumentieren und kleinste prüfbare Code-/Teständerung liefern",
       "type": "task",
       "phase": "g-003",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1064-host-proof",
       "claimed_at": "2026-12-18T23:58:36+01:00",
