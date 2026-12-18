@@ -133,3 +133,63 @@
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
 - Die Review-Abnahme belegt den aktuellen Hash- und Prozesszustand, ersetzt aber keine separat gespeicherten Pre-Smoke-Transkriptbytes und keinen vollständigen rohen HTTP-Wire-Capture; diese Grenzen bleiben ausdrücklich bestehen
+
+---
+
+## 2026-12-18 — SDLC-Lauf T-1063: Linux-Dogfooding (autonom)
+
+**Arbeitsbaum:** `/root/webagent-rs-sdlc` (Worktree von `master` dee1c0d)
+**Branch:** `feature/sdlc-linux-dogfooding`
+**Commit:** `6fc1f6d` (Phase 0-3 abgeschlossen)
+**Taskboard:** T-1063 claimed (owner: teamleiter)
+
+### Phase 0 — Bestandsaufnahme und Arbeitsfähigkeit ✅
+- Repo: Worktree auf `master` (dee1c0d), fremde uncommitte Änderungen im Haupt-Repo nicht angetastet
+- WebKitGTK/GTK/libsoup + dev Pakete installiert
+- Agenten-Konfiguration `~/webagent/data/agents/` komplett (7 Agenten)
+- Bridge `:8788` läuft (HTTP 200, OpenRC `webagent-bridge`)
+- agent_chat `:8765` läuft (WS, SQLite-Persistenz, PID 30412)
+- `/tmp` auf 4G vergrößert (war bei 1.3G tmpfs voll → `ring` Build-Fehler)
+- **Claim:** Task T-1063 im TASKBOARD.json geclaimt, Entscheidungsprotokoll erstellt
+
+### Phase 1 — Design ✅
+- `docs/LINUX_RUNBOOK.md` erstellt (Dienste, Start-Befehle, Beobachtung, Fehlerbilder, Known Issues)
+- Bestand geprüft: `docs/DOGFOODING.md` existiert (Bridge-Protokoll, Windows-Ursprung)
+
+### Phase 2 — Implementierung ✅
+- `scripts/linux_dogfooding_check.py` erstellt (Verifikation Bridge + agent_chat + Binary)
+- Beleg: `docs/proofs/sdlc-linux-dogfooding/verify_20261218-155601.json` (alle Checks grün)
+
+### Phase 3 — Gates ✅
+| Gate | Ergebnis |
+|---|---|
+| `cargo fmt --all -- --check` | gruen |
+| `cargo check --no-default-features` | gruen |
+| `cargo test -p webagent-core --lib` | 714 passed, 1 failed (T-1059 vorbestehend) |
+| `cargo test -p webagent-transport --lib` | 297 passed, 0 failed |
+| `cargo test -p webagent-webui --lib` | 84 passed, 0 failed |
+| `cargo test -p webagent-benchmark --lib` | 200 passed, 0 failed |
+| `cargo test -p webagent-controller --lib` | 62 passed, 0 failed |
+| `cargo clippy -p webagent-core/transport/webui/benchmark/controller --all-targets -- -D warnings` | alle gruen |
+| `cargo test -p webagent-api --lib` | Kompilierfehler (vorbestehend auf master) |
+| `cargo test -p webagent-tui --lib` | 16 Fehler (vorbestehend auf master) |
+| `cargo test -p webagent --lib` | Linker-Fehler: statische GTK/glib Dev-Pakete fehlen (Infrastruktur) |
+
+### Phase 4 — Unabhängiges Review ⚠️
+**Blockiert:** Reviewer muss eine externe Person sein (ich bin Implementierer, Selbstprüfung nicht zulässig per goal_aider.md §9).
+Commit zum Review: `6fc1f6d` (Branch `feature/sdlc-linux-dogfooding`).
+
+### Phase 5 — Doku + Board ⚠️
+`docs/CURRENT_WORK.md` + `.json` aktualisiert (dieser Eintrag). TASKBOARD.json: T-1063 auf `claimed`.
+
+### Phase 6 — Ship-Welle ⚠️
+**Blockiert:** Push/Merge/Tag/Release erfordert GitHub-Credentials (nicht in dieser Umgebung). Freigabe durch Eigentümer erforderlich (goal_aider.md §4.2).
+
+### Phase 7 — Unabhängige Abnahme ⚠️
+**Blockiert:** acceptance_agent ist externe Person, nicht verfügbar.
+
+### Phase 8 — Abschlussbericht ⚠️
+In Vorbereitung.
+
+### Known Issues (WebView-Launcher)
+WebView-Binary crasht beim Start (SIGSEGV/GPF, musl-Linker-Problem). static-pie Binary läuft, hat aber kein webview-Feature. Launcher-Login/Chat nicht verfügbar. Workaround: CLI/Bridge + agent_chat.
