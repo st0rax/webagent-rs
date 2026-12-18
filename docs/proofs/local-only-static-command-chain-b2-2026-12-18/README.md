@@ -145,6 +145,10 @@ Gate-Runner: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-202
 cwd, HEAD/Status vor und nach, Exit-Code, Logpfad, Log-SHA-256, semantische
 Testzahlen; ein Gate mit null gelaufenen Tests gilt als Fehlschlag).
 
+Der Lauf am **finalen HEAD** (dieser Doku-Commit) entsteht erst nach diesem
+Commit; er wird als `b2-gates-final-<Kurz-HEAD>` eingefroren und ist ueber das
+unabhaengige Review-Artefakt hash-pinned gebunden.
+
 ### Vorbestehende, nicht von dieser Welle verursachte Fehler
 
 Die vollstaendige Core-Suite zeigt am Implementierungs-Commit **733 passed /

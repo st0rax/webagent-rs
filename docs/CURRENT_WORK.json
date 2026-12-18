@@ -88,7 +88,11 @@
         "api_clippy",
         "committed_diff_check"
       ],
-      "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed. Runner: b2_gate_runner.py, derived from feature_gate_runner.py."
+      "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed. Runner: b2_gate_runner.py, derived from feature_gate_runner.py.",
+      "final_head_gate_run": {
+        "pattern": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-final-<short-final-head>\\b2-gates.json",
+        "note": "The final-HEAD gate run is created after this documentation commit and is bound by path and SHA-256 in the independent review artifact."
+      }
     }
   },
   "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json; attempt-6 outcome report (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md); attempt-6 raw evidence (attempt-6-tight-continuation/summary.json, response.json, stderr.log, supervisor-gates/*.log); feature-wave gate evidence (feature-gates-relay-resume/feature-gates.json); known issues (KNOWN-ISSUES-2026-12-17.md); B2 wave proof (docs/proofs/local-only-static-command-chain-b2-2026-12-18/README.md); B2 gate evidence (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/b2-gates-impl-51c47ef/b2-gates.json)",
@@ -837,7 +841,11 @@
         "api_clippy",
         "committed_diff_check"
       ],
-      "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed. Runner: b2_gate_runner.py, derived from feature_gate_runner.py."
+      "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed. Runner: b2_gate_runner.py, derived from feature_gate_runner.py.",
+      "final_head_gate_run": {
+        "pattern": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-final-<short-final-head>\\b2-gates.json",
+        "note": "The final-HEAD gate run is created after this documentation commit and is bound by path and SHA-256 in the independent review artifact."
+      }
     },
     "pre_existing_failures_not_caused_by_this_wave": "The full core suite shows 733 passed / 3 failed in a parallel run at the implementation commit: taskboard::tests::taskboard_invarianten_halten (T-1059 invariant), timeouts::tests::test_env_multiplier and the parallel-flaky account_slots test (passes serially and in isolation). shell_policy.rs is not affected; the gate set of this wave runs the affected core subsets, as in the previous waves.",
     "review": {
