@@ -11,12 +11,19 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
 
 - Branch: `fix/local-only-static-command-chain`
 - Basis: `57f1a89831250043bc248d6346117b45be0d4177` (master nach PR #237)
-- Implementierungs-Commit: `51c47ef9d1eae17568e55372de65c3cea0d10ab3`
+- Implementierungs-Commit (Runde 1): `51c47ef9d1eae17568e55372de65c3cea0d10ab3`
+- Implementierungs-Commit (Runde-1-Schliessung): `bd1bf914d61c542f3785dda2d482581fd559b4b3`
 - Version: `0.12.32`
-- Gate-Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-51c47ef\b2-gates.json`
+- Gate-Summary (Implementierungs-Commit Runde-1-Schliessung):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-bd1bf91\b2-gates.json`
+  (SHA-256 `c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0`)
+- Gate-Summary (Runde 1, Implementierungs-Commit `51c47ef`):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-51c47ef\b2-gates.json`
   (SHA-256 `5985f6755b92637543a102799cf869eb4a94bd292c988aa7180c69d73bcfa734`)
 - Ausloeser-Beleg: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\attempt-6-outcome-20261217.md` §B2
   sowie `attempt-6-tight-continuation/stderr.log:61`
+- Review-Runde-1-Rohantwort:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round1-20261218.txt`
 
 ## Ausloeser
 
@@ -78,11 +85,35 @@ erlaubt, eine verbotene Form bleibt auch tief unten verboten.
 
 ### Schmale Allowlist fuer fuehrende Gruppen
 
-Eine fuehrende Klammergruppe ist ein **Wertausdruck**. Erlaubt sind
-ausschliesslich Property-Zugriffe (`.Lines`, `.Length`, `.Count`) und nichts
-darueber hinaus — kein Methodenaufruf, kein weiterer Aufruf, kein Kommando.
-Das ist bewusst schmal: die Alternative waere eine Grammar fuer
-PowerShell-Ausdruecke, die es im Repo nicht gibt.
+Eine fuehrende Klammergruppe ist ein **Wertausdruck**. Hinter ihr sind nur
+zwei Formen erlaubt:
+
+1. **Eine reine Property-Kette** — Property-Zugriffe **ohne Argumente**
+   (`.Lines`, `.Length`, `.Count`, `.FullName`, …).
+2. **Ein Vergleich mit einem Literal** — `(Get-Content x) -eq 'y'`,
+   `(Get-Content x).Length -gt 0`, `(Get-Content x) -eq $null`.
+
+Der **Name** der Property ist bewusst **nicht** auf eine feste Liste
+begrenzt: ein Property-Getter fuehrt keinen Code aus. Eine Namensliste wuerde
+nur falsche Denys erzeugen (`.Name`, `.FullName`, `.PSPath`, …), ohne die
+Sicherheitsgrenze zu verschieben. Die Grenze liegt in der **Form**, nicht im
+Namen.
+
+Gesperrt bleiben: Methodenaufrufe (`.Kill()`, `.ToString('o')`) — sie koennen
+beliebigen Code ausfuehren —, Indexer (`[0]`), Variablen als Vergleichs-
+Operand, Scriptbloecke, Klammern als Operand, jeder weitere Ausdruck und
+jedes Kommando hinter der Gruppe.
+
+Der Vergleich-Teil ist bewusst eng: erlaubt sind nur Operatoren, die zwei
+Werte vergleichen und keinen Code ausfuehren koennen
+(`-eq`, `-ne`, `-lt`, `-gt`, `-le`, `-ge`, `-like`, `-notlike`, `-match`,
+`-notmatch`, `-contains`, `-notcontains`, `-in`, `-notin`, `-is`, `-isnot`),
+und der Operand muss ein **Literal** sein. `-replace` und `-split` sind
+**nicht** erlaubt, weil sie einen Scriptblock akzeptieren koennten.
+
+Der Vergleich-Teil wurde in Review-Runde 1 ergaenzt: vorher war ein statischer
+Vergleich (`(Get-Content x) -eq 'y'`) eine **falsche Ablehnung** — dieselbe
+Defektklasse wie B2 selbst.
 
 ## Was gesperrt bleibt (negativ, regressionstestet)
 
@@ -104,6 +135,22 @@ PowerShell-Ausdruecke, die es im Repo nicht gibt.
 | `New-PSDrive -Name z -Root '' Alias` | Provider-Wechsel in `Alias:`/`Function:`/`Filter:` |
 | `git branch master`, `git checkout -B master` | master-Anlage/-Verschiebung |
 | `git branch -d $name` | dynamisches Branch-Ziel (fail-closed) |
+| `(echo ok; rm -rf /)` | Pflicht-Deny in einer mehrteiligen Klammergruppe (Review-Runde 1, FINDING_6) |
+| `(echo ok; Remove-Item C:\data -Recurse -Force)` | Pflicht-Deny in einer mehrteiligen Klammergruppe (FINDING_6) |
+| `(echo ok & rm -rf /)` | Pflicht-Deny in einer mehrteiligen Klammergruppe (FINDING_6) |
+| `((Get-Content x))[0]` | Indexer auf einem Klammerausdruck |
+| `(Get-Content x) -eq $env:SECRET` | Vergleich mit einer Variablen statt einem Literal |
+| `(Get-Content x) -replace 'a','b'` | `-replace` akzeptiert einen Scriptblock |
+| `(Get-Content x) -eq (Get-Content y)` | Klammer als Vergleichs-Operand |
+
+Zusaetzlich erlaubt (Review-Runde 1, Schliessung der falschen Deny):
+
+| Form | Ergebnis |
+|---|---|
+| `(Get-Content x) -eq 'y'` | Allow — statischer Vergleich mit Literal |
+| `(Get-Content x).Length -gt 0` | Allow — Property-Kette plus Vergleich |
+| `(Get-Content x) -eq $null` | Allow — `$null` ist der einzige zulaessige Variable als Operand |
+| `(Get-Content x).FullName` | Allow — Property-Name ist nicht auf eine Liste begrenzt |
 
 Der Strict-Modus (`WEBAGENT_SHELL_STRICT=1`) sperrt die Kette weiterhin: Pipes
 und Gruppierungen bleiben dort verboten. Die Lockerung gilt ausschliesslich
@@ -111,26 +158,49 @@ fuer den Local-only-Modus.
 
 ## Regressionstests
 
-Sechs neue Tests in `crates/webagent-core/src/shell_policy.rs`:
+Sechs neue Tests in `crates/webagent-core/src/shell_policy.rs` (Review-Runde 1
+hat drei weitere ergaenzt — **neun** insgesamt):
 
 - `local_only_allows_static_parenthesized_value_expressions` (positiv, 10 Kommandos; enthaelt die exakte Attempt-6-Kette)
 - `local_only_blocks_commands_hidden_in_parenthesized_groups` (negativ, 24 Kommandos)
 - `local_only_unterscheidet_ni_von_new_object` (negativ + positiv)
 - `denylist_sees_commands_inside_parenthesized_groups` (negativ, 4 Kommandos)
 - `strict_mode_still_denies_parenthesized_chains` (negativ)
-- `splitter_behalten_gruppen_zusammen` (Zerlegung)
+- `splitter_behalten_gruppen_zusammen` (Zerlegung **und** abschliessende Policy-Entscheidung)
+- `denylist_zerlegt_mehrteilige_gruppeninhalte` (negativ; Review-Runde 1, FINDING_6)
+- `pflicht_denys_bleiben_in_klammergruppen` (negativ; Review-Runde 1, FINDING_6)
+- `gruppen_suffix_erlaubt_property_und_vergleich` (positiv **und** negativ; Review-Runde 1, FINDING_3)
+
+## Review-Runde 1 (2026-12-18) — REJECTED
+
+Das unabhaengige READ-ONLY-Review (Runde 1) hat die Welle am FINAL_HEAD
+`66c2a7d495e9ac7ee46422a4f6759b45f28da82b` geprueft und **abgelehnt**:
+2 P2, 2 P3, `DOC_TRUTHFULNESS: TRUE`, Reviewer-Konversation
+`https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025`.
+
+| Befund | Schwere | Befund des Reviewers | Schliessung |
+|---|---|---|---|
+| FINDING_3 | P2 | `local_only_group_suffix_denial()` prueft keinen Property-Namen; die behauptete Allowlist (`.Lines`/`.Length`/`.Count`) sei nicht implementiert | **Code + Doku korrigiert.** Die implementierte Regel ist jetzt *dokumentiert*: eine reine Property-Kette (Property-Zugriff ohne Argumente, Name bewusst offen — ein Getter fuehrt keinen Code aus) **oder** ein Vergleich mit einem Literal. Der Vergleich-Teil wurde ergaenzt, weil ein statischer Vergleich vorher eine falsche Ablehnung war. Test: `gruppen_suffix_erlaubt_property_und_vergleich` |
+| FINDING_6 | P2 | Die generische Denylist zerlegt mehrteilige Gruppeninhalte nicht erneut in Statements; `(echo ok; rm -rf /)` umgeht die Denylist | **Code korrigiert.** `deny_label_for_parenthesized_groups()` zerlegt den Gruppeninhalt jetzt mit `split_posix_statements()` in Anweisungen, bevor er geprueft wird. Nachgewiesen: `(echo ok; rm -rf /)`, `(echo ok; Remove-Item C:\data -Recurse -Force)`, `(echo ok & rm -rf /)` und `((echo ok); rm -rf /)` waren vorher **Allow** und sind jetzt **Deny** (in beiden Modi). Tests: `denylist_zerlegt_mehrteilige_gruppeninhalte`, `pflicht_denys_bleiben_in_klammergruppen` |
+| FINDING_11 | P3 | `splitter_behalten_gruppen_zusammen()` prueft nur die Splitter-Hilfsfunktionen, keine abschliessende Allow-/Deny-Entscheidung | **Test ergaenzt.** Der Test prueft jetzt zusaetzlich `evaluate_with_modes()` fuer einen erlaubten Wertausdruck und fuer ein verstecktes Kommando |
+| FINDING_15 | P3 | Der Belegtext behauptet eine engere Property-Allowlist als der Code; die Gate-Summary ist lokal nicht unabhaengig verifizierbar | **Belegtext korrigiert** (siehe oben). Der zweite Teil ist eine **Prozessnotiz ohne Code-Bezug**: die Gate-Artefakte liegen lokal und sind fuer den Reviewer grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht auch so deklariert |
+
+Der Reviewer hat anmerklich keine Datei geaendert (`FILES_CHANGED_BY_REVIEWER:
+[]`), keine Builds, Tests oder Provider-Prozesse ausgefuehrt und **keinen**
+P0-Befund gemeldet. Die Abnahme dieser Welle steht bis zu einem APPROVED aus.
 
 ## Gates
 
-12/12 gruen am Implementierungs-Commit `51c47ef9d1eae17568e55372de65c3cea0d10ab3`
+12/12 gruen am Implementierungs-Commit der Runde-1-Schliessung
+`bd1bf914d61c542f3785dda2d482581fd559b4b3`
 (HEAD vor und nach jedem Gate unveraendert, Status davor und danach clean):
 
 | Gate | Ergebnis |
 |---|---|
 | `loader_repair` | Exit 0 (fail-closed Loader-Reparatur mit `-CargoTargetDir`) |
 | `cargo_fmt_check` | Exit 0 |
-| `core_shell_policy_tests` | **79 passed / 0 failed** |
-| `focused_b2_shell_policy_tests` | **6 passed / 0 failed** |
+| `core_shell_policy_tests` | **82 passed / 0 failed** |
+| `focused_b2_shell_policy_tests` | **9 passed / 0 failed** |
 | `core_tool_runner_tests` | **8 passed / 0 failed** |
 | `core_worker_pool_tests` | **12 passed / 0 failed** |
 | `core_clippy` | sauber (`-D warnings`) |
@@ -139,6 +209,13 @@ Sechs neue Tests in `crates/webagent-core/src/shell_policy.rs`:
 | `root_clippy` | sauber (`-D warnings`) |
 | `api_clippy` | sauber (`-D warnings`) |
 | `committed_diff_check` | Exit 0 |
+
+Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-bd1bf91\b2-gates.json`,
+SHA-256 `c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0`.
+
+Der Lauf am **finalen HEAD** (dieser Doku-Commit) entsteht erst nach diesem
+Commit; er wird als `b2-gates-final-<Kurz-HEAD>` eingefroren und ist ueber das
+unabhaengige Review-Artefakt hash-pinned gebunden.
 
 Gate-Runner: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2_gate_runner.py`
 (abgeleitet aus `feature_gate_runner.py`, gleiches fail-closed Protokoll: argv,

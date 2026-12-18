@@ -1,11 +1,11 @@
 {
   "updated": "2026-12-18",
   "branch": "fix/local-only-static-command-chain",
-  "sha": "51c47ef9d1eae17568e55372de65c3cea0d10ab3",
+  "sha": "bd1bf914d61c542f3785dda2d482581fd559b4b3",
   "base_sha": "57f1a89831250043bc248d6346117b45be0d4177",
   "branch_base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
-  "status": "The B2 wave (fix/local-only-static-command-chain) is implemented and gated but NOT published: implementation commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3 on base 57f1a89831250043bc248d6346117b45be0d4177, version 0.12.32, 12/12 gates green at the implementation commit (core_shell_policy_tests 79 passed, focused B2 tests 6 passed) and six new regression tests. For that wave no independent review, no pull request, no merge, no tag, no release and no deployment have happened yet; none of them is claimed. The runtime strand is published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence upload done (8 assets) and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 d3d60bbc3173aecdbfd4febeeff712a21a089e6e4ff489cc1ef79d542b9b20e5). The single authorized attempt-six continuation FAILED terminally at the first worker call (HTTP 502, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'; worker rust_coder on gemini, outcome failed, tools_used 0, delegations 0) while every gate of that run stayed green - the blockers were in the provider path (B1 stale provider session pin on a legitimately new conversation, B2 the local-only shell policy denying a static command chain - B2 is fixed in code in its own delivery wave (branch fix/local-only-static-command-chain, implementation commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3, version 0.12.32, 12/12 gates green at that commit, six new regression tests) but that wave is NOT yet published: no independent review, no PR, no merge, no tag, no release and no deployment have happened for it - B2 is fixed in code in its own delivery wave (branch fix/local-only-static-command-chain, implementation commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3, version 0.12.32, 12/12 gates green at that commit, six new regression tests) but that wave is NOT yet published: no independent review, no PR, no merge, no tag, no release and no deployment have happened for it - B2 is fixed in code in its own delivery wave (branch fix/local-only-static-command-chain, implementation commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3, version 0.12.32, 12/12 gates green at that commit, six new regression tests) but that wave is NOT yet published: no independent review, no PR, no merge, no tag, no release and no deployment have happened for it). The feature strand feat/relay-conversation-resume merged master a4c5d4a conflict-free as merge commit c6354e4 (no rebase, hence no force-push onto the published branch) and was checked by its own independent READ-ONLY reviews: Runde 1 **REJECTED** (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0), Runde 2 **REJECTED** (P0: 0/0, P1: 0/0, P2: 1/1, P3: 0/0), Runde 3 **REJECTED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 1/1), Runde 4 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1), Runde 5 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1). The findings of the last round are closed (der Code-Stand ist mit einem APPROVED bestaetigt (Runde 4: P0/P1/P2 = 0, die P3-Prozessnotiz zum Force-Push-Nachweis wurde als nicht blockierend gefuehrt, OPEN_FINDINGS/NEW_FINDINGS = none); die Notiz wurde adressiert, indem das Belegpaket als Repository-Datei docs/proofs/feature-relay-resume/push-history-evidence.md veroeffentlicht wurde - die Bestaetigungspruefung (Runde 5) an den finalen HEAD e18623d5abc6c3d5b3fa776728156777e3fbaa7a liegt als APPROVED vor (P0/P1/P2 = 0, P3 = 1 nicht blockierende Notiz, OPEN_FINDINGS/NEW_FINDINGS = none)). Last behavioural commit: e902fa3f82d65909e7f971802837140287ec84a2. Proof: 12/12 green gates at that commit (summary SHA-256 5e6264d1ad4edea6dd828a031900c0cfd09ca2ef88070c33d49ac4bb3e909069). Release-Version `0.12.31` (geplantes Tag `v0.12.31`). The feature strand is PUBLISHED: pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff into master (tree equality with the reviewed head e18623d5abc6c3d5b3fa776728156777e3fbaa7a asserted), tag v0.12.31, release workflow 50138979940 (success) with 7 (Produkt) + 9 (Beleg) assets, evidence upload with 9 assets, and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 82d0058a7649af6392de490bb5f1346b5c09503817b5299e377a7626764dfd0f). Der erste Deploy-Versuch (2026-12-17 20:45) schlug fehl und wurde automatisch zurueckgerollt: doctor.ps1 kannte die Version 0.12.31 nicht (fail-closed, $expectedModelIds = $null) und die Verifikation lief im Wartungsfenster, in dem der Watchdog absichtlich pausiert, waehrend der Doctor einen kuerzlich gelaufenen Watchdog verlangt. Beide Ursachen lagen in den Spielewiese-lokalen Ops-Skripten (kein Repo-Code, kein Defekt von v0.12.31) und wurden behoben (Versions-Tabelle; Wartungsfenster vor der Verifikation schliessen und einen frischen Watchdog-Lauf erzwingen und abwarten) - vorher mit einer Rehearsal gegen das identische Binary geprueft. Der zweite Versuch (22:36-22:40) endete mit DEPLOY_OK, Doctor 24/24, test-bridge 9/9 und DEPLOY_VERIFIED. B1 (stale provider session pin) is fixed by this wave, integrated in master and deployed; B2 (the local-only shell policy denying a static command chain) stays OPEN.",
-  "next_action": "B2 wave fix/local-only-static-command-chain: the next step is the INDEPENDENT read-only review (round 1) of the committed state 51c47ef9d1eae17568e55372de65c3cea0d10ab3 in a reviewer conversation that is NOT the authoring conversation; only after an APPROVED verdict follow the pull request, the merge commit (with a tree equality assertion), tag v0.12.32, the release, the evidence upload and the deployment from the release asset. Feature strand: PUBLISHED - pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff, tag v0.12.31, release 50138979940 and the deployment from the release asset are done and evidenced. Documentation policy gap: the publish facts of the feature wave only exist after the deployment, so they were recorded in a docs-only commit after the feature merge; this documentation commit of the B2 wave consolidates them into the same wave state, so no later docs-only pull request is created. Attempt six: the budget of exactly one attempt is consumed, so a further run starts only with an explicit owner release AND a new controller, a new controller review and a new approval.",
+  "status": "The B2 wave (fix/local-only-static-command-chain) is implemented and gated but NOT published: implementation commit bd1bf914d61c542f3785dda2d482581fd559b4b3 on base 57f1a89831250043bc248d6346117b45be0d4177, version 0.12.32, 12/12 gates green at the implementation commit (core_shell_policy_tests 82 passed, focused B2 tests 9 passed) and nine new regression tests. The independent READ-ONLY review round 1 REJECTED the previous head 66c2a7d495e9ac7ee46422a4f6759b45f28da82b with 0 P0 / 0 P1 / 2 P2 / 2 P3; all four findings are closed in code and documentation, and review round 2 is pending. For that wave no approval, no acceptance, no pull request, no merge, no tag, no release and no deployment have happened yet; none of them is claimed. The runtime strand is published: merge commit a4c5d4aa130836ff17ed12c029a682378c0d682e, tag v0.12.30, release workflow 49895778703 successful, evidence upload done (8 assets) and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 d3d60bbc3173aecdbfd4febeeff712a21a089e6e4ff489cc1ef79d542b9b20e5). The single authorized attempt-six continuation FAILED terminally at the first worker call (HTTP 502, 'Agent-Loop: max_rounds=12 erreicht ohne Textabschluss'; worker rust_coder on gemini, outcome failed, tools_used 0, delegations 0) while every gate of that run stayed green - the blockers were in the provider path (B1 stale provider session pin on a legitimately new conversation, B2 the local-only shell policy denying a static command chain - B2 is fixed in code in its own delivery wave (branch fix/local-only-static-command-chain, implementation commit bd1bf914d61c542f3785dda2d482581fd559b4b3, version 0.12.32, 12/12 gates green at that commit, nine new regression tests). The independent review round 1 REJECTED the previous head with 2 P2 and 2 P3; all four findings are closed in the code and the documentation, review round 2 is pending. That wave is NOT yet published: no approval, no PR, no merge, no tag, no release and no deployment have happened for it). The feature strand feat/relay-conversation-resume merged master a4c5d4a conflict-free as merge commit c6354e4 (no rebase, hence no force-push onto the published branch) and was checked by its own independent READ-ONLY reviews: Runde 1 **REJECTED** (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0), Runde 2 **REJECTED** (P0: 0/0, P1: 0/0, P2: 1/1, P3: 0/0), Runde 3 **REJECTED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 1/1), Runde 4 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1), Runde 5 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1). The findings of the last round are closed (der Code-Stand ist mit einem APPROVED bestaetigt (Runde 4: P0/P1/P2 = 0, die P3-Prozessnotiz zum Force-Push-Nachweis wurde als nicht blockierend gefuehrt, OPEN_FINDINGS/NEW_FINDINGS = none); die Notiz wurde adressiert, indem das Belegpaket als Repository-Datei docs/proofs/feature-relay-resume/push-history-evidence.md veroeffentlicht wurde - die Bestaetigungspruefung (Runde 5) an den finalen HEAD e18623d5abc6c3d5b3fa776728156777e3fbaa7a liegt als APPROVED vor (P0/P1/P2 = 0, P3 = 1 nicht blockierende Notiz, OPEN_FINDINGS/NEW_FINDINGS = none)). Last behavioural commit: e902fa3f82d65909e7f971802837140287ec84a2. Proof: 12/12 green gates at that commit (summary SHA-256 5e6264d1ad4edea6dd828a031900c0cfd09ca2ef88070c33d49ac4bb3e909069). Release-Version `0.12.31` (geplantes Tag `v0.12.31`). The feature strand is PUBLISHED: pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff into master (tree equality with the reviewed head e18623d5abc6c3d5b3fa776728156777e3fbaa7a asserted), tag v0.12.31, release workflow 50138979940 (success) with 7 (Produkt) + 9 (Beleg) assets, evidence upload with 9 assets, and the Spielewiese deployment executed and verified from the release asset (DEPLOY_OK, DEPLOY_VERIFIED; webagent-windows-x86_64.exe SHA-256 82d0058a7649af6392de490bb5f1346b5c09503817b5299e377a7626764dfd0f). Der erste Deploy-Versuch (2026-12-17 20:45) schlug fehl und wurde automatisch zurueckgerollt: doctor.ps1 kannte die Version 0.12.31 nicht (fail-closed, $expectedModelIds = $null) und die Verifikation lief im Wartungsfenster, in dem der Watchdog absichtlich pausiert, waehrend der Doctor einen kuerzlich gelaufenen Watchdog verlangt. Beide Ursachen lagen in den Spielewiese-lokalen Ops-Skripten (kein Repo-Code, kein Defekt von v0.12.31) und wurden behoben (Versions-Tabelle; Wartungsfenster vor der Verifikation schliessen und einen frischen Watchdog-Lauf erzwingen und abwarten) - vorher mit einer Rehearsal gegen das identische Binary geprueft. Der zweite Versuch (22:36-22:40) endete mit DEPLOY_OK, Doctor 24/24, test-bridge 9/9 und DEPLOY_VERIFIED. B1 (stale provider session pin) is fixed by this wave, integrated in master and deployed; B2 (the local-only shell policy denying a static command chain) stays OPEN.",
+  "next_action": "B2 wave fix/local-only-static-command-chain: the independent read-only review round 1 REJECTED the previous head 66c2a7d495e9ac7ee46422a4f6759b45f28da82b (2 P2, 2 P3). All four findings - the property allowlist claim (FINDING_3), the denylist bypass through multi-part group contents (FINDING_6), the splitter test without a policy decision (FINDING_11) and the proof text (FINDING_15) - are closed in code and documentation. The next step is the INDEPENDENT read-only review round 2 bound to the new implementation commit bd1bf914d61c542f3785dda2d482581fd559b4b3 and the new final HEAD, again in the reviewer conversation that is NOT the authoring conversation; only after an APPROVED verdict follow the pull request, the merge commit (with a tree equality assertion), tag v0.12.32, the release, the evidence upload and the deployment from the release asset. Feature strand: PUBLISHED - pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff, tag v0.12.31, release 50138979940 and the deployment from the release asset are done and evidenced. Documentation policy gap: the publish facts of the feature wave only exist after the deployment, so they were recorded in a docs-only commit after the feature merge; the documentation commit of the B2 wave consolidates them into the same wave state, so no later docs-only pull request is created. Attempt six: the budget of exactly one attempt is consumed, so a further run starts only with an explicit owner release AND a new controller, a new controller review and a new approval.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD. The attempt-six task SDLC-DOGF-01 stays claimed/in_progress: the continuation failed terminally at the first worker call and no implementation commit exists. The B2 wave does not touch the repository taskboard.",
   "gates": {
     "diff_check": "passed",
@@ -68,17 +68,17 @@
       "summary_sha256": "5e6264d1ad4edea6dd828a031900c0cfd09ca2ef88070c33d49ac4bb3e909069"
     },
     "local_only_static_command_chain_b2": {
-      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-impl-51c47ef\\b2-gates.json",
-      "summary_sha256": "5985f6755b92637543a102799cf869eb4a94bd292c988aa7180c69d73bcfa734",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-impl-bd1bf91\\b2-gates.json",
+      "summary_sha256": "c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0",
       "gate_count": 12,
       "all_passed": true,
-      "head": "51c47ef9d1eae17568e55372de65c3cea0d10ab3",
+      "head": "bd1bf914d61c542f3785dda2d482581fd559b4b3",
       "base": "57f1a89831250043bc248d6346117b45be0d4177",
       "gates": [
         "loader_repair",
         "cargo_fmt_check",
-        "core_shell_policy_tests (79 passed)",
-        "focused_b2_shell_policy_tests (6 passed)",
+        "core_shell_policy_tests (82 passed)",
+        "focused_b2_shell_policy_tests (9 passed)",
         "core_tool_runner_tests (8 passed)",
         "core_worker_pool_tests (12 passed)",
         "core_clippy",
@@ -95,8 +95,8 @@
       }
     }
   },
-  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json; attempt-6 outcome report (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md); attempt-6 raw evidence (attempt-6-tight-continuation/summary.json, response.json, stderr.log, supervisor-gates/*.log); feature-wave gate evidence (feature-gates-relay-resume/feature-gates.json); known issues (KNOWN-ISSUES-2026-12-17.md); B2 wave proof (docs/proofs/local-only-static-command-chain-b2-2026-12-18/README.md); B2 gate evidence (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/b2-gates-impl-51c47ef/b2-gates.json)",
-  "acceptance": "The runtime strand was accepted by the independent read-only review of round 9 (APPROVED, 0 P0-P3, 16 findings resolved, DOC_TRUTHFULNESS TRUE) and was published on that basis; its deployment is verified. The attempt-six continuation of 2026-12-17 was NOT accepted: it failed terminally at the first worker call, so integration stays pending and no acceptance is claimed for it. The feature strand feat/relay-conversation-resume has its own independent READ-ONLY reviews: Runde 1 **REJECTED** (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0), Runde 2 **REJECTED** (P0: 0/0, P1: 0/0, P2: 1/1, P3: 0/0), Runde 3 **REJECTED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 1/1), Runde 4 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1), Runde 5 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1); the findings of the last round are closed in the fix commit e902fa3f82d65909e7f971802837140287ec84a2; its acceptance binds the final head e18623d5abc6c3d5b3fa776728156777e3fbaa7a and reported integration pending at that time - the publish wave has since completed (pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff, tag v0.12.31, release workflow 50138979940, deployment verified from the release asset). The B2 wave fix/local-only-static-command-chain has NO independent review yet: no acceptance, integration, pull request, merge, tag, release or deployment is claimed for it.",
+  "proof": "docs/proofs/supervisor/panic-hook-failfast-diagnostics-20261213.md; docs/proofs/supervisor/managed-tool-reframe-20261214.md; docs/proofs/supervisor/managed-tool-reframe-review-20261214.md; docs/proofs/supervisor/prompt-budget-20261215.md; docs/proofs/supervisor/prompt-budget-review-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.md; docs/proofs/supervisor/dogfooding-attempt-5-20261215.json; docs/proofs/supervisor/dogfooding-attempt-5-consistency-20261215.json; attempt-6 outcome report (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/attempt-6-outcome-20261217.md); attempt-6 raw evidence (attempt-6-tight-continuation/summary.json, response.json, stderr.log, supervisor-gates/*.log); feature-wave gate evidence (feature-gates-relay-resume/feature-gates.json); known issues (KNOWN-ISSUES-2026-12-17.md); B2 wave proof (docs/proofs/local-only-static-command-chain-b2-2026-12-18/README.md); B2 gate evidence (C:/Users/lonov/AppData/Local/Temp/opencode/sdlc-dogfooding-run-20261214-211351/b2-gates-impl-bd1bf91/b2-gates.json)",
+  "acceptance": "The runtime strand was accepted by the independent read-only review of round 9 (APPROVED, 0 P0-P3, 16 findings resolved, DOC_TRUTHFULNESS TRUE) and was published on that basis; its deployment is verified. The attempt-six continuation of 2026-12-17 was NOT accepted: it failed terminally at the first worker call, so integration stays pending and no acceptance is claimed for it. The feature strand feat/relay-conversation-resume has its own independent READ-ONLY reviews: Runde 1 **REJECTED** (P0: 0/0, P1: 1/1, P2: 1/1, P3: 0/0), Runde 2 **REJECTED** (P0: 0/0, P1: 0/0, P2: 1/1, P3: 0/0), Runde 3 **REJECTED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 1/1), Runde 4 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1), Runde 5 **APPROVED** (P0: 0/0, P1: 0/0, P2: 0/0, P3: 0/1); the findings of the last round are closed in the fix commit e902fa3f82d65909e7f971802837140287ec84a2; its acceptance binds the final head e18623d5abc6c3d5b3fa776728156777e3fbaa7a and reported integration pending at that time - the publish wave has since completed (pull request #236, merge commit 815648c0a8fa5c10456aae3116f87b2801365cff, tag v0.12.31, release workflow 50138979940, deployment verified from the release asset). The B2 wave fix/local-only-static-command-chain has NO independent review yet: no acceptance, integration, pull request, merge, tag, release or deployment is claimed for it. The B2 wave fix/local-only-static-command-chain has NO approval yet: the independent read-only review round 1 REJECTED the previous head with 2 P2 and 2 P3; all four findings are closed in the code and the documentation and review round 2 is pending. No acceptance, integration, pull request, merge, tag, release or deployment is claimed for it.",
   "artifact": {
     "path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\runtime-continuation\\webagent.exe",
     "sha256": null,
@@ -157,7 +157,10 @@
       "git branch determines its target arguments per operation (all positional arguments for -d/-m, the last for -c, the first when creating) and rejects them fail-closed when they cannot be resolved statically, so git branch \"$name\", git branch -m \"$old\" \"$new\", git branch -d \"$name\" and git branch -c feature \"$new\" can no longer reach master at runtime; the start point of a creation (git branch feature master) stays allowed.",
       "The generation completion of the browser backend is decided by an explicit state machine (Submitted -> Waiting -> Streaming -> Completed) together with a hard invariant in classify_completion(): while the ChatGPT stop control is visible the turn is never completed, regardless of the text state. Fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474) closed the gap of fix round 8, where a valid protocol JSON was classified as complete before the phase decision. The stop control is matched by exact labels (including the German aria-label 'Stoppen'), without aria substring matchers, so the repository invariant against foreign controls stays intact.",
       "B2 (2026-12-18): a parenthesis group is a value expression, not a dynamic invocation. The statement and pipeline splitting is parenthesis-aware, the content of every group is checked recursively against the same local-only policy, a leading group may only carry a pure property chain and a method call on it is denied. No blanket depth limit: every nesting level is checked in full and only the recursion boundary fails closed.",
-      "B2 (2026-12-18): the generic denylist checks parenthesis groups recursively as well - (Remove-Item C:\\data -Recurse -Force) was previously invisible because the stage token was (remove-item."
+      "B2 (2026-12-18): the generic denylist checks parenthesis groups recursively as well - (Remove-Item C:\\data -Recurse -Force) was previously invisible because the stage token was (remove-item.",
+      "B2 (2026-12-18): a parenthesis group is a value expression, not a dynamic invocation. The statement and pipeline splitting is parenthesis-aware, the content of every group is checked recursively against the same local-only policy, a leading group may only carry a pure property chain or a comparison with a literal, and a method call or indexer on it is denied. No blanket depth limit: every nesting level is checked in full and only the recursion boundary fails closed.",
+      "B2, review round 1 (FINDING_6): the generic denylist splits the CONTENT of a parenthesis group into statements again. Before that fix '(echo ok; rm -rf /)' and '(echo ok; Remove-Item C:\\data -Recurse -Force)' were allowed - a mandatory deny was bypassable through a group. Every entry of PFLICHT_DENY is now locked in its grouped form as well.",
+      "B2, review round 1 (FINDING_3): the rule behind a leading group is documented exactly - a pure property chain (property access WITHOUT arguments; the NAME is deliberately not restricted to a fixed list because a getter executes no code) or a comparison with a literal. Method calls and indexers stay denied. The comparison form closes a false denial: a static comparison such as (Get-Content x) -eq 'y' is read-only and was rejected before."
     ],
     "start_hardening": [
       "The local-only environment guard runs centrally in main() before chat, repl, play, ui and api serve and again before every bash tool call.",
@@ -537,7 +540,7 @@
     {
       "id": "F-10",
       "state": "resolved_in_branch_not_published",
-      "summary": "The local-only shell policy denied a static command chain as a dynamic command invocation, which blocked the first attempt-six worker from inspecting the repository. Fixed in code in its own delivery wave: branch fix/local-only-static-command-chain, implementation commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3, version 0.12.32, 12/12 gates green at that commit, six new regression tests. The wave is NOT yet published - no independent review, no PR, no merge, no tag, no release and no deployment have happened for it."
+      "summary": "The local-only shell policy denied a static command chain as a dynamic command invocation, which blocked the first attempt-six worker from inspecting the repository. Fixed in code in its own delivery wave: branch fix/local-only-static-command-chain, implementation commit bd1bf914d61c542f3785dda2d482581fd559b4b3, version 0.12.32, 12/12 gates green at that commit, nine new regression tests. The independent read-only review round 1 rejected the previous head with 2 P2 and 2 P3; all four findings are closed in the code and the documentation, review round 2 is pending. The wave is NOT yet published - no approval, no PR, no merge, no tag, no release and no deployment have happened for it."
     },
     {
       "id": "F-11",
@@ -578,7 +581,7 @@
     "A relay request of 66124 characters was submitted successfully on 2026-12-16 (sends=1, pasted_chars=66179 in the brain_score event), but no answer arrived within the 420 second timeout; the relay returned the previous answer (same_as_baseline=true, chars constant at 9661). The cause is not proven (a provider length limit or a provider-side delay are both possible); the retry request is therefore sent as a compact message. The code state is not affected by this incident - the stop detection of fix round 8 reported stop_seen=true in the same run.",
     "The stop visibility invariant was only enforced from fix round 9 (52da677e74530d8ab920f8ff41aae575e1885474): before that, classify_completion() returned Completion::Complete for a valid protocol JSON before the phase decision, and the test valid_protocol_json_completes_immediately() codified that wrong behaviour. The gap is closed and regression-tested (valid_protocol_json_keeps_waiting_while_stop_button_visible, stop_button_visible_never_completes_regardless_of_text_state).",
     "Blocker B1 (open): the relay keeps the provider session pin although the provider legitimately creates a new conversation, so every turn re-navigates and no text completion is reached.",
-    "Blocker B2 (fixed in code, not yet published): the local-only shell policy denied a static command chain as a dynamic command invocation, which blocked repository inspection by a worker. The fix lives in the separate wave fix/local-only-static-command-chain (commit 51c47ef9d1eae17568e55372de65c3cea0d10ab3, 12/12 gates green, six new regression tests); the wave still waits for its independent review and publication, so the blocker is only closed once that wave is merged, tagged, released and deployed.",
+    "Blocker B2 (fixed in code, not yet published): the local-only shell policy denied a static command chain as a dynamic command invocation, which blocked repository inspection by a worker. The fix lives in the separate wave fix/local-only-static-command-chain (commit bd1bf914d61c542f3785dda2d482581fd559b4b3, 12/12 gates green, nine new regression tests); the independent review round 1 rejected the previous head with 2 P2 and 2 P3, all four findings are closed in the code and the documentation, and review round 2 plus the publication are still outstanding - the blocker is only closed once that wave is merged, tagged, released and deployed.",
     "The attempt-six budget of exactly one continuation is consumed by the failed run of 2026-12-17; a further attempt requires an explicit owner release and no 'fertig' was issued for the failed run.",
     "Test coverage gap (closed): the CLI/ops tests live in the root crate's bin target and were not run by 'cargo test --lib'; root_bin_tests (28 tests) and focused bin gates were added in this wave.",
     "Operations (open, outside the repository): the Spielewiese bridge showed roughly 20 percent failures in the SSE path ('auto_attach_timeout' / 'Navigation timeout ... WebView moeglicherweise eingefroren'). The measured failure was a renderer stall in five runs (one of five), not a visibility problem: a parked WebView is revealed for the turn (reveal_for_turn), so window visibility is not the lever. The attribution to the headed WebView2 freeze of the NOACTIVATE tiles is plausible but NOT measured. The candidate measures are wake_renderer()/ensure_renderer_responsive() before the navigation in relay_new_chat(), WEBAGENT_GENERATION_TRACE=1 and a watchdog stall detection (-CheckStall/-StallMinutes); they belong into their own wave (transport/relay).",
@@ -763,7 +766,7 @@
   "local_only_static_command_chain_b2": {
     "branch": "fix/local-only-static-command-chain",
     "version": "0.12.32",
-    "implementation_commit": "51c47ef9d1eae17568e55372de65c3cea0d10ab3",
+    "implementation_commit": "bd1bf914d61c542f3785dda2d482581fd559b4b3",
     "master_base": "57f1a89831250043bc248d6346117b45be0d4177",
     "files_changed": [
       "crates/webagent-core/src/shell_policy.rs",
@@ -781,12 +784,12 @@
       "split_statements, split_posix_statements and pipeline_stages split statement and pipeline boundaries only outside parenthesis groups.",
       "Only a leading '$' or '@' counts as a dynamic invocation; the call operator '&' with a dynamic target has its own rule (local_only_call_operator_denial).",
       "The content of EVERY parenthesis group is checked recursively against the same local-only policy on statement and stage level (local_only_parenthesized_group_denial).",
-      "A leading parenthesis group is a value expression and may only carry a pure property chain after it; a method call on it is denied (local_only_group_suffix_denial).",
-      "The generic denylist checks parenthesis groups recursively as well (deny_label_for_parenthesized_groups).",
+      "A leading parenthesis group is a value expression and may only carry a pure property chain (property access without arguments) or a comparison with a literal (local_only_group_suffix_denial, local_only_group_comparison_denial).",
+      "The generic denylist checks parenthesis groups recursively as well (deny_label_for_parenthesized_groups) and splits the group content into statements again, so a destructive command cannot hide behind a leading harmless one.",
       "The inline wrapper allowlist checks a leading parenthesis group through its content instead of the opaque parenthesis token (local_only_inline_stage_is_unverifiable)."
     ],
     "no_blanket_depth_limit": "every nesting level is checked in full; there is no rule of the form 'everything with depth > 0 is denied'. Only at the recursion boundary (MAX_WRAPPER_DEPTH = 3) the decision is fail-closed. Three nesting levels are allowed and a forbidden form stays forbidden at every depth.",
-    "narrow_allowlist_note": "a leading parenthesis group may only carry a pure property chain (.Lines, .Length, .Count); a method call, a further invocation or a command after it stays denied",
+    "narrow_allowlist_note": "behind a leading parenthesis group only two forms are allowed: a pure property chain (property access WITHOUT arguments) or a comparison with a literal. The property NAME is deliberately not restricted to a fixed list - a property getter executes no code, and a name list would only create false denials (.Name, .FullName, .PSPath, ...) without moving the security boundary. The boundary lies in the FORM, not in the name. Method calls and indexers stay denied. The comparison form is restricted to operators that compare two values (-eq, -ne, -lt, -gt, -le, -ge, -like, -notlike, -match, -notmatch, -contains, -notcontains, -in, -notin, -is, -isnot) with a LITERAL operand; -replace and -split are excluded because they accept a script block.",
     "still_denied_regression_tested": [
       "& $cmd push",
       "& (Get-Command git).Source push",
@@ -800,6 +803,14 @@
       "(Get-Process).Kill()",
       "(Get-Content x",
       "(Remove-Item C:\\data -Recurse -Force)",
+      "(echo ok; rm -rf /)",
+      "(echo ok; Remove-Item C:\\data -Recurse -Force)",
+      "(echo ok & rm -rf /)",
+      "((echo ok); rm -rf /)",
+      "((Get-Content x))[0]",
+      "(Get-Content x) -eq $env:SECRET",
+      "(Get-Content x) -replace 'a','b'",
+      "(Get-Content x) -eq (Get-Content y)",
       "Add-Type -TypeDefinition 'class X {}'",
       "New-Object System.Diagnostics.Process",
       "new object System.Diagnostics.Process",
@@ -810,7 +821,11 @@
     ],
     "explicitly_allowed": [
       "ni System.Diagnostics.Process stays allowed - 'ni' is the alias of New-Item and NOT of New-Object",
-      "the strict mode still denies the chain: pipes and groupings remain forbidden there"
+      "the strict mode still denies the chain: pipes and groupings remain forbidden there",
+      "(Get-Content x) -eq 'y' stays allowed - a static comparison with a literal executes no code",
+      "(Get-Content x).Length -gt 0 stays allowed - property chain plus comparison",
+      "(Get-Content x) -eq $null stays allowed - $null is the only permitted variable as operand",
+      "(Get-Content x).FullName stays allowed - the property NAME is not restricted to a fixed list"
     ],
     "regression_tests": [
       "local_only_allows_static_parenthesized_value_expressions",
@@ -818,20 +833,23 @@
       "local_only_unterscheidet_ni_von_new_object",
       "denylist_sees_commands_inside_parenthesized_groups",
       "strict_mode_still_denies_parenthesized_chains",
-      "splitter_behalten_gruppen_zusammen"
+      "splitter_behalten_gruppen_zusammen",
+      "denylist_zerlegt_mehrteilige_gruppeninhalte",
+      "pflicht_denys_bleiben_in_klammergruppen",
+      "gruppen_suffix_erlaubt_property_und_vergleich"
     ],
     "gates": {
-      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-impl-51c47ef\\b2-gates.json",
-      "summary_sha256": "5985f6755b92637543a102799cf869eb4a94bd292c988aa7180c69d73bcfa734",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-gates-impl-bd1bf91\\b2-gates.json",
+      "summary_sha256": "c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0",
       "gate_count": 12,
       "all_passed": true,
-      "head": "51c47ef9d1eae17568e55372de65c3cea0d10ab3",
+      "head": "bd1bf914d61c542f3785dda2d482581fd559b4b3",
       "base": "57f1a89831250043bc248d6346117b45be0d4177",
       "gates": [
         "loader_repair",
         "cargo_fmt_check",
-        "core_shell_policy_tests (79 passed)",
-        "focused_b2_shell_policy_tests (6 passed)",
+        "core_shell_policy_tests (82 passed)",
+        "focused_b2_shell_policy_tests (9 passed)",
         "core_tool_runner_tests (8 passed)",
         "core_worker_pool_tests (12 passed)",
         "core_clippy",
@@ -849,8 +867,37 @@
     },
     "pre_existing_failures_not_caused_by_this_wave": "The full core suite shows 733 passed / 3 failed in a parallel run at the implementation commit: taskboard::tests::taskboard_invarianten_halten (T-1059 invariant), timeouts::tests::test_env_multiplier and the parallel-flaky account_slots test (passes serially and in isolation). shell_policy.rs is not affected; the gate set of this wave runs the affected core subsets, as in the previous waves.",
     "review": {
-      "state": "not_started",
-      "note": "no independent review of this wave exists yet; no acceptance, integration, merge, tag, release or deployment is claimed for it"
+      "state": "round_1_rejected_fixes_applied_round_2_pending",
+      "review_session_id": "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025",
+      "round_1": {
+        "round": 1,
+        "review_kind": "external read-only review of the B2 wave bound to the final HEAD 66c2a7d495e9ac7ee46422a4f6759b45f28da82b",
+        "reviewed_at": "2026-12-18T01:54:00Z",
+        "verdict": "REJECTED",
+        "p0": 0,
+        "p1": 0,
+        "p2": 2,
+        "p3": 2,
+        "doc_truthfulness": true,
+        "files_changed_by_reviewer": [],
+        "raw_review_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\b2-review-raw-round1-20261218.txt",
+        "open_findings": [
+          "FINDING_3 (P2): property suffixes are not limited to Lines, Length and Count.",
+          "FINDING_6 (P2): the generic denylist does not split multi-part group contents into statements again; a group can hide a destructive command.",
+          "FINDING_11 (P3): the splitter test checks no final allow/deny decision.",
+          "FINDING_15 (P3): the proof text claims a narrower property allowlist than the code implements; the final gate summary is not independently verifiable."
+        ],
+        "closure": {
+          "FINDING_3": "code and proof aligned: the implemented rule is now documented exactly - a pure property chain (property access without arguments, name deliberately open because a getter executes no code) OR a comparison with a literal; the comparison form was added because a static comparison was a false denial before. Regression test: gruppen_suffix_erlaubt_property_und_vergleich",
+          "FINDING_6": "fixed in code: deny_label_for_parenthesized_groups() splits the group content into statements again. Measured before the fix: '(echo ok; rm -rf /)' and '(echo ok; Remove-Item C:\\\\data -Recurse -Force)' were ALLOW; now they are DENY in both modes. Regression tests: denylist_zerlegt_mehrteilige_gruppeninhalte, pflicht_denys_bleiben_in_klammergruppen",
+          "FINDING_11": "fixed in the test: splitter_behalten_gruppen_zusammen() now also asserts the final allow/deny decision via evaluate_with_modes()",
+          "FINDING_15": "the proof text no longer claims a narrower property allowlist; the second part is a process note - the gate artifacts live locally and are by definition not reachable for the reviewer, which the review request stated explicitly"
+        }
+      },
+      "round_2": {
+        "state": "pending",
+        "note": "round 2 has not run yet; no approval, no acceptance, no integration, no pull request, no merge, no tag, no release and no deployment are claimed for this wave"
+      }
     },
     "publish_state": {
       "state": "not_published",
