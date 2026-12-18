@@ -1,11 +1,11 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
-### T-1063 - G-003 Einstieg (2026-12-18, lokal, nicht veroeffentlicht)
+### T-1063 - G-003 Einstieg (2026-12-18, abgeschlossen)
 
-- Claim: `docs/TASKBOARD.json` T-1063 `claimed` durch `local/opencode`, Branch `docs/T-1063-g003-entry-proof`, `claimed_at=2026-12-18T22:47:42+01:00`. T-1062 bleibt bei `grok-agent` (`in_progress`) und wird nicht angefasst.
+- Claim und Abschluss: `docs/TASKBOARD.json` T-1063 `done` durch `local/opencode`, Branch `docs/T-1063-g003-entry-proof`, `claimed_at=2026-12-18T22:47:42+01:00`. T-1062 bleibt bei `grok-agent` (`in_progress`) und wird nicht angefasst.
 - Beleg: `docs/proofs/T-1063/README.md`. Kleinster lokal belegbarer G-003-Schritt: `provider_sessions::tests::store_roundtrip_und_fehlende_datei` mit GNU-Toolchain gruen (1 passed, exit 0).
-- Veroeffentlichung: Arbeitsbranch gepusht, PR [#242](https://github.com/st0rax/webagent-rs/pull/242) nach `master` offen (nicht gemerged). Merge/Tag/Release/Deploy beim Integrator.
-- Grenze: kein SDLC-Lauf, kein G-003-Done, kein Merge/Tag/Release/Deploy, kein Live-Provider-Test. Default-MSVC-Toolchain ohne `link.exe` und WebUI-Gate ohne `gcc.exe`/`dlltool.exe` sind im Beleg als negative Evidenz dokumentiert.
+- Veroeffentlichung: Arbeitsbranch gepusht, PR [#242](https://github.com/st0rax/webagent-rs/pull/242) nach `master` gemerged (Merge-Commit `eef723f47e12df7d41f1ead266a8a71b82fae417`, `mergedAt=2026-12-18T22:38:57Z`). Kein Tag, kein Release, kein Deployment – die Aenderung ist dokumenhaer und hat keine Produktwirkung.
+- Grenze: kein SDLC-Lauf, kein G-003-Done, kein Tag/Release/Deploy, kein Live-Provider-Test. Default-MSVC-Toolchain ohne `link.exe` und WebUI-Gate ohne `gcc.exe`/`dlltool.exe` sind im Beleg als negative Evidenz dokumentiert.
 
 - **Wegweiser:** Bis auf weiteres definiert `GOALS.md` **G-003** das fertige Produkt. Der Lauf ist offen. Ein grüner Build oder das geschlossene Board ist das nicht. Diese Zeile behauptet keinen abgeschlossenen SDLC-Lauf. **Einstieg ohne Maintainer:** erste `free`-Zelle in `docs/TASKBOARD.json` ist der Auftrag (T-1063, solange frei). Keine Issue-Nummer abwarten.
 
