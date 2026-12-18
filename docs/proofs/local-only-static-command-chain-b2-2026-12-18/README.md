@@ -16,6 +16,10 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
 - Implementierungs-Commit (Runde-2-Schliessung): `9c75ca3a65e2d9455ce78582c8c9a9a52eee82ec`
 - Implementierungs-Commit (Runde-3-Schliessung): `9f75990c2c98cab09dc5210294be4c64596daca1`
 - Finaler HEAD der Runde 3 (Doku-Commit): `792b036a22adaa14d2b7fd844f65e9a28f1275db`
+- Finaler HEAD der Runde 4 (Doku-Commit, **geprueft und freigegeben**): `d2f0e821471882b232a874ca89653b137c0a5c5e`
+- Merge-Commit nach `master`: `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859` (Tree `58d0f32dc544abed0a61e364761ccbab799c8225`)
+- Gate-Summary (finaler HEAD der Runde 4, `d2f0e821471882b232a874ca89653b137c0a5c5e`):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-final-round4\b2-gates.json` (SHA-256 `c6b8d9e87ef2d85bcfb8c7b046df4828d3b0f422c09a9502b7de5f8eb6e7d446`)
 - Version: `0.12.32`
 - Gate-Summary (Implementierungs-Commit Runde-3-Schliessung):
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9f75990\b2-gates.json`
@@ -40,6 +44,12 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round2-20261218.txt`
 - Review-Runde-3-Rohantwort:
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round3-20261218.txt`
+- Review-Runde-4-Rohantwort:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round4-20261218.txt` (SHA-256 `6bc9e328682d14c485672fcde218b3aaab05f0af07c267be7986748a26050f0f`)
+- Review-Artefakt Runde 4:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-confirmation-20261218.json` (SHA-256 `e8a68b60e07b49540c1fd073aa8655f4c5e6328ab893daa3bfe696ab6b23adaa`)
+- Abnahme-Artefakt:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-acceptance-20261218.json` (SHA-256 `532556f325c09a4cf7e473a0b699fc588d6c8221212509273bf6dd7789d88cf6`)
 - RED-Beleg der Runde 3 (alter Code + neue Tests):
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-red-probe-round3.log`
 
@@ -351,14 +361,14 @@ er ist lokal als `b2-gates-final-round3-attempt1-transient-shell-start-failure`
 erhalten, derselbe Test besteht isoliert und in allen anderen Laeufen, und der
 eingefrorene Lauf ist der vollstaendige Wiederholungslauf am selben HEAD.
 
-**Zum Lauf am neuen finalen HEAD:** Ein Gate-Lauf entsteht immer **nach** dem
-Commit, dessen Stand er prueft. Ein im Belegpaket eingecheckter Hash fuer den
-finalen HEAD waere deshalb eine Falschaussage — dieses Dokument nennt ihn
-deshalb bewusst **nicht**. Der verbindliche Nachweis ist die SHA-256-gepinnte
-Summary, die dem unabhaengigen Review beiliegt und im Publish-Artefakt
-(`b2-review-confirmation-20261218.json`) festgeschrieben wird; die
-Review-Nachricht nennt beide Hashes (Implementierungs-Commit und finaler
-HEAD). Die Gate-Artefakte liegen lokal und sind fuer den Reviewer
+**Zum Lauf am finalen HEAD der Runde 4:** Der Gate-Lauf entstand **nach** dem
+Commit, dessen Stand er prueft, und ist ueber das Review-Artefakt
+(`b2-review-confirmation-20261218.json`, SHA-256
+`e8a68b60e07b49540c1fd073aa8655f4c5e6328ab893daa3bfe696ab6b23adaa`) und das
+Abnahme-Artefakt (`b2-acceptance-20261218.json`, SHA-256
+`532556f325c09a4cf7e473a0b699fc588d6c8221212509273bf6dd7789d88cf6`) hash-pinned
+gebunden. Die Review-Nachricht nannte beide Hashes (Implementierungs-Commit
+und finaler HEAD). Die Gate-Artefakte liegen lokal und sind fuer den Reviewer
 grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht
 ausdruecklich als **vorgelegter** Beleg deklariert.
 
@@ -388,6 +398,62 @@ Beleg zum zweiten Lauf: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfood
 Der Gate-Satz dieser Welle laeuft die Core-Suite nicht als Ganzes, sondern die
 betroffenen Core-Teilmengen — genau wie in den vorherigen Wellen.
 
+## Review-Runde 4 (2026-12-18) — APPROVED
+
+Das unabhaengige READ-ONLY-Review (Runde 4) hat den Stand am FINAL_HEAD
+`d2f0e821471882b232a874ca89653b137c0a5c5e` geprueft, gebunden an den Implementierungs-Commit `9f75990c2c98cab09dc5210294be4c64596daca1`, und
+**freigegeben**: 0 P0 / 0 P1 / 0 P2 / 0 P3, `DOC_TRUTHFULNESS: TRUE`,
+Reviewer-Konversation `https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025`.
+
+- `FINDING_1` bis `FINDING_16`: alle **RESOLVED**
+- `OPEN_FINDINGS: none`, `NEW_FINDINGS: none`
+- alle `REGRESSION_CHECKS: HOLDS`
+- `FILES_CHANGED_BY_REVIEWER: []` — keine Datei geaendert, keine Builds, Tests
+  oder Provider-Prozesse ausgefuehrt
+- Review-Artefakt: `b2-review-confirmation-20261218.json`, SHA-256 `e8a68b60e07b49540c1fd073aa8655f4c5e6328ab893daa3bfe696ab6b23adaa`
+- Rohantwort: `b2-review-raw-round4-20261218.txt`, SHA-256 `6bc9e328682d14c485672fcde218b3aaab05f0af07c267be7986748a26050f0f`
+- Abnahme-Artefakt: `b2-acceptance-20261218.json`, SHA-256 `532556f325c09a4cf7e473a0b699fc588d6c8221212509273bf6dd7789d88cf6`
+
+Der Reviewer hat ausdruecklich vermerkt, dass die Gate-Summaries und ihre
+SHA-256-Werte **vorgelegte** Belege sind und er keine lokale Gate-Datei geoeffnet
+und keine Hashes unabhaengig nachgerechnet hat.
+
+## Veroeffentlichung (2026-12-18)
+
+| Schritt | Beleg |
+|---|---|
+| PR | #238 (draft erstellt, dann auf ready gesetzt, dann gemerged) |
+| Merge-Commit | `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859` (Merge-Commit nach `master`; Tree-Gleichheit zum geprueften FINAL_HEAD `d2f0e821471882b232a874ca89653b137c0a5c5e` bestaetigt: `58d0f32dc544abed0a61e364761ccbab799c8225`) |
+| Tag | `v0.12.32` (Tag-Objekt `d36ad8ba362d499b0c1473602a04cc091cf0d652`) |
+| Release | Release-Workflow `50241082221` (success), Assets: Windows/Linux/Android + Loader |
+| Evidence-Upload | 15 Beleg-Assets (Gate-Summaries, Review-Rohantworten 1–4, Review-Messages 2–4, Review- und Abnahme-Artefakt, Core-Suite-Log, Attempt-6-Beleg) |
+| Deploy | aus dem Release-Asset in die Spielewiese, verifiziert (`DEPLOY_VERIFIED`, `all_checks_passed=true`, EXE-SHA-256 `add2c7b3647626788a35d70630a75e30db5436f180c730b4afefa8035d05221c`, `state.json`: `webagent 0.12.32 (cb7f7343d)`) |
+
+**Der erste Deploy-Versuch schlug fehl und wurde automatisch zurueckgerollt:**
+das Spielewiese-lokale `doctor.ps1` kannte die Version 0.12.32 nicht und ist bei
+unbekannten Versionen bewusst fail-closed (`$expectedModelIds = $null` →
+Check „Auth: Token → Modelle“ rot). Ursache war damit das **lokale
+Ops-Skript**, nicht der Repo-Code (der Diff `57f1a898..d2f0e821` beruehrt die
+Brain-/Modell-Registry nicht). Das Ops-Skript wurde um den Versions-Eintrag
+`0.12.32` erweitert (Sicherung `doctor.ps1.bak-b2-20261218-080602`,
+Parse-Gegenprobe gruen), danach lief der zweite Versuch durch.
+
+### Gate-Lauf am finalen HEAD der Runde 4
+
+12/12 gruen am FINAL_HEAD `d2f0e821471882b232a874ca89653b137c0a5c5e`:
+`b2-gates-final-round4\b2-gates.json`, SHA-256 `c6b8d9e87ef2d85bcfb8c7b046df4828d3b0f422c09a9502b7de5f8eb6e7d446`.
+Der Lauf entstand **nach** dem Commit, den er prueft, und ist ueber das
+Review-Artefakt und das Abnahme-Artefakt hash-pinned gebunden.
+
+### Doku-Policy-Gap
+
+Die Publish-Fakten dieser Welle sind **erst nach dem Deploy** bekannt und
+koennen deshalb nicht im selben Merge wie der Code stehen. Sie wurden deshalb
+in einem **Doku-only-Commit nach dem Merge** `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859` auf `master`
+nachgetragen. Das ist ein Gap der Ship-Welle-Regel („Doku wird nicht
+nachgereicht“) und wird in `docs/CURRENT_WORK.md` ausdruecklich als Gap
+gefuehrt.
+
 ## Grenzen
 
 - Local-only bleibt eine **Policy**, keine OS-Sandbox. Nicht statisch
@@ -401,10 +467,11 @@ betroffenen Core-Teilmengen — genau wie in den vorherigen Wellen.
   Ausdruecke (Methodenaufrufe, Indexer, berechnete Properties, Properties
   ausserhalb der Allowlist, Vergleichsoperanden mit mehr als einem Token)
   bleiben gesperrt.
-- **B2 ist mit dieser Welle im Branch behoben, aber noch nicht veroeffentlicht.**
-  Merge, Tag, Release und Deploy werden erst behauptet, wenn sie stattgefunden
-  haben; bis dahin ist der Stand **reviewt** (Runde 1 und Runde 2: REJECTED,
-  Befunde in Code und Doku geschlossen) und **nicht** veroeffentlicht.
+- **B2 ist mit dieser Welle im Branch behoben und veroeffentlicht** (PR #238,
+  Merge-Commit `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859`, Tag `v0.12.32`,
+  Release-Workflow `50241082221`, Deploy aus dem Release-Asset verifiziert).
+  Das Review ist Runde 4 **APPROVED** (0 P0-P3); die Runden 1 bis 3 bleiben mit
+  ihren tatsaechlichen REJECTED-Ergebnissen protokolliert.
 - **Kein weiterer Attempt-6-Lauf.** Das Kontingent „genau ein Continuation“ ist
   verbraucht; ein weiterer Lauf braucht eine ausdrueckliche Eigentuemer-Freigabe
   **und** setzt einen neuen Controller, ein neues Review und eine neue
