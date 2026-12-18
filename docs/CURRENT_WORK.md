@@ -1,5 +1,12 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
+### T-1064 - G-003 Host-Beleg (2026-12-18, lokal, nicht veroeffentlicht)
+
+- Claim: `docs/TASKBOARD.json` T-1064 `claimed` durch `local/opencode`, Branch `docs/T-1064-host-proof`, `claimed_at=2026-12-18T23:58:36+01:00`.
+- Beleg: `docs/proofs/T-1064/README.md` (Host `LENOVOSIRIS`, Windows 11 Pro AMD64, Rust/Git-Versionen, GNU/MSVC-Toolchains, Commands und Exit-Codes).
+- Kleiner Testschritt: zwei zusätzliche Assertions im bestehenden Test `provider_sessions::tests::store_dateiname_ist_brainsicher`; GNU-Toolchain gruen (1 passed, exit 0). Kein neues Modul oder Mechanismus.
+- Grenze: kein SDLC-Lauf, kein G-003-Done, kein Live-Provider-Test, kein Tag/Release/Deploy. `gcc`/`dlltool` fehlen; MSVC hat kein `link.exe`.
+
 ### T-1063 - G-003 Einstieg (2026-12-18, abgeschlossen)
 
 - Claim und Abschluss: `docs/TASKBOARD.json` T-1063 `done` durch `local/opencode`, Branch `docs/T-1063-g003-entry-proof`, `claimed_at=2026-12-18T22:47:42+01:00`. T-1062 bleibt bei `grok-agent` (`in_progress`) und wird nicht angefasst.

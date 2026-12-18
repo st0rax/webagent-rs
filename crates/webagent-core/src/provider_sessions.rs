@@ -343,5 +343,7 @@ mod tests {
         assert_eq!(sanitize_store_id("ChatGPT"), "chatgpt");
         assert_eq!(sanitize_store_id("../evil"), "___evil");
         assert_eq!(sanitize_store_id("a b"), "a_b");
+        assert_eq!(sanitize_store_id("  Gemini Pro  "), "gemini_pro");
+        assert_eq!(sanitize_store_id("Brain/ID:1"), "brain_id_1");
     }
 }
