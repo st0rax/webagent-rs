@@ -1240,6 +1240,11 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     if local_only_static_dotnet_invocation(stage) {
         return Some("Statischer .NET-Methodenaufruf ist im Local-only-Modus gesperrt");
     }
+    if local_only_executable_code_loader_denial(stage) {
+        return Some(
+            "Deserialisierung bzw. Type-/Format-Data-Manipulation ist im Local-only-Modus gesperrt",
+        );
+    }
     if local_only_hidden_write_denial(stage) {
         return Some("Verschleierte Schreib-/Alias-Ausfuehrung ist im Local-only-Modus gesperrt");
     }
@@ -3173,6 +3178,21 @@ fn local_only_brace_scriptblock_denial(stage: &str) -> bool {
     false
 }
 
+/// Laedt das Kommando ausfuehrbaren Code aus einer Datei?
+///
+/// `Import-Clixml` (und seine Alias-Formen) und `Update-TypeData` koennen
+/// einen `ScriptProperty` mit einem Scriptblock aus einer **Datei** laden.
+/// Beim Property-Zugriff laeuft der Scriptblock dann — ohne dass der Block
+/// in der Kommandozeile steht und damit vom Scriptblock-Guard nicht erfasst
+/// wird. `Update-FormatData` laedt aehnlich einen `ScriptBlock` in einen
+/// Format-View, der beim Formatieren des Objekts ausgefuehrt wird.
+///
+/// Siehe [`LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS`].
+fn local_only_executable_code_loader_denial(stage: &str) -> bool {
+    let token = command_token(stage);
+    LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS.contains(&token.as_str())
+}
+
 /// Legt die Stufe ueber den `Alias:`-Provider einen Alias an?
 fn local_only_alias_provider_denial(stage: &str) -> bool {
     let token = command_token(stage);
@@ -4405,17 +4425,21 @@ fn local_only_call_operator_denial(stage: &str) -> Option<&'static str> {
 ///   die Allowlist aber verbreitern; der Gruppeninhalt selbst wird bereits
 ///   getrennt geprueft.
 ///
-/// Die Liste ist nach Laenge sortiert, damit `-isnot` vor `-is` geprueft wird.
+/// Die Liste ist nach Laenge sortiert, damit der **laengste** passende
+/// Operator zuerst erkannt wird (`-notlike` vor `-like`, `-notin` vor `-in`,
+/// `-isnot` vor `-is`). Logische Operatoren (`-and`, `-or`, `-not`) sind
+/// **nicht** enthalten: sie sind keine Vergleiche, sondern wuerden die
+/// Allowlist verbreitern. `-not` war bis Review-Runde 2 enthalten (als
+/// logischer Operator, nicht als Vergleich) und ist entfernt worden.
 const SAFE_GROUP_COMPARISON_OPERATORS: &[&str] = &[
     "-notcontains",
     "-notmatch",
-    "-notlike",
     "-contains",
+    "-notlike",
     "-isnot",
-    "-not",
+    "-notin",
     "-match",
     "-like",
-    "-notin",
     "-eq",
     "-ne",
     "-gt",
@@ -4426,11 +4450,117 @@ const SAFE_GROUP_COMPARISON_OPERATORS: &[&str] = &[
     "-is",
 ];
 
+/// Property-Namen, die hinter einer fuehrenden Klammergruppe erlaubt sind.
+///
+/// Die Liste ist bewusst **fest** und nicht „offen“: ein Property-Getter ist
+/// nicht generell codefrei. PowerShell kann auf einem Objekt eine
+/// `ScriptProperty` mit einem Scriptblock hinterlegen; wird sie gelesen,
+/// laeuft der Scriptblock. Deshalb ist die Formregel nicht
+/// „irgendein Property-Getter“, sondern „ein Property aus dieser Liste“.
+///
+/// Die Namen deckt die Properties der Typen ab, die die im Local-only-Modus
+/// erlaubten read-only Kommandos zurueckgeben: `String`/Auflistungen
+/// (`Length`, `Count`), `Measure-Object` (`Lines`, `Sum`, …),
+/// `FileSystemInfo` (`Name`, `FullName`, `Extension`, …), `Process` (`Id`,
+/// `ProcessName`, …), `DateTime` (`Year`, `Month`, …) und `MatchInfo`
+/// (`Line`, `LineNumber`, …).
+///
+/// Sie sind reine .NET-Properties ohne Scriptblock und ohne Schreibwirkung.
+/// Die Kommandos, die ausfuehrbaren Code aus einer Datei laden koennten
+/// (`Import-Clixml`, `Update-TypeData`, `Update-FormatData`), sind im
+/// Local-only-Modus gesperrt (siehe
+/// [`LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS`]).
+const SAFE_GROUP_PROPERTY_NAMES: &[&str] = &[
+    // String / Auflistungen / Measure-Object
+    "length",
+    "count",
+    "lines",
+    "words",
+    "characters",
+    "sum",
+    "average",
+    "maximum",
+    "minimum",
+    "standarddeviation",
+    "property",
+    // FileSystemInfo
+    "name",
+    "fullname",
+    "basename",
+    "extension",
+    "directory",
+    "directoryname",
+    "parent",
+    "parentname",
+    "exists",
+    "iscontainer",
+    "isreadonly",
+    "creationtime",
+    "lastwritetime",
+    "lastaccesstime",
+    // PowerShell-Provider-Notizen
+    "pspath",
+    "pschildname",
+    "psparentpath",
+    "psdrive",
+    "psprovider",
+    // Process
+    "id",
+    "processname",
+    "starttime",
+    // DateTime
+    "date",
+    "day",
+    "month",
+    "year",
+    "hour",
+    "minute",
+    "second",
+    "dayofweek",
+    "dayofyear",
+    "ticks",
+    // MatchInfo / Select-String
+    "line",
+    "linenumber",
+    "filename",
+    "path",
+    "pattern",
+];
+
+/// Kommandos, die **ausfuehrbaren Code aus einer Datei** in die Sitzung
+/// laden koennen.
+///
+/// Zwei Vektoren:
+///
+/// 1. **Ausfuehrbarer Getter**: `Import-Clixml` deserialisiert ein
+///    CliXml-File; darin enthaltene `ScriptProperty`-Definitionen werden beim
+///    Property-Zugriff ausgefuehrt. `Update-TypeData -TypeDataFile` laedt
+///    Type-Data mit demselben Effekt aus einer Datei. Beide umgehen den
+///    Scriptblock-Guard, weil der ausfuehrbare Block gar nicht in der
+///    Kommandozeile steht. Die Alias-Formen (`clixml`,
+///    `convertfrom-clixml`) sind mit enthalten, weil ein Alias dieselbe
+///    Deserialisierung ausfuehrt.
+/// 2. **Ausfuehrbarer Format-View**: `Update-FormatData -FormattingData`
+///    laedt Format-Definitionen, die einen `ScriptBlock` enthalten koennen.
+///    Er wird beim Formatieren des Objekts ausgefuehrt — wieder ohne dass der
+///    Block in der Kommandozeile steht.
+///
+/// Beide Vektoren sind keine read-only Inspektion und werden im Local-only-
+/// Modus fail-closed gesperrt.
+const LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS: &[&str] = &[
+    "import-clixml",
+    "convertfrom-clixml",
+    "clixml",
+    "update-typedata",
+    "update-formatdata",
+];
+
 /// Vergleich hinter einer fuehrenden Klammergruppe.
 ///
 /// Erlaubt ist ein Vergleichsoperator aus
-/// [`SAFE_GROUP_COMPARISON_OPERATORS`] mit einem **Literal** als Operand.
-/// Variablen, Scriptbloecke, Klammern, Umleitungen und Kommandos sind
+/// [`SAFE_GROUP_COMPARISON_OPERATORS`] mit **einem einzelnen Literal** als
+/// Operand (siehe [`local_only_literal_operand`]). Variablen, Scriptbloecke,
+/// Klammern, Umleitungen, Kommandos und dynamische Substitutionen sind
 /// gesperrt — sie koennten Code ausfuehren oder schreiben.
 ///
 /// Der Gruppeninhalt selbst wird getrennt geprueft; hier geht es nur um das,
@@ -4448,21 +4578,102 @@ fn local_only_group_comparison_denial(tail: &str) -> Option<&'static str> {
             "Vergleich hinter einem Klammerausdruck braucht einen Operanden und ist im Local-only-Modus gesperrt",
         );
     }
-    // `$null` ist der einzige zulaessige Variable als Operand.
-    if operand.eq_ignore_ascii_case("$null") {
+    if local_only_literal_operand(operand) {
         return None;
     }
-    // Quotes werden entfernt: der Inhalt eines Zitat-Literals ist Text.
-    let visible = quoted_spans_removed(operand);
-    if visible
-        .chars()
-        .any(|character| "$@(){};&|<>`".contains(character))
-    {
-        return Some(
-            "Vergleich hinter einem Klammerausdruck ist im Local-only-Modus nur mit einem Literal erlaubt",
-        );
+    Some(
+        "Vergleich hinter einem Klammerausdruck ist im Local-only-Modus nur mit einem einzelnen Literal erlaubt",
+    )
+}
+
+/// Ist der Vergleichsoperand ein **einzelnes** Literal?
+///
+/// Erlaubt sind:
+///
+/// * `$null` — die einzige zulaessige Variable als Operand,
+/// * ein vollstaendiger **Single-Quoted**-String: PowerShell interpoliert
+///   dort nichts, `'$env:X'` ist Text und kein Zugriff auf die Variable,
+/// * ein vollstaendiger **Double-Quoted**-String **ohne** `$` und ohne
+///   Backtick: sonst wuerde PowerShell zur Laufzeit interpolieren
+///   (`"$env:X"`) oder substituieren (`"$(...)"`, `` "`id`" ``) — beides
+///   fuehrt Code aus und ist damit **kein** Literal,
+/// * ein Wort ohne Leerzeichen und ohne Shell-Metazeichen (Zahlen, Pfade,
+///   einfache Bezeichner).
+///
+/// Alles andere — insbesondere ein zweiter Operator, ein Kommando, eine
+/// Klammer, ein Scriptblock, eine Variable oder eine doppelt quotierte
+/// Substitution — ist kein Literal und wird gesperrt.
+fn local_only_literal_operand(operand: &str) -> bool {
+    let trimmed = operand.trim();
+    if trimmed.is_empty() {
+        return false;
     }
-    None
+    if trimmed.eq_ignore_ascii_case("$null") {
+        return true;
+    }
+    if trimmed.starts_with('\'') {
+        return single_quoted_literal_is_complete(trimmed);
+    }
+    if trimmed.starts_with('"') {
+        return double_quoted_literal_is_complete_and_inert(trimmed);
+    }
+    // Wort oder Zahl: kein Leerzeichen, keine Shell-Metazeichen. Ein Wort in
+    // Argumentposition ist in PowerShell eine Zeichenkette — es wird kein
+    // Kommando ausgefuehrt.
+    !trimmed
+        .chars()
+        .any(|character| character.is_whitespace() || "$@(){};&|<>`\"'".contains(character))
+}
+
+/// Ist der Text ein vollstaendiger Single-Quoted-String?
+///
+/// `''` ist in PowerShell ein escaped Quote innerhalb des Strings; der
+/// schliessende Quote muss der letzte Zeichen des Operanden sein.
+fn single_quoted_literal_is_complete(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'\'') {
+        return false;
+    }
+    let mut index = 1usize;
+    while index < bytes.len() {
+        if bytes[index] == b'\'' {
+            if index + 1 < bytes.len() && bytes[index + 1] == b'\'' {
+                index += 2;
+                continue;
+            }
+            return index == bytes.len() - 1;
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Ist der Text ein vollstaendiger Double-Quoted-String **ohne** Interpolation?
+///
+/// PowerShell wertet in einem Double-Quoted-String `$var`, `$(...)` und
+/// Backticks aus. Solange der Inhalt weder `$` noch Backtick enthaelt, ist
+/// der String ein reiner Text.
+fn double_quoted_literal_is_complete_and_inert(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'"') {
+        return false;
+    }
+    let mut index = 1usize;
+    while index < bytes.len() {
+        if bytes[index] == b'"' {
+            if index + 1 < bytes.len() && bytes[index + 1] == b'"' {
+                index += 2;
+                continue;
+            }
+            if index != bytes.len() - 1 {
+                return false;
+            }
+            let body = &text[1..index];
+            return !body.contains('$') && !body.contains('`');
+        }
+        index += 1;
+    }
+    false
 }
 
 /// Der Vergleichsoperator am Anfang eines Vergleichs, sonst `None`.
@@ -4480,19 +4691,31 @@ fn local_only_group_comparison_operator(tail: &str) -> Option<&'static str> {
 /// `(Get-Content X | Measure-Object -Line).Lines` ist ein statischer
 /// Wertausdruck. Erlaubt sind:
 ///
-/// * **Property-Zugriffe ohne Argumente** (`.Lines`, `.Length`, `.Count`, …).
-///   Ein Property-Getter fuehrt keinen Code aus; der *Name* der Property ist
-///   deshalb bewusst nicht auf eine feste Liste begrenzt — das wuerde nur
-///   falsche Denys erzeugen (`.Name`, `.FullName`, `.PSPath`, …), ohne die
-///   Sicherheitsgrenze zu verschieben.
+/// * **Property-Zugriffe aus [`SAFE_GROUP_PROPERTY_NAMES`]** — ohne
+///   Argumente. Die Liste ist fest: ein Property-Getter ist nicht generell
+///   codefrei, weil PowerShell auf einem Objekt eine `ScriptProperty` mit
+///   einem Scriptblock hinterlegen kann. Die Grenze liegt damit in der
+///   **Form** (feste Allowlist, keine Argumente) und nicht in einem offenen
+///   Namensraum.
 /// * **ein Vergleich mit einem Literal** (`(Get-Content X) -eq 'y'`) — siehe
 ///   [`local_only_group_comparison_denial`].
 ///
 /// Gesperrt bleiben: Methodenaufrufe (`.Kill()`, `.ToString('o')`) — sie
-/// koennen beliebigen Code ausfuehren — sowie Indexer (`[0]`) und jeder
-/// weitere Ausdruck hinter der fuehrenden Gruppe.
+/// koennen beliebigen Code ausfuehren — sowie Indexer (`[0]`), dynamische
+/// Substitution (`"$(...)"`) und jeder weitere Ausdruck hinter der
+/// fuehrenden Gruppe.
 fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static str> {
     let rest = after.trim_start();
+    // Der Text hinter der Gruppe wird auf dynamische Command-Substitution
+    // geprueft. `contains_dynamic_command_substitution` erkennt `$(...)` auch
+    // **innerhalb** von Double-Quoted-Strings — genau die Luecke, die der
+    // Vergleichs-Operand nicht selbst schliessen kann, weil dort der
+    // Zitat-Inhalt entfernt wird.
+    if contains_dynamic_command_substitution(rest) {
+        return Some(
+            "Dynamische Command-Substitution hinter einem Klammerausdruck ist im Local-only-Modus gesperrt",
+        );
+    }
     let bytes = rest.as_bytes();
     let mut index = 0usize;
     let mut consumed = 0usize;
@@ -4506,9 +4729,17 @@ fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static 
         if name_start == index {
             return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
         }
+        // Erst der Methodenaufruf, dann die Allowlist: `.Kill()` ist ein
+        // Methodenaufruf, kein unbekannter Property-Name.
         if rest[index..].starts_with('(') {
             return Some(
                 "Methodenaufruf auf einem Klammerausdruck ist im Local-only-Modus gesperrt",
+            );
+        }
+        let name = &rest[name_start..index];
+        if !SAFE_GROUP_PROPERTY_NAMES.contains(&name.to_ascii_lowercase().as_str()) {
+            return Some(
+                "Property-Zugriff hinter einem Klammerausdruck ist im Local-only-Modus nur fuer eine feste Allowlist erlaubt",
             );
         }
         consumed = index;
@@ -7639,6 +7870,146 @@ mod tests {
         }
     }
 
+    /// B2, Review-Runde 2 (FINDING_3 / FINDING_13, P2): Ein Vergleichs-
+    /// Operand muss ein **einzelnes Literal** sein.
+    ///
+    /// Der Reviewer hat einen echten Bypass gefunden: die Operand-Pruefung
+    /// entfernte den Inhalt von Double-Quoted-Strings, bevor sie nach `$`
+    /// suchte. Dadurch blieb `(Get-Content x) -eq "$(Get-Process)"` erlaubt —
+    /// `$(...)` wird in einem Double-Quoted-String zur **Laufzeit** ausgefuehrt.
+    /// Zusaetzlich erreichte die Stufe die Substitutionspruefung nicht, weil
+    /// sie bei einer fuehrenden Gruppe frueh zurueckkehrt.
+    ///
+    /// Erlaubt ist jetzt nur: `$null`, ein vollstaendiger Single-Quoted-
+    /// String (PowerShell interpoliert dort nichts), ein Double-Quoted-String
+    /// **ohne** `$` und ohne Backtick, oder ein Wort ohne Leerzeichen.
+    #[test]
+    fn vergleichs_operand_muss_ein_einzelnes_literal_sein() {
+        for command in [
+            "(Get-Content x) -eq 'y'",
+            "(Get-Content x) -ne 'y'",
+            "(Get-Content x) -eq $null",
+            "(Get-Content x) -eq \"abc\"",
+            "(Get-Content x) -eq 1",
+            "(Get-Content x) -eq '$(Get-Process)'",
+            "(Get-Content x) -notin 'a'",
+            "(Get-Content x) -like 'a*'",
+            "(Get-Content x).Length -gt 0",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Allow),
+                "Local-only verweigerte einen statischen Vergleich: {command}"
+            );
+        }
+        for command in [
+            // Laufzeit-Substitution in einem Double-Quoted-String (Review-Bypass).
+            "(Get-Content x) -eq \"$(Get-Process)\"",
+            "(Get-Content x) -eq \"$(Invoke-Expression 'rm -rf /')\"",
+            "(Get-Content x) -eq \"`id`\"",
+            // Interpolation in einem Double-Quoted-String.
+            "(Get-Content x) -eq \"$env:SECRET\"",
+            "(Get-Content x) -eq \"$x\"",
+            // Mehr als ein Token: kein einzelnes Literal.
+            "(Get-Content x) -eq 'y' -replace 'a','b'",
+            "(Get-Content x) -eq cmd /c evil",
+            "(Get-Content x) -eq 'y' -f { scriptblock }",
+            "(Get-Content x) -eq 'a' -and $true",
+            "(Get-Content x) -eq (Get-Content y)",
+            "(Get-Content x) -match { scriptblock }",
+            // Unabgeschlossener Zitat-String.
+            "(Get-Content x) -eq 'y",
+            "(Get-Content x) -eq \"y",
+            // Variablen und Scriptbloecke.
+            "(Get-Content x) -eq $x",
+            "(Get-Content x) -eq $env:SECRET",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen dynamischen Vergleichsoperanden durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 2 (FINDING_3, P2): Hinter einer fuehrenden Gruppe ist
+    /// nur eine Property aus einer **festen Allowlist** erlaubt.
+    ///
+    /// Die Begruendung aus Runde 1 („ein Property-Getter fuehrt keinen Code
+    /// aus“) war nicht tragfaehig: PowerShell kann auf einem Objekt eine
+    /// `ScriptProperty` mit einem Scriptblock hinterlegen, die beim Zugriff
+    /// ausgefuehrt wird. Die Grenze liegt deshalb in der **Form**: feste
+    /// Allowlist, keine Argumente, keine Methoden, keine Indexer.
+    #[test]
+    fn property_zugriff_nur_aus_fester_allowlist() {
+        for command in [
+            "(Get-Content x).Length",
+            "(Get-Content x).Count",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "(Get-Content x).FullName",
+            "(Get-ChildItem x).Name",
+            "(Get-Process).Id",
+            "(Get-Date).Year",
+            "(Get-Content x).Length.ToString()",
+        ] {
+            let decision = evaluate_with_modes(command, false, true);
+            match command {
+                "(Get-Content x).Length.ToString()" => assert!(
+                    matches!(decision, Decision::Deny(_)),
+                    "Local-only liess einen Methodenaufruf durch: {command}"
+                ),
+                _ => assert!(
+                    matches!(decision, Decision::Allow),
+                    "Local-only verweigerte einen erlaubten Property-Zugriff: {command}"
+                ),
+            }
+        }
+        for command in [
+            "(Get-Content x).Foo",
+            "(Get-Content x).Kill",
+            "(Get-Content x).Deleted",
+            "(Get-Content x).Length.Foo",
+            "(Get-Content x).Invoke",
+            "(Get-Content x).ScriptBlock",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen Property-Zugriff ausserhalb der Allowlist durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 2 (FINDING_3, P2): Kommandos, die ausfuehrbaren Code
+    /// aus einer **Datei** in die Sitzung laden, sind im Local-only-Modus
+    /// gesperrt.
+    ///
+    /// `Import-Clixml` laedt `ScriptProperty`-Definitionen aus einer Datei;
+    /// beim Property-Zugriff laeuft der Scriptblock. `Update-TypeData
+    /// -TypeDataFile` hat denselben Effekt, `Update-FormatData
+    /// -FormattingData` laedt einen Scriptblock in einen Format-View. Alle
+    /// drei umgehen den Scriptblock-Guard, weil der Block nicht in der
+    /// Kommandozeile steht. Die Alias-Formen von `Import-Clixml` sind mit
+    /// gesperrt.
+    #[test]
+    fn ausfuehrbarer_code_loader_ist_gesperrt() {
+        for command in [
+            "Import-Clixml evil.xml",
+            "import-clixml evil.xml",
+            "clixml evil.xml",
+            "ConvertFrom-Clixml evil.xml",
+            "(Import-Clixml evil.xml).Length",
+            "(Import-Clixml evil.xml).Count",
+            "Update-TypeData -TypeDataFile evil.ps1xml",
+            "(Update-TypeData -TypeDataFile evil.ps1xml).Length",
+            "Update-FormatData -FormattingData evil.ps1xml",
+            "(Update-FormatData -FormattingData evil.ps1xml).Length",
+            "Get-Content evil.xml | Import-Clixml",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen ausfuehrbaren Code-Loader durch: {command}"
+            );
+        }
+    }
+
     /// B2 (2026-12-18): Klammer-bewusste Zerlegung. Ein Trenner innerhalb
     /// einer Gruppe trennt keine Anweisung und keine Pipeline-Stufe.
     #[test]
@@ -7728,14 +8099,16 @@ mod tests {
         }
     }
 
-    /// B2, Review-Runde 1 (FINDING_3, P2): Hinter einer fuehrenden Klammergruppe
-    /// ist eine **reine Property-Kette** erlaubt — Property-Zugriffe ohne
-    /// Argumente. Der *Name* der Property ist bewusst **nicht** auf eine feste
-    /// Liste begrenzt: ein Property-Getter fuehrt keinen Code aus, eine
-    /// Namensliste wuerde nur falsche Denys erzeugen (`.Name`, `.FullName`,
-    /// `.PSPath`, …). Methodenaufrufe und Indexer bleiben gesperrt.
+    /// B2, Review-Runde 1 (FINDING_3, P2) und Review-Runde 2: Hinter einer
+    /// fuehrenden Klammergruppe ist eine **reine Property-Kette** erlaubt —
+    /// Property-Zugriffe aus der festen Allowlist
+    /// [`SAFE_GROUP_PROPERTY_NAMES`], ohne Argumente. Der *Name* der Property
+    /// ist bewusst **begrenzt**: ein Property-Getter ist nicht generell
+    /// codefrei, weil PowerShell auf einem Objekt eine `ScriptProperty` mit
+    /// einem Scriptblock hinterlegen kann (siehe
+    /// `ausfuehrbarer_code_loader_ist_gesperrt`).
     ///
-    /// Zulaessig ist ausserdem ein **Vergleich mit einem Literal**
+    /// Zulaessig ist ausserdem ein **Vergleich mit einem einzelnen Literal**
     /// (`(Get-Content x) -eq 'y'`) — er vergleicht zwei Werte und kann keinen
     /// Code ausfuehren. Ohne diese Regel war ein statischer Vergleich eine
     /// falsche Ablehnung (derselbe Defektklasse wie B2 selbst).
