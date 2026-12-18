@@ -45,8 +45,7 @@ Gegenprobe mit einem Symbol, das vorher schon existierte, gehört dazu.
 
 ## 0b. Neuer Agent/Contributor?
 
-Lies zuerst `docs/ONBOARDING.md` (5 Min) und `docs/ROLES.md`.
-Dann zurück hier und weiter mit §1.
+Die Tür ist die README, Abschnitt „Sent here to contribute?“. Diese Datei ist Schritt 2 der dort genannten Lesereihenfolge. Nicht in `docs/ONBOARDING.md` oder `docs/AGENTS_QUICK.md` anfangen; die verweisen zurück auf die README. `docs/ROLES.md` erst lesen, wenn die Aufgabe eine Rolle nennt.
 
 ## 1. Was ist dieses Repo?
 
@@ -62,7 +61,7 @@ beliebige Harnesses die angemeldeten Chats wie eine API ansprechen können.
 | # | Datei | Worum es geht |
 |---|---|---|
 | 1 | `AGENTS.md` | Repo-Regeln, verbindlich |
-| 2 | `GOALS.md` | Nordstern G-001, Richtung bestimmt der Mensch |
+| 2 | `GOALS.md` | Wegweiser für jeden Contributor. G-003 definiert bis auf weiteres das fertige Produkt |
 | 3 | `docs/WORK_CONTRACT.md` | Arbeitsvertrag für jeden, der eine Aufgabe übernimmt |
 | 4 | `docs/CURRENT_WORK.md` | aktueller Stand und nächste sichere Aktion |
 | 5 | `docs/TASKBOARD.json` | Claim-Quelle der Wahrheit |

@@ -1,19 +1,34 @@
 # webagent (Rust)
 
-> **Required before contributing:** Read [`AGENTS.md`](AGENTS.md) in full and follow it. Project-specific rules apply as well; where rules conflict, follow the stricter safety requirement.
-
 webagent is a **local, browser-driven agent harness**. A logged-in web chat (“Brain”) plans; local tools such as PowerShell or a shell execute actions. Brains are interchangeable web chats (ChatGPT, Claude, DeepSeek, Gemini, Kimi, Qwen, Mistral, Z.ai). The browser session is used instead of a provider API key.
 
 This is the Rust port of the original Python project. It provides a session web UI, REPL, and CLI on Windows, Linux, and Android/Termux. Embedded WebView brains use WebView2 on Windows and WebKitGTK on Linux.
 
+## Sent here to contribute?
+
+This README is the door. Do not wait for a chat briefing, and do not follow a second process from an old plan, a local note, or `sdlc.md`. There is no `sdlc.md`.
+
+**Until further notice, the finished product is [G-003 in `GOALS.md`](GOALS.md).** A green build, a release download, or an empty task board is not that product. G-003 is open. Older goals in that file are history. Auf Deutsch steht dieselbe Festlegung in `GOALS.md`.
+
+Read, in this order:
+
+1. [`AGENTS.md`](AGENTS.md) — binding rules. Read the whole file. Where rules conflict, follow the stricter safety requirement.
+2. [`START_HERE.md`](START_HERE.md) — how a task is claimed and checked.
+3. [`GOALS.md`](GOALS.md) — G-003.
+4. [`docs/WORK_CONTRACT.md`](docs/WORK_CONTRACT.md)
+5. [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) — operational state, not the product definition.
+6. [`docs/TASKBOARD.json`](docs/TASKBOARD.json) — claim exactly one free task. The JSON is the source of truth. [`docs/TASKBOARD.md`](docs/TASKBOARD.md) is only a mirror.
+
+Then follow [`CONTRIBUTING.md`](CONTRIBUTING.md). One task, one branch, one scope. Do not treat `ANDROID_POC.md`, a cross-compile note, or a musl build as the product path. Shipped platforms are in [Platforms and release binaries](#platforms-and-release-binaries).
+
 ## New here?
 
-The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requiring previous chat context and links to the right entry point for users, contributors, and agents.
+The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) is the same door, with the map of which file answers which question. It does not replace the list above.
 
 - **Use the program:** follow the [Quick start](#quick-start-use-not-develop).
 - **Understand the design:** read [the system overview](docs/OVERVIEW.md) and [architecture map](docs/ARCHITECTURE.md).
-- **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json). The JSON file is the sole source of truth for task status and claims.
+- **Contribute:** the section above is the start. Do not begin in `docs/ONBOARDING.md` or `docs/AGENTS_QUICK.md`; those files point back here.
+- **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json).
 
 ## Quick start (use, not develop)
 
