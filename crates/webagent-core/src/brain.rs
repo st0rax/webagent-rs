@@ -188,8 +188,25 @@ pub trait BrainBackend {
 pub const RENDERER_STALL_MARKER: &str = "renderer_unresponsive";
 
 /// Ist die Fehlermeldung ein Renderer-Stall (D-2)?
+///
+/// **Eng, nicht lose:** der Marker muss am Anfang eines Fehlersegments stehen
+/// und dort von einem Doppelpunkt gefolgt werden. Die Fehlermeldungen der
+/// Produzenten sehen so aus:
+///
+/// ```text
+/// renderer_unresponsive: start: WebView antwortete nicht auf den Liveness-Ping
+/// ```
+///
+/// Ein blosser Teilstring-Abgleich (`error.contains("renderer_unresponsive")`)
+/// wuerde auch einen Provider-Text treffen, der das Wort zufaellig erwaehnt,
+/// und damit einen doppelten Attach ausloesen. Segment-Anfang + Doppelpunkt
+/// faengt dagegen nur die Marker-Erzeuger — auch dann, wenn eine aeussere
+/// Schicht den Fehler einpackt (`auto_attach_timeout: ... (renderer_unresponsive: ...)`).
 pub fn is_renderer_stall(error: &str) -> bool {
-    error.contains(RENDERER_STALL_MARKER)
+    let marker = format!("{RENDERER_STALL_MARKER}:");
+    error
+        .split(['(', ')', '[', ']', '\n'])
+        .any(|segment| segment.trim_start().starts_with(&marker))
 }
 
 /// Core-facing relay turn loop. The concrete browser implementation lives in
@@ -614,14 +631,33 @@ mod tests {
         assert!(is_renderer_stall(&format!(
             "{RENDERER_STALL_MARKER}: start: WebView antwortete nicht"
         )));
+        // Eingepackt von einer aeusseren Schicht: der Marker sitzt in einem
+        // Klammer-Segment und muss trotzdem erkannt werden.
         assert!(is_renderer_stall(
-            "prefix renderer_unresponsive: new_chat suffix"
+            "auto_attach_timeout: routed=chatgpt after 33s (renderer_unresponsive: start: WebView antwortete nicht)"
         ));
         assert!(!is_renderer_stall(
             "Navigation timeout after 32.01s to https://chatgpt.com/ (limit 30s): page-timeout"
         ));
         assert!(!is_renderer_stall("Login erforderlich"));
         assert!(!is_renderer_stall(""));
+    }
+
+    /// D-2 (Runde 2): der Marker darf **nicht** an einem beliebigen Provider-Text
+    /// haengen. Ein Fehler, der das Wort nur erwaehnt, ist kein Stall — sonst
+    /// wuerde der Relay-Pfad einen doppelten Attach ausloesen.
+    #[test]
+    fn renderer_stall_marker_igniert_zufaellige_woerter() {
+        assert!(!is_renderer_stall(
+            "provider error: the page mentioned renderer_unresponsive in its body"
+        ));
+        assert!(!is_renderer_stall(
+            "navigation failed: https://example.com/renderer_unresponsive"
+        ));
+        // Der Marker als **eigenes** Segment (Anfang) bleibt ein Stall.
+        assert!(is_renderer_stall(
+            "(renderer_unresponsive: start: WebView antwortete nicht)"
+        ));
     }
 
     #[test]

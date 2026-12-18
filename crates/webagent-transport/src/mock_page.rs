@@ -21,6 +21,10 @@ struct MockStateInner {
     url: String,
     scripts: ScriptMap,
     navigate_delay: Duration,
+    /// D-2 (Runde 2): Verzoegerung jeder Auswertung. Damit laesst sich ein
+    /// langsamer Treiber nachstellen — der Gate-Test belegt damit, dass die
+    /// Deadline den Stall-Pfad beendet, statt die zweite Stufe zu proben.
+    eval_delay: Duration,
     /// PNG-Ausgabe von `capture_png`; `None` = kein Bild (Trailing-Verhalten).
     png: Option<Vec<u8>>,
     /// Antwortfolgen: jeder Aufruf nimmt den naechsten Wert, der letzte bleibt
@@ -73,6 +77,16 @@ impl MockPageState {
         self
     }
 
+    /// Registriert eine feste Antwort **in place** (D-2 Runde 2).
+    ///
+    /// Der Reveal-Test braucht das: nach dem Reveal „antwortet" der Renderer
+    /// plötzlich — ohne den Zustand zu ersetzen.
+    pub fn set_eval(&self, expression: impl Into<String>, value: Value) {
+        if let Ok(mut g) = self.inner.lock() {
+            g.scripts.insert(expression.into(), value);
+        }
+    }
+
     /// Registriert eine Antwortfolge für ein exaktes JS-Expression: der erste
     /// Aufruf liefert `values[0]`, der zweite `values[1]` usw.; ist die Folge
     /// aufgebraucht, bleibt der letzte Wert stehen.
@@ -86,6 +100,14 @@ impl MockPageState {
     pub fn navigate_delay(self, delay: Duration) -> Self {
         if let Ok(mut g) = self.inner.lock() {
             g.navigate_delay = delay;
+        }
+        self
+    }
+
+    /// D-2 (Runde 2): jede Auswertung verzoegert sich um `delay`.
+    pub fn with_eval_delay(self, delay: Duration) -> Self {
+        if let Ok(mut g) = self.inner.lock() {
+            g.eval_delay = delay;
         }
         self
     }
@@ -193,6 +215,19 @@ impl MockPageDriver {
 
 impl PageDriver for MockPageDriver {
     fn evaluate(&mut self, expression: &str) -> Result<Value> {
+        // Die Verzoegerung wird **ausserhalb** der Sperre abgewartet — sonst
+        // blockiert ein langsamer Mock die Zustandsabfrage des Tests.
+        let delay = {
+            let guard = self
+                .state
+                .inner
+                .lock()
+                .map_err(|_| PageDriverError::Protocol("Mock-Sperre verloren".into()))?;
+            guard.eval_delay
+        };
+        if !delay.is_zero() {
+            std::thread::sleep(delay);
+        }
         let mut guard = self
             .state
             .inner

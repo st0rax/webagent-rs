@@ -181,41 +181,6 @@ impl WebBrainBackend {
         }
     }
 
-    /// D-2: Liveness-Gate vor einer harten Navigation.
-    ///
-    /// Entscheidung: `Ok(())` heisst „der Renderer lebt, navigiere“;
-    /// `Err(..)` heisst „der Renderer haengt, **nicht** navigieren“ — die
-    /// Navigation wuerde sonst das volle Navigationsbudget verbrauchen und
-    /// den Turn beenden, ohne die Ursache zu nennen.
-    ///
-    /// Zwei Stufen: Nudge + Ping, danach zweiter Nudge + Ping. Ein eingefrorener
-    /// Renderer wird manchmal erst vom zweiten Pointer-Pfad wieder wach.
-    ///
-    /// Danach (Fallback): Fenster onscreen holen und **eine** Stufe pruefen.
-    pub(crate) fn ensure_renderer_ready_for_navigation(&self, phase: &str) -> Result<(), String> {
-        let budget = webagent_core::timeouts::webview_probe_timeout();
-        let first = {
-            let mut guard = self.driver.borrow_mut();
-            let driver = guard
-                .as_mut()
-                .ok_or_else(|| "Backend nicht gestartet".to_string())?;
-            super::stall_guard::guard_navigation_full(driver.as_mut(), budget, phase)
-        };
-        if first.is_ok() {
-            return Ok(());
-        }
-        // Stufe 2: Das Fenster onscreen holen. Ein geparktes WebView (-32000,
-        // NOACTIVATE) antwortet per CDP nicht zuverlaessig — genau das ist der
-        // bekannte Freeze-Fall. Der Aufrufer entscheidet danach ueber den
-        // naechsten Schritt.
-        let _ = self.reveal_onscreen();
-        let mut guard = self.driver.borrow_mut();
-        let driver = guard
-            .as_mut()
-            .ok_or_else(|| "Backend nicht gestartet".to_string())?;
-        super::stall_guard::guard_navigation_after_wake(driver.as_mut(), budget, phase)
-    }
-
     /// Deprecated alias for [`Self::wake_renderer`].
     ///
     /// Kept so older callers keep compiling; the name lied — onscreen headed

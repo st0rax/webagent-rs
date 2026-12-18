@@ -220,6 +220,17 @@ impl PageDriver for WebViewPageDriver {
         self.call(|respond| PageMessage::MovePointer { x, y, respond })
     }
 
+    /// D-2 (Runde 2): Pointer-Bewegung mit **kurzem** Kanal-Budget.
+    ///
+    /// Der Standardweg (`call`) wartet `webview_recv_timeout()` (8 s). Im
+    /// Liveness-Gate waeren das je Bewegung bis zu 8 s — das Gate waere dann
+    /// langsamer als die Navigation, die es verhindern soll. Hier wartet der
+    /// Kanal hoechstens `budget`; der Nudge wird trotzdem abgesetzt (der
+    /// UI-Thread verarbeitet die Nachricht auch nach dem Timeout).
+    fn move_pointer_bounded(&mut self, x: f64, y: f64, budget: Duration) -> Result<()> {
+        self.call_with_timeout(budget, |respond| PageMessage::MovePointer { x, y, respond })
+    }
+
     fn set_file_input_files(&mut self, files: &[(String, Vec<u8>)]) -> Result<()> {
         let paths = self.call(|respond| PageMessage::SetFileInputFiles {
             files: files.to_vec(),

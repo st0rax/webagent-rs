@@ -28,6 +28,23 @@
 //!    Der Aufrufer entscheidet dann ueber Wiederholung oder Abbruch
 //!    (siehe `relay::start_backend_with_stall_retry`).
 //!
+//! # Zeitbudget: EINE Deadline fuer den ganzen Stall-Pfad
+//!
+//! Runde 1 des Reviews hat die Rechnung der ersten Fassung widerlegt: der
+//! Nudge lief ueber den Standard-Kanal-Timeout (8 s je Pointer-Bewegung),
+//! das Onscreen-Holen ueber den Standard-Wake-Timeout (15 s je Runtime-
+//! Kommando). Drei Bewegungen je Stufe, zwei Stufen, ein Reveal und ein
+//! Schnellcheck ergaben rechnerisch ueber 90 s — das Gate waere **langsamer**
+//! als die Navigation (30 s), die es verhindern soll.
+//!
+//! Deshalb haelt der komplette Stall-Pfad (Gate + Reveal + Schnellcheck)
+//! **eine** Deadline (`webview_gate_budget()`, Default 15 s). Jeder
+//! Einzelzugriff bekommt hoechstens die Restzeit, der Nudge zusaetzlich ein
+//! eigenes kurzes Kanal-Budget (`webview_gate_pointer_budget()`, 400 ms) und
+//! das Reveal ein eigenes (`webview_gate_reveal_budget()`, 1.5 s). Damit ist
+//! die Worst-Case-Dauer unabhaengig von den Kanal-Wartezeiten und liegt
+//! unterhalb des Navigationsbudgets (30 s).
+//!
 //! # Was diese Welle ausdruecklich NICHT behauptet
 //!
 //! - Dass der Freeze in *jedem* Fehlerfall vor der Navigation bereits aktiv
@@ -50,101 +67,208 @@ pub use webagent_core::brain::RENDERER_STALL_MARKER;
 // painting/input until the user mouseovers the window.
 static RENDERER_POINTER_PHASE: AtomicBool = AtomicBool::new(false);
 
-/// Nudges den Renderer an (Pointer-Pfad, drei Punkte).
+/// Budgets des Liveness-Gates.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GateLimits {
+    /// Budget fuer einen einzelnen Liveness-Ping.
+    pub probe: Duration,
+    /// Budget fuer eine einzelne Pointer-Bewegung.
+    pub pointer: Duration,
+    /// Budget fuer den **gesamten** Stall-Pfad (Deadline).
+    pub total: Duration,
+}
+
+impl GateLimits {
+    /// Limits aus der zentralen Timeout-Politik (Core).
+    pub(crate) fn from_config() -> Self {
+        Self {
+            probe: webagent_core::timeouts::webview_probe_timeout(),
+            pointer: webagent_core::timeouts::webview_gate_pointer_budget(),
+            total: webagent_core::timeouts::webview_gate_budget(),
+        }
+    }
+}
+
+/// Der Stall-Pfad mit **einer** Deadline fuer alle Phasen.
+///
+/// Phasen: Liveness-Gate (Nudge/Probe) → Fenster onscreen → Schnellcheck.
+/// Alle teilen sich diese Deadline; kein Aufrufer kann den Pfad unbegrenzt
+/// in die Laenge ziehen.
+pub(crate) struct StallPath {
+    limits: GateLimits,
+    deadline: Instant,
+    started: Instant,
+}
+
+impl StallPath {
+    pub(crate) fn new(limits: GateLimits) -> Self {
+        Self {
+            limits,
+            deadline: Instant::now() + limits.total,
+            started: Instant::now(),
+        }
+    }
+
+    /// Restzeit der Deadline (0, wenn sie abgelaufen ist).
+    pub(crate) fn remaining(&self) -> Duration {
+        self.deadline.saturating_duration_since(Instant::now())
+    }
+
+    /// Das Gate: `stages` mal (Nudge → Probe).
+    ///
+    /// `Ok(())` — der Renderer lebt, die Navigation darf laufen.
+    /// `Err(..)` — der Renderer haengt; die Navigation **wurde nicht ausgefuehrt**.
+    pub(crate) fn guard(
+        &self,
+        driver: &mut dyn PageDriver,
+        phase: &str,
+        stages: u32,
+    ) -> Result<(), String> {
+        let stages = stages.max(1);
+        for stage in 1..=stages {
+            let remaining = self.remaining();
+            if remaining.is_zero() {
+                return Err(self.stall_error(phase, "Deadline erreicht"));
+            }
+            // Jede Stufe: Nudge (bekanntes Gegenmittel gegen den Freeze
+            // geparkter/NOACTIVATE-Kacheln) + kurzer Liveness-Ping. Der zweite
+            // Nudge nutzt andere Koordinaten, weil Chromium gleiche
+            // mouseMoved-Punkte coalesct. Das Nudge-Budget ist auf die Restzeit
+            // der Deadline begrenzt (drei Bewegungen teilen sie sich).
+            let per_move = self.limits.pointer.min(remaining / 3);
+            if !per_move.is_zero() {
+                nudge_renderer_bounded(driver, per_move);
+            }
+            let remaining = self.remaining();
+            if remaining.is_zero() {
+                return Err(self.stall_error(phase, "Deadline erreicht"));
+            }
+            if driver.probe_liveness(self.limits.probe.min(remaining)) {
+                let state = if stage == 1 {
+                    "alive_after_nudge"
+                } else {
+                    "alive_after_second_nudge"
+                };
+                self.trace(phase, state, stage);
+                return Ok(());
+            }
+        }
+        Err(self.stall_error(phase, "kein Antwort"))
+    }
+
+    /// Fehlertext des Stall-Markers: nennt die Ursache und sagt ausdruecklich,
+    /// dass **nicht** navigiert wurde.
+    fn stall_error(&self, phase: &str, reason: &str) -> String {
+        let elapsed = self.started.elapsed();
+        self.trace(phase, "frozen", 0);
+        format!(
+            "{RENDERER_STALL_MARKER}: {phase}: WebView antwortete nicht auf den Liveness-Ping \
+             (Grund: {reason}, Ping-Budget {}ms, Deadline {}ms, {:.1}s verbraucht) — \
+             keine Navigation ausgefuehrt",
+            self.limits.probe.as_millis(),
+            self.limits.total.as_millis(),
+            elapsed.as_secs_f64()
+        )
+    }
+
+    fn trace(&self, phase: &str, state: &str, nudges: u32) {
+        if !webagent_core::config::generation_trace_enabled() {
+            return;
+        }
+        webagent_core::bench_events::eprint_line(&format!(
+            "[stall_guard] phase={phase} renderer={state} probe_budget_ms={} pointer_budget_ms={} \
+             deadline_ms={} elapsed_ms={} nudges={nudges}",
+            self.limits.probe.as_millis(),
+            self.limits.pointer.as_millis(),
+            self.limits.total.as_millis(),
+            self.started.elapsed().as_millis()
+        ));
+    }
+}
+
+/// Die drei Nudge-Punkte (Phasen-Alternierung, unverändert gegenüber dem
+/// Wake-Pfad vor D-2).
+fn pointer_points() -> [(f64, f64); 3] {
+    let phase = RENDERER_POINTER_PHASE.fetch_xor(true, Ordering::Relaxed);
+    let a = if phase { 2.0 } else { 1.0 };
+    let b = if phase { 12.0 } else { 8.0 };
+    [(a, a), (b, a), (b, b)]
+}
+
+/// Nudges den Renderer an (Pointer-Pfad, drei Punkte) — **unveraendertes**
+/// Wake-Verhalten (Standard-Kanal-Timeout des Treibers).
 ///
 /// Mehrere Nudges an unterschiedlichen Punkten: ein einzelner 1px/2px-Move
 /// reicht bei mistral/offscreen oft nicht, Chromium bleibt eingefroren bis ein
 /// groberer Pointer-Pfad ankommt.
 pub(crate) fn nudge_renderer(driver: &mut dyn PageDriver) {
-    let phase = RENDERER_POINTER_PHASE.fetch_xor(true, Ordering::Relaxed);
-    let a = if phase { 2.0 } else { 1.0 };
-    let b = if phase { 12.0 } else { 8.0 };
-    let _ = driver.move_pointer(a, a);
-    let _ = driver.move_pointer(b, a);
-    let _ = driver.move_pointer(b, b);
+    for (x, y) in pointer_points() {
+        let _ = driver.move_pointer(x, y);
+    }
+}
+
+/// Nudges den Renderer an mit **kurzem** Kanal-Budget (Liveness-Gate).
+///
+/// Der Nudge ist ein Wake-Hinweis, keine Abfrage: der Befehl wird abgesetzt,
+/// die Antwort aber hoechstens `per_move` abgewartet. Ohne diese Grenze
+/// kostete eine eingefrorene Kachel bis zu 3 × 8 s je Stufe.
+pub(crate) fn nudge_renderer_bounded(driver: &mut dyn PageDriver, per_move: Duration) {
+    for (x, y) in pointer_points() {
+        let _ = driver.move_pointer_bounded(x, y, per_move);
+    }
 }
 
 /// Kurzer Liveness-Ping: lebt der Renderer noch?
+#[cfg(test)]
 pub(crate) fn probe_renderer(driver: &mut dyn PageDriver, budget: Duration) -> bool {
     driver.probe_liveness(budget)
 }
 
-/// Das Gate vor einer harten Navigation.
+/// Callback: holt das Fenster onscreen (das bekannte Gegenmittel gegen den
+/// Freeze geparkter Kacheln). Die Closure bekommt den [`StallPath`] und muss
+/// ihr Budget auf die Restzeit der Deadline begrenzen.
+pub(crate) type RevealCallback<'a> = &'a mut dyn FnMut(&StallPath) -> Result<(), String>;
+
+/// Gate **und** Navigation als **ein** Entscheidungsschritt.
 ///
-/// `Ok(())` — der Renderer lebt, die Navigation darf laufen.
-/// `Err(..)` — der Renderer haengt; die Navigation **wurde nicht ausgefuehrt**.
+/// Das ist die Funktion, die in der Produktion jede harte Navigation absichert
+/// und die die Regressionstests pruefen:
 ///
-/// `phase` ist nur die Diagnose-Bezeichnung (z. B. `start`, `new_chat`).
+/// * `Ok(())` — der Renderer lebte, die Navigation **ist gelaufen**.
+/// * `Err(..)` — der Renderer haengte; die Navigation wurde **nicht**
+///   ausgefuehrt und der Fehler nennt die Ursache.
 ///
-/// `stages` ist die Zahl der Wake-/Probe-Stufen:
-/// - `2` = vollstaendiges Gate (Nudge→Probe, Nudge→Probe). Normalfall vor
-///   einer Navigation.
-/// - `1` = Schnellcheck (Nudge→Probe) **nach** dem Onscreen-Holen: dort reicht
-///   eine Stufe, weil das Fenster bereits sichtbar ist. Das haelt die
-///   Gesamtdauer des Stall-Pfades unter der 30-S-Grenze des
-///   Navigationsbudgets (2 Stufen × 3 s + 1 Stufe × 3 s ≈ 10.5 s).
-pub(crate) fn guard_navigation(
+/// `reveal` (optional) holt das Fenster onscreen, wenn die erste Stufe
+/// scheitert — das bekannte Gegenmittel gegen den Freeze geparkter Kacheln.
+/// Die Closure bekommt den [`StallPath`] und muss das Reveal auf die Restzeit
+/// begrenzen.
+///
+/// `navigate` ist die konkrete Navigation (Closure): so bleibt die
+/// Fehlerformatierung des Aufrufers erhalten (z. B. „Navigation timeout after
+/// …"), und die gemessene Navigationszeit bleibt die der Navigation selbst —
+/// nicht die des Gates.
+pub(crate) fn gated_navigation<N>(
     driver: &mut dyn PageDriver,
-    budget: Duration,
+    limits: &GateLimits,
     phase: &str,
-    stages: u32,
-) -> Result<(), String> {
-    let started = Instant::now();
-    let stages = stages.max(1);
-    for stage in 1..=stages {
-        // Jede Stufe: Nudge (bekanntes Gegenmittel gegen den Freeze
-        // geparkter/NOACTIVATE-Kacheln) + kurzer Liveness-Ping. Der zweite
-        // Nudge nutzt andere Koordinaten, weil Chromium gleiche
-        // mouseMoved-Punkte coalesct.
-        nudge_renderer(driver);
-        if probe_renderer(driver, budget) {
-            let state = if stage == 1 {
-                "alive_after_nudge"
-            } else {
-                "alive_after_second_nudge"
-            };
-            trace_line(phase, state, budget, started.elapsed(), stage);
-            return Ok(());
-        }
+    reveal: Option<RevealCallback<'_>>,
+    navigate: N,
+) -> Result<(), String>
+where
+    N: FnOnce(&mut dyn PageDriver) -> Result<(), String>,
+{
+    let path = StallPath::new(*limits);
+    if let Err(first) = path.guard(driver, phase, 2) {
+        let Some(reveal) = reveal else {
+            return Err(first);
+        };
+        // Fenster onscreen holen. Der Fehler wird **nicht** uebernommen: ein
+        // misslungenes Reveal ist kein Grund, den Pfad zu beenden — der
+        // Schnellcheck entscheidet.
+        let _ = reveal(&path);
+        path.guard(driver, &format!("{phase}-after-reveal"), 1)?;
     }
-    let elapsed = started.elapsed();
-    trace_line(phase, "frozen", budget, elapsed, stages);
-    Err(format!(
-        "{RENDERER_STALL_MARKER}: {phase}: WebView antwortete nicht auf den Liveness-Ping \
-         (Budget {}ms, {:.1}s) — keine Navigation ausgefuehrt",
-        budget.as_millis(),
-        elapsed.as_secs_f64()
-    ))
-}
-
-/// Vollstaendiges Gate (zwei Stufen) vor einer harten Navigation.
-pub(crate) fn guard_navigation_full(
-    driver: &mut dyn PageDriver,
-    budget: Duration,
-    phase: &str,
-) -> Result<(), String> {
-    guard_navigation(driver, budget, phase, 2)
-}
-
-/// Schnellcheck (eine Stufe) **nach** dem Onscreen-Holen.
-pub(crate) fn guard_navigation_after_wake(
-    driver: &mut dyn PageDriver,
-    budget: Duration,
-    phase: &str,
-) -> Result<(), String> {
-    guard_navigation(driver, budget, phase, 1)
-}
-
-/// Trace-Zeile fuer den Betrieb (nur mit `WEBAGENT_GENERATION_TRACE=1`).
-fn trace_line(phase: &str, state: &str, budget: Duration, elapsed: Duration, nudges: u32) {
-    if !webagent_core::config::generation_trace_enabled() {
-        return;
-    }
-    webagent_core::bench_events::eprint_line(&format!(
-        "[stall_guard] phase={phase} renderer={state} probe_budget_ms={} elapsed_ms={} nudges={nudges}",
-        budget.as_millis(),
-        elapsed.as_millis()
-    ));
+    navigate(driver)
 }
 
 #[cfg(test)]
@@ -159,35 +283,49 @@ mod tests {
             .on_eval("1+1", json!(2))
     }
 
-    /// Positiv: ein lebender Renderer passiert das Gate, die Navigation laeuft.
+    fn limits(total_ms: u64) -> GateLimits {
+        GateLimits {
+            probe: Duration::from_millis(50),
+            pointer: Duration::from_millis(10),
+            total: Duration::from_millis(total_ms),
+        }
+    }
+
+    /// **Entscheidung (produktiver Pfad):** ein lebender Renderer passiert das
+    /// Gate — und die Navigation **laeuft danach wirklich** (per URL belegt).
+    /// Der Test ruft nicht selbst `navigate` auf: die Navigation gehoert zur
+    /// Entscheidung, die geprueft wird.
     #[test]
     fn lebender_renderer_passiert_das_gate_und_navigiert() {
         let state = healthy_state();
         let mut driver = MockPageDriver::new(state.clone());
-        let budget = Duration::from_millis(50);
-        guard_navigation_full(&mut driver, budget, "test")
-            .expect("lebender Renderer muss passieren");
+        gated_navigation(&mut driver, &limits(5_000), "test", None, |driver| {
+            driver
+                .navigate("https://example.com/", Duration::from_secs(30))
+                .map_err(|e| e.to_string())
+        })
+        .expect("lebender Renderer muss passieren");
         // Der Nudge ist Pflicht (bekanntes Gegenmittel gegen den Freeze).
         assert_eq!(state.move_pointer_calls(), 3);
-        driver
-            .navigate("https://example.com/", budget)
-            .expect("Navigation");
         assert_eq!(
-            driver.current_url().unwrap(),
+            state.current_url(),
             "https://example.com/",
             "nach bestandenem Gate muss die Navigation wirklich laufen"
         );
     }
 
-    /// Negativ (Entscheidung): ein eingefrorener Renderer wird **nicht**
+    /// **Entscheidung (negativ):** ein eingefrorener Renderer wird **nicht**
     /// navigiert — der Fehler nennt die Ursache statt eines Timeouts.
     #[test]
     fn eingefrorener_renderer_blockiert_die_navigation_mit_ursache() {
         let state = MockPageState::new().with_url("about:blank"); // kein "1+1"-Skript
         let mut driver = MockPageDriver::new(state.clone());
-        let budget = Duration::from_millis(50);
-        let err = guard_navigation_full(&mut driver, budget, "test")
-            .expect_err("eingefrorener Renderer muss das Gate stoppen");
+        let err = gated_navigation(&mut driver, &limits(5_000), "test", None, |driver| {
+            driver
+                .navigate("https://example.com/", Duration::from_secs(30))
+                .map_err(|e| e.to_string())
+        })
+        .expect_err("eingefrorener Renderer muss das Gate stoppen");
         assert!(
             err.contains(RENDERER_STALL_MARKER),
             "Fehler muss den Stall-Marker nennen, war: {err}"
@@ -199,21 +337,83 @@ mod tests {
         // Zwei Nudge-Stufen (je drei Pointer-Bewegungen).
         assert_eq!(state.move_pointer_calls(), 6);
         assert_eq!(
-            driver.current_url().unwrap(),
+            state.current_url(),
             "about:blank",
             "der Aufrufer darf bei einem Stall nicht navigieren"
         );
     }
 
-    /// Der Schnellcheck nach dem Onscreen-Holen nutzt **eine** Stufe: das
-    /// haelt den Stall-Pfad unter der 30-S-Grenze des Navigationsbudgets.
+    /// **Entscheidung:** nach dem Onscreen-Holen wird **doch** navigiert, wenn
+    /// der Renderer wieder antwortet. Der Reveal ist Teil des Pfades.
+    #[test]
+    fn nach_dem_reveal_wird_navigiert_wenn_der_renderer_wieder_lebt() {
+        let state = MockPageState::new().with_url("about:blank"); // zunächst tot
+        let reveal_state = state.clone();
+        let mut driver = MockPageDriver::new(state.clone());
+        let mut reveal_calls = 0usize;
+        let mut reveal = |_: &StallPath| {
+            reveal_calls += 1;
+            // Der Reveal holt das Fenster onscreen — der Renderer antwortet
+            // danach wieder.
+            reveal_state.set_eval("1+1", json!(2));
+            Ok(())
+        };
+        gated_navigation(
+            &mut driver,
+            &limits(5_000),
+            "test",
+            Some(&mut reveal),
+            |driver| {
+                driver
+                    .navigate("https://example.com/", Duration::from_secs(30))
+                    .map_err(|e| e.to_string())
+            },
+        )
+        .expect("nach dem Reveal muss die Navigation laufen");
+        assert_eq!(reveal_calls, 1, "der Reveal muss genau einmal laufen");
+        assert_eq!(
+            state.current_url(),
+            "https://example.com/",
+            "nach dem Reveal muss die Navigation wirklich laufen"
+        );
+    }
+
+    /// **Entscheidung:** ein Reveal, der den Renderer nicht weckt, fuehrt
+    /// **nicht** zur Navigation — der Fehler nennt die Ursache.
+    #[test]
+    fn ein_reveal_ohne_wirkung_navigiert_nicht() {
+        let state = MockPageState::new().with_url("about:blank");
+        let mut driver = MockPageDriver::new(state.clone());
+        let mut reveal = |_: &StallPath| Ok(());
+        let err = gated_navigation(
+            &mut driver,
+            &limits(5_000),
+            "test",
+            Some(&mut reveal),
+            |driver| {
+                driver
+                    .navigate("https://example.com/", Duration::from_secs(30))
+                    .map_err(|e| e.to_string())
+            },
+        )
+        .expect_err("ohne Antwort bleibt es ein Stall");
+        assert!(err.contains(RENDERER_STALL_MARKER), "war: {err}");
+        assert_eq!(
+            state.current_url(),
+            "about:blank",
+            "trotz Reveal darf nicht navigiert werden"
+        );
+    }
+
+    /// Der Schnellcheck nach dem Onscreen-Holen nutzt **eine** Stufe.
     #[test]
     fn schnellcheck_nutzt_nur_eine_stufe() {
         let state = MockPageState::new().with_url("about:blank");
         let mut driver = MockPageDriver::new(state.clone());
-        let err =
-            guard_navigation_after_wake(&mut driver, Duration::from_millis(50), "test-after-wake")
-                .expect_err("ohne Antwort bleibt es ein Stall");
+        let path = StallPath::new(limits(5_000));
+        let err = path
+            .guard(&mut driver, "test-after-wake", 1)
+            .expect_err("ohne Antwort bleibt es ein Stall");
         assert!(err.contains(RENDERER_STALL_MARKER), "war: {err}");
         assert_eq!(
             state.move_pointer_calls(),
@@ -233,5 +433,39 @@ mod tests {
         );
         let mut driver = MockPageDriver::new(healthy_state());
         assert!(probe_renderer(&mut driver, Duration::from_millis(50)));
+    }
+
+    /// **Entscheidung (Zeitbudget):** die Deadline beendet den Stall-Pfad,
+    /// auch wenn der Treiber langsam antwortet. Ohne Deadline wuerde die
+    /// zweite Stufe noch einmal proben — das Gate waere dann laenger als
+    /// das Navigationsbudget, das es sparen soll.
+    #[test]
+    fn die_deadline_beendet_den_stall_pfad() {
+        let state = MockPageState::new()
+            .with_url("about:blank")
+            .with_eval_delay(Duration::from_millis(120));
+        let mut driver = MockPageDriver::new(state.clone());
+        let tight = GateLimits {
+            probe: Duration::from_millis(100),
+            pointer: Duration::from_millis(5),
+            total: Duration::from_millis(100),
+        };
+        let err = gated_navigation(&mut driver, &tight, "test", None, |driver| {
+            driver
+                .navigate("https://example.com/", Duration::from_secs(30))
+                .map_err(|e| e.to_string())
+        })
+        .expect_err("ohne Antwort bleibt es ein Stall");
+        assert!(err.contains(RENDERER_STALL_MARKER), "war: {err}");
+        assert_eq!(
+            state.eval_count_for("1+1"),
+            1,
+            "nach der Deadline darf keine zweite Probe laufen"
+        );
+        assert_eq!(
+            state.current_url(),
+            "about:blank",
+            "auch bei Deadline-Ablauf darf nicht navigiert werden"
+        );
     }
 }

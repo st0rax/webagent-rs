@@ -108,6 +108,21 @@ pub trait PageDriver: Send {
         ))
     }
 
+    /// Pointer-Bewegung mit **kurzem** Kanal-Budget.
+    ///
+    /// D-2 (Runde 2): das Liveness-Gate darf nicht auf den Standard-Recv-
+    /// Timeout (8 s) je Bewegung warten. Drei Bewegungen je Stufe, zwei
+    /// Stufen und ein Schnellcheck ergaeben sonst ueber 60 s — das Gate waere
+    /// dann langsamer als die Navigation (30 s), die es verhindern soll. Der
+    /// Nudge ist ein Wake-Hinweis, keine Abfrage: es reicht, den Befehl
+    /// abzusetzen und die Antwort nicht abzuwarten.
+    ///
+    /// Der Standardtreiber delegiert an [`Self::move_pointer`] (kein eigenes
+    /// Budget); der WebView2-Treiber wartet hoechstens `budget`.
+    fn move_pointer_bounded(&mut self, x: f64, y: f64, _budget: Duration) -> Result<()> {
+        self.move_pointer(x, y)
+    }
+
     /// Kurzer Liveness-Ping: antwortet der Renderer noch?
     ///
     /// D-2: das ist die Entscheidung vor jeder harten Navigation. Ein

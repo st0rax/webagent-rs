@@ -237,6 +237,41 @@ impl WebBrainBackend {
         }
     }
 
+    /// Holt das Brain-Fenster onscreen — mit **kurzem** Budget (D-2 Runde 2).
+    ///
+    /// Im Stall-Pfad darf das Onscreen-Holen nicht den Standard-Wake-Timeout
+    /// (15 s je Runtime-Kommando) blockieren: der komplette Stall-Pfad hat
+    /// eine eigene, kurze Deadline.
+    pub fn reveal_onscreen_within(&self, timeout: std::time::Duration) -> Result<(), String> {
+        #[cfg(not(feature = "webview"))]
+        {
+            let _ = timeout;
+            Err(crate::page_driver::webview_unavailable().to_string())
+        }
+        #[cfg(feature = "webview")]
+        {
+            let rect = crate::webview_reveal::reveal_rect();
+            if let (Some(rt), Some(vid)) = (
+                self.runtime.borrow().as_ref(),
+                self.view_id.borrow().as_ref().copied(),
+            ) {
+                let ctrl = crate::webview_reveal::RuntimeViewControl {
+                    runtime: rt,
+                    view_id: vid,
+                };
+                crate::webview_reveal::reveal_onscreen_within(&ctrl, rect, timeout)?;
+                self.revealed.set(true);
+                return Ok(());
+            }
+            let mut pool = crate::browser_pool::BrowserPool::global()
+                .lock()
+                .map_err(|_| "BrowserPool-Sperre verloren".to_string())?;
+            pool.reveal_brain_within(&self.brain_id, timeout)?;
+            self.revealed.set(true);
+            Ok(())
+        }
+    }
+
     /// Parkt das Brain-Fenster wieder offscreen.
     pub fn park_offscreen(&self) -> Result<(), String> {
         #[cfg(not(feature = "webview"))]

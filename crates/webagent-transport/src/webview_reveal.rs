@@ -8,6 +8,7 @@
 
 use crate::panel_sink::{panel_sink, reveal_rect_for_work_area, Rect};
 use std::cell::RefCell;
+use std::time::Duration;
 
 /// Steuerflaeche, die Reveal/Park auf ein Fenster anwendet.
 ///
@@ -16,12 +17,42 @@ use std::cell::RefCell;
 pub trait ViewWindowControl {
     fn set_bounds(&self, bounds: Option<Rect>) -> Result<(), String>;
     fn focus_view(&self, focus: bool) -> Result<(), String>;
+
+    /// Wie [`Self::set_bounds`], aber mit **eigenem** Kanal-Budget.
+    ///
+    /// D-2 (Runde 2): im Stall-Pfad darf das Onscreen-Holen nicht den
+    /// Standard-Wake-Timeout (15 s) je Kommando blockieren.
+    fn set_bounds_within(&self, bounds: Option<Rect>, _timeout: Duration) -> Result<(), String> {
+        self.set_bounds(bounds)
+    }
+
+    /// Wie [`Self::focus_view`], aber mit **eigenem** Kanal-Budget (D-2 Runde 2).
+    fn focus_view_within(&self, focus: bool, _timeout: Duration) -> Result<(), String> {
+        self.focus_view(focus)
+    }
 }
 
 /// Holts das Fenster auf den Bildschirm und gibt Fokus.
 pub fn reveal_onscreen(ctrl: &dyn ViewWindowControl, rect: Rect) -> Result<(), String> {
     ctrl.set_bounds(Some(rect))?;
     ctrl.focus_view(true)?;
+    Ok(())
+}
+
+/// Holts das Fenster auf den Bildschirm — mit **kurzem** Budget (D-2 Runde 2).
+///
+/// `timeout` gilt fuer den **gesamten** Vorgang: Fenster holen und Fokus
+/// setzen. Beide Schritte bekommen je die Haelfte; ein haengender UI-Thread
+/// kostet damit hoechstens `timeout` und nicht 2 × Standard-Wake-Timeout.
+pub fn reveal_onscreen_within(
+    ctrl: &dyn ViewWindowControl,
+    rect: Rect,
+    timeout: Duration,
+) -> Result<(), String> {
+    let half = timeout / 2;
+    ctrl.set_bounds_within(Some(rect), half)?;
+    let rest = timeout.saturating_sub(half);
+    ctrl.focus_view_within(true, rest)?;
     Ok(())
 }
 
@@ -98,6 +129,20 @@ impl ViewWindowControl for RuntimeViewControl<'_> {
     fn focus_view(&self, focus: bool) -> Result<(), String> {
         self.runtime
             .focus_view(self.view_id, focus)
+            .map_err(|e| e.to_string())
+    }
+
+    /// D-2 (Runde 2): eigener Kanal-Budget — im Stall-Pfad darf das
+    /// Onscreen-Holen nicht den Standard-Wake-Timeout blockieren.
+    fn set_bounds_within(&self, bounds: Option<Rect>, timeout: Duration) -> Result<(), String> {
+        self.runtime
+            .set_bounds_within(self.view_id, bounds, timeout)
+            .map_err(|e| e.to_string())
+    }
+
+    fn focus_view_within(&self, focus: bool, timeout: Duration) -> Result<(), String> {
+        self.runtime
+            .focus_view_within(self.view_id, focus, timeout)
             .map_err(|e| e.to_string())
     }
 }
