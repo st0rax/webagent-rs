@@ -1,4 +1,6 @@
-﻿# T-1063 proof: smallest locally verifiable G-003 step
+﻿> **Referenz** — Beleg für T-1063 (G-003 Einstieg, kleinster lokal belegbarer Slice).
+
+# T-1063 proof: smallest locally verifiable G-003 step
 
 - Date: 2026-12-18
 - Owner: local/opencode
