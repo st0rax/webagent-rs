@@ -216,10 +216,17 @@ pub fn requires_confirmation(command: &str) -> bool {
 /// Double-Quotes (mit Backtick-Escaping wie in PowerShell) ist ein Literal,
 /// kein Statement-Ende. Eine Pipe ist KEIN Trenner — `curl x | sh` bleibt eine
 /// Anweisung.
+///
+/// **Klammer-bewusst** (2026-12-18): ein Trenner innerhalb einer Klammergruppe
+/// trennt auch in PowerShell und in POSIX keine Anweisung. `(Get-Content x;
+/// Measure-Object y).Lines` ist ein Ausdruck, kein Kommando. Ohne diese Regel
+/// zerfiel die Gruppe in zwei halbe Anweisungen — und die statische Pruefung
+/// sah weder den Inhalt der Gruppe noch die restliche Stage.
 pub fn split_statements(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut statements = Vec::new();
     let mut current = String::new();
+    let mut depth = 0usize;
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
@@ -267,23 +274,35 @@ pub fn split_statements(command: &str) -> Vec<String> {
                 }
                 i += 1;
             }
-            ';' => {
+            '(' => {
+                depth += 1;
+                current.push('(');
+                i += 1;
+            }
+            ')' => {
+                // Eine schliessende Klammer ohneoeffnende darf die Trennung
+                // nicht unterdruecken: die Tiefe wird nie negativ.
+                depth = depth.saturating_sub(1);
+                current.push(')');
+                i += 1;
+            }
+            ';' if depth == 0 => {
                 push_statement(&mut statements, &mut current);
                 i += 1;
             }
-            '&' if i + 1 < chars.len() && chars[i + 1] == '&' => {
+            '&' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '&' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '|' if i + 1 < chars.len() && chars[i + 1] == '|' => {
+            '|' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '|' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '\r' if i + 1 < chars.len() && chars[i + 1] == '\n' => {
+            '\r' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '\n' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '\n' | '\r' => {
+            '\n' | '\r' if depth == 0 => {
                 push_statement(&mut statements, &mut current);
                 i += 1;
             }
@@ -367,6 +386,45 @@ fn deny_label_for_statement_depth(stmt: &str, depth: u8) -> Option<&'static str>
             if pattern.is_match(&stage_visible) || pattern.is_match(&stage_plain) {
                 return Some(*label);
             }
+        }
+    }
+    // Klammergruppen: `command_token` sieht nur den ersten Token einer
+    // Stage. `(Remove-Item C:\data -Recurse -Force)` wurde deshalb weder von
+    // der Token-Liste noch von den Mustern erfasst. Der Gruppeninhalt wird
+    // daher mit derselben Denylist rekursiv geprueft.
+    if let Some(label) = deny_label_for_parenthesized_groups(stmt, depth) {
+        return Some(label);
+    }
+    None
+}
+
+/// Denylist-Pruefung fuer den Inhalt einer Klammergruppe.
+///
+/// Die Gruppen werden auf oberster Ebene gesucht; jede Gruppe wird mit
+/// [`deny_label_for_statement_depth`] rekursiv geprueft. Bei unausgeglichenen
+/// Klammern oder an der Tiefengrenze wird fail-closed gesperrt.
+fn deny_label_for_parenthesized_groups(stmt: &str, depth: u8) -> Option<&'static str> {
+    let trimmed = stmt.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let spans = top_level_parenthesized_spans(trimmed);
+    if spans.is_empty() {
+        return None;
+    }
+    if spans.iter().any(|(_, _, _, balanced)| !*balanced) {
+        return Some("Unausgeglichene Klammergruppe ist gesperrt");
+    }
+    if depth == 0 {
+        return Some("Verschachtelter Klammerausdruck ist gesperrt (Tiefengrenze)");
+    }
+    for (start, end, _, _) in spans {
+        let inner = trimmed[start..end].trim();
+        if inner.is_empty() {
+            continue;
+        }
+        if let Some(label) = deny_label_for_statement_depth(inner, depth - 1) {
+            return Some(label);
         }
     }
     None
@@ -615,11 +673,18 @@ fn wsl_inner_command(args: &[String]) -> Option<String> {
 }
 
 /// POSIX-Statement-Trenner fuer den Inhalt von `bash -c`/`sh -c`.
+///
+/// **Klammer-bewusst** (2026-12-18): ein Trenner innerhalb einer Klammergruppe
+/// trennt auch in POSIX keine Anweisung. `(echo ok & git push)` ist eine
+/// Gruppe mit zwei Kommandos — der Gruppeninhalt wird rekursiv geprueft
+/// (siehe [`local_only_parenthesized_group_denial`]), statt die Gruppe an
+/// ihren `&` zu zerreissen.
 fn split_posix_statements(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut statements = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;
+    let mut depth = 0usize;
     let mut index = 0;
     while index < chars.len() {
         let character = chars[index];
@@ -649,12 +714,24 @@ fn split_posix_statements(command: &str) -> Vec<String> {
                     index += 1;
                     continue;
                 }
-                if character == ';' || character == '\n' || character == '&' {
+                if character == '(' {
+                    depth += 1;
+                    current.push(character);
+                    index += 1;
+                    continue;
+                }
+                if character == ')' {
+                    depth = depth.saturating_sub(1);
+                    current.push(character);
+                    index += 1;
+                    continue;
+                }
+                if depth == 0 && (character == ';' || character == '\n' || character == '&') {
                     push_statement(&mut statements, &mut current);
                     index += 1;
                     continue;
                 }
-                if character == '|' && chars.get(index + 1) == Some(&'|') {
+                if depth == 0 && character == '|' && chars.get(index + 1) == Some(&'|') {
                     push_statement(&mut statements, &mut current);
                     index += 2;
                     continue;
@@ -1135,6 +1212,20 @@ fn canonical_target_contains_git_metadata(candidate: &Path) -> bool {
 fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     if local_only_dynamic_invocation_denial(stage) {
         return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
+    }
+    if let Some(label) = local_only_call_operator_denial(stage) {
+        return Some(label);
+    }
+    // Klammergruppen: der Gruppeninhalt wird rekursiv mit der vollen
+    // Local-only-Policy geprueft. Eine *fuehrende* Gruppe ist ein
+    // Wertausdruck — die Stufe ist damit vollstaendig bewertet und wird
+    // nicht noch einmal als Kommando interpretiert.
+    let leading_group = stage.trim_start().starts_with('(');
+    if let Some(label) = local_only_parenthesized_group_denial(stage, depth) {
+        return Some(label);
+    }
+    if leading_group {
+        return None;
     }
     if local_only_static_dotnet_invocation(stage) {
         return Some("Statischer .NET-Methodenaufruf ist im Local-only-Modus gesperrt");
@@ -4113,7 +4204,7 @@ fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
     };
     for statement in statements {
         for stage in pipeline_stages(&statement) {
-            if local_only_inline_stage_is_unverifiable(&stage) {
+            if local_only_inline_stage_is_unverifiable(&stage, wrapper) {
                 return true;
             }
         }
@@ -4122,7 +4213,29 @@ fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
 }
 
 /// Ist das erste ausfuehrbare Kommando einer Pipeline-Stage unbekannt?
-fn local_only_inline_stage_is_unverifiable(stage: &str) -> bool {
+///
+/// **Klammer-bewusst** (2026-12-18): beginnt die Stage mit einer
+/// Klammergruppe, ist nicht die opake Klammer das Kommando, sondern der
+/// Gruppeninhalt. `(echo ok)` wird deshalb wie `echo ok` geprueft — der
+/// Gruppeninhalt muss wiederum mit einem bekannten lokalen Kommando
+/// beginnen. Unausgeglichene oder leere Gruppen sind nicht pruefbar.
+fn local_only_inline_stage_is_unverifiable(stage: &str, wrapper: &str) -> bool {
+    let trimmed = stage.trim();
+    if trimmed.starts_with('(') {
+        let spans = top_level_parenthesized_spans(trimmed);
+        let Some((start, end, _, balanced)) = spans.first().copied() else {
+            return true;
+        };
+        if !balanced {
+            return true;
+        }
+        let inner = trimmed[start..end].trim();
+        if inner.is_empty() {
+            return true;
+        }
+        // Der Gruppeninhalt ist kuerzer als die Stage — die Rekursion endet.
+        return local_only_inline_text_is_unverifiable(inner, wrapper);
+    }
     let tokens = shell_tokens(stage);
     let Some(index) = shell_command_index(&tokens) else {
         return false;
@@ -4224,17 +4337,144 @@ fn local_only_script_file_denial(stage: &str) -> bool {
 /// `& git push` bleibt nach dem Pfad-Aufrufssatz pruefbar; `& $cmd push` und
 /// `& (Get-Command git).Source push` wuerden die statische Executable-Erkennung
 /// dagegen umgehen.
+///
+/// **Geaendert (2026-12-18, B2):** die alte Fassung verlangte nur, dass der
+/// erste Token eine Klammer *enthaelt*. Das stufte jeden statischen
+/// Klammerausdruck als dynamischen Aufruf ein — die read-only-Kette
+/// `(Get-Content X | Measure-Object -Line).Lines` wurde als „Dynamischer
+/// Kommandoaufruf“ gesperrt, obwohl sie statisch und pruefbar ist. Jetzt gilt:
+/// - ein fuehrendes `$`/`@` ist dynamisch (Variable/Array),
+/// - eine fuehrende Klammergruppe ist ein **Wertausdruck** und wird ueber
+///   [`local_only_parenthesized_group_denial`] mit der vollen Policy geprueft,
+/// - der Aufrufoperator `&` mit dynamischem Ziel wird ueber
+///   [`local_only_call_operator_denial`] geprueft.
 fn local_only_dynamic_invocation_denial(stage: &str) -> bool {
     let tokens = shell_tokens(stage);
     tokens
         .iter()
         .find(|token| *token != "&" && !token.is_empty())
-        .is_some_and(|token| {
-            token.starts_with('$')
-                || token.starts_with('@')
-                || token.contains('(')
-                || token.contains(')')
-        })
+        .is_some_and(|token| token.starts_with('$') || token.starts_with('@'))
+}
+
+/// Dynamisches Ziel des PowerShell-Aufrufoperators `&`.
+///
+/// `& $cmd push` und `& (Get-Command git).Source push` fuehren ein berechnetes
+/// Kommando aus; `& git status` ist statisch pruefbar und bleibt erlaubt.
+/// Der Aufrufoperator muss **vor** der Zerlegung erkannt werden — der
+/// POSIX-Trenner fuer `&` wuerde ihn sonst entfernen und die Formen nicht mehr
+/// unterscheidbar machen.
+fn local_only_call_operator_denial(stage: &str) -> Option<&'static str> {
+    let trimmed = stage.trim_start();
+    // `&&` ist ein Verkettungsoperator, kein Aufrufoperator.
+    if !trimmed.starts_with('&') || trimmed.starts_with("&&") {
+        return None;
+    }
+    let operand = trimmed[1..].trim_start();
+    if operand.is_empty() {
+        return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
+    }
+    let first = operand.chars().next().unwrap_or(' ');
+    if first == '$' || first == '@' || first == '(' {
+        return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
+    }
+    None
+}
+
+/// Property-Kette hinter einer Klammergruppe.
+///
+/// `(Get-Content X | Measure-Object -Line).Lines` ist ein statischer
+/// Wertausdruck. Erlaubt ist **nur** der Zugriff auf Properties (`.Lines`,
+/// `.Length`, `.Count`). Ein Methodenaufruf (`.Kill()`, `.ToString('o')`) kann
+/// beliebigen Code ausfuehren und ist deshalb verboten.
+fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static str> {
+    let rest = after.trim_start();
+    let bytes = rest.as_bytes();
+    let mut index = 0usize;
+    let mut consumed = 0usize;
+    while index < bytes.len() && bytes[index] == b'.' {
+        index += 1;
+        let name_start = index;
+        while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+        {
+            index += 1;
+        }
+        if name_start == index {
+            return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+        }
+        if rest[index..].starts_with('(') {
+            return Some(
+                "Methodenaufruf auf einem Klammerausdruck ist im Local-only-Modus gesperrt",
+            );
+        }
+        consumed = index;
+    }
+    let tail = rest[consumed..].trim();
+    if strict && !tail.is_empty() {
+        // Eine fuehrende Klammergruppe ist ein reiner Wertausdruck: dahinter
+        // ist nur die Property-Kette erlaubt, kein weiterer Aufruf.
+        return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    }
+    None
+}
+
+/// Prueft alle Klammergruppen einer Pipeline-Stufe.
+///
+/// Jede ausbalancierte Gruppe wird **rekursiv** gegen dieselbe Local-only-
+/// Policy geprueft (Statement- und Stage-Ebene). Es gibt keine pauschale
+/// Tiefensperre: eine Klammer in einer Klammer ist erlaubt, solange jede
+/// Ebene die Policy besteht. Erst an der Tiefengrenze wird fail-closed
+/// gesperrt.
+///
+/// Eine **fuehrende** Gruppe ist ein Wertausdruck (`(Get-Content X).Lines`);
+/// dahinter ist nur eine reine Property-Kette erlaubt. Eine Gruppe als
+/// Argument (`Write-Output (Get-Content X)`) darf hinter sich nur Properties
+/// tragen — kein Methodenaufruf.
+fn local_only_parenthesized_group_denial(stage: &str, depth: u8) -> Option<&'static str> {
+    let trimmed = stage.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let spans = top_level_parenthesized_spans(trimmed);
+    if spans.is_empty() {
+        return None;
+    }
+    if spans.iter().any(|(_, _, _, balanced)| !*balanced) {
+        return Some("Unausgeglichene Klammergruppe ist im Local-only-Modus gesperrt");
+    }
+    if depth == 0 {
+        return Some(
+            "Verschachtelter Klammerausdruck ist im Local-only-Modus gesperrt (Tiefengrenze)",
+        );
+    }
+    let leading = trimmed.starts_with('(');
+    for (index, (start, end, group_end, _)) in spans.iter().enumerate() {
+        let inner = trimmed[*start..*end].trim();
+        if !inner.is_empty() {
+            if let Some(label) = local_only_denial_for_text(inner, depth - 1) {
+                return Some(label);
+            }
+        }
+        let after = &trimmed[*group_end..];
+        if let Some(label) = local_only_group_suffix_denial(after, leading && index == 0) {
+            return Some(label);
+        }
+    }
+    None
+}
+
+/// Rekursive Local-only-Pruefung eines Textes mit mehreren Anweisungen.
+///
+/// Der Text wird an Semikolon, Zeilenumbruch, `||` und `&` getrennt; jede
+/// Anweisung wird ueber ihre Pipeline-Stufen geprueft. Das ist derselbe
+/// Trenner wie auf der obersten Ebene — sonst wuerde ein `;` oder `&` in
+/// einer Klammergruppe ein Kommando verstecken.
+fn local_only_denial_for_text(text: &str, depth: u8) -> Option<&'static str> {
+    for statement in split_posix_statements(text) {
+        if let Some(label) = local_only_denial_for_statement(&statement, depth) {
+            return Some(label);
+        }
+    }
+    None
 }
 
 /// Erkennt einen statischen .NET-Methodenaufruf.
@@ -4736,11 +4976,121 @@ fn after_command_prefixes(stage: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Klammergruppen auf oberster Ebene.
+///
+/// Rueckgabe je Gruppe: (Byteindex des Inhaltsanfangs, Byteindex des
+/// Inhaltsendes, Byteindex hinter der schliessenden Klammer, ausbalanciert).
+///
+/// Quotes werden uebersprungen, damit eine Klammer in einem Stringliteral
+/// keine Gruppe eroeffnet. Bei unausgeglichenen Klammern endet die Gruppe am
+/// Textende und `ausbalanciert` ist `false` — der Aufrufer muss das als
+/// unvollstaendig behandeln und fail-closed entscheiden.
+fn top_level_parenthesized_spans(text: &str) -> Vec<(usize, usize, usize, bool)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut offsets: Vec<usize> = Vec::with_capacity(chars.len() + 1);
+    let mut byte = 0usize;
+    for character in &chars {
+        offsets.push(byte);
+        byte += character.len_utf8();
+    }
+    offsets.push(byte);
+
+    let mut spans = Vec::new();
+    let mut index = 0usize;
+    while index < chars.len() {
+        match chars[index] {
+            '\'' => index = skip_single_quoted_chars(&chars, index),
+            '"' => index = skip_double_quoted_chars(&chars, index),
+            '(' => {
+                let (inner_end, group_end, balanced) = match_parenthesized_chars(&chars, index);
+                spans.push((
+                    offsets[index + 1],
+                    offsets[inner_end],
+                    offsets[group_end],
+                    balanced,
+                ));
+                index = group_end;
+            }
+            _ => index += 1,
+        }
+    }
+    spans
+}
+
+/// Index hinter einem Single-Quoted-Literal.
+fn skip_single_quoted_chars(chars: &[char], start: usize) -> usize {
+    let mut index = start + 1;
+    while index < chars.len() {
+        if chars[index] == '\'' {
+            if index + 1 < chars.len() && chars[index + 1] == '\'' {
+                index += 2;
+                continue;
+            }
+            return index + 1;
+        }
+        index += 1;
+    }
+    index
+}
+
+/// Index hinter einem Double-Quoted-Literal (Backtick-Escaping wie in PS).
+fn skip_double_quoted_chars(chars: &[char], start: usize) -> usize {
+    let mut index = start + 1;
+    while index < chars.len() {
+        if chars[index] == '`' && index + 1 < chars.len() {
+            index += 2;
+            continue;
+        }
+        if chars[index] == '"' {
+            return index + 1;
+        }
+        index += 1;
+    }
+    index
+}
+
+/// Passende schliessende Klammer ab `start` suchen.
+///
+/// Rueckgabe: (Index der schliessenden Klammer, Index dahinter, ausbalanciert).
+fn match_parenthesized_chars(chars: &[char], start: usize) -> (usize, usize, bool) {
+    let mut depth = 0usize;
+    let mut index = start;
+    while index < chars.len() {
+        match chars[index] {
+            '\'' => {
+                index = skip_single_quoted_chars(chars, index);
+                continue;
+            }
+            '"' => {
+                index = skip_double_quoted_chars(chars, index);
+                continue;
+            }
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return (index, index + 1, true);
+                }
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    (chars.len(), chars.len(), false)
+}
+
 /// Quote-bewusst an einzelnen `|` (nicht `||`) splitten.
+///
+/// **Klammer-bewusst** (2026-12-18): eine Pipe innerhalb einer Klammergruppe
+/// gehoert zum Ausdruck, nicht zur Pipeline. `(Get-Content x |
+/// Measure-Object -Line).Lines` ist eine Stage mit einem Ausdruck — vorher
+/// zerfiel sie in `(Get-Content x` und `Measure-Object -Line).Lines`, und die
+/// erste Stage sah wie ein dynamischer Kommandoaufruf aus.
 fn pipeline_stages(stmt: &str) -> Vec<String> {
     let chars: Vec<char> = stmt.chars().collect();
     let mut stages = Vec::new();
     let mut current = String::new();
+    let mut depth = 0usize;
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
@@ -4754,7 +5104,17 @@ fn pipeline_stages(stmt: &str) -> Vec<String> {
                 }
                 i += 1;
             }
-            '|' if i + 1 >= chars.len() || chars[i + 1] != '|' => {
+            '(' => {
+                depth += 1;
+                current.push('(');
+                i += 1;
+            }
+            ')' => {
+                depth = depth.saturating_sub(1);
+                current.push(')');
+                i += 1;
+            }
+            '|' if depth == 0 && (i + 1 >= chars.len() || chars[i + 1] != '|') => {
                 let trimmed = current.trim();
                 if !trimmed.is_empty() {
                     stages.push(trimmed.to_string());
@@ -7041,5 +7401,149 @@ mod tests {
     #[test]
     fn requires_confirmation_ls_la_returns_false() {
         assert!(!requires_confirmation("ls -la"));
+    }
+
+    /// B2 (2026-12-18): Die statische Repo-Inspektionskette des Attempt-6-
+    /// Laufs wurde als „Dynamischer Kommandoaufruf“ gesperrt, obwohl die Kette
+    /// statisch und read-only ist. Der Klammerausdruck war der Ausloeser:
+    /// `local_only_dynamic_invocation_denial` verlangte, dass der erste Token
+    /// eine Klammer *enthaelt*.
+    #[test]
+    fn local_only_allows_static_parenthesized_value_expressions() {
+        for command in [
+            // Exakte Attempt-6-Kette (Beleg: attempt-6-outcome-20261217.md §B2).
+            "Set-Location -LiteralPath 'C:\\repo'; git branch --show-current; git status -s; (Get-Content 'crates\\webagent-api\\src\\browser_inference.rs' | Measure-Object -Line).Lines; Select-String -Path 'crates\\webagent-api\\src\\browser_inference.rs' -Pattern 'serde_json|Error|brain|json|parse'",
+            "(Get-Content 'crates\\webagent-core\\src\\shell_policy.rs' | Measure-Object -Line).Lines",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "((Get-Content 'x.rs')).Length",
+            "(((Get-Content 'x.rs').Length))",
+            "(Get-ChildItem).Count",
+            "(git branch --show-current)",
+            "(git status -s)",
+            "Write-Output (Get-Content x)",
+            "bash -c \"(echo ok)\"",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only sperrte eine statische read-only-Kette: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Ein Klammerausdruck darf kein Versteck fuer ein
+    /// verbotenes Kommando sein. Der Gruppeninhalt wird mit derselben
+    /// Local-only-Policy geprueft — auf jeder Ebene, ohne pauschale
+    /// Tiefensperre.
+    #[test]
+    fn local_only_blocks_commands_hidden_in_parenthesized_groups() {
+        for command in [
+            "& $cmd push",
+            "& (Get-Command git).Source push",
+            "(& $cmd)",
+            "(& (Get-Command git).Source push)",
+            "(git push)",
+            "(git fetch)",
+            "Write-Output (git push)",
+            "Get-Content (git push)",
+            "echo (git push)",
+            "(echo ok & git push)",
+            "bash -c \"(echo ok & git push)\"",
+            "bash -c \"(git push)\"",
+            "powershell -c \"Write-Output (git push)\"",
+            "powershell -c \"(git push)\"",
+            "(Get-Process).Kill()",
+            "(Get-Content x",
+            "$(Get-Content x)",
+            "Add-Type -TypeDefinition 'class X {}'",
+            "New-Object System.Diagnostics.Process",
+            "new object System.Diagnostics.Process",
+            "New-PSDrive -Name z -Root '' Alias",
+            "git branch master",
+            "git checkout -B master",
+            "git branch -d $name",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein verstecktes Kommando durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): `ni` ist das Alias fuer `New-Item` und **nicht** fuer
+    /// `New-Object` — die Härtung aus den Fix-Runden darf nicht mit
+    /// erweitert werden.
+    #[test]
+    fn local_only_unterscheidet_ni_von_new_object() {
+        assert!(matches!(
+            evaluate_with_modes("ni System.Diagnostics.Process", false, true),
+            Decision::Allow
+        ));
+        assert!(matches!(
+            evaluate_with_modes("New-Object System.Diagnostics.Process", false, true),
+            Decision::Deny(_)
+        ));
+    }
+
+    /// B2 (2026-12-18): Die generische Denylist sah nur den ersten Token einer
+    /// Stage. `(Remove-Item C:\data -Recurse -Force)` fiel deshalb durch,
+    /// weil der Stage-Token `(remove-item` war. Der Gruppeninhalt wird jetzt
+    /// mit derselben Denylist rekursiv geprueft.
+    #[test]
+    fn denylist_sees_commands_inside_parenthesized_groups() {
+        for command in [
+            "(Remove-Item C:\\data -Recurse -Force)",
+            "Write-Output (Remove-Item C:\\data -Recurse -Force)",
+            "(rm -rf /)",
+            "echo (rm -rf /)",
+        ] {
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein Kommando in einer Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Der Strict-Modus verbietet Pipes und Gruppierungen
+    /// weiterhin — die Lockerung gilt nur fuer den Local-only-Modus.
+    #[test]
+    fn strict_mode_still_denies_parenthesized_chains() {
+        for command in [
+            "(Get-Content 'x.rs' | Measure-Object -Line).Lines",
+            "Set-Location 'C:\\repo'; git status -s",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, true, true), Decision::Deny(_)),
+                "Strict-Modus liess eine verkettete Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Klammer-bewusste Zerlegung. Ein Trenner innerhalb
+    /// einer Gruppe trennt keine Anweisung und keine Pipeline-Stufe.
+    #[test]
+    fn splitter_behalten_gruppen_zusammen() {
+        assert_eq!(
+            split_statements("(Get-Content x; Measure-Object y).Lines"),
+            vec!["(Get-Content x; Measure-Object y).Lines".to_string()]
+        );
+        assert_eq!(
+            split_statements("Get-Content x; (Get-Content y).Lines"),
+            vec![
+                "Get-Content x".to_string(),
+                "(Get-Content y).Lines".to_string()
+            ]
+        );
+        assert_eq!(
+            pipeline_stages("(Get-Content x | Measure-Object -Line).Lines"),
+            vec!["(Get-Content x | Measure-Object -Line).Lines".to_string()]
+        );
+        assert_eq!(
+            pipeline_stages("(Get-Content x) | Select-String y"),
+            vec!["(Get-Content x)".to_string(), "Select-String y".to_string()]
+        );
     }
 }
