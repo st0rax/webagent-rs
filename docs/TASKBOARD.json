@@ -4690,6 +4690,68 @@
         "START_HERE.md",
         "docs/CURRENT_WORK.md"
       ]
+    },
+    {
+      "id": "T-1064",
+      "title": "G-003: Lokalen Host dokumentieren und kleinste prüfbare Code-/Teständerung liefern",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "Ein Contributor ohne Chat-Briefing dokumentiert seinen Host (OS, Rust-Version, verfügbare Pakete) und liefert einen kleinen unabhängigen Schritt in Richtung G-003, den der eigene Host tatsächlich belegen kann (z. B. einen Test ergänzen, eine Dokumentationslücke schließen, einen vorbestehenden Fehler reproduzieren).",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1064 im Namen; Host-Dokumentation und Beleg (Commands, Exit-Codes) unter docs/proofs/T-1064/; PR nach master. G-003 nicht als erledigt behaupten.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Live-Provider-Tests",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1064/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1064/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1065",
+      "title": "G-003: Einstieg ohne Chat-Briefing auf fremdem Host verifizieren",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "Ein zweiter Contributor verifiziert unabhängig, dass die README allein (ohne Chat, ohne Maintainer) ausreicht, um zu verstehen: was das Produkt ist (G-003), wie ein Task geclaimed wird, und welcher Host für welchen Build nötig ist. Liefert einen kurzen Verifikationsbericht mit gefundenen Lücken oder Bestätigung.",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1065 im Namen; Verifikationsbericht unter docs/proofs/T-1065/ mit Host, Schritten und Ergebnis (Lücken oder Bestätigung); PR nach master. Gefundene Lücken werden als findings beschrieben, nicht still behoben.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Einstiegstexte still umschreiben",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1065/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1065/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "CONTRIBUTING.md",
+        "webagent_linux_dev.md",
+        "webagent-rs-xcomp.txt"
+      ]
     }
   ]
 }

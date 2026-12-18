@@ -78,7 +78,9 @@ datierte Übergaben sind **Log oder Entwurf**, kein Soll-Zustand.
 Ein Task, ein Branch, ein Scope. Nichts davon ist optional.
 
 Der Auftrag kommt aus `docs/TASKBOARD.json`, nicht aus einem Chat und nicht
-aus einer Issue-Nummer. Solange T-1063 `free` ist, ist das der Einstieg.
+aus einer Issue-Nummer. Der erste freie Task im Board ist der Einstieg.
+Solange eine `free`-Zelle existiert, ist das der Anspruchspunkt. G-003
+ist die Produktdefinition, das Board ist die Claim-Quelle.
 
 1. Freien Task (`"status": "free"`) in `docs/TASKBOARD.json` wählen.
    Ist keiner frei: nicht den Maintainer fragen. Nächste ID anlegen, G-003
