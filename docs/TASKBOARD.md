@@ -452,7 +452,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1060 | done |
 | T-1061 | done |
 | T-1062 | in_progress |
-| T-1063 | free |
+| T-1063 | claimed (local/opencode, docs/T-1063-g003-entry-proof) |
 | T-1064 | free |
 | T-1065 | free |
 <!-- TASKBOARD-MIRROR-END -->
