@@ -12,7 +12,7 @@ The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requir
 
 - **Use the program:** follow the [Quick start](#quick-start-use-not-develop).
 - **Understand the design:** read [the system overview](docs/OVERVIEW.md) and [architecture map](docs/ARCHITECTURE.md).
-- **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), [`GOALS.md`](GOALS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md). Until further notice, **G-003** in `GOALS.md` defines the finished product.
 - **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json). The JSON file is the sole source of truth for task status and claims.
 
 ## Quick start (use, not develop)

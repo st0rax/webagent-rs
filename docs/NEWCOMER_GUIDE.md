@@ -21,7 +21,7 @@ This is **not** the same as connecting directly to a model provider with an API 
 
 | Question | Authoritative source | How to interpret it |
 |---|---|---|
-| What is the project goal? | [GOALS.md](../GOALS.md) | Long-term direction; not a substitute for a concrete task |
+| What is the finished product, until further notice? | [GOALS.md](../GOALS.md) G-003 | Wayfinder for every contributor. Closed goals are history. Not a substitute for a claimed task |
 | How do I start as a developer or agent? | [START_HERE.md](../START_HERE.md) | Required entry point and Bazaar workflow |
 | Which tasks are available, claimed, or complete? | [TASKBOARD.json](TASKBOARD.json) | **Source of truth** for task status and claims |
 | What is the current handover state? | [CURRENT_WORK.md](CURRENT_WORK.md) | Concise operational state and next safe action |

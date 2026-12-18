@@ -1,5 +1,6 @@
 {
   "updated": "2026-12-18",
+  "product_definition": "Until further notice, GOALS.md G-003 defines the finished product for every contributor. The run is open. A green build is not that product. This field does not claim a completed SDLC run.",
   "branch": "master",
   "sha": "cb7f7343dcdeeb95b6bcdb21f443c2a47567f859",
   "base_sha": "d2f0e821471882b232a874ca89653b137c0a5c5e",

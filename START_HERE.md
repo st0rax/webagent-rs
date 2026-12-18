@@ -62,7 +62,7 @@ beliebige Harnesses die angemeldeten Chats wie eine API ansprechen können.
 | # | Datei | Worum es geht |
 |---|---|---|
 | 1 | `AGENTS.md` | Repo-Regeln, verbindlich |
-| 2 | `GOALS.md` | Nordstern G-001, Richtung bestimmt der Mensch |
+| 2 | `GOALS.md` | Wegweiser für jeden Contributor. G-003 definiert bis auf weiteres das fertige Produkt |
 | 3 | `docs/WORK_CONTRACT.md` | Arbeitsvertrag für jeden, der eine Aufgabe übernimmt |
 | 4 | `docs/CURRENT_WORK.md` | aktueller Stand und nächste sichere Aktion |
 | 5 | `docs/TASKBOARD.json` | Claim-Quelle der Wahrheit |
