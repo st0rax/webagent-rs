@@ -27,9 +27,12 @@ Command `cargo test -p webagent-core --lib ...` with the default MSVC toolchain 
 
 Command `cargo +stable-x86_64-pc-windows-gnu test -p webagent-webui --lib orchestrator_prompt_enforces_review_before_ship -- --nocapture` failed during dependency compilation because `gcc.exe`/`dlltool.exe` were not found for `windows-sys`; exit code 101. Therefore this proof does **not** claim the full webui/orchestrator gate was green on this host.
 
+## Publication
+The local work branch was committed as `26354bc` (author/committer `opencode <opencode@webagent.local>`) and pushed to `origin/docs/T-1063-g003-entry-proof`; exit code 0, remote confirmed `[new branch]`. No force-push, no history rewrite. Per AGENTS.md section 5 the work-branch push is part of the finished slice and does not need separate approval.
+
 ## Boundary
-This is only the smallest locally verifiable G-003 step. It does not claim a completed SDLC run, does not claim G-003 done, performs no live provider test, no login, no push, no merge, no tag, no release, and no deployment.
+This is only the smallest locally verifiable G-003 step. It does not claim a completed SDLC run, does not claim G-003 done, performs no live provider test, no login, no PR, no merge, no tag, no release, and no deployment. PR/merge remains with the integrator (CONTRIBUTING.md: "Merge nach master, Tag, Release und Deployment führt der Integrator selbst aus").
 
 ## Verification commands for the documentation slice
-- `git diff --check`
-- JSON parse of `docs/TASKBOARD.json` and `docs/CURRENT_WORK.json` succeeded after edits (`python -c "import json; ..."`).
+- `git diff --check` (exit 0)
+- JSON parse of `docs/TASKBOARD.json` and `docs/CURRENT_WORK.json` succeeded after edits (`python -c "import json; ..."`, both OK).
