@@ -77,7 +77,12 @@ datierte Übergaben sind **Log oder Entwurf**, kein Soll-Zustand.
 
 Ein Task, ein Branch, ein Scope. Nichts davon ist optional.
 
+Der Auftrag kommt aus `docs/TASKBOARD.json`, nicht aus einem Chat und nicht
+aus einer Issue-Nummer. Solange T-1063 `free` ist, ist das der Einstieg.
+
 1. Freien Task (`"status": "free"`) in `docs/TASKBOARD.json` wählen.
+   Ist keiner frei: nicht den Maintainer fragen. Nächste ID anlegen, G-003
+   als Ziel, Zelle sofort claimen, Slice aus `docs/CURRENT_WORK.md`.
 2. Dort eintragen: `status: "claimed"`, `owner`, `branch`, `claimed_at`.
 3. **Genau den Branch anlegen, der im Board steht** — Namensschema in
    `docs/GIT_GLOSSAR.md`:
