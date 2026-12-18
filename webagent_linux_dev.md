@@ -1,3 +1,5 @@
+> **Referenz** — Linux-Entwicklungsweg, Ergänzung zu `ANDROID_POC.md`; kein living Betriebsdokument.
+
 # Linux-Entwicklung: webagent-rs
 
 Arbeitsanweisung für einen Linux-Coder. Das ist **nicht** der Android-Weg aus `ANDROID_POC.md` / `ANDROID_POC_WORK_INSTRUCTION.md`.
