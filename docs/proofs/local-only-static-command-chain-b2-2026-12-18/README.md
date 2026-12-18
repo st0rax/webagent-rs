@@ -13,8 +13,12 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
 - Basis: `57f1a89831250043bc248d6346117b45be0d4177` (master nach PR #237)
 - Implementierungs-Commit (Runde 1): `51c47ef9d1eae17568e55372de65c3cea0d10ab3`
 - Implementierungs-Commit (Runde-1-Schliessung): `bd1bf914d61c542f3785dda2d482581fd559b4b3`
+- Implementierungs-Commit (Runde-2-Schliessung): `9c75ca3a65e2d9455ce78582c8c9a9a52eee82ec`
 - Version: `0.12.32`
-- Gate-Summary (Implementierungs-Commit Runde-1-Schliessung):
+- Gate-Summary (Implementierungs-Commit Runde-2-Schliessung):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9c75ca3\b2-gates.json`
+  (SHA-256 `2d9de373c15c96f8eadd717fc4c377472f27ed2b8917bb7e0a6d15f0eddbeaee`)
+- Gate-Summary (Runde-1-Schliessung, Implementierungs-Commit `bd1bf91`):
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-bd1bf91\b2-gates.json`
   (SHA-256 `c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0`)
 - Gate-Summary (Runde 1, Implementierungs-Commit `51c47ef`):
@@ -24,6 +28,8 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
   sowie `attempt-6-tight-continuation/stderr.log:61`
 - Review-Runde-1-Rohantwort:
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round1-20261218.txt`
+- Review-Runde-2-Rohantwort:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round2-20261218.txt`
 
 ## Ausloeser
 
@@ -71,7 +77,11 @@ Zusaetzlich sah die **generische** Denylist nur den ersten Token einer Stage:
 | `local_only_dynamic_invocation_denial` | nur noch ein fuehrendes `$`/`@` gilt als dynamisch |
 | `local_only_call_operator_denial` | neu: `&` mit dynamischem Ziel (`$`, `@`, `(`) wird gesperrt |
 | `local_only_parenthesized_group_denial` | neu: Inhalt **jeder** Klammergruppe wird rekursiv gegen dieselbe Local-only-Policy geprueft (Statement- und Stage-Ebene) |
-| `local_only_group_suffix_denial` | neu: hinter einer fuehrenden Gruppe ist nur eine reine Property-Kette erlaubt; ein Methodenaufruf (`.Kill()`) ist gesperrt |
+| `local_only_group_suffix_denial` | neu: hinter einer fuehrenden Gruppe ist nur eine Property-Kette aus der festen Allowlist `SAFE_GROUP_PROPERTY_NAMES` (ohne Argumente) **oder** ein Vergleich mit einem einzelnen Literal erlaubt; Methodenaufrufe (`.Kill()`) und Indexer bleiben gesperrt |
+| `local_only_group_comparison_denial` / `local_only_literal_operand` | neu (Review-Runde 2): der Vergleichsoperand muss ein **einzelnes** Literal sein — `$null`, ein vollstaendiger Single-Quoted-String, ein Double-Quoted-String ohne `$`/Backtick oder ein Wort ohne Leerzeichen |
+| `contains_dynamic_command_substitution` (im Suffix-Pfad) | neu (Review-Runde 2): der Text hinter der Gruppe wird auf Command-Substitution geprueft; die Funktion erkennt `$(...)` auch **innerhalb** von Double-Quoted-Strings |
+| `SAFE_GROUP_PROPERTY_NAMES` | neu (Review-Runde 2): feste Allowlist der Property-Namen — ein Property-Getter ist nicht generell codefrei (PowerShell kann eine `ScriptProperty` mit Scriptblock hinterlegen) |
+| `LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS` / `local_only_executable_code_loader_denial` | neu (Review-Runde 2): `import-clixml` (samt der Alias-Formen `clixml` und `convertfrom-clixml`), `update-typedata` und `update-formatdata` sind gesperrt — sie laden **ausfuehrbaren Code aus einer Datei** (ScriptProperty-Getter oder Format-View-Scriptblock) und umgehen damit den Scriptblock-Guard |
 | `deny_label_for_parenthesized_groups` | neu: die generische Denylist prueft Klammergruppen ebenfalls rekursiv |
 | `local_only_inline_stage_is_unverifiable` | eine fuehrende Klammergruppe im Inline-Wrapper-Text wird ueber ihren **Inhalt** geprueft, nicht ueber das opake Klammer-Token |
 
@@ -88,16 +98,29 @@ erlaubt, eine verbotene Form bleibt auch tief unten verboten.
 Eine fuehrende Klammergruppe ist ein **Wertausdruck**. Hinter ihr sind nur
 zwei Formen erlaubt:
 
-1. **Eine reine Property-Kette** — Property-Zugriffe **ohne Argumente**
-   (`.Lines`, `.Length`, `.Count`, `.FullName`, …).
-2. **Ein Vergleich mit einem Literal** — `(Get-Content x) -eq 'y'`,
+1. **Eine reine Property-Kette** — Property-Zugriffe **ohne Argumente** aus
+   der festen Allowlist `SAFE_GROUP_PROPERTY_NAMES` (`.Lines`, `.Length`,
+   `.Count`, `.FullName`, `.Name`, `.Id`, `.Year`, …).
+2. **Ein Vergleich mit einem einzelnen Literal** — `(Get-Content x) -eq 'y'`,
    `(Get-Content x).Length -gt 0`, `(Get-Content x) -eq $null`.
 
-Der **Name** der Property ist bewusst **nicht** auf eine feste Liste
-begrenzt: ein Property-Getter fuehrt keinen Code aus. Eine Namensliste wuerde
-nur falsche Denys erzeugen (`.Name`, `.FullName`, `.PSPath`, …), ohne die
-Sicherheitsgrenze zu verschieben. Die Grenze liegt in der **Form**, nicht im
-Namen.
+Der **Name** der Property ist bewusst **begrenzt** (Review-Runde 2). Die
+Begruendung aus Runde 1 („ein Property-Getter fuehrt keinen Code aus“) war
+nicht tragfaehig: PowerShell kann auf einem Objekt eine `ScriptProperty` mit
+einem Scriptblock hinterlegen, die beim Zugriff **ausgefuehrt** wird. Die
+Allowlist enthaelt deshalb nur reine .NET-Properties der Typen, die die
+erlaubten read-only Kommandos zurueckgeben (`String`/Auflistungen,
+`Measure-Object`, `FileSystemInfo`, `Process`, `DateTime`, `MatchInfo`).
+
+Die Kommandos, die **ausfuehrbaren Code aus einer Datei** in die Sitzung
+laden koennen, sind zusaetzlich gesperrt: `import-clixml` (deserialisiert
+`ScriptProperty`-Definitionen aus einer Datei) samt seiner Alias-Formen
+`clixml` und `convertfrom-clixml`, `update-typedata` (`-TypeDataFile`) und
+`update-formatdata` (`-FormattingData`, laedt einen Scriptblock in einen
+Format-View, der beim Formatieren des Objekts ausgefuehrt wird). Alle
+umgehen den Scriptblock-Guard, weil der ausfuehrbare Block nicht in der
+Kommandozeile steht. `Add-Member` mit `ScriptProperty` bleibt durch den
+Scriptblock-Guard gesperrt (die Klammern stehen in der Kommandozeile).
 
 Gesperrt bleiben: Methodenaufrufe (`.Kill()`, `.ToString('o')`) — sie koennen
 beliebigen Code ausfuehren —, Indexer (`[0]`), Variablen als Vergleichs-
@@ -108,12 +131,23 @@ Der Vergleich-Teil ist bewusst eng: erlaubt sind nur Operatoren, die zwei
 Werte vergleichen und keinen Code ausfuehren koennen
 (`-eq`, `-ne`, `-lt`, `-gt`, `-le`, `-ge`, `-like`, `-notlike`, `-match`,
 `-notmatch`, `-contains`, `-notcontains`, `-in`, `-notin`, `-is`, `-isnot`),
-und der Operand muss ein **Literal** sein. `-replace` und `-split` sind
-**nicht** erlaubt, weil sie einen Scriptblock akzeptieren koennten.
+und der Operand muss ein **einzelnes Literal** sein. `-replace` und `-split`
+sind **nicht** erlaubt, weil sie einen Scriptblock akzeptieren koennten;
+logische Operatoren (`-and`, `-or`, `-not`) sind **nicht** erlaubt, weil sie
+keine Vergleiche sind.
 
 Der Vergleich-Teil wurde in Review-Runde 1 ergaenzt: vorher war ein statischer
 Vergleich (`(Get-Content x) -eq 'y'`) eine **falsche Ablehnung** — dieselbe
 Defektklasse wie B2 selbst.
+
+Die Operand-Regel wurde in Review-Runde 2 verschaerft: vorher genuegte ein
+Text, aus dem die Zitat-Inhalte entfernt wurden. Dadurch blieb ein Vergleich
+mit einer doppelt quotierten Command-Substitution erlaubt, die PowerShell zur
+**Laufzeit** ausfuehrt. Erlaubt sind jetzt nur: `$null`, ein vollstaendiger
+Single-Quoted-String (PowerShell interpoliert dort nichts), ein Double-Quoted-
+String **ohne** `$` und ohne Backtick, oder ein Wort ohne Leerzeichen.
+Zusaetzlich wird der gesamte Text hinter der Gruppe auf Command-Substitution
+geprueft.
 
 ## Was gesperrt bleibt (negativ, regressionstestet)
 
@@ -142,15 +176,28 @@ Defektklasse wie B2 selbst.
 | `(Get-Content x) -eq $env:SECRET` | Vergleich mit einer Variablen statt einem Literal |
 | `(Get-Content x) -replace 'a','b'` | `-replace` akzeptiert einen Scriptblock |
 | `(Get-Content x) -eq (Get-Content y)` | Klammer als Vergleichs-Operand |
+| `(Get-Content x) -eq "$(Get-Process)"` | doppelt quotierte Command-Substitution — laeuft zur **Laufzeit** (Review-Runde 2, FINDING_3/FINDING_13) |
+| `(Get-Content x) -eq "`id`"` | doppelt quotierter Backtick (Review-Runde 2, FINDING_3/FINDING_13) |
+| `(Get-Content x) -eq "$env:SECRET"` | Interpolation in einem Double-Quoted-String (Review-Runde 2) |
+| `(Get-Content x) -eq 'y' -replace 'a','b'` | zwei Tokens — kein einzelnes Literal (Review-Runde 2) |
+| `(Get-Content x) -eq cmd /c evil` | Kommando-Operand — kein einzelnes Literal (Review-Runde 2) |
+| `(Get-Content x).Foo` | Property ausserhalb der festen Allowlist (Review-Runde 2, FINDING_3) |
+| `(Import-Clixml evil.xml).Length` | Deserialisierung laedt einen ausfuehrbaren Getter (Review-Runde 2, FINDING_3) |
+| `clixml evil.xml` | Alias-Form von `Import-Clixml` — laedt denselben ausfuehrbaren Getter |
+| `Update-TypeData -TypeDataFile evil.ps1xml` | Type-Data laedt einen ausfuehrbaren Getter (Review-Runde 2, FINDING_3) |
+| `Update-FormatData -FormattingData evil.ps1xml` | Format-View laedt einen Scriptblock, der beim Formatieren ausgefuehrt wird |
+| `(Get-Content x) -not 'a'` | logischer Operator ist kein Vergleich |
 
-Zusaetzlich erlaubt (Review-Runde 1, Schliessung der falschen Deny):
+Zusaetzlich erlaubt (Review-Runde 1/2, Schliessung der falschen Deny):
 
 | Form | Ergebnis |
 |---|---|
 | `(Get-Content x) -eq 'y'` | Allow — statischer Vergleich mit Literal |
 | `(Get-Content x).Length -gt 0` | Allow — Property-Kette plus Vergleich |
 | `(Get-Content x) -eq $null` | Allow — `$null` ist der einzige zulaessige Variable als Operand |
-| `(Get-Content x).FullName` | Allow — Property-Name ist nicht auf eine Liste begrenzt |
+| `(Get-Content x).FullName` | Allow — Property aus der festen Allowlist |
+| `(Get-Content x) -eq '$(Get-Process)'` | Allow — Single-Quoted-Strings werden in PowerShell nicht interpoliert |
+| `(Get-Content x) -notin 'a'` | Allow — `-notin` wird wieder als eigener Operator erkannt (Review-Runde 2) |
 
 Der Strict-Modus (`WEBAGENT_SHELL_STRICT=1`) sperrt die Kette weiterhin: Pipes
 und Gruppierungen bleiben dort verboten. Die Lockerung gilt ausschliesslich
@@ -159,7 +206,7 @@ fuer den Local-only-Modus.
 ## Regressionstests
 
 Sechs neue Tests in `crates/webagent-core/src/shell_policy.rs` (Review-Runde 1
-hat drei weitere ergaenzt — **neun** insgesamt):
+hat drei weitere, Review-Runde 2 noch drei ergaenzt — **zwoelf** insgesamt):
 
 - `local_only_allows_static_parenthesized_value_expressions` (positiv, 10 Kommandos; enthaelt die exakte Attempt-6-Kette)
 - `local_only_blocks_commands_hidden_in_parenthesized_groups` (negativ, 24 Kommandos)
@@ -170,6 +217,9 @@ hat drei weitere ergaenzt — **neun** insgesamt):
 - `denylist_zerlegt_mehrteilige_gruppeninhalte` (negativ; Review-Runde 1, FINDING_6)
 - `pflicht_denys_bleiben_in_klammergruppen` (negativ; Review-Runde 1, FINDING_6)
 - `gruppen_suffix_erlaubt_property_und_vergleich` (positiv **und** negativ; Review-Runde 1, FINDING_3)
+- `vergleichs_operand_muss_ein_einzelnes_literal_sein` (positiv **und** negativ; Review-Runde 2, FINDING_3/FINDING_13)
+- `property_zugriff_nur_aus_fester_allowlist` (positiv **und** negativ; Review-Runde 2, FINDING_3)
+- `ausfuehrbarer_code_loader_ist_gesperrt` (negativ; Review-Runde 2, FINDING_3)
 
 ## Review-Runde 1 (2026-12-18) — REJECTED
 
@@ -180,7 +230,7 @@ Das unabhaengige READ-ONLY-Review (Runde 1) hat die Welle am FINAL_HEAD
 
 | Befund | Schwere | Befund des Reviewers | Schliessung |
 |---|---|---|---|
-| FINDING_3 | P2 | `local_only_group_suffix_denial()` prueft keinen Property-Namen; die behauptete Allowlist (`.Lines`/`.Length`/`.Count`) sei nicht implementiert | **Code + Doku korrigiert.** Die implementierte Regel ist jetzt *dokumentiert*: eine reine Property-Kette (Property-Zugriff ohne Argumente, Name bewusst offen — ein Getter fuehrt keinen Code aus) **oder** ein Vergleich mit einem Literal. Der Vergleich-Teil wurde ergaenzt, weil ein statischer Vergleich vorher eine falsche Ablehnung war. Test: `gruppen_suffix_erlaubt_property_und_vergleich` |
+| FINDING_3 | P2 | `local_only_group_suffix_denial()` prueft keinen Property-Namen; die behauptete Allowlist (`.Lines`/`.Length`/`.Count`) sei nicht implementiert | **Code + Doku korrigiert (Stand Runde 1).** Die implementierte Regel war danach *dokumentiert*: eine reine Property-Kette (Property-Zugriff ohne Argumente, Name bewusst offen) **oder** ein Vergleich mit einem Literal. Der Vergleich-Teil wurde ergaenzt, weil ein statischer Vergleich vorher eine falsche Ablehnung war. Test: `gruppen_suffix_erlaubt_property_und_vergleich`. **Die Begruendung „ein Getter fuehrt keinen Code aus“ hat das Review in Runde 2 als nicht tragfaehig widerlegt — der Name ist seither an die feste Allowlist `SAFE_GROUP_PROPERTY_NAMES` gebunden (siehe Runde 2, FINDING_3)** |
 | FINDING_6 | P2 | Die generische Denylist zerlegt mehrteilige Gruppeninhalte nicht erneut in Statements; `(echo ok; rm -rf /)` umgeht die Denylist | **Code korrigiert.** `deny_label_for_parenthesized_groups()` zerlegt den Gruppeninhalt jetzt mit `split_posix_statements()` in Anweisungen, bevor er geprueft wird. Nachgewiesen: `(echo ok; rm -rf /)`, `(echo ok; Remove-Item C:\data -Recurse -Force)`, `(echo ok & rm -rf /)` und `((echo ok); rm -rf /)` waren vorher **Allow** und sind jetzt **Deny** (in beiden Modi). Tests: `denylist_zerlegt_mehrteilige_gruppeninhalte`, `pflicht_denys_bleiben_in_klammergruppen` |
 | FINDING_11 | P3 | `splitter_behalten_gruppen_zusammen()` prueft nur die Splitter-Hilfsfunktionen, keine abschliessende Allow-/Deny-Entscheidung | **Test ergaenzt.** Der Test prueft jetzt zusaetzlich `evaluate_with_modes()` fuer einen erlaubten Wertausdruck und fuer ein verstecktes Kommando |
 | FINDING_15 | P3 | Der Belegtext behauptet eine engere Property-Allowlist als der Code; die Gate-Summary ist lokal nicht unabhaengig verifizierbar | **Belegtext korrigiert** (siehe oben). Der zweite Teil ist eine **Prozessnotiz ohne Code-Bezug**: die Gate-Artefakte liegen lokal und sind fuer den Reviewer grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht auch so deklariert |
@@ -189,18 +239,37 @@ Der Reviewer hat anmerklich keine Datei geaendert (`FILES_CHANGED_BY_REVIEWER:
 []`), keine Builds, Tests oder Provider-Prozesse ausgefuehrt und **keinen**
 P0-Befund gemeldet. Die Abnahme dieser Welle steht bis zu einem APPROVED aus.
 
+## Review-Runde 2 (2026-12-18) — REJECTED
+
+Das unabhaengige READ-ONLY-Review (Runde 2) hat die Welle am FINAL_HEAD
+`1bfb7d9b0be163339c631dc9601d72554765be79` geprueft und **abgelehnt**:
+0 P0 / 0 P1 / **2 P2** / 1 P3, `DOC_TRUTHFULNESS: TRUE`, Reviewer-Konversation
+`https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025`.
+
+| Befund | Schwere | Befund des Reviewers | Schliessung |
+|---|---|---|---|
+| FINDING_3 | P2 | Die Begruendung „ein Property-Getter fuehrt keinen Code aus“ sei nicht tragfaehig (PowerShell kann eine `ScriptProperty` mit Scriptblock hinterlegen). Zusaetzlich: `local_only_group_comparison_denial` entferne per `quoted_spans_removed` auch Double-Quoted-Inhalte, bevor nach `$` gesucht werde — ein Vergleich mit einer doppelt quotierten Command-Substitution bleibe dadurch erlaubt; `local_only_stage_denial` kehre bei einer fuehrenden Gruppe frueh zurueck und erreiche die Substitutionspruefung nie | **Code korrigiert (zwei unabhaengige Ursachen).** (a) Der Property-Zugriff ist jetzt an die feste Allowlist `SAFE_GROUP_PROPERTY_NAMES` gebunden; die Kommandos, die ausfuehrbaren Code aus einer Datei laden koennen (`import-clixml` samt der Alias-Formen `clixml` und `convertfrom-clixml`, `update-typedata`, `update-formatdata`), sind gesperrt. (b) Der Vergleichsoperand muss ein **einzelnes Literal** sein (`local_only_literal_operand`): `$null`, ein vollstaendiger Single-Quoted-String, ein Double-Quoted-String ohne `$`/Backtick oder ein Wort ohne Leerzeichen; zusaetzlich wird der Text hinter der Gruppe mit `contains_dynamic_command_substitution()` geprueft, das `$(...)` auch **innerhalb** von Double-Quoted-Strings erkennt. Empirisch gemessen: die fuenf vom Reviewer genannten Formen waren vorher **Allow** und sind jetzt **Deny**. Tests: `property_zugriff_nur_aus_fester_allowlist`, `vergleichs_operand_muss_ein_einzelnes_literal_sein`, `ausfuehrbarer_code_loader_ist_gesperrt` |
+| FINDING_13 | P2 | Die neu eingefuehrte Vergleichsfreigabe reisst dieselbe dynamische Substitutionsluecke in die Policy | **Code korrigiert** — siehe FINDING_3 (b). Die Vergleichsregel ist jetzt gegen dynamische Substitution abgesichert; zusaetzlich ist der logische Operator `-not` aus der Operatorliste entfernt und die Liste ist nach Laenge sortiert, damit `-notin` wieder korrekt erkannt wird |
+| FINDING_15 | P3 | Widerspruechliche Abschlussaussagen im Belegpaket (nur Property-Kette zulaessig) und in `docs/CURRENT_WORK.md`; der Stand werde als „unreviewt“ bezeichnet, obwohl Runde 1 protokolliert ist; die Gate-Summary fuer FINAL_HEAD bleibe lokal nicht unabhaengig verifizierbar | **Belegtext und `docs/CURRENT_WORK.md` korrigiert** (siehe oben). Der letzte Teil bleibt eine **Prozessnotiz ohne Code-Bezug**: die Gate-Artefakte liegen lokal und sind fuer den Reviewer grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht ausdruecklich deklariert |
+
+Der Reviewer hat auch in Runde 2 anmerklich keine Datei geaendert
+(`FILES_CHANGED_BY_REVIEWER: []`), keine Builds, Tests oder Provider-
+Prozesse ausgefuehrt und **keinen** P0-Befund gemeldet. `FINDING_1`, `2`, `4`,
+`5`, `6`, `7`, `8`, `9`, `10`, `11`, `12` und `14` wurden als **RESOLVED**
+bewertet.
+
 ## Gates
 
-12/12 gruen am Implementierungs-Commit der Runde-1-Schliessung
-`bd1bf914d61c542f3785dda2d482581fd559b4b3`
+12/12 gruen am Implementierungs-Commit der Runde-2-Schliessung
+`9c75ca3a65e2d9455ce78582c8c9a9a52eee82ec`
 (HEAD vor und nach jedem Gate unveraendert, Status davor und danach clean):
 
 | Gate | Ergebnis |
 |---|---|
 | `loader_repair` | Exit 0 (fail-closed Loader-Reparatur mit `-CargoTargetDir`) |
 | `cargo_fmt_check` | Exit 0 |
-| `core_shell_policy_tests` | **82 passed / 0 failed** |
-| `focused_b2_shell_policy_tests` | **9 passed / 0 failed** |
+| `core_shell_policy_tests` | **85 passed / 0 failed** |
+| `focused_b2_shell_policy_tests` | **12 passed / 0 failed** |
 | `core_tool_runner_tests` | **8 passed / 0 failed** |
 | `core_worker_pool_tests` | **12 passed / 0 failed** |
 | `core_clippy` | sauber (`-D warnings`) |
@@ -210,21 +279,17 @@ P0-Befund gemeldet. Die Abnahme dieser Welle steht bis zu einem APPROVED aus.
 | `api_clippy` | sauber (`-D warnings`) |
 | `committed_diff_check` | Exit 0 |
 
-Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-bd1bf91\b2-gates.json`,
-SHA-256 `c09830385ab082fff424dc629475f45d25ff654be336664a164decd0b35eb2e0`.
+Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9c75ca3\b2-gates.json`,
+SHA-256 `2d9de373c15c96f8eadd717fc4c377472f27ed2b8917bb7e0a6d15f0eddbeaee`.
 
 Der Lauf am **finalen HEAD** (dieser Doku-Commit) entsteht erst nach diesem
-Commit; er wird als `b2-gates-final-<Kurz-HEAD>` eingefroren und ist ueber das
+Commit; er wird als `b2-gates-final-round3` eingefroren und ist ueber das
 unabhaengige Review-Artefakt hash-pinned gebunden.
 
 Gate-Runner: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2_gate_runner.py`
 (abgeleitet aus `feature_gate_runner.py`, gleiches fail-closed Protokoll: argv,
 cwd, HEAD/Status vor und nach, Exit-Code, Logpfad, Log-SHA-256, semantische
 Testzahlen; ein Gate mit null gelaufenen Tests gilt als Fehlschlag).
-
-Der Lauf am **finalen HEAD** (dieser Doku-Commit) entsteht erst nach diesem
-Commit; er wird als `b2-gates-final-<Kurz-HEAD>` eingefroren und ist ueber das
-unabhaengige Review-Artefakt hash-pinned gebunden.
 
 ### Vorbestehende, nicht von dieser Welle verursachte Fehler
 
@@ -247,12 +312,16 @@ betroffenen Core-Teilmengen — genau wie in den vorherigen Wellen.
   Environment-Namen bleiben ausserhalb der statischen Analyse.
 - Die Rekursion hat eine Tiefengrenze (`MAX_WRAPPER_DEPTH = 3`); an der Grenze
   wird fail-closed gesperrt, nicht erlaubt.
-- Eine fuehrende Klammergruppe ist nur mit einer reinen Property-Kette
-  zulaessig. Mächtigere Ausdruecke (Methodenaufrufe, Indexer, berechnete
-  Properties) bleiben gesperrt.
+- Hinter einer fuehrenden Klammergruppe sind nur zwei Formen erlaubt: eine
+  Property-Kette aus der festen Allowlist `SAFE_GROUP_PROPERTY_NAMES` (ohne
+  Argumente) **oder** ein Vergleich mit einem einzelnen Literal. Mächtigere
+  Ausdruecke (Methodenaufrufe, Indexer, berechnete Properties, Properties
+  ausserhalb der Allowlist, Vergleichsoperanden mit mehr als einem Token)
+  bleiben gesperrt.
 - **B2 ist mit dieser Welle im Branch behoben, aber noch nicht veroeffentlicht.**
   Merge, Tag, Release und Deploy werden erst behauptet, wenn sie stattgefunden
-  haben; bis dahin ist der Stand ungeprueft und unreviewt.
+  haben; bis dahin ist der Stand **reviewt** (Runde 1 und Runde 2: REJECTED,
+  Befunde in Code und Doku geschlossen) und **nicht** veroeffentlicht.
 - **Kein weiterer Attempt-6-Lauf.** Das Kontingent „genau ein Continuation“ ist
   verbraucht; ein weiterer Lauf braucht eine ausdrueckliche Eigentuemer-Freigabe
   **und** setzt einen neuen Controller, ein neues Review und eine neue
