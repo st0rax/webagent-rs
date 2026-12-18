@@ -78,8 +78,11 @@ datierte Übergaben sind **Log oder Entwurf**, kein Soll-Zustand.
 Ein Task, ein Branch, ein Scope. Nichts davon ist optional.
 
 Der Auftrag kommt aus `docs/TASKBOARD.json`, nicht aus einem Chat und nicht
-aus einer Issue-Nummer. Der erste freie Task im Board ist der Einstieg.
-Solange eine `free`-Zelle existiert, ist das der Anspruchspunkt. G-003
+aus einer Issue-Nummer. Mehrere Contributors können gleichzeitig arbeiten:
+jeder claimt eine eigene `free`-Zelle und arbeitet auf einem eigenen,
+isolierten Branch. Die ersten freien Zellen sind **T-1063, T-1064, T-1065**;
+sie sind unabhängig voneinander. Claimst du eine, ist sie dein Auftrag;
+claimst du nie eine, die bereits einen `owner` trägt. G-003
 ist die Produktdefinition, das Board ist die Claim-Quelle.
 
 1. Freien Task (`"status": "free"`) in `docs/TASKBOARD.json` wählen.
