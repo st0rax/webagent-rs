@@ -1,8 +1,8 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
-### T-1064 - G-003 Host-Beleg (2026-12-18, lokal, nicht veroeffentlicht)
+### T-1064 - G-003 Host-Beleg (2026-12-18, abgeschlossen)
 
-- Claim: `docs/TASKBOARD.json` T-1064 `claimed` durch `local/opencode`, Branch `docs/T-1064-host-proof`, `claimed_at=2026-12-18T23:58:36+01:00`.
+- Claim und Abschluss: `docs/TASKBOARD.json` T-1064 `done` durch `local/opencode`, Branch `docs/T-1064-host-proof`, `claimed_at=2026-12-18T23:58:36+01:00`. PR [#245](https://github.com/st0rax/webagent-rs/pull/245) nach `master` gemerged (Merge-Commit `51d5f7afea66e7bc912d07dd20535d086a24eb72`, `mergedAt=2026-12-18T23:04:02Z`), alle 5 CI-Checks gruen.
 - Beleg: `docs/proofs/T-1064/README.md` (Host `LENOVOSIRIS`, Windows 11 Pro AMD64, Rust/Git-Versionen, GNU/MSVC-Toolchains, Commands und Exit-Codes).
 - Kleiner Testschritt: zwei zusätzliche Assertions im bestehenden Test `provider_sessions::tests::store_dateiname_ist_brainsicher`; GNU-Toolchain gruen (1 passed, exit 0). Kein neues Modul oder Mechanismus.
 - Grenze: kein SDLC-Lauf, kein G-003-Done, kein Live-Provider-Test, kein Tag/Release/Deploy. `gcc`/`dlltool` fehlen; MSVC hat kein `link.exe`.
