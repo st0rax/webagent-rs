@@ -1,0 +1,37 @@
+{
+  "checked_at": "2026-12-18T15:55:51.679967+00:00",
+  "checks": {
+    "bridge_http": {
+      "url": "http://127.0.0.1:8788/",
+      "ok": true,
+      "status": 200,
+      "latency_ms": 50.53,
+      "body_prefix": "<!DOCTYPE html>\n<html lang=\"de\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"v",
+      "error": null
+    },
+    "bridge_port": {
+      "host": "127.0.0.1",
+      "port": 8788,
+      "ok": true,
+      "latency_ms": 0.22,
+      "error": null
+    },
+    "agent_chat_port": {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "ok": true,
+      "latency_ms": 0.16,
+      "error": null
+    },
+    "webagent_version": {
+      "cmd": "/root/webagent-rs-sdlc/target/debug/webagent --version",
+      "ok": false,
+      "exit_code": -2,
+      "latency_ms": 0.0,
+      "stdout": null,
+      "stderr": null,
+      "error": "FileNotFoundError: [Errno 2] No such file or directory: '/root/webagent-rs-sdlc/target/debug/webagent'"
+    }
+  },
+  "all_ok": false
+}

@@ -843,7 +843,7 @@
         "docs/API_BRIDGE_ARCHITECTURE.md",
         "START_HERE.md"
       ],
-      "objective": "Modulkarte, Abhaengigkeitsrichtung und Risiken an T-914ÔÇôT-919 anpassen; veraltete Phase-10-Drift-Hinweise entfernen.",
+      "objective": "Modulkarte, Abhaengigkeitsrichtung und Risiken an T-914\u00d4\u00c7\u00f4T-919 anpassen; veraltete Phase-10-Drift-Hinweise entfernen.",
       "non_goals": [
         "Keine Codeaenderung ausser Links/Status.",
         "Keine unbewiesenen Laufzeitfaehigkeiten."
@@ -905,7 +905,7 @@
         "src/api_bridge.rs",
         "src/api_bridge/store.rs"
       ],
-      "objective": "Columbo-P0: store.rs ist orphan. mod store setzen, Root-Duplikate (retrieve/delete/tenant/persist/ÔÇª) entfernen oder reexport-only, Produktion laeuft ueber Kindmodul.",
+      "objective": "Columbo-P0: store.rs ist orphan. mod store setzen, Root-Duplikate (retrieve/delete/tenant/persist/\u00d4\u00c7\u00aa) entfernen oder reexport-only, Produktion laeuft ueber Kindmodul.",
       "non_goals": [
         "Keine Semantik-/Pfad-Aenderung an openai-local-state-v1.",
         "Kein content/media/inference-Umzug."
@@ -972,7 +972,7 @@
       "id": "T-925",
       "phase": "12",
       "type": "docs",
-      "title": "Phase-11/12 Modulkarte: unwiredÔëádone + Skip T-914/T-919",
+      "title": "Phase-11/12 Modulkarte: unwired\u00d4\u00eb\u00e1done + Skip T-914/T-919",
       "status": "done",
       "owner": "pflege",
       "branch": "docs/T-925-modulkarte-sync",
@@ -983,7 +983,7 @@
         "START_HERE.md",
         "docs/TASKBOARD.md"
       ],
-      "objective": "Architekturdoku und START_HERE an store/content + Claim-Regel unwiredÔëádone anpassen; User-Skips T-914/T-919 dokumentieren; Phase-12-Slots nennen.",
+      "objective": "Architekturdoku und START_HERE an store/content + Claim-Regel unwired\u00d4\u00eb\u00e1done anpassen; User-Skips T-914/T-919 dokumentieren; Phase-12-Slots nennen.",
       "non_goals": [
         "Kein Produktionscode ausser Links/Status.",
         "Keine Live-Faehigkeitsaussagen."
@@ -1071,7 +1071,7 @@
       "proof_path": "docs/proofs/T-928/",
       "done_at": "2026-11-21",
       "proof": "docs/proofs/T-928/effort-survey-evidence.json",
-      "handoff": "Tabelle BrainÔåÆStatus, Branch und PR."
+      "handoff": "Tabelle Brain\u00d4\u00e5\u00c6Status, Branch und PR."
     },
     {
       "id": "T-929",
@@ -1088,7 +1088,7 @@
         "src/config/",
         "docs/proofs/T-929/"
       ],
-      "objective": "Columbo: Linux build&test flake profilesÔÇªreclaimed. Test mutex/Isolation oder Determinismus, damit master zuverlaessig gruen bleibt.",
+      "objective": "Columbo: Linux build&test flake profiles\u00d4\u00c7\u00aareclaimed. Test mutex/Isolation oder Determinismus, damit master zuverlaessig gruen bleibt.",
       "non_goals": [
         "Keine Feature-Arbeit an Profilen.",
         "Kein Skip des Tests ohne Beleg."
@@ -1141,7 +1141,7 @@
         "src/api_bridge.rs",
         "src/api_bridge/catalog.rs"
       ],
-      "objective": "Columbo Full-Review: catalog.rs orphan wie store/content. mod catalog setzen, Root-Duplikate (available_brains/auto-router/resolve_model/ÔÇª) entfernen oder reexport-only.",
+      "objective": "Columbo Full-Review: catalog.rs orphan wie store/content. mod catalog setzen, Root-Duplikate (available_brains/auto-router/resolve_model/\u00d4\u00c7\u00aa) entfernen oder reexport-only.",
       "non_goals": [
         "Keine neuen Modelle erfinden.",
         "Kein HTTP-Routing aus routing.rs hierher."
@@ -1864,7 +1864,7 @@
         "src/browser_inference.rs",
         "docs/API_BRIDGE.md"
       ],
-      "objective": "Am 2026-09-14 ab 14:51 antwortete deepseek in einer Pi-Session ueber die Bridge viermal statt mit WEBAGENT_INFERENCE/1 mit seinem internen Werkzeugformat als Text, etwa <´¢£´¢£DSML´¢£´¢£ calls><´¢£´¢£DSML´¢£´¢£ invoke name=\"write\"><´¢£´¢£DSML´¢£´¢£ parameter name=\"path\" string=\"true\">...</´¢£´¢£DSML´¢£´¢£ parameter></´¢£´¢£DSML´¢£´¢£ invoke></´¢£´¢£DSML´¢£´¢£ calls>. parse_response findet keinen Umschlag und liefert den Text als normale Antwort, Pi fuehrt nichts aus und die Sitzung stockt. Zu entscheiden: das Format als gleichwertige Umschlagsyntax erkennen und in tool_calls uebersetzen, oder es fail-closed als Protokollfehler melden, damit der Client nicht still eine Textantwort erhaelt. Eine Uebersetzung darf erst nach T-956 kommen, weil die Argumente aus derselben verfaelschenden Lesestrecke stammen.",
+      "objective": "Am 2026-09-14 ab 14:51 antwortete deepseek in einer Pi-Session ueber die Bridge viermal statt mit WEBAGENT_INFERENCE/1 mit seinem internen Werkzeugformat als Text, etwa <\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 calls><\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 invoke name=\"write\"><\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 parameter name=\"path\" string=\"true\">...</\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 parameter></\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 invoke></\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3DSML\u00b4\u00a2\u00a3\u00b4\u00a2\u00a3 calls>. parse_response findet keinen Umschlag und liefert den Text als normale Antwort, Pi fuehrt nichts aus und die Sitzung stockt. Zu entscheiden: das Format als gleichwertige Umschlagsyntax erkennen und in tool_calls uebersetzen, oder es fail-closed als Protokollfehler melden, damit der Client nicht still eine Textantwort erhaelt. Eine Uebersetzung darf erst nach T-956 kommen, weil die Argumente aus derselben verfaelschenden Lesestrecke stammen.",
       "dod": "Eine DSML-Antwort wird entweder in regulaere tool_calls mit exakt den Parametern uebersetzt oder als benannter Protokollfehler gemeldet, nie als Textantwort; Tests mit dem realen Beispiel belegen das; API_BRIDGE.md beschreibt die Entscheidung.",
       "handoff": "Reales DSML-Beispiel, Ergebnis vorher/nachher, Branch und Commit.",
       "non_goals": [
@@ -2025,23 +2025,23 @@
         "docs/TASKBOARD.md",
         "docs/CURRENT_WORK.md"
       ],
-      "objective": "Den in docs/PI_INSPIRED_CODING_AGENT.md abgelegten OpenCode-Auftrag in den bestehenden Bazaar-Arbeitsprozess einordnen, ohne den bestehenden webagent-rs-Betrieb oder seine Architektur zu ├╝berschreiben. Die Aufgabe muss in TASKBOARD.json als Quelle der Wahrheit stehen; Markdown-Spiegel und aktueller Handover-Stand werden konsistent aktualisiert.",
-      "dod": "Der Task ist in TASKBOARD.json korrekt geclaimt; TASKBOARD.md spiegelt T-963; CURRENT_WORK.md beschreibt Scope, Branch und Verifikationsstatus; Prompt-Dokument bleibt ein zus├ñtzlicher Entwicklungsauftrag und ├ñndert weder Rust-Code noch Laufzeitkonfiguration; JSON ist parsebar und git diff --check ist als erforderliches lokales Gate dokumentiert.",
-      "handoff": "Links zu Prompt und Taskboard; ge├ñnderte Pfade; Commit-/PR-Link; Verifikationsstatus klar als remote-dokumentarisch oder lokal ausgef├╝hrt unterscheiden.",
+      "objective": "Den in docs/PI_INSPIRED_CODING_AGENT.md abgelegten OpenCode-Auftrag in den bestehenden Bazaar-Arbeitsprozess einordnen, ohne den bestehenden webagent-rs-Betrieb oder seine Architektur zu \u251c\u255dberschreiben. Die Aufgabe muss in TASKBOARD.json als Quelle der Wahrheit stehen; Markdown-Spiegel und aktueller Handover-Stand werden konsistent aktualisiert.",
+      "dod": "Der Task ist in TASKBOARD.json korrekt geclaimt; TASKBOARD.md spiegelt T-963; CURRENT_WORK.md beschreibt Scope, Branch und Verifikationsstatus; Prompt-Dokument bleibt ein zus\u251c\u00f1tzlicher Entwicklungsauftrag und \u251c\u00f1ndert weder Rust-Code noch Laufzeitkonfiguration; JSON ist parsebar und git diff --check ist als erforderliches lokales Gate dokumentiert.",
+      "handoff": "Links zu Prompt und Taskboard; ge\u251c\u00f1nderte Pfade; Commit-/PR-Link; Verifikationsstatus klar als remote-dokumentarisch oder lokal ausgef\u251c\u255dhrt unterscheiden.",
       "non_goals": [
-        "Keine Rust-Code├ñnderungen.",
+        "Keine Rust-Code\u251c\u00f1nderungen.",
         "Keine automatische Implementierung des Coding-Agenten in diesem Task.",
-        "Keine ├änderung an Release, Tags, Login-Profilen oder Laufzeitkonfiguration."
+        "Keine \u251c\u00e4nderung an Release, Tags, Login-Profilen oder Laufzeitkonfiguration."
       ],
       "proof_path": "PR #72; merge commit 23ccca28; docs/PI_INSPIRED_CODING_AGENT.md; docs/TASKBOARD.json; docs/TASKBOARD.md; docs/CURRENT_WORK.md",
-      "verification": "JSON parse erfolgreich; T-963 in TASKBOARD.md und CURRENT_WORK.md verifiziert; keine abschliessenden Leerzeichen in den vier gepr├╝ften Dateien; lokales git diff --check und Rust-Tests in dieser Remote-Umgebung nicht ausgef├╝hrt",
+      "verification": "JSON parse erfolgreich; T-963 in TASKBOARD.md und CURRENT_WORK.md verifiziert; keine abschliessenden Leerzeichen in den vier gepr\u251c\u255dften Dateien; lokales git diff --check und Rust-Tests in dieser Remote-Umgebung nicht ausgef\u251c\u255dhrt",
       "done_at": "2026-10-15"
     },
     {
       "id": "T-964",
       "phase": "14",
       "type": "docs",
-      "title": "Repository ohne Chat-Kontext verst├ñndlich machen",
+      "title": "Repository ohne Chat-Kontext verst\u251c\u00f1ndlich machen",
       "status": "done",
       "owner": "chatgpt-codex",
       "branch": "docs/T-964-newcomer-onboarding",
@@ -2054,16 +2054,16 @@
         "docs/TASKBOARD.md",
         "docs/CURRENT_WORK.md"
       ],
-      "objective": "Das Repository so strukturieren und erkl├ñren, dass ein neuer Mensch oder Agent ohne vorherigen Chat Zweck, aktuelle Realit├ñt, Einstiegspunkte und sichere erste Schritte versteht. README als verl├ñssliche Landeseite, klare Trennung zwischen Benutzen/Entwickeln und deutlich markierte aktuelle versus historische Informationen.",
-      "dod": "README f├╝hrt in wenigen Minuten zu Zweck, Download/Nutzung, Entwicklungseinstieg und autoritativen Quellen; NEWCOMER_GUIDE erkl├ñrt Projektmodell, Architekturkarte, Dokumentrollen, Einstieg f├╝r Nutzer/Contributor/Agent sowie Claim/Test/PR-Ablauf; veraltete Statusbehauptungen werden nicht als aktueller Zustand ausgegeben; Taskboard-Spiegel und CURRENT_WORK sind konsistent; JSON parsebar und git diff --check sauber.",
-      "handoff": "├änderungspfade, PR/Commit, gepr├╝fte Links und Inhaltskonsistenz; klar angeben, dass in der Remote-Umgebung keine lokalen Rust-Gates ausgef├╝hrt wurden.",
+      "objective": "Das Repository so strukturieren und erkl\u251c\u00f1ren, dass ein neuer Mensch oder Agent ohne vorherigen Chat Zweck, aktuelle Realit\u251c\u00f1t, Einstiegspunkte und sichere erste Schritte versteht. README als verl\u251c\u00f1ssliche Landeseite, klare Trennung zwischen Benutzen/Entwickeln und deutlich markierte aktuelle versus historische Informationen.",
+      "dod": "README f\u251c\u255dhrt in wenigen Minuten zu Zweck, Download/Nutzung, Entwicklungseinstieg und autoritativen Quellen; NEWCOMER_GUIDE erkl\u251c\u00f1rt Projektmodell, Architekturkarte, Dokumentrollen, Einstieg f\u251c\u255dr Nutzer/Contributor/Agent sowie Claim/Test/PR-Ablauf; veraltete Statusbehauptungen werden nicht als aktueller Zustand ausgegeben; Taskboard-Spiegel und CURRENT_WORK sind konsistent; JSON parsebar und git diff --check sauber.",
+      "handoff": "\u251c\u00e4nderungspfade, PR/Commit, gepr\u251c\u255dfte Links und Inhaltskonsistenz; klar angeben, dass in der Remote-Umgebung keine lokalen Rust-Gates ausgef\u251c\u255dhrt wurden.",
       "non_goals": [
-        "Keine Rust-Code├ñnderungen oder Verhaltens├ñnderungen.",
-        "Keine Release-, Tag-, Login- oder Laufzeit├ñnderungen.",
-        "Keine historischen Befunde l├Âschen; nur als Historie kennzeichnen oder verlinken."
+        "Keine Rust-Code\u251c\u00f1nderungen oder Verhaltens\u251c\u00f1nderungen.",
+        "Keine Release-, Tag-, Login- oder Laufzeit\u251c\u00f1nderungen.",
+        "Keine historischen Befunde l\u251c\u00c2schen; nur als Historie kennzeichnen oder verlinken."
       ],
       "proof_path": "PR #73 (https://github.com/st0rax/webagent-rs/pull/73); merge commit 76ba3b303d78135e8927b2bd7f1cd382732fdc8e; docs/NEWCOMER_GUIDE.md; README.md; docs/TASKBOARD.md; docs/CURRENT_WORK.md",
-      "verification": "TASKBOARD.json erfolgreich geparst; PR #73 gemergt; Guide-Zielpfade fuer API_BRIDGE.md und PROTOCOL_SCHEMA.md sowie START_HERE, AGENTS, GOALS, WORK_CONTRACT, OVERVIEW, ARCHITECTURE, COLLABORATION, GIT_GLOSSAR und README gepr├╝ft; Taskboard-Spiegel enth├ñlt T-964 und Guide-Link; keine Rust-Code├ñnderungen. Lokales git diff --check nicht ausgef├╝hrt.",
+      "verification": "TASKBOARD.json erfolgreich geparst; PR #73 gemergt; Guide-Zielpfade fuer API_BRIDGE.md und PROTOCOL_SCHEMA.md sowie START_HERE, AGENTS, GOALS, WORK_CONTRACT, OVERVIEW, ARCHITECTURE, COLLABORATION, GIT_GLOSSAR und README gepr\u251c\u255dft; Taskboard-Spiegel enth\u251c\u00f1lt T-964 und Guide-Link; keine Rust-Code\u251c\u00f1nderungen. Lokales git diff --check nicht ausgef\u251c\u255dhrt.",
       "done_at": "2026-10-15"
     },
     {
@@ -2161,7 +2161,7 @@
       ],
       "proof_path": "docs/proofs/T-968/",
       "verification": "2026-11-25 real gemessen: cargo fmt exit 0; cargo build exit 0; cargo test --lib 1512 passed / 0 failed / 1 ignored (7 eigene effort-Fixtures gruen); cargo clippy --all-targets -- -D warnings exit 0; git diff --check exit 0; webagent --skip-startup-reconcile verify --brain kimi --cap reasoning_effort --headless = Passed 10054ms, 'Schnell Hoch' -> 'Standard', unabhaengig gelesen 'Schnell Standard', Rueckweg=true; Proof-Store ts 2026-11-25T02:18:35Z outcome=passed selector_hash=2705021080.",
-      "claimed_note": "Belegte Ausgangslage 2026-11-25: diagnose kimi Ready/logged_in; verify reasoning_effort Failed 4838ms; survey --open model_menu zeigt model-select-trigger 'Schnell Hoch' und model-effort-item 'Denkaufwand Hoch'. Ursache zusätzlich: Nutzer-Override hatte model-effort-item als Option; nach Korrektur des Options-Keys passed."
+      "claimed_note": "Belegte Ausgangslage 2026-11-25: diagnose kimi Ready/logged_in; verify reasoning_effort Failed 4838ms; survey --open model_menu zeigt model-select-trigger 'Schnell Hoch' und model-effort-item 'Denkaufwand Hoch'. Ursache zus\u00e4tzlich: Nutzer-Override hatte model-effort-item als Option; nach Korrektur des Options-Keys passed."
     },
     {
       "id": "T-969",
@@ -2191,7 +2191,7 @@
       ],
       "proof_path": "docs/CURRENT_WORK.md",
       "verification": "Noch offen; lokale Gates werden im Handover eingetragen.",
-      "claimed_note": "Auftrag des Eigentuemers 2026-11-25: 'optimier das projekt soweit möglich'. Der zuerst zu breit gefasste T-969 wurde auf Wunsch in vier Tasks aufgeteilt."
+      "claimed_note": "Auftrag des Eigentuemers 2026-11-25: 'optimier das projekt soweit m\u00f6glich'. Der zuerst zu breit gefasste T-969 wurde auf Wunsch in vier Tasks aufgeteilt."
     },
     {
       "id": "T-970",
@@ -2212,7 +2212,7 @@
         "docs/TASKBOARD.json",
         "docs/TASKBOARD.md"
       ],
-      "objective": "src/brain_score.rs hält PENDING_TURN, PENDING_WEB_SEARCH und PENDING_SOURCE_HINTS als prozessglobale Mutexe. Bei parallelen Läufen oder einem abgebrochenen Lauf kann ein Beobachtungsrest in den nächsten Turn wandern. Ziel: Zustand pro Lauf/Thread trennen oder beim Laufbeginn verbindlich zurücksetzen, ohne die bestehende Event-Semantik zu aendern.",
+      "objective": "src/brain_score.rs h\u00e4lt PENDING_TURN, PENDING_WEB_SEARCH und PENDING_SOURCE_HINTS als prozessglobale Mutexe. Bei parallelen L\u00e4ufen oder einem abgebrochenen Lauf kann ein Beobachtungsrest in den n\u00e4chsten Turn wandern. Ziel: Zustand pro Lauf/Thread trennen oder beim Laufbeginn verbindlich zur\u00fccksetzen, ohne die bestehende Event-Semantik zu aendern.",
       "dod": "Eine Regressionstest-Fixture belegt, dass zwei gleichzeitige oder nacheinander folgende Laeufe sich nicht gegenseitig mit Websuchzustand/Quellenhinweisen kontaminieren; bestehende Brain-Score-Tests bleiben gruen; cargo fmt --all -- --check, cargo clippy --all-targets -- -D warnings, cargo test --lib und git diff --check gruen.",
       "handoff": "Claim 2026-11-25 durch local/opencode, Basis master 1c93cfe. Kein Live-Lauf, kein Merge und kein done vor PR und Freigabe.",
       "non_goals": [
@@ -2222,7 +2222,7 @@
       ],
       "proof_path": "docs/CURRENT_WORK.md",
       "verification": "2026-11-25 auf fix/T-970-observation-scope real gemessen: cargo fmt --all -- --check exit 0; cargo clippy --all-targets -- -D warnings exit 0; cargo test --lib 1519 passed / 0 failed / 1 ignored (inkl. t970_parallelaeufe_teilen_keine_beobachtungen und t970_pending_scope_verhindert_reste_aus_frueheren_laeufen); git diff --check exit 0.",
-      "claimed_note": "Fund aus dem Prompt-Abgleich 2026-11-25: globale PUFFER in src/brain_score.rs:193-210, Konsum in record_event_at. Umsetzung: thread_local! RefCell statt drei Mutexe, PendingScope (RAII) an den Laufgrenzen in relay.rs und repl/pool.rs; öffentliche Signaturen und Event-Format unverändert."
+      "claimed_note": "Fund aus dem Prompt-Abgleich 2026-11-25: globale PUFFER in src/brain_score.rs:193-210, Konsum in record_event_at. Umsetzung: thread_local! RefCell statt drei Mutexe, PendingScope (RAII) an den Laufgrenzen in relay.rs und repl/pool.rs; \u00f6ffentliche Signaturen und Event-Format unver\u00e4ndert."
     },
     {
       "id": "T-971",
@@ -2243,7 +2243,7 @@
         "docs/TASKBOARD.json",
         "docs/TASKBOARD.md"
       ],
-      "objective": "AccessMode::VerifiedFree in src/free_cloud_chat.rs markiert Modelle als verifiziert kostenlos, hat aber keinen Bezug zum einzigen Beleg-Gate in src/capability_proof.rs. Ziel: entweder an das vorhandene Gate mit TTL/Selector-Hash anbinden oder die Registry-Kennzeichnung ausdrücklich als dokumentierter, nicht gate-gestützter Befund ausweisen — ohne zweiten Belegspeicher.",
+      "objective": "AccessMode::VerifiedFree in src/free_cloud_chat.rs markiert Modelle als verifiziert kostenlos, hat aber keinen Bezug zum einzigen Beleg-Gate in src/capability_proof.rs. Ziel: entweder an das vorhandene Gate mit TTL/Selector-Hash anbinden oder die Registry-Kennzeichnung ausdr\u00fccklich als dokumentierter, nicht gate-gest\u00fctzter Befund ausweisen \u2014 ohne zweiten Belegspeicher.",
       "dod": "Der Unterschied zwischen Registry-Eintrag und capability_proof-Beleg ist im Code oder in der Doku explizit benannt; es entsteht kein zweiter Belegspeicher; bestehende Free-Cloud-Tests bleiben gruen; cargo fmt --all -- --check, cargo clippy --all-targets -- -D warnings, cargo test --lib und git diff --check gruen.",
       "handoff": "Claim 2026-11-25 durch local/opencode, Basis master 1c93cfe. Kein Live-Provider-Call, kein Merge und kein done vor PR und Freigabe.",
       "non_goals": [
@@ -2276,7 +2276,7 @@
         "docs/TASKBOARD.json",
         "docs/TASKBOARD.md"
       ],
-      "objective": "src/webview_runtime.rs (3315 Zeilen) und src/controller.rs (3349 Zeilen) verletzen die Prompt-Leitlinie, grosse Dateien auf Verantwortlichkeiten zu prüfen. Ziel: kohaerente Test-/Hilfsbloecke in Untermodule auslagern, damit beide Dateien unter 3000 Zeilen liegen, ohne Verhalten, API oder Plattformpfade zu aendern.",
+      "objective": "src/webview_runtime.rs (3315 Zeilen) und src/controller.rs (3349 Zeilen) verletzen die Prompt-Leitlinie, grosse Dateien auf Verantwortlichkeiten zu pr\u00fcfen. Ziel: kohaerente Test-/Hilfsbloecke in Untermodule auslagern, damit beide Dateien unter 3000 Zeilen liegen, ohne Verhalten, API oder Plattformpfade zu aendern.",
       "dod": "Beide Dateien haben weniger als 3000 Zeilen; alle ausgelagerten Tests laufen weiterhin unter cargo test --lib; cargo fmt --all -- --check, cargo clippy --all-targets -- -D warnings und git diff --check gruen; kein neues Verhalten.",
       "handoff": "Claim 2026-11-25 durch local/opencode, Basis master 1c93cfe. Kein Merge und kein done vor PR und Freigabe.",
       "non_goals": [
@@ -3260,7 +3260,7 @@
         "docs/proofs/T-1021/visibility-after-turn.txt"
       ],
       "proof_path": "docs/proofs/T-1021/README.md",
-      "verification": "Claim cd0888c gepusht. Ausgangslage vor dem Binary-Eingriff: nur waehrend des Turns sichtbar (HWND 1442666, 06:42:01..06:42:18 Rect=320,66,1616,1005), danach Fenster geschlossen durch BrowserPool::stop_brain. Nach ausdruecklicher Freigabe: Opt-in WEBAGENT_KEEP_WINDOWS_VISIBLE in config::brains, park_offscreen no-op, stop_brain ohne Teardown; Supervisor setzt das Flag und startet ohne --headless. Finale Gates: fmt 0, clippy 0, lib 459+193+632+284=1568 passed / 0 failed / 1 ignored (+3 neue Tests), arch 5, tui 0, no-default 0, diff-check 0, release 0, webagent 0.11.9. Deploy: EXE SHA256 9C33E843EFD4F49CC188150334234960C59DF7099E472FD76661AA6D34EF0CE7, DLL 465A7DDFB3A0DA4C3965DAF2AD6AC7548513F42329B58AEBC337311C10EA0A6F, Backup backup-release-before-T1021-20261127 (alte EXE CE6F874F...). Produktive Bridge PID=18544, CommandLine ohne --headless, health=ok, supervisor.log 07:03:03 Bridge gestartet/OK. Live-Turn 07:04:30 success=true (Event brain_score/events.jsonl, prompt_chars=1041, sends=1). Finaler Beleg ohne weiteren Turn 07:07:23..07:07:53: HWND 3803212 'webagent · chatgpt (1)', Visible=True, 7/7 Messpunkte Rect=320,66,1616,1005; zusaetzlich 07:05:17..07:06:37 waehrend eines weiteren Turns durchgehend sichtbar. Ein Folgeturn lief in einen HTTP-Client-Timeout, ohne dass das Fenster verschwand; kein success-Event dafuer behauptet. Kein Login, keine Zugangsdatenausgabe, kein Prompt-Rohtext im Log, kein Tag/Release in dieser Scheibe. Siehe docs/proofs/T-1021/README.md.",
+      "verification": "Claim cd0888c gepusht. Ausgangslage vor dem Binary-Eingriff: nur waehrend des Turns sichtbar (HWND 1442666, 06:42:01..06:42:18 Rect=320,66,1616,1005), danach Fenster geschlossen durch BrowserPool::stop_brain. Nach ausdruecklicher Freigabe: Opt-in WEBAGENT_KEEP_WINDOWS_VISIBLE in config::brains, park_offscreen no-op, stop_brain ohne Teardown; Supervisor setzt das Flag und startet ohne --headless. Finale Gates: fmt 0, clippy 0, lib 459+193+632+284=1568 passed / 0 failed / 1 ignored (+3 neue Tests), arch 5, tui 0, no-default 0, diff-check 0, release 0, webagent 0.11.9. Deploy: EXE SHA256 9C33E843EFD4F49CC188150334234960C59DF7099E472FD76661AA6D34EF0CE7, DLL 465A7DDFB3A0DA4C3965DAF2AD6AC7548513F42329B58AEBC337311C10EA0A6F, Backup backup-release-before-T1021-20261127 (alte EXE CE6F874F...). Produktive Bridge PID=18544, CommandLine ohne --headless, health=ok, supervisor.log 07:03:03 Bridge gestartet/OK. Live-Turn 07:04:30 success=true (Event brain_score/events.jsonl, prompt_chars=1041, sends=1). Finaler Beleg ohne weiteren Turn 07:07:23..07:07:53: HWND 3803212 'webagent \u00b7 chatgpt (1)', Visible=True, 7/7 Messpunkte Rect=320,66,1616,1005; zusaetzlich 07:05:17..07:06:37 waehrend eines weiteren Turns durchgehend sichtbar. Ein Folgeturn lief in einen HTTP-Client-Timeout, ohne dass das Fenster verschwand; kein success-Event dafuer behauptet. Kein Login, keine Zugangsdatenausgabe, kein Prompt-Rohtext im Log, kein Tag/Release in dieser Scheibe. Siehe docs/proofs/T-1021/README.md.",
       "done_at": "2026-11-27"
     },
     {
@@ -3332,7 +3332,7 @@
         "docs/proofs/T-1023/gates.txt"
       ],
       "proof_path": "docs/proofs/T-1023/README.md",
-      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; zehn Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). PR #119 gegen master gemergt (Merge a23c8af, Code f5c8292, alle fuenf CI-Checks gruen); der CI-Fund fehlendes Referenzbanner wurde mit 17bec54 behoben und als Gate ergaenzt. PR #120 (Abschlussdoku) als edfb36e gemergt. Tag/Release v0.11.12 auf 2c0e843 veröffentlicht; Produktiv-EXE 031F9CF0DF74EF2ED8B5973764E1CB5E90F07A8EEE6AA516C36E5BC76C64F393 mit Backup deploy-20261130-005650 ausgetauscht, Bridge PID 4812, Doctor + Tool-Loop gruen. Eingefrorene Patch-Diffs bleiben unveraendert."
+      "verification": "Lokal geprueft: cargo test -p webagent-core request_id_wird_persistiert 1/1; cargo test -p webagent-api request_id 2/2; cargo test --test request_id_wire 1/1; cargo fmt --check 0; zehn Gates ueber gates.ps1 alle Exit 0 (Bericht patches/request-id-gates-report.md). PR #119 gegen master gemergt (Merge a23c8af, Code f5c8292, alle fuenf CI-Checks gruen); der CI-Fund fehlendes Referenzbanner wurde mit 17bec54 behoben und als Gate ergaenzt. PR #120 (Abschlussdoku) als edfb36e gemergt. Tag/Release v0.11.12 auf 2c0e843 ver\u00f6ffentlicht; Produktiv-EXE 031F9CF0DF74EF2ED8B5973764E1CB5E90F07A8EEE6AA516C36E5BC76C64F393 mit Backup deploy-20261130-005650 ausgetauscht, Bridge PID 4812, Doctor + Tool-Loop gruen. Eingefrorene Patch-Diffs bleiben unveraendert."
     },
     {
       "id": "T-1024",
@@ -3437,7 +3437,7 @@
     },
     {
       "id": "T-1027",
-      "title": "CLI-Parameter-Aufräumen (Hilfe, Aliasse, Port-Konsistenz)",
+      "title": "CLI-Parameter-Aufr\u00e4umen (Hilfe, Aliasse, Port-Konsistenz)",
       "type": "code",
       "phase": "17",
       "status": "done",
@@ -3516,11 +3516,11 @@
         "T-1028",
         "T-1005"
       ],
-      "objective": "Sanity-Check-Cleanup ohne Mega-Rewrite: ask als kanonische Eingabe (run≈ask --auto, relay≈ask --chat, Flag-Paritaet); Selector-Werkzeuge unter brain nesten (Root-Aliasse bleiben); soft check-JSON-Orientierung, ui-Hilfe, design-vote unter dev; run-Gruppe weiter deferred dokumentieren.",
+      "objective": "Sanity-Check-Cleanup ohne Mega-Rewrite: ask als kanonische Eingabe (run\u2248ask --auto, relay\u2248ask --chat, Flag-Paritaet); Selector-Werkzeuge unter brain nesten (Root-Aliasse bleiben); soft check-JSON-Orientierung, ui-Hilfe, design-vote unter dev; run-Gruppe weiter deferred dokumentieren.",
       "dod": "webagent brain probe|survey|section|mode|menu|toggle|shot|model --help; root-Aliasse aufrufbar; ask --chat akzeptiert timeout/model/message-file; design-vote via dev; ensure-bridge.ps1 und api-serve Default chatgpt unveraendert; cargo test --bin webagent cli:: gruen; fmt/clippy/CI gruen; Beleg docs/proofs/T-1029/; PR gegen master; Restschuld dokumentiert.",
       "non_goals": [
         "Kein Feature-Ausbau von design-vote/count/tui/swarm.",
-        "Kein Merge workers→swarm oder ui→tui.",
+        "Kein Merge workers\u2192swarm oder ui\u2192tui.",
         "Keine run-Gruppe (Leaf-Konflikt mit run --task bleibt).",
         "Kein Wechsel des api-serve Defaults von chatgpt auf auto.",
         "Kein Semver-Tag/Release-Bump noetig; Deploy nach gruener CI erlaubt."
@@ -3617,7 +3617,7 @@
       "depends_on": [
         "T-1031"
       ],
-      "objective": "Ask/Run/Relay und Nested-Aliasse auf gemeinsame clap-*Args mit #[command(flatten)] bringen; Feld-Duplikate und doppelte Match-Arme in main.rs reduzieren; Verhalten und Root-Aliasse unveraendert. cli.rs soll nicht weiter wachsen — ideal Modul-Split unter src/cli/ wenn weiter >1k Zeilen. Intended branch on claim: \\refactor/T-1032-cli-shared-args\\.",
+      "objective": "Ask/Run/Relay und Nested-Aliasse auf gemeinsame clap-*Args mit #[command(flatten)] bringen; Feld-Duplikate und doppelte Match-Arme in main.rs reduzieren; Verhalten und Root-Aliasse unveraendert. cli.rs soll nicht weiter wachsen \u2014 ideal Modul-Split unter src/cli/ wenn weiter >1k Zeilen. Intended branch on claim: \\refactor/T-1032-cli-shared-args\\.",
       "dod": "Shared Args fuer Auto-/Chat-Pfade; Root-Aliasse weiter parsebar; ensure-bridge.ps1 und api serve unveraendert; cargo test --bin webagent --locked cli:: gruen; fmt/clippy/CI gruen; Beleg docs/proofs/T-1032/; PR gegen master; Zeilenbudget cli.rs dokumentiert (nicht hoeher ohne Split).",
       "non_goals": [
         "Keine run-Gruppe (T-1033/Restschuld separat).",
@@ -3685,7 +3685,7 @@
       "depends_on": [
         "T-1031"
       ],
-      "objective": "send_gemini/send_qwen in eine Pipeline (wie send_generic) aufloesen; Verhalten ueber Selektordaten (submit_mode, preflight, proof_*, attempts) statt send_strategy→Funktionsname. Drift schliessen: Preflight, user_baseline, strat_flags gelten fuer alle Profile. Intended branch on claim: \\refactor/T-1034-send-pipeline-unify\\.",
+      "objective": "send_gemini/send_qwen in eine Pipeline (wie send_generic) aufloesen; Verhalten ueber Selektordaten (submit_mode, preflight, proof_*, attempts) statt send_strategy\u2192Funktionsname. Drift schliessen: Preflight, user_baseline, strat_flags gelten fuer alle Profile. Intended branch on claim: \\refactor/T-1034-send-pipeline-unify\\.",
       "dod": "backend.send ruft eine Pipeline; send_gemini/send_qwen geloescht oder duenne Deprecated-Wrapper weg; gemini.json/qwen.json tragen Semantik-Keys; bestehende browser/send-Tests gruen + Regression fuer Preflight/Proof-Paritaet; Beleg docs/proofs/T-1034/; PR gegen master; kein bewusstes Verhaltens-Delta ohne Messung.",
       "non_goals": [
         "Kein Zerlegen von send.rs in Dateien (das ist T-1035).",
@@ -4013,8 +4013,8 @@
       "depends_on": [
         "T-1038"
       ],
-      "objective": "Nach dem bestehenden core/transport/api-Split entscheiden, welche Root-Module (controller, benchmark, tui, …) eigene Crates brauchen: Zielgrenzen, Abhaengigkeitsrichtung, Migrationsreihenfolge, Risiken. Nur Design — kein Code-Move. Intended branch on claim: docs/T-1044-root-crate-split.",
-      "dod": "docs/arch/CRATE_SPLIT.md (oder Nachfolger) ergaenzt um Phase-19-Vorschlag mit Modul→Crate-Tabelle, depends_on-Vorschlag fuer Folgetasks, Nicht-Ziele; Beleg docs/proofs/T-1044/; PR; keine Rust-Moves.",
+      "objective": "Nach dem bestehenden core/transport/api-Split entscheiden, welche Root-Module (controller, benchmark, tui, \u2026) eigene Crates brauchen: Zielgrenzen, Abhaengigkeitsrichtung, Migrationsreihenfolge, Risiken. Nur Design \u2014 kein Code-Move. Intended branch on claim: docs/T-1044-root-crate-split.",
+      "dod": "docs/arch/CRATE_SPLIT.md (oder Nachfolger) ergaenzt um Phase-19-Vorschlag mit Modul\u2192Crate-Tabelle, depends_on-Vorschlag fuer Folgetasks, Nicht-Ziele; Beleg docs/proofs/T-1044/; PR; keine Rust-Moves.",
       "non_goals": [
         "Kein Cargo-Workspace-Umbau in diesem Task.",
         "Keine Layer-Exception-Massenloeschung.",
@@ -4029,7 +4029,7 @@
         "docs/TASKBOARD.md"
       ],
       "proof_path": "docs/proofs/T-1044/README.md",
-      "verification": "PR #151 merged as 9de9b28; CRATE_SPLIT.md §10; CI green",
+      "verification": "PR #151 merged as 9de9b28; CRATE_SPLIT.md \u00a710; CI green",
       "owner": "grok-agent",
       "branch": "docs/T-1044-root-crate-split",
       "claimed_at": "2026-12-06",
@@ -4044,7 +4044,7 @@
       "depends_on": [
         "T-1038"
       ],
-      "objective": "Den seit T-1005/T-1028 bewusst offenen Leaf-Konflikt loesen: Optionen dokumentieren (Gruppe umbenennen, run nur als Alias belassen, Nested-Subcommands ohne Breaking, …), Empfehlung + Folgetask-Skizze. Kein clap-Umbau in diesem Schnitt. Intended branch on claim: docs/T-1045-run-group-design.",
+      "objective": "Den seit T-1005/T-1028 bewusst offenen Leaf-Konflikt loesen: Optionen dokumentieren (Gruppe umbenennen, run nur als Alias belassen, Nested-Subcommands ohne Breaking, \u2026), Empfehlung + Folgetask-Skizze. Kein clap-Umbau in diesem Schnitt. Intended branch on claim: docs/T-1045-run-group-design.",
       "dod": "docs/arch/CLI_GROUPS.md Abschnitt mit Entscheidungsmatrix und Empfehlung; Folgetask-ID-Vorschlag oder explizit deferred; ensure-bridge.ps1 / api serve Kompatibilitaetsnotiz; Beleg docs/proofs/T-1045/; PR; kein Rust.",
       "non_goals": [
         "Kein clap-Attribute-Change in diesem Task.",
@@ -4060,7 +4060,7 @@
         "docs/TASKBOARD.md"
       ],
       "proof_path": "docs/proofs/T-1045/README.md",
-      "verification": "git diff --check; CLI_GROUPS §9 Entscheidung; PR #153 merged 6f13e26; CI green.",
+      "verification": "git diff --check; CLI_GROUPS \u00a79 Entscheidung; PR #153 merged 6f13e26; CI green.",
       "owner": "grok-agent",
       "branch": "docs/T-1045-run-group-design",
       "claimed_at": "2026-12-06",
@@ -4078,8 +4078,8 @@
       "depends_on": [
         "T-1045"
       ],
-      "objective": "Nach Abschluss Phase 19 die T-1044-Folgeskizzen F1–F3 als claimbare Phase-20-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer Benchmark↔Controller-Fassade, webagent-benchmark und webagent-controller; Handover/GOALS/Spiegel konsistent. Intended branch on claim: docs/T-1046-phase20-board.",
-      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 20; T-1047..T-1049 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-20-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT §10.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "objective": "Nach Abschluss Phase 19 die T-1044-Folgeskizzen F1\u2013F3 als claimbare Phase-20-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer Benchmark\u2194Controller-Fassade, webagent-benchmark und webagent-controller; Handover/GOALS/Spiegel konsistent. Intended branch on claim: docs/T-1046-phase20-board.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 20; T-1047..T-1049 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-20-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT \u00a710.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
       "non_goals": [
         "Keine Rust-Quellcode-Aenderungen.",
         "Kein Claim der Code-Tasks T-1047..T-1049 in diesem Schnitt.",
@@ -4103,7 +4103,7 @@
     },
     {
       "id": "T-1047",
-      "title": "Benchmark↔Controller-Fassade / Cycle schrumpfen (Messung + Traits)",
+      "title": "Benchmark\u2194Controller-Fassade / Cycle schrumpfen (Messung + Traits)",
       "type": "refactor",
       "phase": "20",
       "status": "done",
@@ -4222,7 +4222,7 @@
         "T-1049"
       ],
       "objective": "Nach Abschluss Phase 20 die T-1044-Folgeskizze F4 als claimbare Phase-21-Scheiben oeffnen: Anweisung aktualisieren, freie Tasks fuer webagent-webui und webagent-tui; Handover/GOALS/Spiegel konsistent. Intended branch on claim: docs/T-1050-phase21-board.",
-      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 21; T-1051..T-1052 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-21-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT §10.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
+      "dod": "docs/arch/STRUCTURE_BAZAAR.md beschreibt Phase 21; T-1051..T-1052 stehen als free in TASKBOARD.json; TASKBOARD.md Spiegel+Phase-21-Abschnitt; CURRENT_WORK und GOALS nennen naechste sichere Aktion; CRATE_SPLIT \u00a710.6 zeigt auf Task-IDs; kein Rust-Verhalten geaendert; PR gegen master.",
       "non_goals": [
         "Keine Rust-Quellcode-Aenderungen.",
         "Kein Claim der Code-Tasks T-1051..T-1052 in diesem Schnitt.",
@@ -4298,7 +4298,7 @@
         "T-1050"
       ],
       "objective": "TUI-Cluster (tui*, bin_hooks, chat_tui; optional brain_grid/brain_wall) als Workspace-Crate webagent-tui extrahieren; Feature-Hygiene; Root-Reexports. Ein Crate, ein PR. Intended branch on claim: refactor/T-1052-webagent-tui-crate.",
-      "dod": "Cargo workspace Member webagent-tui; Module verschoben; Feature tui klar gekapselt; Root-Reexports; cargo test --locked gruen; fmt/clippy; Beleg docs/proofs/T-1052/; panel_sink/Desktop-Sink laut CRATE_SPLIT §10.3 belassen; PR gegen master.",
+      "dod": "Cargo workspace Member webagent-tui; Module verschoben; Feature tui klar gekapselt; Root-Reexports; cargo test --locked gruen; fmt/clippy; Beleg docs/proofs/T-1052/; panel_sink/Desktop-Sink laut CRATE_SPLIT \u00a710.3 belassen; PR gegen master.",
       "non_goals": [
         "Kein webagent-webui-Move (T-1051).",
         "Kein CLI jobs-Nest (F-jobs).",
@@ -4491,8 +4491,8 @@
       "claimed_at": "2026-12-12",
       "done_at": "2026-12-12",
       "depends_on": [],
-      "objective": "GitHub #225: shell_launch_spec auf Windows pwsh → powershell.exe → cmd.exe; shell_available(cmd /c ver); wrap_cmd_command mit Temp-.cmd, chcp 65001 und Marker __W2T_DONE_{nonce}__%ERRORLEVEL%__; wrap_command dispatch; Tests.",
-      "dod": "Executor startet ohne PowerShell über cmd; Marker-Exit-Code bleibt; UTF-8 via chcp 65001; Unit-Tests für cmd-Wrapper grün; CURRENT_WORK + TASKBOARD; Issue #225 geschlossen; PR gegen master.",
+      "objective": "GitHub #225: shell_launch_spec auf Windows pwsh \u2192 powershell.exe \u2192 cmd.exe; shell_available(cmd /c ver); wrap_cmd_command mit Temp-.cmd, chcp 65001 und Marker __W2T_DONE_{nonce}__%ERRORLEVEL%__; wrap_command dispatch; Tests.",
+      "dod": "Executor startet ohne PowerShell \u00fcber cmd; Marker-Exit-Code bleibt; UTF-8 via chcp 65001; Unit-Tests f\u00fcr cmd-Wrapper gr\u00fcn; CURRENT_WORK + TASKBOARD; Issue #225 geschlossen; PR gegen master.",
       "non_goals": [
         "Kein XP-CI-Runner.",
         "Kein Spielewiese-Deploy ohne Freigabe."
@@ -4504,7 +4504,7 @@
         "docs/CURRENT_WORK.md"
       ],
       "proof_path": "docs/proofs/T-1058/README.md",
-      "verification": "PR #226 merged (07876d0); executor:: 15/15; follow-up proof Banner für betriebs_markdown.",
+      "verification": "PR #226 merged (07876d0); executor:: 15/15; follow-up proof Banner f\u00fcr betriebs_markdown.",
       "context_files": [
         "crates/webagent-core/src/executor.rs",
         "https://github.com/st0rax/webagent-rs/issues/225"
@@ -4554,7 +4554,9 @@
       "owner": "grok-agent",
       "branch": "master",
       "claimed_at": "2026-12-12",
-      "depends_on": ["T-1059"],
+      "depends_on": [
+        "T-1059"
+      ],
       "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
       "dod": "POST /api/agents/message + transcript API; Launcher-HTML Chat-Pfad; Unit/HTTP-Tests gruen; PR #231 gemergt; Tag v0.12.26 + GitHub-Release-Asset; Live-Smoke mit eingeloggtem Brain.",
       "non_goals": [
@@ -4587,7 +4589,9 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "feat/launcher-agent-mesh-tools",
-      "depends_on": ["T-1060"],
+      "depends_on": [
+        "T-1060"
+      ],
       "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
       "dod": "role+primary im Agent-JSON; webagent-api tool-loop (kein tui-Dep); launcher Dispatch + Direktchat; UI Role/Hints/Peer-Zeilen; Unit/HTTP/Embed-Tests; CURRENT_WORK+Proof T-1061; PR; nach Merge Tag/Release.",
       "non_goals": [
@@ -4627,9 +4631,11 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "master",
-      "depends_on": ["T-1061"],
-      "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
-      "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
+      "depends_on": [
+        "T-1061"
+      ],
+      "objective": "Jeder Launcher-Agent beh\u00e4lt seinen Provider-Chat-Thread \u00fcber Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden \u2014 kein Transcript-Paste.",
+      "dod": "relay_agent_turn resume+capture; agent_tools Session \u00fcber Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
       "non_goals": [
         "Transcript-Zeilen in den Prompt stopfen",
         "Parallele Turns auf demselben Shared-Tab",
@@ -4653,6 +4659,21 @@
         "crates/webagent-api/src/relay.rs",
         "crates/webagent-webui/src/launcher.rs"
       ]
+    },
+    {
+      "id": "T-1063",
+      "title": "Linux-Dogfooding: lauff\u00e4hige Bridge + Agenten-Kommunikation, Runbook, SDLC-Zyklus mit Ship-Welle",
+      "type": "sdlc",
+      "phase": "0",
+      "status": "claimed",
+      "owner": "teamleiter",
+      "claimed_at": "2026-12-18",
+      "branch": "feature/sdlc-linux-dogfooding",
+      "depends_on": [],
+      "objective": "Vollst\u00e4ndiger autonomer Agentic-SDLC-Lauf unter Linux: lauff\u00e4hige Bridge + agent_chat, Linux-Runbook, Gates, Review, unabh\u00e4ngige Abnahme, Ship-Welle nach Freigabe.",
+      "dod": "Branch in master gemergt, Review APPROVED, Abnahme WORK_CONTRACT.md \u00a74 bestanden, Release-Asset webagent-linux-x86_64 erstellt, docs/CURRENT_WORK.md + .json im Merge, Belegkette l\u00fcckenlos.",
+      "proof_path": "docs/proofs/sdlc-linux-dogfooding/",
+      "verification": "cargo check --no-default-features; cargo test --lib; cargo clippy --all-targets -- -D warnings; curl :8788 HTTP 200; agent_chat WS erreichbar"
     }
   ]
 }
