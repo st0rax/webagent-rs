@@ -24,6 +24,7 @@ use webagent_core::brain::{BrainBackend, SessionState};
 
 mod blocking;
 mod send;
+pub(crate) mod stall_guard;
 mod submission_proof;
 mod surface;
 

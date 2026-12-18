@@ -108,6 +108,23 @@ pub trait PageDriver: Send {
         ))
     }
 
+    /// Kurzer Liveness-Ping: antwortet der Renderer noch?
+    ///
+    /// D-2: das ist die Entscheidung vor jeder harten Navigation. Ein
+    /// eingefrorener WebView2-Renderer beantwortet kein `Runtime.evaluate` —
+    /// die Navigation wuerde dann das volle Navigationsbudget (30 s)
+    /// verbrauchen und den Turn beenden, ohne die Ursache zu nennen.
+    ///
+    /// Der Standardtreiber wertet `1+1` aus (Budget der Treiber-Implementierung).
+    /// Der WebView2-Treiber nutzt seinen kurzen Kanal-Timeout, damit der Ping
+    /// wirklich in Sekunden endet und nicht im Eval-Budget (35 s) haengt.
+    fn probe_liveness(&mut self, _budget: Duration) -> bool {
+        self.evaluate("1+1")
+            .ok()
+            .and_then(|value| value.as_i64())
+            .is_some_and(|value| value == 2)
+    }
+
     /// Setzt lokale Bytes in das aktive `input[type=file]`, sofern der
     /// konkrete Treiber einen vertrauenswürdigen Upload-Kanal anbietet.
     ///

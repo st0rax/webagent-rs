@@ -140,6 +140,16 @@ impl PageDriver for WebViewPageDriver {
         })
     }
 
+    /// D-2: Liveness-Ping mit dem **kurzen** Kanal-Budget.
+    ///
+    /// Der Standardpfad (`evaluate`) haengt bis zum Eval-Budget (35 s); fuer
+    /// die Entscheidung vor einer Navigation ist das zu lang. `ping` nutzt den
+    /// uebergebenen Kanal-Timeout — der Aufrufer sieht also in Sekunden, ob
+    /// der Renderer noch lebt.
+    fn probe_liveness(&mut self, budget: Duration) -> bool {
+        self.ping(budget)
+    }
+
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()> {
         // Kanal-Wartezeit >= Navigationsbudget (+ kurzer Puffer fuer Antwort).
         // Sonst gewinnt immer der 8s-Recv und der uebergebene Nav-Timeout ist tot.

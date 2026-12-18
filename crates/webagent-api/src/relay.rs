@@ -578,6 +578,35 @@ fn is_quota_or_block_error(msg: &str) -> bool {
         || low.contains("blocked:")
 }
 
+/// D-2: Attach des Brains mit **genau einem** Retry, wenn der Renderer haengt.
+///
+/// Hintergrund (gemessen 2026-12-17, Spielewiese-SSE-Probe): 1 von 5 Laeufen
+/// endete mit `auto_attach_timeout` — die harte Navigation lief in einen
+/// eingefrorenen Renderer und verbrauchte das volle Budget (30 s). Das neue
+/// Liveness-Gate im Transport erkennt den Stall in Sekunden; dieser Pfad
+/// baut den Browser einmal mit frischer Runtime neu auf, statt den Turn zu
+/// beenden.
+///
+/// Andere Fehler (Login, Cloudflare, Timeout ohne Stall-Marker) werden
+/// **nicht** wiederholt — genau ein Versuch, keine Schleife.
+fn start_backend_with_stall_retry(
+    backend: &mut dyn webagent_core::brain::RelayBackend,
+    brain_id: &str,
+    headless: bool,
+) -> Result<(), String> {
+    match backend.relay_start(headless) {
+        Ok(()) => Ok(()),
+        Err(error) if webagent_core::brain::is_renderer_stall(&error) => {
+            webagent_core::bench_events::eprint_line(&format!(
+                "[relay] {brain_id}: Renderer-Stall beim Attach ({error}) — genau ein Retry mit frischer Runtime"
+            ));
+            let _ = backend.relay_stop();
+            backend.relay_start(headless)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn relay_single_turn_on_profile(
     brain_id: &str,
@@ -601,7 +630,10 @@ fn relay_single_turn_on_profile(
 
     let result = webagent_core::account_slots::with_thread_profile(profile_dir, || {
         let mut backend = backend_factory::relay_backend(brain_id).map_err(RelayError)?;
-        backend.relay_start(headless).map_err(RelayError)?;
+        // D-2: ein eingefrorener Renderer beendet den Turn nicht ungeprueft —
+        // genau ein Retry mit frischer Runtime (relay_stop loescht Runtime und
+        // Driver, relay_start baut sie neu auf).
+        start_backend_with_stall_retry(&mut *backend, brain_id, headless).map_err(RelayError)?;
         // T-976: ein geparktes WebView antwortet per CDP nicht zuverlaessig.
         if let Err(e) = backend.relay_reveal_for_turn() {
             webagent_core::bench_events::eprint_line(&format!(
@@ -1585,6 +1617,102 @@ mod tests {
         assert_eq!(backend.new_chats, 0, "Resume darf keinen new_chat starten");
         assert_eq!(backend.restores, vec![url.to_string()]);
         assert_eq!(AgentRelayGuard::take_captured().as_deref(), Some(url));
+    }
+
+    /// D-2-Mock: `relay_start` scheitert die ersten `fail_starts` Male mit
+    /// `error` (oder mit dem Stall-Marker, wenn `error` leer ist) und danach
+    /// erfolgreich. `stops` zaehlt die `relay_stop`-Aufrufe.
+    struct StallStartMock {
+        fail_starts: u32,
+        starts: u32,
+        stops: u32,
+        error: String,
+    }
+
+    impl StallStartMock {
+        fn new(fail_starts: u32, error: &str) -> Self {
+            Self {
+                fail_starts,
+                starts: 0,
+                stops: 0,
+                error: error.to_string(),
+            }
+        }
+    }
+
+    impl RelayBackend for StallStartMock {
+        fn relay_start(&mut self, _headless: bool) -> Result<(), String> {
+            self.starts += 1;
+            if self.starts <= self.fail_starts {
+                return Err(self.error.clone());
+            }
+            Ok(())
+        }
+        fn relay_new_chat(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn relay_send_with_attachments(
+            &mut self,
+            _text: &str,
+            _attachments: &[BrowserAttachment],
+        ) -> Result<i32, String> {
+            Ok(1)
+        }
+        fn relay_wait_response_streaming(
+            &mut self,
+            _baseline: i32,
+            _timeout: f64,
+            _on_update: &mut dyn FnMut(&str),
+            _cancelled: &dyn Fn() -> bool,
+        ) -> Result<BrainResponse, String> {
+            Ok(BrainResponse {
+                text: "ok".into(),
+                backend_status: "ok".into(),
+                ..Default::default()
+            })
+        }
+        fn relay_stop(&mut self) -> Result<(), String> {
+            self.stops += 1;
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn d2_renderer_stall_beim_attach_wird_einmal_wiederholt() {
+        let stall = format!(
+            "{}: start: WebView antwortete nicht",
+            webagent_core::brain::RENDERER_STALL_MARKER
+        );
+        let mut backend = StallStartMock::new(1, &stall);
+        let result = start_backend_with_stall_retry(&mut backend, "mock_stall", true);
+        assert!(
+            result.is_ok(),
+            "Attach muss nach einem Stall gelingen: {result:?}"
+        );
+        assert_eq!(backend.starts, 2, "genau ein Retry");
+        assert_eq!(backend.stops, 1, "vor dem Retry wird der Browser beendet");
+    }
+
+    #[test]
+    fn d2_attach_fehler_ohne_stall_marker_wird_nicht_wiederholt() {
+        let mut backend = StallStartMock::new(1, "Login erforderlich");
+        let result = start_backend_with_stall_retry(&mut backend, "mock_login", true);
+        assert!(result.is_err(), "Login-Fehler muss durchschlagen");
+        assert_eq!(backend.starts, 1, "kein Retry ohne Stall-Marker");
+        assert_eq!(backend.stops, 0, "kein Stop ohne Retry");
+    }
+
+    #[test]
+    fn d2_dauerhafter_stall_wird_nicht_endlos_wiederholt() {
+        let stall = format!(
+            "{}: start: WebView antwortete nicht",
+            webagent_core::brain::RENDERER_STALL_MARKER
+        );
+        let mut backend = StallStartMock::new(5, &stall);
+        let result = start_backend_with_stall_retry(&mut backend, "mock_stall", true);
+        assert!(result.is_err(), "der zweite Versuch muss den Fehler melden");
+        assert_eq!(backend.starts, 2, "hoechstens zwei Starts");
+        assert_eq!(backend.stops, 1);
     }
 
     /// Mock, dessen Restore fehlschlaegt (URL nicht fortsetzbar).

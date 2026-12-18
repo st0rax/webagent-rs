@@ -135,6 +135,13 @@ impl MockPageState {
             .unwrap_or_default()
     }
 
+    /// Aktuelle URL des geteilten Mock-Tabs — belegt, ob eine Navigation
+    /// **wirklich** stattgefunden hat (D-2: kein Navigieren in einen
+    /// eingefrorenen Renderer).
+    pub fn current_url(&self) -> String {
+        self.inner.lock().map(|g| g.url.clone()).unwrap_or_default()
+    }
+
     /// How often `insert_text` was invoked on drivers sharing this state.
     pub fn insert_text_calls(&self) -> usize {
         self.inner

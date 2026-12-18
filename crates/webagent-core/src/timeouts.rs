@@ -264,6 +264,15 @@ env_duration!(
     "WEBAGENT_WEBVIEW_EVAL_TIMEOUT_MS",
     35_000
 );
+// D-2: kurzer Liveness-Ping vor jeder harten Navigation. Ein eingefrorener
+// Renderer darf nicht das volle Navigationsbudget (30 s) verbrauchen, sondern
+// muss in Sekunden erkannt werden — sonst stirbt der Turn an einem Timeout,
+// dessen Ursache (Renderer-Freeze) im Fehlertext nicht auftaucht.
+env_duration!(
+    webview_probe_timeout,
+    "WEBAGENT_WEBVIEW_PROBE_TIMEOUT_MS",
+    3_000
+);
 // Worker: Startup-Grace, bevor ein Heartbeat als stale gilt.
 env_duration!(startup_grace_min, "WEBAGENT_STARTUP_GRACE_MIN_MS", 30_000);
 env_duration!(startup_grace_max, "WEBAGENT_STARTUP_GRACE_MAX_MS", 120_000);
@@ -369,6 +378,39 @@ mod tests {
         assert!(budget >= 30.0, "floor 30s, got {budget}");
         let tighter = resolve_auto_attach_budget("gemini", "hi", Some(45.0));
         assert!(tighter <= 45.0, "override may only shrink, got {tighter}");
+    }
+
+    #[test]
+    fn d2_probe_timeout_ist_kurz_und_fail_closed() {
+        let _g = env_guard();
+        let name = "WEBAGENT_WEBVIEW_PROBE_TIMEOUT_MS";
+        // Default: der Ping muss deutlich unter dem Navigationsbudget (30 s)
+        // liegen, sonst verbraucht die Diagnose den Timeout, den sie spart.
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        assert!(
+            webview_probe_timeout() < browser_nav_timeout(),
+            "Probe-Budget muss kleiner als das Navigationsbudget sein"
+        );
+        std::env::set_var(name, "1200");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(1_200)
+        );
+        // 0 und ungueltig duerfen das Limit nicht aufheben.
+        std::env::set_var(name, "0");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        std::env::set_var(name, "nonsense");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        std::env::remove_var(name);
     }
 
     #[test]

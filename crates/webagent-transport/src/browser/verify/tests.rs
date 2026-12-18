@@ -519,6 +519,10 @@ fn eine_sitzung_belegt_new_chat_chat_und_stop() {
     let sel = backend_for("qwen", MockPageState::new()).selectors.clone();
     let mut state = ready_state(&sel);
     state = state
+        // D-2: Liveness-Ping vor der Navigation. Ein Mock ohne diese Antwort
+        // gilt als eingefrorener Renderer — dann navigiert der Browser nicht
+        // (und der new_chat-Beleg waere nicht mehr messbar).
+        .on_eval("1+1", json!(2))
         .on_eval(composer_coords_expr(&sel), json!({"x": 10.0, "y": 12.0}))
         .on_eval(composer_set_expr(&sel, PROBE), json!(true))
         .on_eval(composer_matches_text_expr(&sel, PROBE), json!(true))

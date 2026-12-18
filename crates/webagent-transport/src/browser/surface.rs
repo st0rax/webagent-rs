@@ -5,7 +5,6 @@
 //! (vom `send`-Pfad gerufen), `account_label_js` ebenso
 //! (Regressionstest in `mod.rs`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -13,12 +12,6 @@ use serde_json::Value;
 use webagent_core::brain::{BrainBackend, SessionState};
 
 use super::{operations, LiveDiagnosis, WebBrainBackend};
-
-// Repeating the exact same CDP mouseMoved coordinates can be coalesced by the
-// browser. Alternate between two harmless points so headed NOACTIVATE tiles
-// (onscreen and offscreen) receive a real movement — Chromium otherwise freezes
-// painting/input until the user mouseovers the window.
-static RENDERER_POINTER_PHASE: AtomicBool = AtomicBool::new(false);
 
 /// Ergebnis von [`WebBrainBackend::probe_stop_by_disappearance`]:
 /// `(waehrend der Generierung, danach, Stop-Kandidaten)`.
@@ -184,16 +177,43 @@ impl WebBrainBackend {
     /// send/input step and periodically during long generation polls.
     pub fn wake_renderer(&self) {
         if let Some(driver) = self.driver.borrow_mut().as_mut() {
-            // Mehrere Nudges an unterschiedlichen Punkten: ein einzelner
-            // 1px/2px-Move reicht bei mistral/offscreen oft nicht, Chromium
-            // bleibt eingefroren bis ein groberer Pointer-Pfad ankommt.
-            let phase = RENDERER_POINTER_PHASE.fetch_xor(true, Ordering::Relaxed);
-            let a = if phase { 2.0 } else { 1.0 };
-            let b = if phase { 12.0 } else { 8.0 };
-            let _ = driver.move_pointer(a, a);
-            let _ = driver.move_pointer(b, a);
-            let _ = driver.move_pointer(b, b);
+            super::stall_guard::nudge_renderer(driver.as_mut());
         }
+    }
+
+    /// D-2: Liveness-Gate vor einer harten Navigation.
+    ///
+    /// Entscheidung: `Ok(())` heisst „der Renderer lebt, navigiere“;
+    /// `Err(..)` heisst „der Renderer haengt, **nicht** navigieren“ — die
+    /// Navigation wuerde sonst das volle Navigationsbudget verbrauchen und
+    /// den Turn beenden, ohne die Ursache zu nennen.
+    ///
+    /// Zwei Stufen: Nudge + Ping, danach zweiter Nudge + Ping. Ein eingefrorener
+    /// Renderer wird manchmal erst vom zweiten Pointer-Pfad wieder wach.
+    ///
+    /// Danach (Fallback): Fenster onscreen holen und **eine** Stufe pruefen.
+    pub(crate) fn ensure_renderer_ready_for_navigation(&self, phase: &str) -> Result<(), String> {
+        let budget = webagent_core::timeouts::webview_probe_timeout();
+        let first = {
+            let mut guard = self.driver.borrow_mut();
+            let driver = guard
+                .as_mut()
+                .ok_or_else(|| "Backend nicht gestartet".to_string())?;
+            super::stall_guard::guard_navigation_full(driver.as_mut(), budget, phase)
+        };
+        if first.is_ok() {
+            return Ok(());
+        }
+        // Stufe 2: Das Fenster onscreen holen. Ein geparktes WebView (-32000,
+        // NOACTIVATE) antwortet per CDP nicht zuverlaessig — genau das ist der
+        // bekannte Freeze-Fall. Der Aufrufer entscheidet danach ueber den
+        // naechsten Schritt.
+        let _ = self.reveal_onscreen();
+        let mut guard = self.driver.borrow_mut();
+        let driver = guard
+            .as_mut()
+            .ok_or_else(|| "Backend nicht gestartet".to_string())?;
+        super::stall_guard::guard_navigation_after_wake(driver.as_mut(), budget, phase)
     }
 
     /// Deprecated alias for [`Self::wake_renderer`].

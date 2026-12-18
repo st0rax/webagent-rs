@@ -402,6 +402,25 @@ impl BrowserPool {
             // Navigation, faende ihn kein `stop_brain` je wieder — er bliebe
             // als Waise im Runtime stehen und haielte sein Profil belegt.
             let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+            // D-2: Liveness-Gate vor der harten Navigation. Ein eingefrorener
+            // Renderer verbraucht sonst das volle Navigationsbudget (30 s) —
+            // der Turn endet dann mit einem Timeout ohne genannte Ursache.
+            let probe_budget = webagent_core::timeouts::webview_probe_timeout();
+            if let Err(stall) = crate::browser::stall_guard::guard_navigation_full(
+                &mut driver,
+                probe_budget,
+                "pool-open",
+            ) {
+                let close_ok = runtime.close_page(driver.view_id()).is_ok();
+                if should_nuke_shared_runtime_after_close(close_ok) {
+                    webagent_core::bench_events::eprint_line(
+                        "[browser_pool] Renderer-Stall — Shared-Runtime wird verworfen",
+                    );
+                    let _ = self.runtime.take();
+                    self.tabs.clear();
+                }
+                return Err(stall);
+            }
             if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
                 // UI steckt oft noch in Navigate — ClosePage wuerde 15s haengen.
                 // Sofort nuken, sonst blockieren POOL_FALLBACK_RETRIES denselben

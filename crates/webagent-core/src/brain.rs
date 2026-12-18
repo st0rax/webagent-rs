@@ -178,6 +178,20 @@ pub trait BrainBackend {
     }
 }
 
+/// Marker in einer Fehlermeldung: der Renderer hat nicht geantwortet (D-2).
+///
+/// Ein eingefrorener WebView2-Renderer laesst jede harte Navigation das volle
+/// Navigationsbudget (30 s) verbrauchen und beendet den Turn. Mit diesem
+/// Marker erkennt der Relay-Pfad den Stall, startet den Browser mit einer
+/// frischen Runtime neu und meldet die Ursache statt eines generischen
+/// Navigationstimeouts.
+pub const RENDERER_STALL_MARKER: &str = "renderer_unresponsive";
+
+/// Ist die Fehlermeldung ein Renderer-Stall (D-2)?
+pub fn is_renderer_stall(error: &str) -> bool {
+    error.contains(RENDERER_STALL_MARKER)
+}
+
 /// Core-facing relay turn loop. The concrete browser implementation lives in
 /// the transport layer; relay itself only knows this trait (T-1006).
 pub trait RelayBackend {
@@ -589,6 +603,25 @@ mod tests {
     fn test_session_state_enum() {
         assert_eq!(SessionState::Ready, SessionState::Ready);
         assert_ne!(SessionState::Ready, SessionState::LoginRequired);
+    }
+
+    /// D-2: der Stall-Marker erkennt genau die Renderer-Stalls. Ein
+    /// Navigationstimeout **ohne** Marker darf nicht als Stall gelten — sonst
+    /// wuerde der Relay-Pfad einen Login-Fehler oder ein Cloudflare-Problem
+    /// mit einer frischen Runtime wiederholen.
+    #[test]
+    fn renderer_stall_marker_erkennt_nur_den_stall() {
+        assert!(is_renderer_stall(&format!(
+            "{RENDERER_STALL_MARKER}: start: WebView antwortete nicht"
+        )));
+        assert!(is_renderer_stall(
+            "prefix renderer_unresponsive: new_chat suffix"
+        ));
+        assert!(!is_renderer_stall(
+            "Navigation timeout after 32.01s to https://chatgpt.com/ (limit 30s): page-timeout"
+        ));
+        assert!(!is_renderer_stall("Login erforderlich"));
+        assert!(!is_renderer_stall(""));
     }
 
     #[test]

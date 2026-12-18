@@ -423,6 +423,45 @@ impl BrainBackend for WebBrainBackend {
             let mut driver = runtime
                 .open_page(&profile, &self.url, headless, &self.brain_id)
                 .map_err(|e| e.to_string())?;
+            // D-2: Runtime/View **vor** der Navigation registrieren. Das Fenster
+            // existiert ab hier; nur so kann der Renderer bei einem Stall
+            // onscreen geholt werden (ein geparktes WebView bei -32000 ist per
+            // CDP nicht zuverlaessig aufzuwecken).
+            let view_id = driver.view_id();
+            *self.runtime.borrow_mut() = Some(runtime);
+            *self.view_id.borrow_mut() = Some(view_id);
+            // Der frische Tab ist noch nicht geholt — `reveal_onscreen` setzt das
+            // Flag, wenn der Stall-Pfad das Fenster holen muss.
+            self.revealed.set(false);
+            // D-2: Liveness-Gate vor der harten Navigation. Ein eingefrorener
+            // Renderer laesst die Navigation das volle Budget (30 s) verbrauchen
+            // und beendet den Turn (gemessen 2026-12-17: `auto_attach_timeout`
+            // in 1 von 5 SSE-Laeufen). Das Gate benennt die Ursache und spart
+            // das Budget.
+            let probe_budget = webagent_core::timeouts::webview_probe_timeout();
+            if let Err(first_stall) = crate::browser::stall_guard::guard_navigation_full(
+                &mut driver,
+                probe_budget,
+                "start",
+            ) {
+                // Stufe 2: Fenster onscreen holen (bekanntes Gegenmittel gegen
+                // den Freeze geparkter Kacheln) und erneut pruefen. Hier reicht
+                // eine Stufe — das Fenster ist jetzt sichtbar.
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: Renderer-Stall vor der Navigation ({first_stall}) — Fenster wird geholt und erneut geprueft",
+                    self.brain_id
+                ));
+                let _ = self.reveal_onscreen();
+                if let Err(stall) = crate::browser::stall_guard::guard_navigation_after_wake(
+                    &mut driver,
+                    probe_budget,
+                    "start-after-reveal",
+                ) {
+                    // Kein 30-Sekunden-Hang: der Turn endet mit der Ursache.
+                    let _ = self.stop();
+                    return Err(stall);
+                }
+            }
             let nav_start = Instant::now();
             let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
             driver.navigate(&self.url, nav_timeout).map_err(|e| {
@@ -445,11 +484,7 @@ impl BrainBackend for WebBrainBackend {
                     e
                 )
             })?;
-            let view_id = driver.view_id();
-            *self.runtime.borrow_mut() = Some(runtime);
-            *self.view_id.borrow_mut() = Some(view_id);
             *self.driver.borrow_mut() = Some(Box::new(driver));
-            self.revealed.set(false);
             Ok(())
         }
     }
@@ -634,6 +669,11 @@ impl BrainBackend for WebBrainBackend {
             }
         }
         {
+            // D-2: Liveness-Gate vor der harten Navigation. Ohne dieses Gate
+            // verbraucht ein eingefrorener Renderer das volle
+            // Navigationsbudget (30 s) und der Turn endet mit einem Timeout,
+            // dessen Ursache nicht benannt ist.
+            self.ensure_renderer_ready_for_navigation("new_chat")?;
             let mut guard = self.driver.borrow_mut();
             let driver = guard.as_mut().ok_or("Backend nicht gestartet")?;
             driver
@@ -943,6 +983,57 @@ fn response_has_started(
 fn should_emit_stream_update(current: &str, baseline_text: &str) -> bool {
     let current = current.trim();
     !current.is_empty() && current != baseline_text.trim()
+}
+
+#[cfg(test)]
+mod stall_guard_tests {
+    use super::*;
+    use crate::mock_page::{MockPageDriver, MockPageState};
+    use serde_json::json;
+
+    fn backend_with(state: MockPageState) -> WebBrainBackend {
+        let backend = WebBrainBackend::from_config("chatgpt").expect("chatgpt config");
+        backend.attach_page_driver(Box::new(MockPageDriver::new(state)));
+        backend
+    }
+
+    /// D-2 (Entscheidung): ein **lebender** Renderer wird navigiert.
+    #[test]
+    fn new_chat_navigiert_wenn_der_renderer_lebt() {
+        let state = MockPageState::new()
+            .with_url("about:blank")
+            .on_eval("1+1", json!(2));
+        let mut backend = backend_with(state.clone());
+        backend
+            .new_chat()
+            .expect("ein lebender Renderer muss die Navigation erlauben");
+        assert_eq!(
+            state.current_url(),
+            "https://chatgpt.com/",
+            "nach bestandenem Gate muss die Navigation wirklich gelaufen sein"
+        );
+    }
+
+    /// D-2 (Entscheidung): ein **eingefrorener** Renderer wird **vor** der
+    /// Navigation erkannt — die Navigation findet nicht statt, der Fehler nennt
+    /// die Ursache statt eines Timeouts.
+    #[test]
+    fn new_chat_navigiert_nicht_in_einen_eingefrorenen_renderer() {
+        let state = MockPageState::new().with_url("about:blank"); // kein "1+1"-Skript
+        let mut backend = backend_with(state.clone());
+        let err = backend
+            .new_chat()
+            .expect_err("ein eingefrorener Renderer muss die Navigation stoppen");
+        assert!(
+            err.contains(webagent_core::brain::RENDERER_STALL_MARKER),
+            "Fehler muss den Stall-Marker nennen, war: {err}"
+        );
+        assert_eq!(
+            state.current_url(),
+            "about:blank",
+            "der Aufrufer darf bei einem Stall nicht navigieren"
+        );
+    }
 }
 
 #[cfg(test)]
