@@ -56,7 +56,7 @@ Plattform-Rauch am Release-Asset, nicht am PoC und nicht am Coder-Laptop:
 
 Nicht G-003: Alpine- oder proot-Compile, `cargo-ndk`, `crates/webagent-android-poc`, musl-Binary statt `webagent-linux-x86_64`, Fernbetrieb (weiter No-Go). Der Build-Host ist nicht vorgeschrieben; der Lauf ist es. Kreuzwege stehen in `webagent-rs-xcomp.txt`.
 
-Das Board trägt G-003 noch nicht. Ein leeres `docs/TASKBOARD.json` schließt dieses Ziel nicht.
+Einstieg für einen neuen Contributor ohne Chat: die erste `free`-Zelle in `docs/TASKBOARD.json` (zuerst T-1063). Ein Board ohne `free` schließt G-003 nicht; dann gilt die Standing-Regel in der README, nicht eine Rückfrage an den Maintainer.
 
 ## Was wahr ist (Hygiene 2026-12-12)
 

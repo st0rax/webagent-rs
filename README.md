@@ -6,20 +6,21 @@ This is the Rust port of the original Python project. It provides a session web 
 
 ## Sent here to contribute?
 
-This README is the door. Do not wait for a chat briefing, and do not follow a second process from an old plan, a local note, or `sdlc.md`. There is no `sdlc.md`.
+This README is the door. You already have an Auftrag. Do not wait for a chat, an Issue number, `CLAUDE.md`, or `.ai-collab/`. There is no `sdlc.md`.
 
-**Until further notice, the finished product is [G-003 in `GOALS.md`](GOALS.md).** A green build, a release download, or an empty task board is not that product. G-003 is open. Older goals in that file are history. Auf Deutsch steht dieselbe Festlegung in `GOALS.md`.
+**Until further notice, the finished product is [G-003 in `GOALS.md`](GOALS.md).** A green build, a release download, or an empty-looking board is not that product. G-003 is open. Older goals in that file are history.
 
-Read, in this order:
+### Your Auftrag (do this, do not ask)
 
-1. [`AGENTS.md`](AGENTS.md) — binding rules. Read the whole file. Where rules conflict, follow the stricter safety requirement.
-2. [`START_HERE.md`](START_HERE.md) — how a task is claimed and checked.
-3. [`GOALS.md`](GOALS.md) — G-003.
-4. [`docs/WORK_CONTRACT.md`](docs/WORK_CONTRACT.md)
-5. [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) — operational state, not the product definition.
-6. [`docs/TASKBOARD.json`](docs/TASKBOARD.json) — claim exactly one free task. The JSON is the source of truth. [`docs/TASKBOARD.md`](docs/TASKBOARD.md) is only a mirror.
+1. Clone `https://github.com/st0rax/webagent-rs` (that spelling).
+2. Read, in this order: [`AGENTS.md`](AGENTS.md) (entire file), [`START_HERE.md`](START_HERE.md), [`GOALS.md`](GOALS.md), [`docs/WORK_CONTRACT.md`](docs/WORK_CONTRACT.md), the `## Jetzt` section of [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md).
+3. Open [`docs/TASKBOARD.json`](docs/TASKBOARD.json). Claim **exactly one** task with `"status": "free"` (`owner`, `branch`, `claimed_at`). The JSON is the source of truth; [`docs/TASKBOARD.md`](docs/TASKBOARD.md) is only a mirror.
+4. If you find a free task, that cell **is** the Auftrag. Follow its `objective` and `dod`. Do not ask which Issue to take.
+5. If none is free, the standing Auftrag is still G-003: add the next id as `free` then immediately claim it, named from `docs/CURRENT_WORK.md` „Nächste Aktion“, on a branch that contains that id. If that slice needs a host you do not have, deliver a documented blocker plus the smallest G-003 step you *can* run, with commands and exit codes. Asking the maintainer for a task is a process bug.
+6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
 
-Then follow [`CONTRIBUTING.md`](CONTRIBUTING.md). One task, one branch, one scope. Do not treat `ANDROID_POC.md`, a cross-compile note, or a musl build as the product path. Shipped platforms are in [Platforms and release binaries](#platforms-and-release-binaries).
+The first standing cell for a new contributor is **T-1063** while it stays `free`. Shipped platforms are in [Platforms and release binaries](#platforms-and-release-binaries). Do not treat `ANDROID_POC.md`, a musl binary, or a guessed Issue as the product path.
 
 ## New here?
 
