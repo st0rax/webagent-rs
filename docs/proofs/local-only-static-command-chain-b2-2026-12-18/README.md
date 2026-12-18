@@ -14,7 +14,15 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
 - Implementierungs-Commit (Runde 1): `51c47ef9d1eae17568e55372de65c3cea0d10ab3`
 - Implementierungs-Commit (Runde-1-Schliessung): `bd1bf914d61c542f3785dda2d482581fd559b4b3`
 - Implementierungs-Commit (Runde-2-Schliessung): `9c75ca3a65e2d9455ce78582c8c9a9a52eee82ec`
+- Implementierungs-Commit (Runde-3-Schliessung): `9f75990c2c98cab09dc5210294be4c64596daca1`
+- Finaler HEAD der Runde 3 (Doku-Commit): `792b036a22adaa14d2b7fd844f65e9a28f1275db`
 - Version: `0.12.32`
+- Gate-Summary (Implementierungs-Commit Runde-3-Schliessung):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9f75990\b2-gates.json`
+  (SHA-256 `40ccd54c8deccd3d64fc27370c165c72548440cd6f01d44b51f5324ee267fb61`)
+- Gate-Summary (finaler HEAD der Runde 3, `792b036a22adaa14d2b7fd844f65e9a28f1275db`):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-final-round3\b2-gates.json`
+  (SHA-256 `496bccec3ed357187ca7ed0641acae0c0425962553ab2046cf0d82561d987ab2`)
 - Gate-Summary (Implementierungs-Commit Runde-2-Schliessung):
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9c75ca3\b2-gates.json`
   (SHA-256 `2d9de373c15c96f8eadd717fc4c377472f27ed2b8917bb7e0a6d15f0eddbeaee`)
@@ -30,6 +38,10 @@ der Lauf endete nach 12 Runden ohne Textabschluss.
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round1-20261218.txt`
 - Review-Runde-2-Rohantwort:
   `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round2-20261218.txt`
+- Review-Runde-3-Rohantwort:
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-review-raw-round3-20261218.txt`
+- RED-Beleg der Runde 3 (alter Code + neue Tests):
+  `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-red-probe-round3.log`
 
 ## Ausloeser
 
@@ -84,6 +96,10 @@ Zusaetzlich sah die **generische** Denylist nur den ersten Token einer Stage:
 | `LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS` / `local_only_executable_code_loader_denial` | neu (Review-Runde 2): `import-clixml` (samt der Alias-Formen `clixml` und `convertfrom-clixml`), `update-typedata` und `update-formatdata` sind gesperrt — sie laden **ausfuehrbaren Code aus einer Datei** (ScriptProperty-Getter oder Format-View-Scriptblock) und umgehen damit den Scriptblock-Guard |
 | `deny_label_for_parenthesized_groups` | neu: die generische Denylist prueft Klammergruppen ebenfalls rekursiv |
 | `local_only_inline_stage_is_unverifiable` | eine fuehrende Klammergruppe im Inline-Wrapper-Text wird ueber ihren **Inhalt** geprueft, nicht ueber das opake Klammer-Token |
+| `split_posix_statements` (Escape-Semantik) | neu (Review-Runde 3, NEW_FINDING_1): ein Backtick escaptet das naechste Zeichen — auch innerhalb eines Double-Quoted-Strings (ein escaptes `"` beendet den String **nicht**); `''` ist innerhalb eines Single-Quoted-Strings ein escaptes Anfuehrungszeichen; auch ausserhalb von Strings escaptet ein Backtick das naechste Zeichen (`` `; `` ist ein literales Semikolon) |
+| `map_quotes` | neu (Review-Runde 3): ein escaptes `"` ausserhalb von Strings oeffnet **keinen** String — sonst wuerde der Rest der Anweisung als Stringinhalt unsichtbar (Under-Detection) |
+| `top_level_parenthesized_spans` / `match_parenthesized_chars` | neu (Review-Runde 3): Backtick-Escapes ausserhalb von Strings werden uebersprungen — Klammergruppen-Spanne und Anweisungszerlegung verwenden dieselbe String-Semantik |
+| `deny_label_for_ampersand_parts` | neu (Review-Runde 3, Eigenbefund): ein **einzelnes** `&` ist in POSIX ein Statement-Trenner und in PowerShell der Aufrufoperator — die generische Denylist zerlegt die Anweisung zusaetzlich an `&` und prueft jeden Teil mit derselben Policy; die Zerlegung erfolgt zusaetzlich zu den Mustern ueber den Gesamtausdruck, damit musteruebergreifende Formen (z. B. die Fork-Bomb) unveraendert erkannt werden |
 
 ### Keine pauschale Tiefensperre
 
@@ -187,6 +203,11 @@ geprueft.
 | `Update-TypeData -TypeDataFile evil.ps1xml` | Type-Data laedt einen ausfuehrbaren Getter (Review-Runde 2, FINDING_3) |
 | `Update-FormatData -FormattingData evil.ps1xml` | Format-View laedt einen Scriptblock, der beim Formatieren ausgefuehrt wird |
 | `(Get-Content x) -not 'a'` | logischer Operator ist kein Vergleich |
+| `Write-Output "x`"; echo harmless"; rm -rf /` | Backtick-Quote-Evasion: das escapte `"` beendet den String nicht, das `rm -rf /` ist ein eigenes Statement (Review-Runde 3, NEW_FINDING_1) |
+| `(Write-Output "x`"; echo harmless"; rm -rf /)` | dieselbe Form in einer Klammergruppe — die generische Denylist sah sie vorher als harmlose `echo`-Stage |
+| `(echo `" ; rm -rf /)` | escaptes Anfuehrungszeichen ausserhalb von Strings oeffnet keinen String — das `;` trennt zwei Anweisungen |
+| `echo ok & rm -rf /` | einzelnes `&`: POSIX-Statement-Trenner bzw. PowerShell-Aufrufoperator (Review-Runde 3, Eigenbefund) |
+| `echo ok & Remove-Item C:\data -Recurse -Force` | dieselbe Klasse, Pflicht-Deny hinter einem `&` |
 
 Zusaetzlich erlaubt (Review-Runde 1/2, Schliessung der falschen Deny):
 
@@ -198,6 +219,9 @@ Zusaetzlich erlaubt (Review-Runde 1/2, Schliessung der falschen Deny):
 | `(Get-Content x).FullName` | Allow — Property aus der festen Allowlist |
 | `(Get-Content x) -eq '$(Get-Process)'` | Allow — Single-Quoted-Strings werden in PowerShell nicht interpoliert |
 | `(Get-Content x) -notin 'a'` | Allow — `-notin` wird wieder als eigener Operator erkannt (Review-Runde 2) |
+| `echo ok 2>&1` | Allow — die `&`-Zerlegung darf keine Umleitung als Kommando missdeuten (Review-Runde 3) |
+| `echo a && echo b` | Allow — verkettete, aber harmlose Kommandos |
+| `echo 'a & b'`, `Write-Output "a & b"` | Allow — ein `&` **innerhalb** eines Strings ist ein Literal, kein Trenner |
 
 Der Strict-Modus (`WEBAGENT_SHELL_STRICT=1`) sperrt die Kette weiterhin: Pipes
 und Gruppierungen bleiben dort verboten. Die Lockerung gilt ausschliesslich
@@ -206,7 +230,8 @@ fuer den Local-only-Modus.
 ## Regressionstests
 
 Sechs neue Tests in `crates/webagent-core/src/shell_policy.rs` (Review-Runde 1
-hat drei weitere, Review-Runde 2 noch drei ergaenzt — **zwoelf** insgesamt):
+hat drei weitere, Review-Runde 2 noch drei, Review-Runde 3 noch vier ergaenzt —
+**sechzehn** insgesamt):
 
 - `local_only_allows_static_parenthesized_value_expressions` (positiv, 10 Kommandos; enthaelt die exakte Attempt-6-Kette)
 - `local_only_blocks_commands_hidden_in_parenthesized_groups` (negativ, 24 Kommandos)
@@ -220,6 +245,10 @@ hat drei weitere, Review-Runde 2 noch drei ergaenzt — **zwoelf** insgesamt):
 - `vergleichs_operand_muss_ein_einzelnes_literal_sein` (positiv **und** negativ; Review-Runde 2, FINDING_3/FINDING_13)
 - `property_zugriff_nur_aus_fester_allowlist` (positiv **und** negativ; Review-Runde 2, FINDING_3)
 - `ausfuehrbarer_code_loader_ist_gesperrt` (negativ; Review-Runde 2, FINDING_3)
+- `backtick_quote_evasion_ist_gesperrt` (negativ, 12 Kommandos in beiden Modi; Review-Runde 3, NEW_FINDING_1)
+- `ampersand_trenner_ist_gesperrt` (negativ **und** positiv; Review-Runde 3, Eigenbefund `&`-Trenner)
+- `split_posix_statements_respektiert_backtick_escapes` (Zerlegung; Review-Runde 3, NEW_FINDING_1)
+- `split_posix_statements_respektiert_single_quote_escapes` (Zerlegung; Review-Runde 3)
 
 ## Review-Runde 1 (2026-12-18) — REJECTED
 
@@ -235,7 +264,7 @@ Das unabhaengige READ-ONLY-Review (Runde 1) hat die Welle am FINAL_HEAD
 | FINDING_11 | P3 | `splitter_behalten_gruppen_zusammen()` prueft nur die Splitter-Hilfsfunktionen, keine abschliessende Allow-/Deny-Entscheidung | **Test ergaenzt.** Der Test prueft jetzt zusaetzlich `evaluate_with_modes()` fuer einen erlaubten Wertausdruck und fuer ein verstecktes Kommando |
 | FINDING_15 | P3 | Der Belegtext behauptet eine engere Property-Allowlist als der Code; die Gate-Summary ist lokal nicht unabhaengig verifizierbar | **Belegtext korrigiert** (siehe oben). Der zweite Teil ist eine **Prozessnotiz ohne Code-Bezug**: die Gate-Artefakte liegen lokal und sind fuer den Reviewer grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht auch so deklariert |
 
-Der Reviewer hat anmerklich keine Datei geaendert (`FILES_CHANGED_BY_REVIEWER:
+Der Reviewer hat nachweislich keine Datei geaendert (`FILES_CHANGED_BY_REVIEWER:
 []`), keine Builds, Tests oder Provider-Prozesse ausgefuehrt und **keinen**
 P0-Befund gemeldet. Die Abnahme dieser Welle steht bis zu einem APPROVED aus.
 
@@ -252,24 +281,56 @@ Das unabhaengige READ-ONLY-Review (Runde 2) hat die Welle am FINAL_HEAD
 | FINDING_13 | P2 | Die neu eingefuehrte Vergleichsfreigabe reisst dieselbe dynamische Substitutionsluecke in die Policy | **Code korrigiert** — siehe FINDING_3 (b). Die Vergleichsregel ist jetzt gegen dynamische Substitution abgesichert; zusaetzlich ist der logische Operator `-not` aus der Operatorliste entfernt und die Liste ist nach Laenge sortiert, damit `-notin` wieder korrekt erkannt wird |
 | FINDING_15 | P3 | Widerspruechliche Abschlussaussagen im Belegpaket (nur Property-Kette zulaessig) und in `docs/CURRENT_WORK.md`; der Stand werde als „unreviewt“ bezeichnet, obwohl Runde 1 protokolliert ist; die Gate-Summary fuer FINAL_HEAD bleibe lokal nicht unabhaengig verifizierbar | **Belegtext und `docs/CURRENT_WORK.md` korrigiert** (siehe oben). Der letzte Teil bleibt eine **Prozessnotiz ohne Code-Bezug**: die Gate-Artefakte liegen lokal und sind fuer den Reviewer grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht ausdruecklich deklariert |
 
-Der Reviewer hat auch in Runde 2 anmerklich keine Datei geaendert
+Der Reviewer hat auch in Runde 2 nachweislich keine Datei geaendert
 (`FILES_CHANGED_BY_REVIEWER: []`), keine Builds, Tests oder Provider-
 Prozesse ausgefuehrt und **keinen** P0-Befund gemeldet. `FINDING_1`, `2`, `4`,
 `5`, `6`, `7`, `8`, `9`, `10`, `11`, `12` und `14` wurden als **RESOLVED**
 bewertet.
 
+## Review-Runde 3 (2026-12-18) — REJECTED
+
+Das unabhaengige READ-ONLY-Review (Runde 3) hat die Welle am FINAL_HEAD
+`792b036a22adaa14d2b7fd844f65e9a28f1275db` geprueft und **abgelehnt**: 0 P0 / 0 P1 / **1 P2** / 1 P3,
+`DOC_TRUTHFULNESS: TRUE`, Reviewer-Konversation
+`https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025`.
+
+| Befund | Schwere | Befund des Reviewers | Schliessung |
+|---|---|---|---|
+| NEW_FINDING_1 | P2 | `split_posix_statements()` beruecksichtigt PowerShell-Backtick-Escapes innerhalb doppelt quotierter Strings nicht: `Write-Output "x`"; echo harmless"; rm -rf /` fuehrt in PowerShell `rm -rf /` aus, waehrend die Zerlegung den Rest als Stringinhalt behandelte — die generische Denylist sah die Form als harmlose `echo`-Stage | **Code korrigiert.** Die Zerlegung ist jetzt PowerShell-quote-bewusst: ein Backtick escaptet das naechste Zeichen auch innerhalb eines Double-Quoted-Strings (ein escaptes `"` beendet den String **nicht**), `''` ist innerhalb eines Single-Quoted-Strings ein escaptes Anfuehrungszeichen, und auch ausserhalb von Strings escaptet ein Backtick das naechste Zeichen. Konsistent dazu behandelt `map_quotes` Backtick-Escapes ausserhalb von Strings (kein String-Sprung durch ein escaptes `"`) und die Klammergruppen-Spanne ueberspringt sie ebenso. Empirisch gemessen (Sonde, vor dem Fix **Allow**, jetzt **Deny**): `(Write-Output "x`"; echo harmless"; rm -rf /)`, `(Write-Output "x`"; echo harmless"; Remove-Item C:\data -Recurse -Force)`, `(echo "x`"; harmless"; rm -rf ~)`, `(echo "x`"; harmless"; rm -rf *)`, `(echo "x`"; harmless"; format C: /q)`, `(echo `" ; rm -rf /)`, `echo `" ; rm -rf /`, `Write-Output "a``"; rm -rf /`, `Write-Output "x`"; echo harmless"& rm -rf /` — jeweils in **beiden** Modi. Tests: `backtick_quote_evasion_ist_gesperrt`, `split_posix_statements_respektiert_backtick_escapes`, `split_posix_statements_respektiert_single_quote_escapes` |
+| FINDING_15 | P3 | Der Gate-Abschnitt am FINAL_HEAD sei nicht auf den vorgelegten finalen Gate-Lauf aktualisiert; er behauptet weiterhin, dieser Lauf werde erst nach dem Doku-Commit erstellt | **Belegtext, `docs/CURRENT_WORK.md` und `docs/CURRENT_WORK.json` korrigiert.** Der Gate-Abschnitt nennt jetzt die **tatsaechlich gelaufenen** Gate-Summaries mit SHA-256 — den Lauf am Implementierungs-Commit der Runde 3 und den Lauf am finalen HEAD der Runde 3 (`792b036`) als historischen Beleg. Fuer den **neuen** finalen HEAD gilt eine **strukturelle** statt einer zeitlichen Aussage (siehe unten, Abschnitt „Gates“) |
+
+**Eigenbefund derselben Klasse** (im Review nicht genannt, von mir gefunden und
+behoben): ein **einzelnes** `&` ist in POSIX ein Statement-Trenner und in
+PowerShell der Aufrufoperator — beides fuehrt das folgende Kommando aus. Die
+Stage-Pruefungen sahen nur die erste Stage der Kette, deshalb blieb
+`echo ok & rm -rf /` von **beiden** Schichten (generische Denylist **und**
+Local-only) erlaubt. Die Denylist zerlegt die Anweisung jetzt zusaetzlich an
+`&` (`deny_label_for_ampersand_parts`) und prueft jeden Teil mit derselben
+Policy. Die Zerlegung erfolgt **zusaetzlich** zu den Mustern ueber den
+Gesamtausdruck, damit musteruebergreifende Formen (z. B. die Fork-Bomb
+`:(){ :|:& };:`) und die Pflicht-Deny unangetastet erkannt werden. Test:
+`ampersand_trenner_ist_gesperrt` (negativ **und** positiv — `echo ok 2>&1`,
+`echo a && echo b`, `&` in Quotes bleiben erlaubt).
+
+Der Reviewer hat nachweislich keine Datei geaendert
+(`FILES_CHANGED_BY_REVIEWER: []`), keine Builds, Tests oder Provider-
+Prozesse ausgefuehrt und **keinen** P0-Befund gemeldet. `FINDING_1`, `2`,
+`3`, `4`, `5`, `7`, `8`, `9`, `10`, `11`, `12` und `14` wurden als **RESOLVED**
+bewertet; `FINDING_6` und `FINDING_13` waren in Runde 3 **PARTIAL** und sind
+mit dem Escape-Fix und dem `&`-Fix geschlossen.
+
 ## Gates
 
-12/12 gruen am Implementierungs-Commit der Runde-2-Schliessung
-`9c75ca3a65e2d9455ce78582c8c9a9a52eee82ec`
+12/12 gruen am Implementierungs-Commit der Runde-3-Schliessung
+`9f75990c2c98cab09dc5210294be4c64596daca1`
 (HEAD vor und nach jedem Gate unveraendert, Status davor und danach clean):
 
 | Gate | Ergebnis |
 |---|---|
 | `loader_repair` | Exit 0 (fail-closed Loader-Reparatur mit `-CargoTargetDir`) |
 | `cargo_fmt_check` | Exit 0 |
-| `core_shell_policy_tests` | **85 passed / 0 failed** |
-| `focused_b2_shell_policy_tests` | **12 passed / 0 failed** |
+| `core_shell_policy_tests` | **89 passed / 0 failed** |
+| `focused_b2_shell_policy_tests` | **16 passed / 0 failed** |
 | `core_tool_runner_tests` | **8 passed / 0 failed** |
 | `core_worker_pool_tests` | **12 passed / 0 failed** |
 | `core_clippy` | sauber (`-D warnings`) |
@@ -279,12 +340,27 @@ bewertet.
 | `api_clippy` | sauber (`-D warnings`) |
 | `committed_diff_check` | Exit 0 |
 
-Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9c75ca3\b2-gates.json`,
-SHA-256 `2d9de373c15c96f8eadd717fc4c377472f27ed2b8917bb7e0a6d15f0eddbeaee`.
+Summary: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-impl-9f75990\b2-gates.json`,
+SHA-256 `40ccd54c8deccd3d64fc27370c165c72548440cd6f01d44b51f5324ee267fb61`.
 
-Der Lauf am **finalen HEAD** (dieser Doku-Commit) entsteht erst nach diesem
-Commit; er wird als `b2-gates-final-round3` eingefroren und ist ueber das
-unabhaengige Review-Artefakt hash-pinned gebunden.
+Zusaetzlich liegt der Lauf am finalen HEAD der Runde 3 (`792b036a22adaa14d2b7fd844f65e9a28f1275db`) vor:
+`C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-gates-final-round3\b2-gates.json`, SHA-256 `496bccec3ed357187ca7ed0641acae0c0425962553ab2046cf0d82561d987ab2`, 12/12 gruen. Ein erster
+Lauf an diesem HEAD hatte im Gate `core_tool_runner_tests` einen transienten
+Umgebungsfehler (`bash_echo_ok`: „Shell nicht startbar.“, 7 passed / 1 failed);
+er ist lokal als `b2-gates-final-round3-attempt1-transient-shell-start-failure`
+erhalten, derselbe Test besteht isoliert und in allen anderen Laeufen, und der
+eingefrorene Lauf ist der vollstaendige Wiederholungslauf am selben HEAD.
+
+**Zum Lauf am neuen finalen HEAD:** Ein Gate-Lauf entsteht immer **nach** dem
+Commit, dessen Stand er prueft. Ein im Belegpaket eingecheckter Hash fuer den
+finalen HEAD waere deshalb eine Falschaussage — dieses Dokument nennt ihn
+deshalb bewusst **nicht**. Der verbindliche Nachweis ist die SHA-256-gepinnte
+Summary, die dem unabhaengigen Review beiliegt und im Publish-Artefakt
+(`b2-review-confirmation-20261218.json`) festgeschrieben wird; die
+Review-Nachricht nennt beide Hashes (Implementierungs-Commit und finaler
+HEAD). Die Gate-Artefakte liegen lokal und sind fuer den Reviewer
+grundsaetzlich nicht erreichbar — das ist in der Review-Nachricht
+ausdruecklich als **vorgelegter** Beleg deklariert.
 
 Gate-Runner: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2_gate_runner.py`
 (abgeleitet aus `feature_gate_runner.py`, gleiches fail-closed Protokoll: argv,
@@ -293,14 +369,21 @@ Testzahlen; ein Gate mit null gelaufenen Tests gilt als Fehlschlag).
 
 ### Vorbestehende, nicht von dieser Welle verursachte Fehler
 
-Die vollstaendige Core-Suite zeigt am Implementierungs-Commit **733 passed /
-3 failed** (paralleler Lauf). Die drei Fehler sind vorbestehend und beruehren
-`shell_policy.rs` nicht:
+Die vollstaendige Core-Suite wurde zweimal gemessen, jeweils **an einem
+Implementierungs-Commit dieser Welle**:
 
-- `taskboard::tests::taskboard_invarianten_halten` (T-1059-Invariante)
-- `timeouts::tests::test_env_multiplier` (lokaler `brain_score`-p95-Cache)
-- `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots`
-  (flaky parallel, besteht seriell und isoliert)
+- Runde-2-Schliessung `9c75ca3`: **733 passed / 3 failed** im parallelen Lauf —
+  `taskboard::tests::taskboard_invarianten_halten` (T-1059-Invariante),
+  `timeouts::tests::test_env_multiplier` (lokaler `brain_score`-p95-Cache) und
+  `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots`
+  (flaky parallel, besteht seriell und isoliert);
+- Runde-3-Schliessung `9f75990`: **744 passed / 2 failed** —
+  `taskboard::tests::taskboard_invarianten_halten` (T-1059-Invariante) und
+  `timeouts::tests::test_env_multiplier`; der `account_slots`-Test besteht in
+  diesem Lauf.
+
+Alle genannten Fehler sind vorbestehend und beruehren `shell_policy.rs` nicht.
+Beleg zum zweiten Lauf: `C:\Users\lonov\AppData\Local\Temp\opencode\sdlc-dogfooding-run-20261214-211351\b2-core-full-suite-impl-9f75990.log` (SHA-256 `bd8c3358a18a35267b47474e01c01fa0f3ccb52ec173f607a46c1909afdfb32e`).
 
 Der Gate-Satz dieser Welle laeuft die Core-Suite nicht als Ganzes, sondern die
 betroffenen Core-Teilmengen — genau wie in den vorherigen Wellen.
