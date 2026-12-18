@@ -30,8 +30,11 @@ Command `cargo +stable-x86_64-pc-windows-gnu test -p webagent-webui --lib orches
 ## Publication
 The local work branch was committed as `26354bc` (author/committer `opencode <opencode@webagent.local>`) and pushed to `origin/docs/T-1063-g003-entry-proof`; exit code 0, remote confirmed `[new branch]`. No force-push, no history rewrite. Per AGENTS.md section 5 the work-branch push is part of the finished slice and does not need separate approval.
 
+## Pull request
+Opened PR #242 (`https://github.com/st0rax/webagent-rs/pull/242`) from this branch to `master`; `gh pr list --head docs/T-1063-g003-entry-proof --state open` returned `number: 242, state: OPEN, baseRefName: master`. Merge, tag, release and deployment remain with the integrator.
+
 ## Boundary
-This is only the smallest locally verifiable G-003 step. It does not claim a completed SDLC run, does not claim G-003 done, performs no live provider test, no login, no PR, no merge, no tag, no release, and no deployment. PR/merge remains with the integrator (CONTRIBUTING.md: "Merge nach master, Tag, Release und Deployment führt der Integrator selbst aus").
+This is only the smallest locally verifiable G-003 step. It does not claim a completed SDLC run, does not claim G-003 done, performs no live provider test, no login, no merge, no tag, no release, and no deployment. PR #242 is open, not merged.
 
 ## Verification commands for the documentation slice
 - `git diff --check` (exit 0)
