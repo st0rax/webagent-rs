@@ -4665,7 +4665,7 @@
       "title": "G-003 Einstieg: nächsten belegbaren Slice ohne Maintainer-Auftrag liefern",
       "type": "docs",
       "phase": "g-003",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1063-g003-entry-proof",
       "claimed_at": "2026-12-18T22:47:42+01:00",
