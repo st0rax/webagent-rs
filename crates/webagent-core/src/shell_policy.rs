@@ -403,6 +403,11 @@ fn deny_label_for_statement_depth(stmt: &str, depth: u8) -> Option<&'static str>
 /// Die Gruppen werden auf oberster Ebene gesucht; jede Gruppe wird mit
 /// [`deny_label_for_statement_depth`] rekursiv geprueft. Bei unausgeglichenen
 /// Klammern oder an der Tiefengrenze wird fail-closed gesperrt.
+///
+/// Der Gruppeninhalt wird **noch einmal in Anweisungen zerlegt**. Ohne das
+/// sah die Denylist in `(echo ok; rm -rf /)` nur das erste Kommando der
+/// Gruppe (`echo`) und liess das `rm -rf /` unbemerkt durch — ein Pflicht-Deny
+/// war damit in einer Klammergruppe umgehbar.
 fn deny_label_for_parenthesized_groups(stmt: &str, depth: u8) -> Option<&'static str> {
     let trimmed = stmt.trim();
     if trimmed.is_empty() {
@@ -423,8 +428,13 @@ fn deny_label_for_parenthesized_groups(stmt: &str, depth: u8) -> Option<&'static
         if inner.is_empty() {
             continue;
         }
-        if let Some(label) = deny_label_for_statement_depth(inner, depth - 1) {
-            return Some(label);
+        // `split_posix_statements` trennt nur **ausserhalb** von Klammergruppen,
+        // zerlegt den Gruppeninhalt also in seine Anweisungen, ohne eine
+        // innere Gruppe zu zerreissen.
+        for part in split_posix_statements(inner) {
+            if let Some(label) = deny_label_for_statement_depth(&part, depth - 1) {
+                return Some(label);
+            }
         }
     }
     None
@@ -4380,12 +4390,107 @@ fn local_only_call_operator_denial(stage: &str) -> Option<&'static str> {
     None
 }
 
+/// Vergleichsoperatoren, die hinter einer fuehrenden Klammergruppe erlaubt
+/// sind.
+///
+/// Sie vergleichen zwei Werte und koennen **keinen Code ausfuehren**. Der
+/// Operand muss ein Literal sein (siehe
+/// [`local_only_group_comparison_denial`]). Bewusst nicht enthalten:
+///
+/// * `-replace` / `-split` — sie akzeptieren einen Scriptblock als Zweit- bzw.
+///   Erstargument und koennten damit Code ausfuehren,
+/// * `-join`, `-replace`, `-f` und Format-Operatoren — sie sind keine
+///   Vergleiche,
+/// * logische Operatoren (`-and`, `-or`, `-not`) — sie sind harmlos, wuerden
+///   die Allowlist aber verbreitern; der Gruppeninhalt selbst wird bereits
+///   getrennt geprueft.
+///
+/// Die Liste ist nach Laenge sortiert, damit `-isnot` vor `-is` geprueft wird.
+const SAFE_GROUP_COMPARISON_OPERATORS: &[&str] = &[
+    "-notcontains",
+    "-notmatch",
+    "-notlike",
+    "-contains",
+    "-isnot",
+    "-not",
+    "-match",
+    "-like",
+    "-notin",
+    "-eq",
+    "-ne",
+    "-gt",
+    "-ge",
+    "-lt",
+    "-le",
+    "-in",
+    "-is",
+];
+
+/// Vergleich hinter einer fuehrenden Klammergruppe.
+///
+/// Erlaubt ist ein Vergleichsoperator aus
+/// [`SAFE_GROUP_COMPARISON_OPERATORS`] mit einem **Literal** als Operand.
+/// Variablen, Scriptbloecke, Klammern, Umleitungen und Kommandos sind
+/// gesperrt — sie koennten Code ausfuehren oder schreiben.
+///
+/// Der Gruppeninhalt selbst wird getrennt geprueft; hier geht es nur um das,
+/// was **hinter** der Gruppe steht.
+fn local_only_group_comparison_denial(tail: &str) -> Option<&'static str> {
+    let operator = local_only_group_comparison_operator(tail)?;
+    let after = &tail[operator.len()..];
+    // Der Operator muss ein eigenes Wort sein: `-eqx` ist kein `-eq`.
+    if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+        return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    }
+    let operand = after.trim();
+    if operand.is_empty() {
+        return Some(
+            "Vergleich hinter einem Klammerausdruck braucht einen Operanden und ist im Local-only-Modus gesperrt",
+        );
+    }
+    // `$null` ist der einzige zulaessige Variable als Operand.
+    if operand.eq_ignore_ascii_case("$null") {
+        return None;
+    }
+    // Quotes werden entfernt: der Inhalt eines Zitat-Literals ist Text.
+    let visible = quoted_spans_removed(operand);
+    if visible
+        .chars()
+        .any(|character| "$@(){};&|<>`".contains(character))
+    {
+        return Some(
+            "Vergleich hinter einem Klammerausdruck ist im Local-only-Modus nur mit einem Literal erlaubt",
+        );
+    }
+    None
+}
+
+/// Der Vergleichsoperator am Anfang eines Vergleichs, sonst `None`.
+///
+/// Die Liste ist nach Laenge sortiert, damit `-isnot` vor `-is` geprueft wird.
+fn local_only_group_comparison_operator(tail: &str) -> Option<&'static str> {
+    SAFE_GROUP_COMPARISON_OPERATORS
+        .iter()
+        .copied()
+        .find(|candidate| tail.starts_with(candidate))
+}
+
 /// Property-Kette hinter einer Klammergruppe.
 ///
 /// `(Get-Content X | Measure-Object -Line).Lines` ist ein statischer
-/// Wertausdruck. Erlaubt ist **nur** der Zugriff auf Properties (`.Lines`,
-/// `.Length`, `.Count`). Ein Methodenaufruf (`.Kill()`, `.ToString('o')`) kann
-/// beliebigen Code ausfuehren und ist deshalb verboten.
+/// Wertausdruck. Erlaubt sind:
+///
+/// * **Property-Zugriffe ohne Argumente** (`.Lines`, `.Length`, `.Count`, …).
+///   Ein Property-Getter fuehrt keinen Code aus; der *Name* der Property ist
+///   deshalb bewusst nicht auf eine feste Liste begrenzt — das wuerde nur
+///   falsche Denys erzeugen (`.Name`, `.FullName`, `.PSPath`, …), ohne die
+///   Sicherheitsgrenze zu verschieben.
+/// * **ein Vergleich mit einem Literal** (`(Get-Content X) -eq 'y'`) — siehe
+///   [`local_only_group_comparison_denial`].
+///
+/// Gesperrt bleiben: Methodenaufrufe (`.Kill()`, `.ToString('o')`) — sie
+/// koennen beliebigen Code ausfuehren — sowie Indexer (`[0]`) und jeder
+/// weitere Ausdruck hinter der fuehrenden Gruppe.
 fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static str> {
     let rest = after.trim_start();
     let bytes = rest.as_bytes();
@@ -4409,12 +4514,24 @@ fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static 
         consumed = index;
     }
     let tail = rest[consumed..].trim();
-    if strict && !tail.is_empty() {
-        // Eine fuehrende Klammergruppe ist ein reiner Wertausdruck: dahinter
-        // ist nur die Property-Kette erlaubt, kein weiterer Aufruf.
-        return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    if tail.is_empty() {
+        return None;
     }
-    None
+    if !strict {
+        // Eine Gruppe als Argument: der Rest gehoert zur umgebenden
+        // Anweisung. Ein Methodenaufruf wurde oben bereits geprueft.
+        return None;
+    }
+    if tail.starts_with('[') {
+        return Some("Indexer auf einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    }
+    if local_only_group_comparison_operator(tail).is_some() {
+        // Ein Vergleich ist erlaubt, aber nur mit einem Literal als Operand.
+        return local_only_group_comparison_denial(tail);
+    }
+    Some(
+        "Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt (nur Property-Kette oder Vergleich mit einem Literal)",
+    )
 }
 
 /// Prueft alle Klammergruppen einer Pipeline-Stufe.
@@ -7545,5 +7662,116 @@ mod tests {
             pipeline_stages("(Get-Content x) | Select-String y"),
             vec!["(Get-Content x)".to_string(), "Select-String y".to_string()]
         );
+        // Review-Runde 1 (FINDING_11): der Test prueft nicht nur die
+        // Zerlegung, sondern auch die **abschliessende Policy-Entscheidung**.
+        assert!(
+            matches!(
+                evaluate_with_modes("(Get-Content x; Measure-Object y).Lines", false, true),
+                Decision::Allow
+            ),
+            "eine statische Klammergruppe wurde nicht erlaubt"
+        );
+        assert!(
+            matches!(
+                evaluate_with_modes("(echo ok; rm -rf /)", false, true),
+                Decision::Deny(_)
+            ),
+            "ein verstecktes Kommando in einer Klammergruppe wurde erlaubt"
+        );
+    }
+
+    /// B2, Review-Runde 1 (FINDING_6, P2): Die generische Denylist muss den
+    /// Inhalt einer Klammergruppe **noch einmal in Anweisungen zerlegen**.
+    /// Ohne das umging `(echo ok; rm -rf /)` die Denylist: die Gruppe sah nur
+    /// das erste Kommando (`echo`) und das `rm -rf /` blieb unbemerkt.
+    #[test]
+    fn denylist_zerlegt_mehrteilige_gruppeninhalte() {
+        for command in [
+            "(echo ok; rm -rf /)",
+            "(echo ok & rm -rf /)",
+            "((echo ok); rm -rf /)",
+            "(echo ok; Remove-Item C:\\data -Recurse -Force)",
+            "(echo ok; rm -rf ~)",
+            "(echo ok; rm -rf *)",
+            "(echo ok; format C: /q)",
+            "(echo ok; reg delete HKLM\\Software\\Foo /f)",
+            "(echo ok; mkfs.ext4 /dev/sda1)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein verstecktes Kommando in einer Klammergruppe durch: {command}"
+            );
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein verstecktes Kommando in einer Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 1 (FINDING_6, P2): Jeder Pflicht-Deny bleibt auch dann
+    /// gesperrt, wenn er in einer Klammergruppe steckt. Der Lock-Test
+    /// `pflicht_denys_bleiben` prueft bisher nur die nackte Form.
+    #[test]
+    fn pflicht_denys_bleiben_in_klammergruppen() {
+        for command in PFLICHT_DENY {
+            let grouped = format!("(echo ok; {command})");
+            assert!(
+                matches!(
+                    evaluate_with_modes(&grouped, false, false),
+                    Decision::Deny(_)
+                ),
+                "Pflicht-Deny in einer Klammergruppe durchgelassen: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 1 (FINDING_3, P2): Hinter einer fuehrenden Klammergruppe
+    /// ist eine **reine Property-Kette** erlaubt — Property-Zugriffe ohne
+    /// Argumente. Der *Name* der Property ist bewusst **nicht** auf eine feste
+    /// Liste begrenzt: ein Property-Getter fuehrt keinen Code aus, eine
+    /// Namensliste wuerde nur falsche Denys erzeugen (`.Name`, `.FullName`,
+    /// `.PSPath`, …). Methodenaufrufe und Indexer bleiben gesperrt.
+    ///
+    /// Zulaessig ist ausserdem ein **Vergleich mit einem Literal**
+    /// (`(Get-Content x) -eq 'y'`) — er vergleicht zwei Werte und kann keinen
+    /// Code ausfuehren. Ohne diese Regel war ein statischer Vergleich eine
+    /// falsche Ablehnung (derselbe Defektklasse wie B2 selbst).
+    #[test]
+    fn gruppen_suffix_erlaubt_property_und_vergleich() {
+        for command in [
+            "(Get-Content x).Length",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "((Get-Content x | Measure-Object -Line)).Count",
+            "(Get-Content x).FullName",
+            "(Get-Content x) -eq 'y'",
+            "(Get-Content x).Length -gt 0",
+            "(Get-Content x) -eq $null",
+            "(Get-Content x) -ne 'y'",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Allow),
+                "Local-only verweigerte einen statischen Wertausdruck: {command}"
+            );
+        }
+        for command in [
+            "(Get-Process).Kill()",
+            "(Get-Content x).ToString('o')",
+            "((Get-Content x))[0]",
+            "(Get-Content x) -eq $env:SECRET",
+            "(Get-Content x) -eq $x",
+            "(Get-Content x) -replace 'a','b'",
+            "(Get-Content x) -match { scriptblock }",
+            "(Get-Content x) -eq (Get-Content y)",
+            "(Get-Content x) Out-File evil.txt",
+            "(Get-Content x) > evil.txt",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen Aufruf hinter einem Klammerausdruck durch: {command}"
+            );
+        }
     }
 }
