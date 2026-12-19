@@ -1114,6 +1114,54 @@ mod stall_guard_tests {
             "start() muss bei einem Fehler den Browser beenden"
         );
     }
+
+    /// D-2 (Runde 2b): **echter Laufzeittest** des vollstaendigen Startpfads.
+    ///
+    /// Der bisherige `start_oeffnet_ohne_url_...` ist ein Verdrahtungstest
+    /// (`include_str!`) und prueft nur die Reihenfolge im Code. Dieser Test
+    /// startet eine **echte WebView2-Runtime** mit isoliertem Temp-Profil,
+    /// oeffnet den Tab ohne URL, laesst die Navigation durch `gated_navigation`
+    /// zur Ziel-URL laufen, prueft den Erfolg und raeumt per `stop()` auf.
+    ///
+    /// Er ersetzt den Verdrahtungstest fuer den Laufzeitanteil; die
+    /// Reihenfolge-Pinung bleibt als Guard gegen Refactoring erhalten.
+    #[test]
+    #[cfg(all(windows, feature = "webview"))]
+    fn start_laeuft_mit_echter_webview2_runtime_und_raeumt_auf() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let profile = std::env::temp_dir().join(format!(
+            "webagent-d2-start-{}-{}",
+            std::process::id(),
+            unique
+        ));
+        let _ = std::fs::remove_dir_all(&profile);
+        std::fs::create_dir_all(&profile).expect("Temp-Profil anlegen");
+
+        let mut backend = WebBrainBackend::from_url(
+            "d2_runtime_start",
+            "data:text/html,<title>d2</title><h1>ok</h1>",
+        )
+        .expect("Backend aus Daten-URL")
+        .with_profile_override(profile.clone());
+
+        let outcome = match backend.start(true) {
+            Ok(()) => {
+                assert!(
+                    backend.driver.borrow().is_some(),
+                    "nach start() muss der Page-Driver registriert sein"
+                );
+                backend.stop().expect("stop() nach start()");
+                Ok(())
+            }
+            Err(error) => Err(error),
+        };
+
+        let _ = std::fs::remove_dir_all(&profile);
+        outcome.expect("Start/Stop mit echter WebView2-Runtime");
+    }
 }
 
 #[cfg(test)]
