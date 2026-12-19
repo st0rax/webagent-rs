@@ -15,8 +15,8 @@ mod check;
 mod infer;
 mod locks;
 mod recovery;
-mod runs;
 mod run_all;
+mod runs;
 #[cfg(test)]
 mod tests;
 
@@ -24,5 +24,5 @@ pub use check::{BrainCheck, DoctorReport};
 pub use infer::infer_login_state;
 pub use locks::find_lock_files;
 pub use recovery::build_recovery_hint;
-pub use runs::{find_last_done_run, find_recent_run_meta};
 pub use run_all::{check_brain, run_doctor};
+pub use runs::{find_last_done_run, find_recent_run_meta};

@@ -1,11 +1,11 @@
 //! Login-Zustand aus dem jüngsten Lauf, dessen Meta und Transkript-Zeilen ableiten.
 
+use super::runs::find_recent_run_meta;
+use crate::run_store::RunMeta;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use crate::run_store::RunMeta;
-use super::runs::find_recent_run_meta;
 
 /// `done` ohne Act-Step ist kein bestandener Lauf — Doctor darf ihn nicht
 /// als „ready" zählen.
