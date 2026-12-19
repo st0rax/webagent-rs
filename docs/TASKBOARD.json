@@ -4690,7 +4690,10 @@
         "docs/proofs/T-1091/README.md"
       ],
       "proof_path": "docs/proofs/T-1091/README.md",
-      "verification": "Markdown-Linkprüfung; python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)"
+      "verification": "Markdown-Linkprüfung; python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
+      "pr": 255,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/255",
+      "merged": false
     }
   ]
 }

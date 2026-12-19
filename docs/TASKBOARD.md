@@ -452,6 +452,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1060 | done |
 | T-1061 | done |
 | T-1062 | in_progress |
-| T-1091 | in_progress (local/opencode, docs/T-1091-sdlc-dogfooding-guide; SDLC-Dogfooding-Anleitung, PR offen) |
+| T-1091 | in_progress (local/opencode, docs/T-1091-sdlc-dogfooding-guide, PR #255 open, not merged; SDLC-Dogfooding-Anleitung) |
 <!-- TASKBOARD-MIRROR-END -->
 

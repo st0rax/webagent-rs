@@ -4,8 +4,8 @@
 **Owner:** `local/opencode`
 **Branch:** `docs/T-1091-sdlc-dogfooding-guide`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
-**T-1091-Commit:** wird nach dem Commit hier eingetragen (Selbstreferenz wird vermieden).
-**Pull-Request:** wird nach der Erstellung hier eingetragen.
+**T-1091-Commit:** `7d31df0` (vollständig in `docs/CURRENT_WORK.json`).
+**Pull-Request:** #255 — https://github.com/st0rax/webagent-rs/pull/255 (open, docs-only; nicht gemerged).
 
 ## Ausgangslage
 
