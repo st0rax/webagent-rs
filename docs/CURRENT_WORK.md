@@ -1,6 +1,7 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
 - T-1062 Live-Smoke Pipeline-Erfolg (2026-12-19): Coder, Review REVIEW_OK, Merge per Fast-Forward, Tag v0.12.33, Merge-SHA e6face40ceeeefdf5da7cdd965c087573b17d485. Hinweis: Release-Workflow-Run https://github.com/st0rax/webagent-rs/actions/runs/50431298166 endete mit failure, Release-Asset webagent-windows-x86_64.exe daher vermutlich nicht erzeugt (offen).
+- T-1062 Live-Smoke Nachtrag (2026-12-19): Die Release-Fehler oben kamen von einem nicht mitgezogenen Cargo.lock beim 0.12.33-Bump; behoben mit `1f76504` (Tag `v0.12.33` per Force-Move auf diesen Commit gesetzt). Release-Workflow 50432214597 erfolgreich — Release [v0.12.33](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.33) veröffentlicht (2026-12-19T02:39:19Z), Windows-Asset-SHA-256 `889b51659f0e8d9d30d032a61cd9375af5fb4d9c89f583c1e3611cb275c1e34f` verifiziert. Der "offen"-Hinweis oben ist damit gelöst. Details: `docs/proofs/T-1062/live-smoke-attempt-20261219.md` (Nachtrag).
 
 ### Agent-Loop-Budget 12 -> 50 (2026-12-19, T-1062-Live-Smoke-Enablement)
 
