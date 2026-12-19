@@ -1,8 +1,8 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
-### T-1065 - G-003 README-Verifikation (2026-12-19, lokal, nicht veroeffentlicht)
+### T-1065 - G-003 README-Verifikation (2026-12-19, abgeschlossen)
 
-- Claim: `docs/TASKBOARD.json` T-1065 `claimed` durch `local/opencode`, Branch `docs/T-1065-readme-verification`, `claimed_at=2026-12-19T00:09:10+01:00`.
+- Claim und Abschluss: `docs/TASKBOARD.json` T-1065 `done` durch `local/opencode`, Branch `docs/T-1065-readme-verification`, `claimed_at=2026-12-19T00:09:10+01:00`. PR [#247](https://github.com/st0rax/webagent-rs/pull/247) nach `master` gemerged (Merge-Commit `0fabbf7b3209117dddcd7c25d7cb72622cd5c26e`, `mergedAt=2026-12-18T23:59:20Z`), alle 5 CI-Checks gruen.
 - Bericht: `docs/proofs/T-1065/README.md` — README allein genügt für die drei Fragen (G-003-Produktdefinition, Claim-Regeln, Host-Matrix); drei Findings dokumentiert (veraltete free-Zell-Liste, fehlende Build-Host-Voraussetzungen im README, kein `claimed_at`-Format in README). Findings wurden nicht still behoben (Non-Goal des Tasks).
 - Grenze: kein SDLC-Lauf, kein G-003-Done, kein Live-Provider-Test, kein Tag/Release/Deploy.
 
