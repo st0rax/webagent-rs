@@ -381,16 +381,64 @@ impl WebBrainBackend {
         self.eval_bool(&Self::composer_exact_expr(composer_js, text))
     }
 
+    /// JS-Hilfsausdruck fuer den Vergleich: NFC, unsichtbare Formatzeichen
+    /// (ZWSP/ZWNJ/ZWJ/LRM/RLM/BOM/Soft-Hyphen) entfernen, Leerraum auf ein
+    /// einzelnes Blank ziehen und trimmen. Der Editor kann z. B. "ü" als
+    /// "u"+U+0308 speichern oder Zero-Width-Zeichen anhängen; inhaltlich ist
+    /// der Text dann identisch, der rohe Vergleich wäre es nicht.
+    fn composer_normalize_js() -> &'static str {
+        "function norm(s){s=s.normalize('NFC');s=s.replace(/[\\u200B-\\u200F\\u2060\\uFEFF\\u00AD]/g,'');s=s.replace(/\\s+/g,' ').trim();return s;}"
+    }
+
     /// Exakter Normalvergleich als JS-Ausdruck. Separat, damit der Beweis auch
     /// im Test gegen denselben Ausdruck scriptet werden kann.
     fn composer_exact_expr(composer_js: &str, text: &str) -> String {
-        let expected = text.split_whitespace().collect::<Vec<_>>().join(" ");
-        let expected = serde_json::to_string(&expected).unwrap_or_else(|_| "\"\"".into());
+        let expected = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
         let body = format!(
             "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
-             return v.replace(/\\s+/g,' ').trim()==={expected};}}"
+             {}return norm(v)===norm({expected});}}return false;",
+            Self::composer_normalize_js()
         );
         Self::js_scan(composer_js, &body, "false")
+    }
+
+    /// Vollständiger roher Composer-Inhalt (für Diagnose/Diff), ohne Browser-
+    /// Selektor-Fallback: der erste Treffer wird gelesen.
+    fn composer_full_text(&self, composer_js: &str) -> String {
+        let js = Self::js_scan(
+            composer_js,
+            "var el=Q(S[i]);if(el){return ('value' in el)?(el.value||''):(el.innerText||el.textContent||'');}return '';",
+            "",
+        );
+        self.eval(&js)
+            .ok()
+            .and_then(|v| v.as_str().map(str::to_string))
+            .unwrap_or_default()
+    }
+
+    /// Ascii-Diff (Codepoints als \\u{...}) für die Trace-Diagnose, damit der
+    /// Log nicht durch Konsolen-Enkodierung verfälscht wird.
+    fn describe_text_diff(expected: &str, actual: &str) -> String {
+        let e: Vec<char> = expected.chars().collect();
+        let a: Vec<char> = actual.chars().collect();
+        let n = e.len().min(a.len());
+        let idx = (0..n).find(|&i| e[i] != a[i]).unwrap_or(n);
+        let ctx = |v: &[char]| {
+            let start = idx.saturating_sub(40);
+            let end = (idx + 80).min(v.len());
+            v[start..end]
+                .iter()
+                .map(|c| format!("\\u{{{:x}}}", *c as u32))
+                .collect::<String>()
+        };
+        format!(
+            "expected_len={} actual_len={} first_diff={} expected_ctx={} actual_ctx={}",
+            e.len(),
+            a.len(),
+            idx,
+            ctx(&e),
+            ctx(&a)
+        )
     }
 
     /// T-1014: Fill-Nachweis fuer lange Prompts. Rich-Editern normalisieren
@@ -407,16 +455,31 @@ impl WebBrainBackend {
     /// liess damit „verbraucht"-Pruefungen sowie Fill-Nachweise falsch
     /// erfolgreich werden.
     pub(super) fn composer_holds_text(&self, composer_js: &str, text: &str) -> bool {
-        let expected: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if self.composer_matches_text(composer_js, text) {
             return true;
         }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            let actual = self.composer_full_text(composer_js);
+            eprintln!(
+                "[composer] mismatch expected_chars={} actual_chars={} diff={}",
+                text.chars().count(),
+                actual.chars().count(),
+                Self::describe_text_diff(text, &actual)
+            );
+        }
+        let expected: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if expected.chars().count() <= 1_000 {
             return false;
         }
+        let expected_json = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
         let expr = Self::js_scan(
             composer_js,
-            "var el=Q(S[i]);if(el){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');var n=v.replace(/\\s+/g,' ').trim();var a=Array.from(n);return {len:a.length,head:a.slice(0,256).join(''),tail:a.slice(-256).join('')};}return null;",
+            &format!(
+                "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
+                 {}var a=Array.from(norm(v));var e=norm({expected_json});\
+                 return {{len:a.length,head:a.slice(0,256).join(''),tail:a.slice(-256).join(''),e:e}};}}return null;",
+                Self::composer_normalize_js()
+            ),
             "null",
         );
         let Ok(value) = self.eval(&expr) else {
@@ -425,8 +488,9 @@ impl WebBrainBackend {
         let actual = value.get("len").and_then(Value::as_u64).unwrap_or(0) as usize;
         let head = value.get("head").and_then(Value::as_str).unwrap_or("");
         let tail = value.get("tail").and_then(Value::as_str).unwrap_or("");
+        let expected_norm = value.get("e").and_then(Value::as_str).unwrap_or("");
         let reserve = Self::composer_length_reserve(text);
-        Self::long_text_holds(&expected, actual, head, tail, reserve)
+        Self::long_text_holds(expected_norm, actual, head, tail, reserve)
     }
 
     /// Puffer fuer Zeichen, die ein Rich-Editor beim Normalisieren von
