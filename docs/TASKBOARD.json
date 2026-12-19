@@ -4627,9 +4627,10 @@
       "title": "Launcher-Agent Provider-Session-URL (Grok-Bot Kontext)",
       "type": "enhancement",
       "phase": "22",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "claimed_at": "2026-12-19T01:13:16+01:00",
+      "done_at": "2026-12-19T02:20:00+01:00",
       "branch": "test/T-1062-live-smoke",
       "depends_on": [
         "T-1061"
