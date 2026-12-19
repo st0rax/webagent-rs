@@ -4732,7 +4732,7 @@
       "title": "G-003: Einstieg ohne Chat-Briefing auf fremdem Host verifizieren",
       "type": "docs",
       "phase": "g-003",
-      "status": "claimed",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1065-readme-verification",
       "claimed_at": "2026-12-19T00:09:10+01:00",
