@@ -1,5 +1,13 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
+### Linux-Dogfooding: WebView-Launch-Panic gefixt + Plattform-Rauch (2026-12-19)
+
+- **Plattform-Rauch Linux** (Release-Asset `webagent-linux-x86_64` v0.12.33, Ubuntu-24.04-VM auf 6360b/KVM): `file` = echtes gnu/glibc-ELF x86-64 ✓, `libwebkit2gtk-4.1-0` installiert (2.52.6) ✓, `ldd` clean (kein "not found") ✓, `--version` = `webagent 0.12.33` ✓, `oobe --brains chatgpt --yes --skip-login` = Exit 0 ("OOBE abgeschlossen") ✓.
+- **Bug gefunden + gefixt:** Das Linux-WebView panicpte beim Launch (`login`/`run`): tao 0.29.1 "Initializing the event loop outside of the main thread". Ursache: `webview_runtime/lifecycle.rs` `build_event_loop()` setzte `with_any_thread(true)` nur im Windows-, nicht im Non-Windows-Zweig, obwohl der Loop bewusst im `webagent-webview`-Thread läuft. Fix: Non-Windows-Zweig nutzt `EventLoopBuilderExtUnix::with_any_thread(true)` (analog Windows). Verifiziert auf der VM: `login --brain gemini` unter Xvfb → **kein Panic**, "Browser geöffnet … Warte auf Login", Exit 124 (Timeout = gestartet + wartend).
+- **Branch/PR:** `fix/linux-webview-event-loop-thread` (Commit `5e2c07e`); CI via release.yml-Dispatch (verify success = kompiliert + Tests grün).
+- **Noch offen für Linux:** der Login (echte Web-Chat-Session) — Cookie-Migration (Windows-WebView2/DPAPI-Cookies entschlüsselbar, 52/52 gemini verifiziert; WebKitGTK-Injektion ungeklärt) oder Owner-Login via VNC (:5900). Bis dahin startet das WebView, aber ohne eingeloggtes Brain.
+- Grenze: kein Tag/Release/Deploy in diesem PR; G-003 bleibt offen.
+
 ### Onboarding-Doku + freies Board für Contributor-Einstieg (2026-12-19)
 
 - `docs/BUILD_AND_PLATFORMS.md` neu: Build-/Plattform-Matrix für Windows/Linux/Android (Release-Artefakte, Linker-Hosts, exakte Befehle, Abnahme-Checks, schwache Hosts wie Alpine/musl). Konsolidiert aus `webagent-rs-xcomp.txt`; die Root-txt ist jetzt ein Pointer-Stub (Historie).
