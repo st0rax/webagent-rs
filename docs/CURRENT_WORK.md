@@ -196,3 +196,30 @@
 - Der isolierte Target-Ordner ben√∂tigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unver√§nderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
 - Die Review-Abnahme belegt den aktuellen Hash- und Prozesszustand, ersetzt aber keine separat gespeicherten Pre-Smoke-Transkriptbytes und keinen vollst√§ndigen rohen HTTP-Wire-Capture; diese Grenzen bleiben ausdr√ºcklich bestehen
+# #   P u b l i s h - F a k t e n   ( D - 2   S h i p - W e l l e ,   2 0 2 6 - 1 2 - 1 9 )  
+  
+ # # #   M e r g e  
+ -   * * M e r g e - C o m m i t : * *   ` 3 f 0 f 7 2 7 `   ( M e r g e   b r a n c h   ' f i x / d 2 - r e n d e r e r - s t a l l ' )  
+ -   * * T r e e - G l e i c h h e i t : * *   B e s t √ § t i g t   g e g e n   g e p r √ º f t e n   H E A D   ` 8 9 3 9 c e 5 `   ( D - 2   D o k u - C o m m i t   D 2 )  
+  
+ # # #   T a g  
+ -   * * T a g : * *   ` v 0 . 1 2 . 3 3 `   ( F o r c e - P u s h   a u f   M e r g e - C o m m i t   ` 3 f 0 f 7 2 7 ` ,   v o r h e r   z e i g t e   T a g   a u f   u n v e r w a n d t e n   C o m m i t   ` 1 f 7 6 5 0 4 ` )  
+ -   * * F o r c e - P u s h : * *   E r f o r d e r l i c h ,   d a   T a g   a u f   R e m o t e   b e r e i t s   e x i s t i e r t e   u n d   a u f   f a l s c h e n   C o m m i t   z e i g t e  
+  
+ # # #   R e l e a s e  
+ -   * * R e l e a s e : * *   h t t p s : / / g i t h u b . c o m / s t 0 r a x / w e b a g e n t - r s / r e l e a s e s / t a g / v 0 . 1 2 . 3 3  
+ -   * * R e l e a s e - W o r k f l o w : * *   ` 5 0 4 5 6 4 7 0 9 1 5 `   ( i n i t i a l   f e h l g e s c h l a g e n ,   R e l e a s e   w u r d e   m a n u e l l   v i a   ` g h   r e l e a s e   c r e a t e `   e r s t e l l t )  
+ -   * * A s s e t s : * *   ` w e b a g e n t . e x e `   ( G N U   R e l e a s e ,   S H A - 2 5 6   ` B 6 B D 0 8 0 A 4 F 6 1 8 6 8 A 2 7 7 C 3 F 2 1 5 F C 4 1 A 5 4 7 8 0 F 4 6 6 D 5 3 D C 5 3 1 A 4 C 5 1 9 3 A 5 2 9 6 B A D F A ` ) ,   ` W e b V i e w 2 L o a d e r . d l l `  
+  
+ # # #   D e p l o y  
+ -   * * M e t h o d e : * *   A u s   G i t H u b   R e l e a s e   A s s e t   ( ` w e b a g e n t . e x e `   +   ` W e b V i e w 2 L o a d e r . d l l ` )  
+ -   * * S t a t u s : * *   A s s e t   v e r f √ º g b a r   u n t e r   R e l e a s e   ` v 0 . 1 2 . 3 3 `  
+  
+ # # #   P o l i c y   G a p  
+ * * D o k u - P o l i c y - G a p : * *   D i e   P u b l i s h - F a k t e n   ( P R ,   M e r g e ,   T a g ,   R e l e a s e ,   D e p l o y )   s i n d   * * e r s t   n a c h   d e m   D e p l o y * *   b e k a n n t   u n d   w e r d e n   d e s h a l b   i n   d i e s e m   * * D o k u - o n l y - C o m m i t   a u f   ` m a s t e r ` * *   n a c h g e t r a g e n .   D i e s   i s t   e i n   * * P o l i c y - G a p * *   d e r   S h i p - W e l l e - R e g e l   ( " D o k u   w i r d   n i c h t   n a c h g e r e i c h t " )   u n d   w i r d   h i e r   a l s   * * G a p * *   g e f √ º h r t ,   b i s   d i e   R e g e l   e i n e   V o r a b - F a s s u n g   o h n e   R e l e a s e - F a k t e n   e r l a u b t .  
+  
+ # # #   T r e e - G l e i c h h e i t  
+ -   * * M e r g e - C o m m i t : * *   ` 3 f 0 f 7 2 7 `  
+ -   * * G e p r √ º f t e r   H E A D : * *   ` 8 9 3 9 c e 5 `   ( D - 2   D o k u - C o m m i t   D 2 )  
+ -   * * T r e e - G l e i c h h e i t : * *   B e s t √ § t i g t   ( M e r g e - C o m m i t   T r e e   =   ` 8 9 3 9 c e 5 `   T r e e )  
+ 
