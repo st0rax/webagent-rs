@@ -1,13 +1,12 @@
 # Beleg T-1091 — SDLC-Dogfooding-Anleitung für WebAgent-Team + Teamleiter
 **Referenz:** Beleg/Arbeitsdokument für T-1091; kein Archiv.
 
-**Status:** `in_progress`; PR pending; nicht gemerged, daher per Repo-Regel nicht `done`.
+**Status:** done auf `master` via T-1092/PR #256 (Merge-Commit `e21488e`).
 **Owner:** `local/opencode`
 **Branch:** `docs/T-1091-sdlc-dogfooding-guide`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
 **T-1091-Commit:** `7d31df0` (vollständig in `docs/CURRENT_WORK.json`).
-**Pull-Request:** #255 — https://github.com/st0rax/webagent-rs/pull/255 (open, docs-only; nicht gemerged).
-**Bundel:** Diese Inhalte sind in T-1092/PR #256 gebündelt; #255 wird als superseded geschlossen.
+**Pull-Request:** #255 — https://github.com/st0rax/webagent-rs/pull/255 (merged via T-1092/PR #256, Merge-Commit `e21488e`).
 
 ## Ausgangslage
 

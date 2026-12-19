@@ -7,6 +7,15 @@
 - **Grenzen:** Docs/test-fixture only; kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge. T-1090/T-1091/T-1092 bleiben `in_progress`, bis PR #256 gemerged ist.
 - **Nächste Aktion:** PR #256 reviewen/mergen; danach T-1090/T-1091/T-1092 `done` und CURRENT_WORK mit Merge-Commit aktualisieren. Danach D-2 Runde 2c/Re-Review.
 
+## Doku-Bundel geschlossen / T-1093 (2026-12-19)
+
+- **PR #256 merged** as merge commit `e21488e` on `master`. T-1090 (#254), T-1091 (#255) und T-1092 (#256) sind damit auf master; #254/#255 wurden über das T-1092-Bündel eingereiht.
+- **Inhalt auf master:** Repo-Ordnung/WIP-Snapshot, generische `docs/SDLC-DOGFOODING.md`-Anleitung, GOALS.md G-003, README-Verweise, Taskboard, CURRENT_WORK, UTF-8-Fix für `docs/CURRENT_WORK.md`, `provider_sessions` in `docs/arch/layers.toml`, Startup-Test-Living-List und Referenz-Banner.
+- **Abschluss:** T-1090/T-1091/T-1092 sind `done`; PR #257 schließt nur noch Board/CURRENT_WORK-Status und Merge-Commit. T-1062 bleibt `in_progress`; G-003 bleibt offen.
+- **Verifikation:** PR #256-CI grün (aarch64, build & test, Windows full features, Linux WebView, dependency audit). PR #257 ist der abschließende Doku-/Status-Cleanup.
+- **Grenzen:** Doku-/Status-Cleanup, kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge.
+- **Nächste Aktion:** PR #257 reviewen/mergen; danach D-2 Runde 2c/Re-Review.
+
 ## Repo-Ordnung / T-1090 (2026-12-19)
 
 - **T-1090 implementiert, nicht gemerged** (`local/opencode`, Branch `chore/T-1090-repo-order`): gemischten T-1089-WIP isoliert, sauberen Start hergestellt, README-/Board-/CURRENT_WORK-Konsistenz repariert. PR #254 ist offen; `done` erst nach Merge in `master`. Detailbeleg: `docs/proofs/T-1090/README.md`.

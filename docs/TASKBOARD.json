@@ -4796,7 +4796,7 @@
       "title": "Repo-Ordnung: gemischten T-1089-WIP isolieren, sauberen Start und Board-/Doku-Konsistenz herstellen",
       "type": "docs",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "chore/T-1090-repo-order",
       "claimed_at": "2026-12-19T08:20:00+01:00",
@@ -4822,15 +4822,19 @@
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 254,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/254",
-      "merged": false,
-      "superseded_by_pr": 256
+      "merged": true,
+      "superseded_by_pr": 256,
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "merged_at": "2026-12-19T10:05:00+01:00",
+      "merge_commit": "e21488eeea0a0b0bb6e86d36a6ac76581c2c042e",
+      "closed_via_pr": 256
     },
     {
       "id": "T-1091",
       "title": "SDLC-Dogfooding-Anleitung für WebAgent-Team + WebAgent-Teamleiter bereinigt nach master bringen",
       "type": "docs",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1091-sdlc-dogfooding-guide",
       "claimed_at": "2026-12-19T09:10:00+01:00",
@@ -4858,15 +4862,19 @@
       "verification": "Markdown-Linkprüfung; python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 255,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/255",
-      "merged": false,
-      "superseded_by_pr": 256
+      "merged": true,
+      "superseded_by_pr": 256,
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "merged_at": "2026-12-19T10:05:00+01:00",
+      "merge_commit": "e21488eeea0a0b0bb6e86d36a6ac76581c2c042e",
+      "closed_via_pr": 256
     },
     {
       "id": "T-1092",
       "title": "Docs-Bündel T-1090/T-1091 nach master packen, CURRENT_WORK UTF-8 fixen, Startup-Test-Fixture anpassen",
       "type": "docs",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1092-master-docs",
       "claimed_at": "2026-12-19T09:40:00+01:00",
@@ -4897,7 +4905,11 @@
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; UTF-8-Prüfung; Simulation des Startup-Markdown-Tests; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 256,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/256",
-      "merged": false
+      "merged": true,
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "merged_at": "2026-12-19T10:05:00+01:00",
+      "merge_commit": "e21488eeea0a0b0bb6e86d36a6ac76581c2c042e",
+      "closed_via_pr": 256
     }
   ]
 }
