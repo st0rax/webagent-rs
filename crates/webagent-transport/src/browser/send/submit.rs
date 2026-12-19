@@ -74,33 +74,135 @@ impl WebBrainBackend {
         webagent_core::brain_score::update_pending_turn(|obs| {
             obs.phase = webagent_core::brain_score::SendPhase::Focus;
         });
-        let filled = if self.strat_flag("composer_fill") {
-            // kimi/Lexical: rich_multiline zuerst, dann Standard-Insert, dann
-            // DOM-set (letzter Ausweg wenn Lexical execCommand verwirft).
-            self.wait_fill_composer(&composer_js, text, |s, js, t| {
-                s.dismiss_consent();
-                s.fill_composer_rich_multiline(js, t) && s.composer_holds_text(js, t)
-            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
-                s.dismiss_consent();
-                s.fill_composer(js, t);
-                s.composer_holds_text(js, t)
-            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
-                s.dismiss_consent();
-                s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
-            })
-        } else {
-            self.wait_fill_composer(&composer_js, text, |s, js, t| {
-                s.dismiss_consent();
-                s.fill_composer(js, t);
-                s.composer_holds_text(js, t)
-            }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
-                // Fallback: DOM-set after viewport-clamped focus — hilft wenn
-                // der erste trusted-Insert bei riesigem Prompt (Brain-Session/
-                // Pi-Tools) den Editor aufblaeht und der Center-Klick daneben lag.
-                s.dismiss_consent();
-                s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
-            })
-        };
+        
+        // Fill-Loop: normalerweise 1 Versuch; 2 Versuche nur wenn new_chat getriggert wurde
+        let mut filled = false;
+        let mut did_new_chat = false;
+        'fill_loop: for fill_attempt in 0..2 {
+            // VOR dem Fuellen: Pruefen ob Kontext erschöpft ist (nur chatgpt).
+            if self.brain_id == "chatgpt" {
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[submit] fill attempt {}: checking context limit", fill_attempt + 1);
+                }
+                let disabled = self.send_button_disabled();
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[submit] fill attempt {}: send_button_disabled = {:?}", fill_attempt + 1, disabled);
+                }
+                if disabled == Some(true) {
+                    if let Some(ctx_limit) = self.detect_context_limit() {
+                        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                            eprintln!("[submit] context limit detected BEFORE fill: {} — attempting new_chat", ctx_limit);
+                        }
+                        if !self.sel("new_chat_button").is_empty() {
+                            if let Err(e) = self.new_chat() {
+                                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                                    eprintln!("[submit] new_chat failed: {}", e);
+                                }
+                            } else {
+                                did_new_chat = true;
+                                std::thread::sleep(Duration::from_millis(900));
+                                self.dismiss_consent();
+                                // Nach new_chat: im Loop weitermachen und neu fuellen
+                                continue 'fill_loop;
+                            }
+                        }
+                    } else if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[submit] send_button disabled but no context limit banner found");
+                    }
+                }
+            }
+            
+            // Wenn kein new_chat getriggert wurde, nur 1 Versuch
+            if fill_attempt > 0 && !did_new_chat {
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[submit] no new_chat triggered, stopping after first attempt");
+                }
+                break 'fill_loop;
+            }
+            
+            // Warten bis Composer leer ist (neuer Chat initialisierung) - max 5s
+            let empty_expr = Self::js_scan(
+                &composer_js,
+                "var el=Q(S[i]);if(el){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');return v.length===0;}return false;",
+                "false",
+            );
+            for _ in 0..20 {
+                if self.eval_bool(&empty_expr) {
+                    if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[submit] fill attempt {}: composer is empty", fill_attempt + 1);
+                    }
+                    break;
+                }
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[submit] fill attempt {}: waiting for empty composer...", fill_attempt + 1);
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            
+            // Primaerversuch: Fuellen.
+            let attempt_filled = if self.strat_flag("composer_fill") {
+                // kimi/Lexical: rich_multiline zuerst, dann Standard-Insert, dann
+                // DOM-set (letzter Ausweg wenn Lexical execCommand verwirft).
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[fill] path=rich_multiline");
+                }
+                self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                    s.dismiss_consent();
+                    s.fill_composer_rich_multiline(js, t) && s.composer_holds_text(js, t)
+                }) || {
+                    if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[fill] path=single_insert");
+                    }
+                    self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                        s.dismiss_consent();
+                        s.fill_composer(js, t);
+                        s.composer_holds_text(js, t)
+                    })
+                } || {
+                    if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[fill] path=dom_set");
+                    }
+                    self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                        s.dismiss_consent();
+                        s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
+                    })
+                }
+            } else {
+                // Chatgpt/ProseMirror: Clipboard-Paste zuerst (nutzt Editor-Paste-Handler
+                // für exakte Zeilenumbrüche), dann CDP, dann JS-Rich-Pfad, dann
+                // bestehender Fallback.
+                let chatgpt_clipboard = self.brain_id == "chatgpt" && self.fill_composer_clipboard(&composer_js, text);
+                let chatgpt_cdp = !chatgpt_clipboard && self.brain_id == "chatgpt" && self.fill_composer_cdp(&composer_js, text);
+                let chatgpt_rich = !chatgpt_clipboard && !chatgpt_cdp
+                    && self.brain_id == "chatgpt"
+                    && self.fill_composer_rich_js(&composer_js, text)
+                    && self.composer_holds_text(&composer_js, text);
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!(
+                        "[fill] path=clipboard chatgpt={} cdp={} rich_js={}",
+                        chatgpt_clipboard, chatgpt_cdp, chatgpt_rich
+                    );
+                }
+                if chatgpt_clipboard || chatgpt_cdp || chatgpt_rich {
+                    true
+                } else {
+                    self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                        s.dismiss_consent();
+                        s.fill_composer(js, t);
+                        s.composer_holds_text(js, t)
+                    }) || self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                        s.dismiss_consent();
+                        s.fill_composer_dom_set(js, t) && s.composer_holds_text(js, t)
+                    })
+                }
+            };
+            
+            if attempt_filled {
+                filled = true;
+                break 'fill_loop;
+            }
+            // Fuellen fehlgeschlagen - ggf. weiter im Loop (nach new_chat)
+        }
         if !filled {
             self.capture_submit_failure_trace();
             // T-936: der gemeinsame Fehlertext "Composer-Feld nicht gefunden"
@@ -165,9 +267,16 @@ impl WebBrainBackend {
         }
         let settle_ms = self.strat_ms("submit_settle_ms", 150);
         std::thread::sleep(Duration::from_millis(settle_ms));
+        // Flag um re-anchor zur gepinnten Conversation nach new_chat zu vermeiden
+        let did_new_chat = false;
         // Nochmal unmittelbar vor dem Klick — ChatGPT forkt oft spaet.
-        self.reanchor_pinned_conversation()?;
-        if webagent_core::session_log::pinned_agent_conversation().is_some()
+        // Aber nicht wenn wir gerade ein new_chat gemacht haben (wuerde zur
+        // erschöpften Conversation zurueck navigieren).
+        if !did_new_chat {
+            self.reanchor_pinned_conversation()?;
+        }
+        if !did_new_chat
+            && webagent_core::session_log::pinned_agent_conversation().is_some()
             && !self.composer_holds_text(&composer_js, text)
         {
             let _ = self.fill_composer(&composer_js, text);
@@ -238,6 +347,63 @@ impl WebBrainBackend {
                 holds = true;
             }
             if holds {
+                // Send-Button deaktiviert, aber Composer hat Inhalt?
+                // Prüfen auf Kontext-Limit (ChatGPT: "maximum length", "context limit", etc.)
+                let disabled = self.send_button_disabled();
+                if disabled == Some(true) {
+                    if let Some(ctx_limit) = self.detect_context_limit() {
+                        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                            eprintln!(
+                                "[submit] context limit detected: {} — attempting new_chat",
+                                ctx_limit
+                            );
+                        }
+                        // new_chat versuchen, falls Selektor existiert
+                        if !self.sel("new_chat_button").is_empty() {
+                            if let Err(e) = self.new_chat() {
+                                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                                    eprintln!("[submit] new_chat failed: {}", e);
+                                }
+                            } else {
+                                // Nach new_chat neu fokussieren und erneut fuellen
+                                std::thread::sleep(Duration::from_millis(900));
+                                self.dismiss_consent();
+                                let _ = self.fill_composer(&composer_js, text);
+                                if self.composer_holds_text(&composer_js, text) {
+                                    // Erneut versuchen zu senden (der Loop geht weiter)
+                                    continue;
+                                }
+                            }
+                        }
+                        // Falls kein new_chat oder fehlgeschlagen: klarer Fehler
+                        return Err(format!(
+                            "ChatGPT Kontext erschöpft ({}) — new_chat nicht verfügbar/fehlgeschlagen",
+                            ctx_limit
+                        ));
+                    } else {
+                        // Kein explizites Kontext-Limit gefunden, aber Button disabled.
+                        // Als letzten Versuch new_chat probieren (kann bei ChatGPT helfen,
+                        // wenn der Kontext voll ist aber keine Meldung angezeigt wird).
+                        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                            eprintln!("[submit] send_button disabled without context limit banner — attempting new_chat as fallback");
+                        }
+                        if !self.sel("new_chat_button").is_empty() {
+                            if let Err(e) = self.new_chat() {
+                                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                                    eprintln!("[submit] new_chat fallback failed: {}", e);
+                                }
+                            } else {
+                                std::thread::sleep(Duration::from_millis(900));
+                                self.dismiss_consent();
+                                let _ = self.fill_composer(&composer_js, text);
+                                if self.composer_holds_text(&composer_js, text) {
+                                    continue;
+                                }
+                            }
+                        }
+                    }
+                }
+                
                 if alternate {
                     // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
                     // wechselnde Send-Affordance nach dem ersten Turn).
@@ -328,6 +494,56 @@ impl WebBrainBackend {
             "null",
         );
         self.eval(&js).ok().and_then(|v| v.as_bool())
+    }
+
+    /// Prueft, ob ChatGPT den Kontext als erschöpft meldet (Kontext-Limit).
+    ///
+    /// Sucht nach typischen Bannern/Texten wie "maximum length", "context limit",
+    /// "conversation too long", "maximum context", "token limit" oder deutsche
+    /// Entsprechungen. Liefert den gefundenen Text zur Diagnose zurueck.
+    pub(crate) fn detect_context_limit(&self) -> Option<String> {
+        let js = r#"(function(){
+            var texts = [
+                'maximum length', 'context limit', 'conversation too long',
+                'maximum context', 'token limit', 'context window',
+                'reached the maximum', 'exceeded the maximum',
+                'maximum länge', 'kontext limit', 'kontext erschöpft',
+                'kontext voll', 'gespräch zu lang', 'maximale länge',
+                'token-maximum', 'context-limit', 'tokenlimit',
+                'you have reached', 'you\'ve reached', 'limit reached',
+                'too many tokens', 'input too long', 'message too long',
+                'maximum tokens', 'context exhausted', 'conversation length'
+            ];
+            var all = document.body.innerText.toLowerCase();
+            for (var i = 0; i < texts.length; i++) {
+                if (all.indexOf(texts[i]) !== -1) {
+                    return texts[i];
+                }
+            }
+            // Auch in sichtbaren Elementen suchen (Banner, Toasts)
+            var nodes = document.querySelectorAll('[role=alert],[role=status],[role=dialog],[aria-live],.toast,.banner,.notification,.alert,[data-testid*="toast"],[data-testid*="banner"],[data-testid*="alert"]');
+            for (var j = 0; j < nodes.length; j++) {
+                var t = (nodes[j].innerText || '').toLowerCase();
+                for (var k = 0; k < texts.length; k++) {
+                    if (t.indexOf(texts[k]) !== -1) {
+                        return t.slice(0, 300);
+                    }
+                }
+            }
+            // ChatGPT-spezifisch: Prüfen auf Toast-Container
+            var toastContainers = document.querySelectorAll('[data-testid="toast-container"],[role="region"][aria-live="polite"],[role="region"][aria-live="assertive"]');
+            for (var m = 0; m < toastContainers.length; m++) {
+                var t = (toastContainers[m].innerText || '').toLowerCase();
+                for (var n = 0; n < texts.length; n++) {
+                    if (t.indexOf(texts[n]) !== -1) {
+                        return t.slice(0, 300);
+                    }
+                }
+            }
+            return null;
+        })()"#;
+        let value = self.eval(js).ok()?;
+        value.as_str().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
     }
 
     /// Wie viele Zeichen stehen tatsaechlich im Composer?

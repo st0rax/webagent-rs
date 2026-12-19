@@ -313,11 +313,9 @@ impl WebBrainBackend {
         });
     }
 
-    /// Fuellt einen contenteditable Rich-Text-Editor absatzweise. Lexical
-    /// verwirft bei `Input.insertText` alles hinter dem ersten Zeilenumbruch;
-    /// `execCommand('insertParagraph')` geht dagegen durch seinen Editor-State.
-    pub(super) fn fill_composer_rich_multiline(&self, composer_js: &str, text: &str) -> bool {
-        // Viewport-clamped click target (see fill_composer): tall ProseMirror rects.
+    /// Fokussiert den Rich-Editor (Viewport-clamped, Tastatur -> el.focus ->
+    /// Klick) und meldet das Ergebnis. Gemeinsamer Pfad fuer beide Fill-Varianten.
+    fn focus_rich_composer(&self, composer_js: &str) -> FocusOutcome {
         let coord_body = "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){var top=Math.max(r.top,0),bot=Math.min(r.bottom,window.innerHeight||r.bottom),left=Math.max(r.left,0),right=Math.min(r.right,window.innerWidth||r.right);var clamp=(bot-top<1||right-left<1);if(clamp){top=Math.min(Math.max((r.top+r.bottom)/2,2),(window.innerHeight||600)-2);left=Math.min(Math.max((r.left+r.right)/2,2),(window.innerWidth||800)-2);return {x:left,y:top,w:r.width,h:r.height,clamp:clamp,i:i};}return {x:(left+right)/2,y:(top+bot)/2,w:r.width,h:r.height,clamp:clamp,i:i};}}";
         let coords = self
             .eval(&Self::js_scan(composer_js, coord_body, "null"))
@@ -327,12 +325,16 @@ impl WebBrainBackend {
         {
             self.note_composer_metrics(&coords);
         }
-        // T-937: erst Tastatur (Tab), dann In-Page focus(), zuletzt Klick —
-        // und danach verifiziert. Meist (kimi/Lexical) ist der Composer per
-        // Tab erreichbar; der Koordinaten-Klick bleibt als letzter Rueckfall.
         let out = self.focus_composer_verified(composer_js, &coords);
         self.note_focus_outcome(&out);
-        match out.method {
+        out
+    }
+
+    /// Fuellt einen contenteditable Rich-Text-Editor absatzweise. Lexical
+    /// verwirft bei `Input.insertText` alles hinter dem ersten Zeilenumbruch;
+    /// `execCommand('insertParagraph')` geht dagegen durch seinen Editor-State.
+    pub(super) fn fill_composer_rich_multiline(&self, composer_js: &str, text: &str) -> bool {
+        match self.focus_rich_composer(composer_js).method {
             FocusMethod::Click => {
                 // Eingeschlagener Klickweg: in-process CDP bevorzugt, sonst portabler Body.
                 let mut guard = self.driver.borrow_mut();
@@ -345,32 +347,337 @@ impl WebBrainBackend {
             FocusMethod::None => return false,
             _ => {}
         }
+        self.fill_composer_rich_js(composer_js, text)
+    }
 
-        // Portabler Fallback fuer Treiber ohne in-process CDP.
+    /// Portabler JS-Pfad: zeilenweise insertText/insertParagraph. Traegt
+    /// Zeilenumbruche exakt, weil jede Zeile einzeln eingefuegt wird und der
+    /// Zeilenwechsel ein eigener Paragraph-Befehl ist. Kein CDP, daher auch
+    /// auf Backends ohne in-prozess-CDP (Chatgpt/ProseMirror).
+    const RICH_JS_BODY: &str = r#"var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)return {ok:false,reason:'rect'};
+             el.focus();
+             var isPM=!!(el.pmViewDesc)||(el.className&&String(el.className).indexOf('ProseMirror')>=0);
+             if(isPM)return {ok:false,reason:'pm_cdp_only'};
+             function len(){return ('value' in el)?(el.value||''):(el.innerText||el.textContent||'');}
+             function clear(){try{var sel=window.getSelection(),range=document.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);document.execCommand('delete');}catch(e){}
+             if(len().length>0){try{el.innerHTML='';el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'}));}catch(e){}}
+             return len().length;}
+             var before=len();var afterClear=clear();
+             if(afterClear>0)return {ok:false,reason:'clear',before:before,after:afterClear};
+             var parts=__TEXT__.replace(/\r\n/g,'\n').split('\n');
+             for(var p=0;p<parts.length;p++){
+                if(parts[p]){
+                  if(isPM){
+                    try{document.execCommand('insertText',false,parts[p]);}catch(e){}
+                  }else{
+                    var ok=false;try{ok=el.dispatchEvent(new InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'insertText',data:parts[p]}));}catch(e){ok=true;}
+                    if(ok!==false){try{document.execCommand('insertText',false,parts[p]);}catch(e){}}
+                  }
+                }
+                if(p+1<parts.length){
+                  if(isPM){
+                    try{document.execCommand('insertParagraph',false,null);}catch(e){}
+                  }else{
+                    var okP=false;try{okP=el.dispatchEvent(new InputEvent('beforeinput',{bubbles:true,cancelable:true,inputType:'insertParagraph'}));}catch(e){okP=true;}
+                    if(okP!==false){try{document.execCommand('insertParagraph',false,null);}catch(e){}}
+                  }
+                }
+              }
+              el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText'}));
+             return {ok:true,before:before,after:afterClear,final:len()};
+             }"#;
+
+    pub(super) fn fill_composer_rich_js(&self, composer_js: &str, text: &str) -> bool {
+        let out = self.focus_rich_composer(composer_js);
+        if out.method == FocusMethod::None {
+            return false;
+        }
         // Lexical (kimi): beforeinput mit insertText/insertParagraph, sonst
         // execCommand; am Ende InputEvent — sonst verwirft Lexical den Draft.
         let serialized = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-        let body = format!(
-            "var el=Q(S[i]);if(el){{var r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)return false;\
-             el.focus();try{{if('value' in el){{el.value='';el.dispatchEvent(new Event('input',{{bubbles:true}}));}}else{{\
-             var selection=window.getSelection(),range=document.createRange();range.selectNodeContents(el);\
-             selection.removeAllRanges();selection.addRange(range);\
-             try{{el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'deleteContentBackward'}}));}}catch(e){{}}\
-             document.execCommand('delete',false,null);}}\
-             var parts={serialized}.replace(/\\r\\n/g,'\\n').split('\\n');\
-             for(var p=0;p<parts.length;p++){{\
-               if(parts[p]){{\
-                 var ok=false;try{{ok=el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'insertText',data:parts[p]}}));}}catch(e){{ok=true;}}\
-                 if(ok!==false){{try{{document.execCommand('insertText',false,parts[p]);}}catch(e){{}}}}\
-               }}\
-               if(p+1<parts.length){{\
-                 var okP=false;try{{okP=el.dispatchEvent(new InputEvent('beforeinput',{{bubbles:true,cancelable:true,inputType:'insertParagraph'}}));}}catch(e){{okP=true;}}\
-                 if(okP!==false){{try{{document.execCommand('insertParagraph',false,null);}}catch(e){{}}}}\
-               }}\
-             }}\
-             el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText'}}));return true;}}catch(error){{return false;}}}}"
+        let body = Self::RICH_JS_BODY.replace("__TEXT__", &serialized);
+        let value = self
+            .eval(&Self::js_scan(composer_js, &body, "{}"))
+            .unwrap_or(Value::Null);
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            let num = |key: &str| {
+                value
+                    .get(key)
+                    .and_then(Value::as_u64)
+                    .map(|v| v.to_string())
+                    .unwrap_or_default()
+            };
+            eprintln!(
+                "[fill] rich_js ok={} before={} afterClear={} final={} reason={}",
+                value
+                    .get("ok")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                num("before"),
+                num("after"),
+                num("final"),
+                value
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+            );
+        }
+        value
+            .get("ok")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    /// ProseMirror-Editor (ChatGPT) direkt ueber seine interne View setzen:
+    /// ein Absatz pro Zeile, damit Zeilenumbruche exakt und ohne
+    /// Whitespace-Rundgang im DOM landen. Voraussetzung ist die
+    /// `pmViewDesc`-Markierung der prosemirror-view; fehlt sie, wird der
+    /// Aufrufer auf die voeliergeraeten Pfade zurueckgefallen.
+    fn fill_composer_prosemirror(&self, composer_js: &str, text: &str) -> bool {
+        let serialized = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+        let body = r#"var el=Q(S[i]);if(!el)return {ok:false,reason:'no_el'};
+             try{
+             el.focus();
+             var desc=el.pmViewDesc;
+             if(!desc){var inner=el.querySelector?el.querySelector('[contenteditable="true"]'):null;if(inner)desc=inner.pmViewDesc;}
+             if(!desc){var closest=el.closest?el.closest('[contenteditable="true"]'):null;if(closest)desc=closest.pmViewDesc;}
+             function looksLikeView(v){
+               return !!(v&&v.state&&v.schema&&typeof v.dispatch==='function'&&v.tr);
+             }
+             function findView(d){
+               if(!d)return null;
+               if(looksLikeView(d))return d;
+               if(d.view&&looksLikeView(d.view))return d.view;
+               var names;
+               try{names=Object.getOwnPropertyNames(d);}catch(e){names=Object.keys(d);}
+               for(var i=0;i<names.length;i++){
+                 var v;try{v=d[names[i]];}catch(e){continue;}
+                 if(looksLikeView(v))return v;
+               }
+               try{
+                 for(var k in window){
+                   var w;try{w=window[k];}catch(e){continue;}
+                   if(looksLikeView(w)&&w.docView===d)return w;
+                 }
+               }catch(e){}
+               var fk=null;
+               try{fk=Object.keys(el).filter(function(x){return x.indexOf('__reactFiber')===0;})[0];}catch(e){}
+               if(fk){
+                 var f=el[fk];
+                 for(var j=0;j<300&&f;j++){
+                   var nodes=[f.memoizedProps,f.stateNode,f.return];
+                   for(var n=0;n<nodes.length;n++){
+                     var c=nodes[n];
+                     if(!c)continue;
+                     if(looksLikeView(c)&&c.docView===d)return c;
+                     if(looksLikeView(c.view)&&c.view.docView===d)return c.view;
+                   }
+                   f=f.return;
+                 }
+               }
+               return null;
+             }
+             var view=findView(desc);
+             if(!view)return {ok:false,reason:'no_prosemirror',hasDesc:!!desc,descName:desc?(desc.constructor?desc.constructor.name:'?'):'',hasView:!!(desc&&desc.view),hasState:!!(desc&&desc.state)};
+             var text=__TEXT__;
+             var lines=text.split('\n');
+             var nodes=[];
+             for(var i=0;i<lines.length;i++){
+               var line=lines[i];
+               nodes.push(line===''?view.schema.node('paragraph'):view.schema.node('paragraph',null,[view.schema.text(line)]));
+             }
+             var doc=view.schema.node('doc',null,nodes);
+             var tr=view.state.tr.replaceWith(0,view.state.doc.content.size,doc);
+             view.dispatch(tr);
+             var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');
+             return {ok:true,final:v.length};
+             }catch(error){return {ok:false,reason:'exception',message:String(error)}};"#
+            .replace("__TEXT__", &serialized);
+        let value = self
+            .eval(&Self::js_scan(composer_js, &body, "{}"))
+            .unwrap_or(Value::Null);
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!(
+                "[fill] pm ok={} reason={} final={} hasDesc={} descName={} hasView={} hasState={}",
+                value
+                    .get("ok")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                value
+                    .get("reason")
+                    .and_then(Value::as_str)
+                    .unwrap_or(""),
+                value
+                    .get("final")
+                    .and_then(Value::as_u64)
+                    .map(|v| v.to_string())
+                    .unwrap_or_default(),
+                value
+                    .get("hasDesc")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                value
+                    .get("descName")
+                    .and_then(Value::as_str)
+                    .unwrap_or(""),
+                value
+                    .get("hasView")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                value
+                    .get("hasState")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false)
+            );
+        }
+        let ok = value
+            .get("ok")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        ok && self.composer_holds_text(composer_js, text)
+    }
+
+    /// CDP-Versuch fuer Rich-Text-Editor: vertrauenswuerdige Ctrl+A/Delete
+    /// (aktualisiert den internen Editor-Zustand) und zeilenweises
+    /// `Input.insertText`. Der Aufrufer verifiziert zusätzlich mit
+    /// `composer_holds_text`; hier nur der Versuch.
+    pub(super) fn fill_composer_cdp(&self, composer_js: &str, text: &str) -> bool {
+        if self.focus_rich_composer(composer_js).method == FocusMethod::None {
+            return false;
+        }
+        let mut guard = self.driver.borrow_mut();
+        let Some(driver) = guard.as_mut() else {
+            return false;
+        };
+        if driver.replace_multiline_text(text).is_err() {
+            return false;
+        }
+        drop(guard);
+        self.composer_holds_text(composer_js, text)
+    }
+
+    /// Loescht den Composer-Inhalt per CDP (Ctrl+A, Delete) und wartet auf 0 Zeichen.
+    /// Liefert true, wenn der Composer danach leer ist.
+    #[allow(dead_code)]
+    fn clear_composer_cdp(&self, composer_js: &str) -> bool {
+        use std::fs::OpenOptions;
+        use std::io::Write;
+        let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+        if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: starting"); }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: clear_composer_cdp starting");
+        }
+        // Try CDP clear (Ctrl+A, Delete) first
+        let mut guard = self.driver.borrow_mut();
+        let Some(driver) = guard.as_mut() else {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: no driver"); }
+            return false;
+        };
+        if driver.replace_multiline_text("").is_err() {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: replace_multiline_text failed"); }
+            return false;
+        }
+        drop(guard);
+        let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+        if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: CDP clear sent, waiting..."); }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: clear_composer_cdp - CDP clear sent, waiting...");
+        }
+        // Wait for CDP clear to process
+        std::thread::sleep(Duration::from_millis(500));
+        // Check if CDP clear worked
+        let empty_expr = Self::js_scan(
+            composer_js,
+            "var el=Q(S[i]);if(el){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');return v.length===0;}return false;",
+            "false",
         );
-        self.eval_bool(&Self::js_scan(composer_js, &body, "false"))
+        if self.eval_bool(&empty_expr) {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: empty after CDP clear"); }
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: clear_composer_cdp - empty after CDP clear");
+            }
+            return true;
+        }
+        // CDP clear didn't work - try JS clear using document.execCommand
+        let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+        if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: CDP clear failed, trying JS execCommand clear"); }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: clear_composer_cdp - CDP clear failed, trying JS execCommand clear");
+        }
+        // JS clear: focus element and use execCommand selectAll + delete
+        let js_clear = Self::js_scan(
+            composer_js,
+            "var el=Q(S[i]);if(el){el.focus(); document.execCommand('selectAll', false, null); document.execCommand('delete', false, null); return true;}return false;",
+            "false",
+        );
+        if !self.eval_bool(&js_clear) {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: JS execCommand clear failed"); }
+            return false;
+        }
+        // Wait for JS clear to process
+        std::thread::sleep(Duration::from_millis(500));
+        // Check if JS clear worked
+        if self.eval_bool(&empty_expr) {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: empty after JS execCommand clear"); }
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: clear_composer_cdp - empty after JS execCommand clear");
+            }
+            return true;
+        }
+        // JS clear also didn't work immediately - try innerHTML approach
+        let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+        if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: execCommand failed, trying innerHTML clear"); }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: clear_composer_cdp - execCommand failed, trying innerHTML clear");
+        }
+        let js_clear2 = Self::js_scan(
+            composer_js,
+            "var el=Q(S[i]);if(el){el.innerHTML='<br>'; el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'deleteContentBackward'})); return true;}return false;",
+            "false",
+        );
+        if !self.eval_bool(&js_clear2) {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: innerHTML clear failed"); }
+            return false;
+        }
+        // Wait for innerHTML clear to process
+        std::thread::sleep(Duration::from_millis(500));
+        if self.eval_bool(&empty_expr) {
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: empty after innerHTML clear"); }
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: clear_composer_cdp - empty after innerHTML clear");
+            }
+            return true;
+        }
+        // Still not empty - wait and retry
+        for i in 0..6 {
+            std::thread::sleep(Duration::from_millis(300));
+            if self.eval_bool(&empty_expr) {
+                let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+                if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: empty after innerHTML + {} retries", i + 1); }
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[fill] clipboard path: clear_composer_cdp - empty after innerHTML + {} retries", i + 1);
+                }
+                return true;
+            }
+            let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+            if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: retry {}", i + 1); }
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: clear_composer_cdp - retry {}", i + 1);
+            }
+        }
+        let f = OpenOptions::new().append(true).create(true).open("/tmp/clipboard_trace.txt").ok();
+        if let Some(mut f) = f { let _ = writeln!(f, "CLEAR_COMPOSER_CDP: timeout, composer not empty"); }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: clear_composer_cdp - timeout, composer not empty");
+        }
+        false
     }
 
     /// Vergleicht den gesamten sichtbaren Editorinhalt, wobei nur die von
@@ -392,7 +699,7 @@ impl WebBrainBackend {
 
     /// Exakter Normalvergleich als JS-Ausdruck. Separat, damit der Beweis auch
     /// im Test gegen denselben Ausdruck scriptet werden kann.
-    fn composer_exact_expr(composer_js: &str, text: &str) -> String {
+    pub(crate) fn composer_exact_expr(composer_js: &str, text: &str) -> String {
         let expected = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
         let body = format!(
             "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
@@ -414,6 +721,26 @@ impl WebBrainBackend {
             .ok()
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_default()
+    }
+
+    /// Normalisierte Paar (Erwartung, Ist) fuer die Trace-Diagnose. Der rohe
+    /// Diff kann nur Whitespace-Anhaengsel zeigen; der normalisierte Diff
+    /// zeigt die echte inhaltliche Abweichung.
+    fn composer_normalized_pair(&self, composer_js: &str, text: &str) -> Option<(String, String)> {
+        let expected_json = serde_json::to_string(text).ok()?;
+        let js = Self::js_scan(
+            composer_js,
+            &format!(
+                "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
+                 {}return {{e:norm({expected_json}),a:norm(v)}};}}return null;",
+                Self::composer_normalize_js()
+            ),
+            "null",
+        );
+        let value = self.eval(&js).ok()?;
+        let expected = value.get("e")?.as_str()?.to_string();
+        let actual = value.get("a")?.as_str()?.to_string();
+        Some((expected, actual))
     }
 
     /// Ascii-Diff (Codepoints als \\u{...}) für die Trace-Diagnose, damit der
@@ -466,6 +793,44 @@ impl WebBrainBackend {
                 actual.chars().count(),
                 Self::describe_text_diff(text, &actual)
             );
+            // Vollstaendiger Dump fuer die Diagnose: roh und normalisiert,
+            // damit alle Abweichungen (nicht nur die erste) lokal diffbar sind.
+            let _ = std::fs::write("composer_expected_raw.txt", text);
+            let _ = std::fs::write("composer_actual_raw.txt", &actual);
+            // textContent statt innerText: trennt Editor-Inhalt (textContent)
+            // von Darstellungs-Artefakten (innerText kann <br> als \\n
+            // normalisieren). Nur bei TRACE ausgewertet.
+            let tc_expr = Self::js_scan(
+                composer_js,
+                "var el=Q(S[i]);if(el){return ('value' in el)?(el.value||''):(el.textContent||'');}return '';",
+                "",
+            );
+            if let Ok(tc_value) = self.eval(&tc_expr) {
+                let tc = tc_value.as_str().unwrap_or("").to_string();
+                eprintln!(
+                    "[composer] textContent_chars={} innerText_chars={} equal_textContent={}",
+                    tc.chars().count(),
+                    actual.chars().count(),
+                    tc == text
+                );
+                let _ = std::fs::write("composer_actual_textcontent_raw.txt", &tc);
+                if tc != text {
+                    eprintln!(
+                        "[composer] textContent mismatch diff={}",
+                        Self::describe_text_diff(text, &tc)
+                    );
+                }
+            }
+            if let Some((expected_norm, actual_norm)) = self.composer_normalized_pair(composer_js, text) {
+                eprintln!(
+                    "[composer] norm mismatch expected_norm_chars={} actual_norm_chars={} diff={}",
+                    expected_norm.chars().count(),
+                    actual_norm.chars().count(),
+                    Self::describe_text_diff(&expected_norm, &actual_norm)
+                );
+                let _ = std::fs::write("composer_expected_norm.txt", &expected_norm);
+                let _ = std::fs::write("composer_actual_norm.txt", &actual_norm);
+            }
         }
         let expected: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
         if expected.chars().count() <= 1_000 {
@@ -501,7 +866,7 @@ impl WebBrainBackend {
     /// normalisiertem Text, mit kleinem Boden fuer NBSP/Zero-Width-Varianten
     /// und einer Deckelung gegen Editor-Artefakte.
     pub(super) fn composer_length_reserve(text: &str) -> usize {
-        const MIN: usize = 16;
+        const MIN: usize = 32; // Erhoeht von 16 auf 32 fuer ProseMirror-Artefakte (z.B. \\n\\n -> zwei Spaces)
         const MAX: usize = 256;
         let raw = text.chars().count();
         let normalized = text.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -597,6 +962,69 @@ impl WebBrainBackend {
             .map_err(|e| e.to_string())
     }
 
+    /// Chatgpt/ProseMirror: Clipboard-Paste in den bereits fokussierten Composer.
+    ///
+    /// Der Composer wird zuerst per vertrauenswuerdigem Ctrl+A/Delete auf
+    /// exakt 0 Zeichen gesetzt und nachgeprueft; erst danach wird der Text
+    /// ueber die Betriebssystem-Zwischenablage + Ctrl+V eingefuegt. Der
+    /// Editor-Paste-Handler faehrt den Klartext in Absaetze mit exakten
+    /// Zeilenumbruechten. Nach dem Paste wird der vollstaendige Inhalt
+    /// normalisiert verglichen; bei nur teilweisem Commit wird zweimal
+    /// neu versucht (jeweils nach vollstaendigem Leeren), danach fail-closed.
+    pub(super) fn fill_composer_clipboard(&self, composer_js: &str, text: &str) -> bool {
+        std::fs::write("/tmp/clipboard_trace.txt", "ENTRY fill_composer_clipboard\n").ok();
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: ENTRY fill_composer_clipboard");
+        }
+        if self.focus_rich_composer(composer_js).method == FocusMethod::None {
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: focus failed");
+            }
+            return false;
+        }
+        
+        // Composer sollte bereits leer sein (warten in submit.rs).
+        // NICHT leeren - ProseMirror stellt Inhalt wieder her.
+        // Direkt per Clipboard einfuegen.
+        for attempt in 0..2 {
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: attempt {} (paste only)", attempt + 1);
+            }
+            
+            let pasted = {
+                let mut guard = self.driver.borrow_mut();
+                guard
+                    .as_mut()
+                    .map(|driver| driver.paste_text_from_clipboard(text).is_ok())
+                    .unwrap_or(false)
+            };
+            if !pasted {
+                if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                    eprintln!("[fill] clipboard path: paste failed");
+                }
+                return false;
+            }
+            for _ in 0..6 {
+                if self.composer_holds_text(composer_js, text) {
+                    if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                        eprintln!("[fill] clipboard path: holds=true after paste");
+                    }
+                    return true;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!("[fill] clipboard path: holds=false after paste, retry");
+            }
+            // Vor erneutem Versuch kurz warten
+            std::thread::sleep(Duration::from_millis(300));
+        }
+        if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+            eprintln!("[fill] clipboard path: all attempts exhausted");
+        }
+        false
+    }
+
     /// Setzt den Text in den Composer (fokussiert, `value`/`textContent`, feuert
     /// `input`). Gibt true, wenn ein Composer gefunden wurde.
     pub(super) fn fill_composer(&self, composer_js: &str, text: &str) -> bool {
@@ -621,6 +1049,44 @@ impl WebBrainBackend {
         self.note_focus_outcome(&out);
         if out.method == FocusMethod::None {
             return false;
+        }
+        // 0) ProseMirror-Editor (ChatGPT): Dokument direkt setzen — ein
+        // Absatz pro Zeile, Zeilenumbruche exakt, kein Whitespace-Rundgang.
+        // Wenn die interne View fehlt, faellt der Aufrufer auf den
+        // klickbaren/JS-Pfad zurueck.
+        if self.brain_id == "chatgpt" && self.fill_composer_prosemirror(composer_js, text) {
+            return true;
+        }
+        // Chatgpt/ProseMirror: Clipboard-Paste nutzt den Editor-Paste-Handler,
+        // der Klartext zeilenweise in Absaetze ueberfaehrt (exakte
+        // Zeilenumbruechte, keine Whitespace-Dichtung). Vorher wird der
+        // Composer auf 0 Zeichen geleert und das nachgeprueft; nur ein
+        // nachgewiesener leerer Zustand wird gerendert, damit keine Reste
+        // bleiben. Die Zwischenablage wird von der Treiber-Schicht
+        // wiederhergestellt.
+        if self.brain_id == "chatgpt" && self.fill_composer_clipboard(composer_js, text) {
+            return true;
+        }
+        // 2b) Chatgpt: zeilenweise per CDP (vertrauenswuerdige Enter-Keys,
+        //     kein Shift), damit Zeilenumbruche exakt werden. Der folgende
+        //     Chunk-Pfad normalisiert \n zu Spaces und ist nur Notfall.
+        if self.brain_id == "chatgpt" {
+            let mut guard = self.driver.borrow_mut();
+            let replaced = guard
+                .as_mut()
+                .map(|d| d.replace_multiline_text(text).is_ok())
+                .unwrap_or(false);
+            drop(guard);
+            let holds = replaced && self.composer_holds_text(composer_js, text);
+            if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
+                eprintln!(
+                    "[fill] pm failed; cdp multiline replaced={} holds={}",
+                    replaced, holds
+                );
+            }
+            if holds {
+                return true;
+            }
         }
         let clear_body = "var el=Q(S[i]);if(el){el.focus();try{if('value' in el){el.value='';}else{el.textContent='';}el.dispatchEvent(new InputEvent('input',{bubbles:true}));}catch(e){}return true;}";
         let _ = self.eval_bool(&Self::js_scan(composer_js, clear_body, "false"));

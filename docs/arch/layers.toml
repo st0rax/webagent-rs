@@ -86,6 +86,7 @@ modules = [
   "capability_types",
   "wiki_memory",
   "goal_plan",
+  "provider_sessions",
 ]
 
 [layer.L5]
