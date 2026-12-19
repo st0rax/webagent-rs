@@ -6,7 +6,7 @@
 **Owner:** `local/opencode`
 **Branch:** `docs/T-1092-master-docs`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
-**T-1092-Commit:** `24536d5` (vollständig in `docs/CURRENT_WORK.json`).
+**T-1092-Commit:** `$SHA` (Bundle `24536d5`; Layering-Fix ist der letzte Commit). Vollständig in `docs/CURRENT_WORK.json`.
 **Pull-Request:** #256 — https://github.com/st0rax/webagent-rs/pull/256 (open, docs/test-fixture; nicht gemerged).
 
 ## Ausgangslage

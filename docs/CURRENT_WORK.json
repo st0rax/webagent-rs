@@ -1534,7 +1534,7 @@
     "owner": "local/opencode",
     "branch": "docs/T-1092-master-docs",
     "base_sha": "50b19ad20b82c6c65d442151ce6c4d3951a317e",
-    "commit_sha": "24536d553d38e68392de61140643e00563956c5c",
+    "commit_sha": "45468a81fc4e6bd663e6b288d07500e92f6c4c33",
     "pr": 256,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/256",
     "merged": false,
@@ -1556,6 +1556,7 @@
       "UTF-8 validation of docs/CURRENT_WORK.md -> ok",
       "startup markdown test simulation -> ok (25 living docs, 273 md files)",
       "no cargo gates (no rustc/cargo in PATH)"
-    ]
+    ],
+    "bundle_commit": "24536d553d38e68392de61140643e00563956c5c"
   }
 }
