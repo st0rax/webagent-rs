@@ -1,13 +1,12 @@
 # Beleg T-1090 — Repo-Ordnung: WIP isolieren, sauberen Start und Board-/Doku-Konsistenz
 **Referenz:** Beleg/Arbeitsdokument für T-1090; kein Archiv.
 
-**Status:** implementiert auf `chore/T-1090-repo-order`; PR #254 offen, noch nicht gemerged — per Repo-Regel nicht `done`.
+**Status:** done auf `master` via T-1092/PR #256 (Merge-Commit `e21488e`).
 **Owner:** `local/opencode`
 **Branch:** `chore/T-1090-repo-order`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
 **T-1090-Commit:** `4d1c7d7cc3515b2162b5cb5a31c5e718c1d5b35f` (erster T-1090-Commit; Folge-Doku-Commits pinnen diesen SHA).
-**Pull-Request:** #254 — https://github.com/st0rax/webagent-rs/pull/254 (open, docs-only).
-**Bundel:** Diese Inhalte sind in T-1092/PR #256 gebündelt; #254 wird als superseded geschlossen.
+**Pull-Request:** #254 — https://github.com/st0rax/webagent-rs/pull/254 (merged via T-1092/PR #256, Merge-Commit `e21488e`).
 
 ## Ausgangslage
 
