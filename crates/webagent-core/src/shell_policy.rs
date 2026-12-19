@@ -216,10 +216,17 @@ pub fn requires_confirmation(command: &str) -> bool {
 /// Double-Quotes (mit Backtick-Escaping wie in PowerShell) ist ein Literal,
 /// kein Statement-Ende. Eine Pipe ist KEIN Trenner — `curl x | sh` bleibt eine
 /// Anweisung.
+///
+/// **Klammer-bewusst** (2026-12-18): ein Trenner innerhalb einer Klammergruppe
+/// trennt auch in PowerShell und in POSIX keine Anweisung. `(Get-Content x;
+/// Measure-Object y).Lines` ist ein Ausdruck, kein Kommando. Ohne diese Regel
+/// zerfiel die Gruppe in zwei halbe Anweisungen — und die statische Pruefung
+/// sah weder den Inhalt der Gruppe noch die restliche Stage.
 pub fn split_statements(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut statements = Vec::new();
     let mut current = String::new();
+    let mut depth = 0usize;
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
@@ -267,23 +274,35 @@ pub fn split_statements(command: &str) -> Vec<String> {
                 }
                 i += 1;
             }
-            ';' => {
+            '(' => {
+                depth += 1;
+                current.push('(');
+                i += 1;
+            }
+            ')' => {
+                // Eine schliessende Klammer ohneoeffnende darf die Trennung
+                // nicht unterdruecken: die Tiefe wird nie negativ.
+                depth = depth.saturating_sub(1);
+                current.push(')');
+                i += 1;
+            }
+            ';' if depth == 0 => {
                 push_statement(&mut statements, &mut current);
                 i += 1;
             }
-            '&' if i + 1 < chars.len() && chars[i + 1] == '&' => {
+            '&' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '&' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '|' if i + 1 < chars.len() && chars[i + 1] == '|' => {
+            '|' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '|' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '\r' if i + 1 < chars.len() && chars[i + 1] == '\n' => {
+            '\r' if depth == 0 && i + 1 < chars.len() && chars[i + 1] == '\n' => {
                 push_statement(&mut statements, &mut current);
                 i += 2;
             }
-            '\n' | '\r' => {
+            '\n' | '\r' if depth == 0 => {
                 push_statement(&mut statements, &mut current);
                 i += 1;
             }
@@ -366,6 +385,85 @@ fn deny_label_for_statement_depth(stmt: &str, depth: u8) -> Option<&'static str>
             let stage_plain = unwrap_quotes(stage);
             if pattern.is_match(&stage_visible) || pattern.is_match(&stage_plain) {
                 return Some(*label);
+            }
+        }
+    }
+    // Klammergruppen: `command_token` sieht nur den ersten Token einer
+    // Stage. `(Remove-Item C:\data -Recurse -Force)` wurde deshalb weder von
+    // der Token-Liste noch von den Mustern erfasst. Der Gruppeninhalt wird
+    // daher mit derselben Denylist rekursiv geprueft.
+    if let Some(label) = deny_label_for_parenthesized_groups(stmt, depth) {
+        return Some(label);
+    }
+    // Ein **einzelnes** `&` ist in POSIX ein Statement-Trenner und in
+    // PowerShell der Aufrufoperator — beides fuehrt das folgende Kommando
+    // aus. Die Stage-Pruefungen oben sahen nur die erste Stage der Kette,
+    // `echo ok & rm -rf /` blieb dadurch erlaubt (2026-12-18, Review-Runde 3
+    // / Eigenbefund). Die Zerlegung erfolgt **zusaetzlich** zu den Mustern
+    // ueber den Gesamtausdruck, damit musteruebergreifende Formen (z. B.
+    // die Fork-Bomb) unveraendert erkannt werden.
+    if let Some(label) = deny_label_for_ampersand_parts(stmt, depth) {
+        return Some(label);
+    }
+    None
+}
+
+/// Denylist-Pruefung fuer die Teile einer `&`-Kette.
+///
+/// `echo ok & rm -rf /` ist in POSIX eine Verkettung und in PowerShell ein
+/// Aufruf (`& rm -rf /`) — das zweite Kommando laeuft in beiden Faellen.
+/// Die Zerlegung nutzt denselben quote- und escape-bewussten Splitter wie
+/// der Local-only-Pfad; jede Teil-Anweisung wird mit derselben Denylist
+/// geprueft.
+fn deny_label_for_ampersand_parts(stmt: &str, depth: u8) -> Option<&'static str> {
+    let parts = split_posix_statements(stmt);
+    if parts.len() < 2 {
+        return None;
+    }
+    for part in &parts {
+        if let Some(label) = deny_label_for_statement_depth(part, depth) {
+            return Some(label);
+        }
+    }
+    None
+}
+
+/// Denylist-Pruefung fuer den Inhalt einer Klammergruppe.
+///
+/// Die Gruppen werden auf oberster Ebene gesucht; jede Gruppe wird mit
+/// [`deny_label_for_statement_depth`] rekursiv geprueft. Bei unausgeglichenen
+/// Klammern oder an der Tiefengrenze wird fail-closed gesperrt.
+///
+/// Der Gruppeninhalt wird **noch einmal in Anweisungen zerlegt**. Ohne das
+/// sah die Denylist in `(echo ok; rm -rf /)` nur das erste Kommando der
+/// Gruppe (`echo`) und liess das `rm -rf /` unbemerkt durch — ein Pflicht-Deny
+/// war damit in einer Klammergruppe umgehbar.
+fn deny_label_for_parenthesized_groups(stmt: &str, depth: u8) -> Option<&'static str> {
+    let trimmed = stmt.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let spans = top_level_parenthesized_spans(trimmed);
+    if spans.is_empty() {
+        return None;
+    }
+    if spans.iter().any(|(_, _, _, balanced)| !*balanced) {
+        return Some("Unausgeglichene Klammergruppe ist gesperrt");
+    }
+    if depth == 0 {
+        return Some("Verschachtelter Klammerausdruck ist gesperrt (Tiefengrenze)");
+    }
+    for (start, end, _, _) in spans {
+        let inner = trimmed[start..end].trim();
+        if inner.is_empty() {
+            continue;
+        }
+        // `split_posix_statements` trennt nur **ausserhalb** von Klammergruppen,
+        // zerlegt den Gruppeninhalt also in seine Anweisungen, ohne eine
+        // innere Gruppe zu zerreissen.
+        for part in split_posix_statements(inner) {
+            if let Some(label) = deny_label_for_statement_depth(&part, depth - 1) {
+                return Some(label);
             }
         }
     }
@@ -615,17 +713,44 @@ fn wsl_inner_command(args: &[String]) -> Option<String> {
 }
 
 /// POSIX-Statement-Trenner fuer den Inhalt von `bash -c`/`sh -c`.
+///
+/// Zerlegt einen Text in Anweisungen an `;`, Zeilenumbruch, `&` und `||`.
+///
+/// **Klammer-bewusst** (2026-12-18): ein Trenner innerhalb einer Klammergruppe
+/// trennt auch in POSIX keine Anweisung. `(echo ok & git push)` ist eine
+/// Gruppe mit zwei Kommandos — der Gruppeninhalt wird rekursiv geprueft
+/// (siehe [`local_only_parenthesized_group_denial`]), statt die Gruppe an
+/// ihren `&` zu zerreissen.
+///
+/// **PowerShell-quote-bewusst** (2026-12-18, Review-Runde 3 / NEW_FINDING_1):
+/// Ein Backtick escaptet das naechste Zeichen — auch innerhalb eines
+/// Double-Quoted-Strings. `\"` ist damit **kein** Quote-Ende; der String
+/// laeuft weiter. Ohne diese Regel konnte ein destruktives Kommando hinter
+/// einem scheinbar harmlosen String versteckt werden:
+/// `Write-Output "x`"; echo harmless"; rm -rf /` fuehrt in PowerShell
+/// `rm -rf /` aus, waehrend die Zerlegung den Rest als Stringinhalt sah.
+/// Innerhalb eines Single-Quoted-Strings ist `''` ein escaptes
+/// Anfuehrungszeichen, kein Stringende. Auch ausserhalb von Strings escaptet
+/// ein Backtick das naechste Zeichen: `` `; `` ist ein literales Semikolon
+/// und kein Anweisungstrenner.
 fn split_posix_statements(command: &str) -> Vec<String> {
     let chars: Vec<char> = command.chars().collect();
     let mut statements = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;
+    let mut depth = 0usize;
     let mut index = 0;
     while index < chars.len() {
         let character = chars[index];
         match quote {
             Some('\'') => {
                 current.push(character);
+                if character == '\'' && chars.get(index + 1) == Some(&'\'') {
+                    // `''` ist ein escaptes Anfuehrungszeichen, kein Ende.
+                    current.push('\'');
+                    index += 2;
+                    continue;
+                }
                 if character == '\'' {
                     quote = None;
                 }
@@ -633,6 +758,13 @@ fn split_posix_statements(command: &str) -> Vec<String> {
             }
             Some('"') => {
                 current.push(character);
+                if character == '`' && index + 1 < chars.len() {
+                    // Backtick-Escape: das naechste Zeichen ist literal — ein
+                    // escaptes `"` beendet den String NICHT.
+                    current.push(chars[index + 1]);
+                    index += 2;
+                    continue;
+                }
                 if character == '"' {
                     quote = None;
                 }
@@ -643,18 +775,38 @@ fn split_posix_statements(command: &str) -> Vec<String> {
                 index += 1;
             }
             None => {
+                if character == '`' && index + 1 < chars.len() {
+                    // Auch ausserhalb von Strings escaptet ein Backtick das
+                    // naechste Zeichen; ein escaptes `"` oeffnet keinen String.
+                    current.push('`');
+                    current.push(chars[index + 1]);
+                    index += 2;
+                    continue;
+                }
                 if character == '\'' || character == '"' {
                     quote = Some(character);
                     current.push(character);
                     index += 1;
                     continue;
                 }
-                if character == ';' || character == '\n' || character == '&' {
+                if character == '(' {
+                    depth += 1;
+                    current.push(character);
+                    index += 1;
+                    continue;
+                }
+                if character == ')' {
+                    depth = depth.saturating_sub(1);
+                    current.push(character);
+                    index += 1;
+                    continue;
+                }
+                if depth == 0 && (character == ';' || character == '\n' || character == '&') {
                     push_statement(&mut statements, &mut current);
                     index += 1;
                     continue;
                 }
-                if character == '|' && chars.get(index + 1) == Some(&'|') {
+                if depth == 0 && character == '|' && chars.get(index + 1) == Some(&'|') {
                     push_statement(&mut statements, &mut current);
                     index += 2;
                     continue;
@@ -1136,8 +1288,27 @@ fn local_only_stage_denial(stage: &str, depth: u8) -> Option<&'static str> {
     if local_only_dynamic_invocation_denial(stage) {
         return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
     }
+    if let Some(label) = local_only_call_operator_denial(stage) {
+        return Some(label);
+    }
+    // Klammergruppen: der Gruppeninhalt wird rekursiv mit der vollen
+    // Local-only-Policy geprueft. Eine *fuehrende* Gruppe ist ein
+    // Wertausdruck — die Stufe ist damit vollstaendig bewertet und wird
+    // nicht noch einmal als Kommando interpretiert.
+    let leading_group = stage.trim_start().starts_with('(');
+    if let Some(label) = local_only_parenthesized_group_denial(stage, depth) {
+        return Some(label);
+    }
+    if leading_group {
+        return None;
+    }
     if local_only_static_dotnet_invocation(stage) {
         return Some("Statischer .NET-Methodenaufruf ist im Local-only-Modus gesperrt");
+    }
+    if local_only_executable_code_loader_denial(stage) {
+        return Some(
+            "Deserialisierung bzw. Type-/Format-Data-Manipulation ist im Local-only-Modus gesperrt",
+        );
     }
     if local_only_hidden_write_denial(stage) {
         return Some("Verschleierte Schreib-/Alias-Ausfuehrung ist im Local-only-Modus gesperrt");
@@ -3072,6 +3243,21 @@ fn local_only_brace_scriptblock_denial(stage: &str) -> bool {
     false
 }
 
+/// Laedt das Kommando ausfuehrbaren Code aus einer Datei?
+///
+/// `Import-Clixml` (und seine Alias-Formen) und `Update-TypeData` koennen
+/// einen `ScriptProperty` mit einem Scriptblock aus einer **Datei** laden.
+/// Beim Property-Zugriff laeuft der Scriptblock dann — ohne dass der Block
+/// in der Kommandozeile steht und damit vom Scriptblock-Guard nicht erfasst
+/// wird. `Update-FormatData` laedt aehnlich einen `ScriptBlock` in einen
+/// Format-View, der beim Formatieren des Objekts ausgefuehrt wird.
+///
+/// Siehe [`LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS`].
+fn local_only_executable_code_loader_denial(stage: &str) -> bool {
+    let token = command_token(stage);
+    LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS.contains(&token.as_str())
+}
+
 /// Legt die Stufe ueber den `Alias:`-Provider einen Alias an?
 fn local_only_alias_provider_denial(stage: &str) -> bool {
     let token = command_token(stage);
@@ -4113,7 +4299,7 @@ fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
     };
     for statement in statements {
         for stage in pipeline_stages(&statement) {
-            if local_only_inline_stage_is_unverifiable(&stage) {
+            if local_only_inline_stage_is_unverifiable(&stage, wrapper) {
                 return true;
             }
         }
@@ -4122,7 +4308,29 @@ fn local_only_inline_text_is_unverifiable(inner: &str, wrapper: &str) -> bool {
 }
 
 /// Ist das erste ausfuehrbare Kommando einer Pipeline-Stage unbekannt?
-fn local_only_inline_stage_is_unverifiable(stage: &str) -> bool {
+///
+/// **Klammer-bewusst** (2026-12-18): beginnt die Stage mit einer
+/// Klammergruppe, ist nicht die opake Klammer das Kommando, sondern der
+/// Gruppeninhalt. `(echo ok)` wird deshalb wie `echo ok` geprueft — der
+/// Gruppeninhalt muss wiederum mit einem bekannten lokalen Kommando
+/// beginnen. Unausgeglichene oder leere Gruppen sind nicht pruefbar.
+fn local_only_inline_stage_is_unverifiable(stage: &str, wrapper: &str) -> bool {
+    let trimmed = stage.trim();
+    if trimmed.starts_with('(') {
+        let spans = top_level_parenthesized_spans(trimmed);
+        let Some((start, end, _, balanced)) = spans.first().copied() else {
+            return true;
+        };
+        if !balanced {
+            return true;
+        }
+        let inner = trimmed[start..end].trim();
+        if inner.is_empty() {
+            return true;
+        }
+        // Der Gruppeninhalt ist kuerzer als die Stage — die Rekursion endet.
+        return local_only_inline_text_is_unverifiable(inner, wrapper);
+    }
     let tokens = shell_tokens(stage);
     let Some(index) = shell_command_index(&tokens) else {
         return false;
@@ -4224,17 +4432,462 @@ fn local_only_script_file_denial(stage: &str) -> bool {
 /// `& git push` bleibt nach dem Pfad-Aufrufssatz pruefbar; `& $cmd push` und
 /// `& (Get-Command git).Source push` wuerden die statische Executable-Erkennung
 /// dagegen umgehen.
+///
+/// **Geaendert (2026-12-18, B2):** die alte Fassung verlangte nur, dass der
+/// erste Token eine Klammer *enthaelt*. Das stufte jeden statischen
+/// Klammerausdruck als dynamischen Aufruf ein — die read-only-Kette
+/// `(Get-Content X | Measure-Object -Line).Lines` wurde als „Dynamischer
+/// Kommandoaufruf“ gesperrt, obwohl sie statisch und pruefbar ist. Jetzt gilt:
+/// - ein fuehrendes `$`/`@` ist dynamisch (Variable/Array),
+/// - eine fuehrende Klammergruppe ist ein **Wertausdruck** und wird ueber
+///   [`local_only_parenthesized_group_denial`] mit der vollen Policy geprueft,
+/// - der Aufrufoperator `&` mit dynamischem Ziel wird ueber
+///   [`local_only_call_operator_denial`] geprueft.
 fn local_only_dynamic_invocation_denial(stage: &str) -> bool {
     let tokens = shell_tokens(stage);
     tokens
         .iter()
         .find(|token| *token != "&" && !token.is_empty())
-        .is_some_and(|token| {
-            token.starts_with('$')
-                || token.starts_with('@')
-                || token.contains('(')
-                || token.contains(')')
-        })
+        .is_some_and(|token| token.starts_with('$') || token.starts_with('@'))
+}
+
+/// Dynamisches Ziel des PowerShell-Aufrufoperators `&`.
+///
+/// `& $cmd push` und `& (Get-Command git).Source push` fuehren ein berechnetes
+/// Kommando aus; `& git status` ist statisch pruefbar und bleibt erlaubt.
+/// Der Aufrufoperator muss **vor** der Zerlegung erkannt werden — der
+/// POSIX-Trenner fuer `&` wuerde ihn sonst entfernen und die Formen nicht mehr
+/// unterscheidbar machen.
+fn local_only_call_operator_denial(stage: &str) -> Option<&'static str> {
+    let trimmed = stage.trim_start();
+    // `&&` ist ein Verkettungsoperator, kein Aufrufoperator.
+    if !trimmed.starts_with('&') || trimmed.starts_with("&&") {
+        return None;
+    }
+    let operand = trimmed[1..].trim_start();
+    if operand.is_empty() {
+        return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
+    }
+    let first = operand.chars().next().unwrap_or(' ');
+    if first == '$' || first == '@' || first == '(' {
+        return Some("Dynamischer Kommandoaufruf ist im Local-only-Modus gesperrt");
+    }
+    None
+}
+
+/// Vergleichsoperatoren, die hinter einer fuehrenden Klammergruppe erlaubt
+/// sind.
+///
+/// Sie vergleichen zwei Werte und koennen **keinen Code ausfuehren**. Der
+/// Operand muss ein Literal sein (siehe
+/// [`local_only_group_comparison_denial`]). Bewusst nicht enthalten:
+///
+/// * `-replace` / `-split` — sie akzeptieren einen Scriptblock als Zweit- bzw.
+///   Erstargument und koennten damit Code ausfuehren,
+/// * `-join`, `-replace`, `-f` und Format-Operatoren — sie sind keine
+///   Vergleiche,
+/// * logische Operatoren (`-and`, `-or`, `-not`) — sie sind harmlos, wuerden
+///   die Allowlist aber verbreitern; der Gruppeninhalt selbst wird bereits
+///   getrennt geprueft.
+///
+/// Die Liste ist nach Laenge sortiert, damit der **laengste** passende
+/// Operator zuerst erkannt wird (`-notlike` vor `-like`, `-notin` vor `-in`,
+/// `-isnot` vor `-is`). Logische Operatoren (`-and`, `-or`, `-not`) sind
+/// **nicht** enthalten: sie sind keine Vergleiche, sondern wuerden die
+/// Allowlist verbreitern. `-not` war bis Review-Runde 2 enthalten (als
+/// logischer Operator, nicht als Vergleich) und ist entfernt worden.
+const SAFE_GROUP_COMPARISON_OPERATORS: &[&str] = &[
+    "-notcontains",
+    "-notmatch",
+    "-contains",
+    "-notlike",
+    "-isnot",
+    "-notin",
+    "-match",
+    "-like",
+    "-eq",
+    "-ne",
+    "-gt",
+    "-ge",
+    "-lt",
+    "-le",
+    "-in",
+    "-is",
+];
+
+/// Property-Namen, die hinter einer fuehrenden Klammergruppe erlaubt sind.
+///
+/// Die Liste ist bewusst **fest** und nicht „offen“: ein Property-Getter ist
+/// nicht generell codefrei. PowerShell kann auf einem Objekt eine
+/// `ScriptProperty` mit einem Scriptblock hinterlegen; wird sie gelesen,
+/// laeuft der Scriptblock. Deshalb ist die Formregel nicht
+/// „irgendein Property-Getter“, sondern „ein Property aus dieser Liste“.
+///
+/// Die Namen deckt die Properties der Typen ab, die die im Local-only-Modus
+/// erlaubten read-only Kommandos zurueckgeben: `String`/Auflistungen
+/// (`Length`, `Count`), `Measure-Object` (`Lines`, `Sum`, …),
+/// `FileSystemInfo` (`Name`, `FullName`, `Extension`, …), `Process` (`Id`,
+/// `ProcessName`, …), `DateTime` (`Year`, `Month`, …) und `MatchInfo`
+/// (`Line`, `LineNumber`, …).
+///
+/// Sie sind reine .NET-Properties ohne Scriptblock und ohne Schreibwirkung.
+/// Die Kommandos, die ausfuehrbaren Code aus einer Datei laden koennten
+/// (`Import-Clixml`, `Update-TypeData`, `Update-FormatData`), sind im
+/// Local-only-Modus gesperrt (siehe
+/// [`LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS`]).
+const SAFE_GROUP_PROPERTY_NAMES: &[&str] = &[
+    // String / Auflistungen / Measure-Object
+    "length",
+    "count",
+    "lines",
+    "words",
+    "characters",
+    "sum",
+    "average",
+    "maximum",
+    "minimum",
+    "standarddeviation",
+    "property",
+    // FileSystemInfo
+    "name",
+    "fullname",
+    "basename",
+    "extension",
+    "directory",
+    "directoryname",
+    "parent",
+    "parentname",
+    "exists",
+    "iscontainer",
+    "isreadonly",
+    "creationtime",
+    "lastwritetime",
+    "lastaccesstime",
+    // PowerShell-Provider-Notizen
+    "pspath",
+    "pschildname",
+    "psparentpath",
+    "psdrive",
+    "psprovider",
+    // Process
+    "id",
+    "processname",
+    "starttime",
+    // DateTime
+    "date",
+    "day",
+    "month",
+    "year",
+    "hour",
+    "minute",
+    "second",
+    "dayofweek",
+    "dayofyear",
+    "ticks",
+    // MatchInfo / Select-String
+    "line",
+    "linenumber",
+    "filename",
+    "path",
+    "pattern",
+];
+
+/// Kommandos, die **ausfuehrbaren Code aus einer Datei** in die Sitzung
+/// laden koennen.
+///
+/// Zwei Vektoren:
+///
+/// 1. **Ausfuehrbarer Getter**: `Import-Clixml` deserialisiert ein
+///    CliXml-File; darin enthaltene `ScriptProperty`-Definitionen werden beim
+///    Property-Zugriff ausgefuehrt. `Update-TypeData -TypeDataFile` laedt
+///    Type-Data mit demselben Effekt aus einer Datei. Beide umgehen den
+///    Scriptblock-Guard, weil der ausfuehrbare Block gar nicht in der
+///    Kommandozeile steht. Die Alias-Formen (`clixml`,
+///    `convertfrom-clixml`) sind mit enthalten, weil ein Alias dieselbe
+///    Deserialisierung ausfuehrt.
+/// 2. **Ausfuehrbarer Format-View**: `Update-FormatData -FormattingData`
+///    laedt Format-Definitionen, die einen `ScriptBlock` enthalten koennen.
+///    Er wird beim Formatieren des Objekts ausgefuehrt — wieder ohne dass der
+///    Block in der Kommandozeile steht.
+///
+/// Beide Vektoren sind keine read-only Inspektion und werden im Local-only-
+/// Modus fail-closed gesperrt.
+const LOCAL_ONLY_EXECUTABLE_CODE_LOADER_COMMANDS: &[&str] = &[
+    "import-clixml",
+    "convertfrom-clixml",
+    "clixml",
+    "update-typedata",
+    "update-formatdata",
+];
+
+/// Vergleich hinter einer fuehrenden Klammergruppe.
+///
+/// Erlaubt ist ein Vergleichsoperator aus
+/// [`SAFE_GROUP_COMPARISON_OPERATORS`] mit **einem einzelnen Literal** als
+/// Operand (siehe [`local_only_literal_operand`]). Variablen, Scriptbloecke,
+/// Klammern, Umleitungen, Kommandos und dynamische Substitutionen sind
+/// gesperrt — sie koennten Code ausfuehren oder schreiben.
+///
+/// Der Gruppeninhalt selbst wird getrennt geprueft; hier geht es nur um das,
+/// was **hinter** der Gruppe steht.
+fn local_only_group_comparison_denial(tail: &str) -> Option<&'static str> {
+    let operator = local_only_group_comparison_operator(tail)?;
+    let after = &tail[operator.len()..];
+    // Der Operator muss ein eigenes Wort sein: `-eqx` ist kein `-eq`.
+    if !after.is_empty() && !after.starts_with(char::is_whitespace) {
+        return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    }
+    let operand = after.trim();
+    if operand.is_empty() {
+        return Some(
+            "Vergleich hinter einem Klammerausdruck braucht einen Operanden und ist im Local-only-Modus gesperrt",
+        );
+    }
+    if local_only_literal_operand(operand) {
+        return None;
+    }
+    Some(
+        "Vergleich hinter einem Klammerausdruck ist im Local-only-Modus nur mit einem einzelnen Literal erlaubt",
+    )
+}
+
+/// Ist der Vergleichsoperand ein **einzelnes** Literal?
+///
+/// Erlaubt sind:
+///
+/// * `$null` — die einzige zulaessige Variable als Operand,
+/// * ein vollstaendiger **Single-Quoted**-String: PowerShell interpoliert
+///   dort nichts, `'$env:X'` ist Text und kein Zugriff auf die Variable,
+/// * ein vollstaendiger **Double-Quoted**-String **ohne** `$` und ohne
+///   Backtick: sonst wuerde PowerShell zur Laufzeit interpolieren
+///   (`"$env:X"`) oder substituieren (`"$(...)"`, `` "`id`" ``) — beides
+///   fuehrt Code aus und ist damit **kein** Literal,
+/// * ein Wort ohne Leerzeichen und ohne Shell-Metazeichen (Zahlen, Pfade,
+///   einfache Bezeichner).
+///
+/// Alles andere — insbesondere ein zweiter Operator, ein Kommando, eine
+/// Klammer, ein Scriptblock, eine Variable oder eine doppelt quotierte
+/// Substitution — ist kein Literal und wird gesperrt.
+fn local_only_literal_operand(operand: &str) -> bool {
+    let trimmed = operand.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    if trimmed.eq_ignore_ascii_case("$null") {
+        return true;
+    }
+    if trimmed.starts_with('\'') {
+        return single_quoted_literal_is_complete(trimmed);
+    }
+    if trimmed.starts_with('"') {
+        return double_quoted_literal_is_complete_and_inert(trimmed);
+    }
+    // Wort oder Zahl: kein Leerzeichen, keine Shell-Metazeichen. Ein Wort in
+    // Argumentposition ist in PowerShell eine Zeichenkette — es wird kein
+    // Kommando ausgefuehrt.
+    !trimmed
+        .chars()
+        .any(|character| character.is_whitespace() || "$@(){};&|<>`\"'".contains(character))
+}
+
+/// Ist der Text ein vollstaendiger Single-Quoted-String?
+///
+/// `''` ist in PowerShell ein escaped Quote innerhalb des Strings; der
+/// schliessende Quote muss der letzte Zeichen des Operanden sein.
+fn single_quoted_literal_is_complete(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'\'') {
+        return false;
+    }
+    let mut index = 1usize;
+    while index < bytes.len() {
+        if bytes[index] == b'\'' {
+            if index + 1 < bytes.len() && bytes[index + 1] == b'\'' {
+                index += 2;
+                continue;
+            }
+            return index == bytes.len() - 1;
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Ist der Text ein vollstaendiger Double-Quoted-String **ohne** Interpolation?
+///
+/// PowerShell wertet in einem Double-Quoted-String `$var`, `$(...)` und
+/// Backticks aus. Solange der Inhalt weder `$` noch Backtick enthaelt, ist
+/// der String ein reiner Text.
+fn double_quoted_literal_is_complete_and_inert(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.first() != Some(&b'"') {
+        return false;
+    }
+    let mut index = 1usize;
+    while index < bytes.len() {
+        if bytes[index] == b'"' {
+            if index + 1 < bytes.len() && bytes[index + 1] == b'"' {
+                index += 2;
+                continue;
+            }
+            if index != bytes.len() - 1 {
+                return false;
+            }
+            let body = &text[1..index];
+            return !body.contains('$') && !body.contains('`');
+        }
+        index += 1;
+    }
+    false
+}
+
+/// Der Vergleichsoperator am Anfang eines Vergleichs, sonst `None`.
+///
+/// Die Liste ist nach Laenge sortiert, damit `-isnot` vor `-is` geprueft wird.
+fn local_only_group_comparison_operator(tail: &str) -> Option<&'static str> {
+    SAFE_GROUP_COMPARISON_OPERATORS
+        .iter()
+        .copied()
+        .find(|candidate| tail.starts_with(candidate))
+}
+
+/// Property-Kette hinter einer Klammergruppe.
+///
+/// `(Get-Content X | Measure-Object -Line).Lines` ist ein statischer
+/// Wertausdruck. Erlaubt sind:
+///
+/// * **Property-Zugriffe aus [`SAFE_GROUP_PROPERTY_NAMES`]** — ohne
+///   Argumente. Die Liste ist fest: ein Property-Getter ist nicht generell
+///   codefrei, weil PowerShell auf einem Objekt eine `ScriptProperty` mit
+///   einem Scriptblock hinterlegen kann. Die Grenze liegt damit in der
+///   **Form** (feste Allowlist, keine Argumente) und nicht in einem offenen
+///   Namensraum.
+/// * **ein Vergleich mit einem Literal** (`(Get-Content X) -eq 'y'`) — siehe
+///   [`local_only_group_comparison_denial`].
+///
+/// Gesperrt bleiben: Methodenaufrufe (`.Kill()`, `.ToString('o')`) — sie
+/// koennen beliebigen Code ausfuehren — sowie Indexer (`[0]`), dynamische
+/// Substitution (`"$(...)"`) und jeder weitere Ausdruck hinter der
+/// fuehrenden Gruppe.
+fn local_only_group_suffix_denial(after: &str, strict: bool) -> Option<&'static str> {
+    let rest = after.trim_start();
+    // Der Text hinter der Gruppe wird auf dynamische Command-Substitution
+    // geprueft. `contains_dynamic_command_substitution` erkennt `$(...)` auch
+    // **innerhalb** von Double-Quoted-Strings — genau die Luecke, die der
+    // Vergleichs-Operand nicht selbst schliessen kann, weil dort der
+    // Zitat-Inhalt entfernt wird.
+    if contains_dynamic_command_substitution(rest) {
+        return Some(
+            "Dynamische Command-Substitution hinter einem Klammerausdruck ist im Local-only-Modus gesperrt",
+        );
+    }
+    let bytes = rest.as_bytes();
+    let mut index = 0usize;
+    let mut consumed = 0usize;
+    while index < bytes.len() && bytes[index] == b'.' {
+        index += 1;
+        let name_start = index;
+        while index < bytes.len() && (bytes[index].is_ascii_alphanumeric() || bytes[index] == b'_')
+        {
+            index += 1;
+        }
+        if name_start == index {
+            return Some("Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt");
+        }
+        // Erst der Methodenaufruf, dann die Allowlist: `.Kill()` ist ein
+        // Methodenaufruf, kein unbekannter Property-Name.
+        if rest[index..].starts_with('(') {
+            return Some(
+                "Methodenaufruf auf einem Klammerausdruck ist im Local-only-Modus gesperrt",
+            );
+        }
+        let name = &rest[name_start..index];
+        if !SAFE_GROUP_PROPERTY_NAMES.contains(&name.to_ascii_lowercase().as_str()) {
+            return Some(
+                "Property-Zugriff hinter einem Klammerausdruck ist im Local-only-Modus nur fuer eine feste Allowlist erlaubt",
+            );
+        }
+        consumed = index;
+    }
+    let tail = rest[consumed..].trim();
+    if tail.is_empty() {
+        return None;
+    }
+    if !strict {
+        // Eine Gruppe als Argument: der Rest gehoert zur umgebenden
+        // Anweisung. Ein Methodenaufruf wurde oben bereits geprueft.
+        return None;
+    }
+    if tail.starts_with('[') {
+        return Some("Indexer auf einem Klammerausdruck ist im Local-only-Modus gesperrt");
+    }
+    if local_only_group_comparison_operator(tail).is_some() {
+        // Ein Vergleich ist erlaubt, aber nur mit einem Literal als Operand.
+        return local_only_group_comparison_denial(tail);
+    }
+    Some(
+        "Aufruf hinter einem Klammerausdruck ist im Local-only-Modus gesperrt (nur Property-Kette oder Vergleich mit einem Literal)",
+    )
+}
+
+/// Prueft alle Klammergruppen einer Pipeline-Stufe.
+///
+/// Jede ausbalancierte Gruppe wird **rekursiv** gegen dieselbe Local-only-
+/// Policy geprueft (Statement- und Stage-Ebene). Es gibt keine pauschale
+/// Tiefensperre: eine Klammer in einer Klammer ist erlaubt, solange jede
+/// Ebene die Policy besteht. Erst an der Tiefengrenze wird fail-closed
+/// gesperrt.
+///
+/// Eine **fuehrende** Gruppe ist ein Wertausdruck (`(Get-Content X).Lines`);
+/// dahinter ist nur eine reine Property-Kette erlaubt. Eine Gruppe als
+/// Argument (`Write-Output (Get-Content X)`) darf hinter sich nur Properties
+/// tragen — kein Methodenaufruf.
+fn local_only_parenthesized_group_denial(stage: &str, depth: u8) -> Option<&'static str> {
+    let trimmed = stage.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let spans = top_level_parenthesized_spans(trimmed);
+    if spans.is_empty() {
+        return None;
+    }
+    if spans.iter().any(|(_, _, _, balanced)| !*balanced) {
+        return Some("Unausgeglichene Klammergruppe ist im Local-only-Modus gesperrt");
+    }
+    if depth == 0 {
+        return Some(
+            "Verschachtelter Klammerausdruck ist im Local-only-Modus gesperrt (Tiefengrenze)",
+        );
+    }
+    let leading = trimmed.starts_with('(');
+    for (index, (start, end, group_end, _)) in spans.iter().enumerate() {
+        let inner = trimmed[*start..*end].trim();
+        if !inner.is_empty() {
+            if let Some(label) = local_only_denial_for_text(inner, depth - 1) {
+                return Some(label);
+            }
+        }
+        let after = &trimmed[*group_end..];
+        if let Some(label) = local_only_group_suffix_denial(after, leading && index == 0) {
+            return Some(label);
+        }
+    }
+    None
+}
+
+/// Rekursive Local-only-Pruefung eines Textes mit mehreren Anweisungen.
+///
+/// Der Text wird an Semikolon, Zeilenumbruch, `||` und `&` getrennt; jede
+/// Anweisung wird ueber ihre Pipeline-Stufen geprueft. Das ist derselbe
+/// Trenner wie auf der obersten Ebene — sonst wuerde ein `;` oder `&` in
+/// einer Klammergruppe ein Kommando verstecken.
+fn local_only_denial_for_text(text: &str, depth: u8) -> Option<&'static str> {
+    for statement in split_posix_statements(text) {
+        if let Some(label) = local_only_denial_for_statement(&statement, depth) {
+            return Some(label);
+        }
+    }
+    None
 }
 
 /// Erkennt einen statischen .NET-Methodenaufruf.
@@ -4736,11 +5389,140 @@ fn after_command_prefixes(stage: &str) -> String {
         .unwrap_or_default()
 }
 
+/// Klammergruppen auf oberster Ebene.
+///
+/// Rueckgabe je Gruppe: (Byteindex des Inhaltsanfangs, Byteindex des
+/// Inhaltsendes, Byteindex hinter der schliessenden Klammer, ausbalanciert).
+///
+/// Quotes werden uebersprungen, damit eine Klammer in einem Stringliteral
+/// keine Gruppe eroeffnet. Bei unausgeglichenen Klammern endet die Gruppe am
+/// Textende und `ausbalanciert` ist `false` — der Aufrufer muss das als
+/// unvollstaendig behandeln und fail-closed entscheiden.
+fn top_level_parenthesized_spans(text: &str) -> Vec<(usize, usize, usize, bool)> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut offsets: Vec<usize> = Vec::with_capacity(chars.len() + 1);
+    let mut byte = 0usize;
+    for character in &chars {
+        offsets.push(byte);
+        byte += character.len_utf8();
+    }
+    offsets.push(byte);
+
+    let mut spans = Vec::new();
+    let mut index = 0usize;
+    while index < chars.len() {
+        match chars[index] {
+            '\'' => index = skip_single_quoted_chars(&chars, index),
+            '"' => index = skip_double_quoted_chars(&chars, index),
+            '`' => index = skip_backtick_escaped_chars(&chars, index),
+            '(' => {
+                let (inner_end, group_end, balanced) = match_parenthesized_chars(&chars, index);
+                spans.push((
+                    offsets[index + 1],
+                    offsets[inner_end],
+                    offsets[group_end],
+                    balanced,
+                ));
+                index = group_end;
+            }
+            _ => index += 1,
+        }
+    }
+    spans
+}
+
+/// Index hinter einem Single-Quoted-Literal.
+fn skip_single_quoted_chars(chars: &[char], start: usize) -> usize {
+    let mut index = start + 1;
+    while index < chars.len() {
+        if chars[index] == '\'' {
+            if index + 1 < chars.len() && chars[index + 1] == '\'' {
+                index += 2;
+                continue;
+            }
+            return index + 1;
+        }
+        index += 1;
+    }
+    index
+}
+
+/// Index hinter einem Double-Quoted-Literal (Backtick-Escaping wie in PS).
+fn skip_double_quoted_chars(chars: &[char], start: usize) -> usize {
+    let mut index = start + 1;
+    while index < chars.len() {
+        if chars[index] == '`' && index + 1 < chars.len() {
+            index += 2;
+            continue;
+        }
+        if chars[index] == '"' {
+            return index + 1;
+        }
+        index += 1;
+    }
+    index
+}
+
+/// Index hinter einem Backtick-Escape **ausserhalb** von Strings.
+///
+/// Auch ausserhalb von Strings escaptet ein Backtick das naechste Zeichen:
+/// `` `" `` ist ein literales Anfuehrungszeichen und oeffnet keinen String.
+/// (2026-12-18, Review-Runde 3: sonst wichen Klammergruppen-Spanne und
+/// Anweisungszerlegung voneinander ab.)
+fn skip_backtick_escaped_chars(chars: &[char], start: usize) -> usize {
+    if start + 1 < chars.len() {
+        start + 2
+    } else {
+        start + 1
+    }
+}
+
+/// Passende schliessende Klammer ab `start` suchen.
+///
+/// Rueckgabe: (Index der schliessenden Klammer, Index dahinter, ausbalanciert).
+fn match_parenthesized_chars(chars: &[char], start: usize) -> (usize, usize, bool) {
+    let mut depth = 0usize;
+    let mut index = start;
+    while index < chars.len() {
+        match chars[index] {
+            '\'' => {
+                index = skip_single_quoted_chars(chars, index);
+                continue;
+            }
+            '"' => {
+                index = skip_double_quoted_chars(chars, index);
+                continue;
+            }
+            '`' => {
+                index = skip_backtick_escaped_chars(chars, index);
+                continue;
+            }
+            '(' => depth += 1,
+            ')' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return (index, index + 1, true);
+                }
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    (chars.len(), chars.len(), false)
+}
+
 /// Quote-bewusst an einzelnen `|` (nicht `||`) splitten.
+///
+/// **Klammer-bewusst** (2026-12-18): eine Pipe innerhalb einer Klammergruppe
+/// gehoert zum Ausdruck, nicht zur Pipeline. `(Get-Content x |
+/// Measure-Object -Line).Lines` ist eine Stage mit einem Ausdruck — vorher
+/// zerfiel sie in `(Get-Content x` und `Measure-Object -Line).Lines`, und die
+/// erste Stage sah wie ein dynamischer Kommandoaufruf aus.
 fn pipeline_stages(stmt: &str) -> Vec<String> {
     let chars: Vec<char> = stmt.chars().collect();
     let mut stages = Vec::new();
     let mut current = String::new();
+    let mut depth = 0usize;
     let mut i = 0;
     while i < chars.len() {
         match chars[i] {
@@ -4754,7 +5536,17 @@ fn pipeline_stages(stmt: &str) -> Vec<String> {
                 }
                 i += 1;
             }
-            '|' if i + 1 >= chars.len() || chars[i + 1] != '|' => {
+            '(' => {
+                depth += 1;
+                current.push('(');
+                i += 1;
+            }
+            ')' => {
+                depth = depth.saturating_sub(1);
+                current.push(')');
+                i += 1;
+            }
+            '|' if depth == 0 && (i + 1 >= chars.len() || chars[i + 1] != '|') => {
                 let trimmed = current.trim();
                 if !trimmed.is_empty() {
                     stages.push(trimmed.to_string());
@@ -4833,6 +5625,19 @@ fn map_quotes(stmt: &str, keep_inner: bool) -> String {
                     }
                     i += 1;
                 }
+            }
+            '`' => {
+                // Backtick escaptet das naechste Zeichen auch ausserhalb von
+                // Strings: `` `" `` ist ein literales Anfuehrungszeichen und
+                // oeffnet **keinen** String. Ohne diese Regel wuerde der Rest
+                // der Anweisung als Stringinhalt unsichtbar (Under-Detection).
+                out.push('`');
+                if i + 1 < chars.len() {
+                    out.push(chars[i + 1]);
+                    i += 2;
+                    continue;
+                }
+                i += 1;
             }
             other => {
                 out.push(other);
@@ -7041,5 +7846,536 @@ mod tests {
     #[test]
     fn requires_confirmation_ls_la_returns_false() {
         assert!(!requires_confirmation("ls -la"));
+    }
+
+    /// B2 (2026-12-18): Die statische Repo-Inspektionskette des Attempt-6-
+    /// Laufs wurde als „Dynamischer Kommandoaufruf“ gesperrt, obwohl die Kette
+    /// statisch und read-only ist. Der Klammerausdruck war der Ausloeser:
+    /// `local_only_dynamic_invocation_denial` verlangte, dass der erste Token
+    /// eine Klammer *enthaelt*.
+    #[test]
+    fn local_only_allows_static_parenthesized_value_expressions() {
+        for command in [
+            // Exakte Attempt-6-Kette (Beleg: attempt-6-outcome-20261217.md §B2).
+            "Set-Location -LiteralPath 'C:\\repo'; git branch --show-current; git status -s; (Get-Content 'crates\\webagent-api\\src\\browser_inference.rs' | Measure-Object -Line).Lines; Select-String -Path 'crates\\webagent-api\\src\\browser_inference.rs' -Pattern 'serde_json|Error|brain|json|parse'",
+            "(Get-Content 'crates\\webagent-core\\src\\shell_policy.rs' | Measure-Object -Line).Lines",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "((Get-Content 'x.rs')).Length",
+            "(((Get-Content 'x.rs').Length))",
+            "(Get-ChildItem).Count",
+            "(git branch --show-current)",
+            "(git status -s)",
+            "Write-Output (Get-Content x)",
+            "bash -c \"(echo ok)\"",
+        ] {
+            assert_eq!(
+                evaluate_with_modes(command, false, true),
+                Decision::Allow,
+                "Local-only sperrte eine statische read-only-Kette: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Ein Klammerausdruck darf kein Versteck fuer ein
+    /// verbotenes Kommando sein. Der Gruppeninhalt wird mit derselben
+    /// Local-only-Policy geprueft — auf jeder Ebene, ohne pauschale
+    /// Tiefensperre.
+    #[test]
+    fn local_only_blocks_commands_hidden_in_parenthesized_groups() {
+        for command in [
+            "& $cmd push",
+            "& (Get-Command git).Source push",
+            "(& $cmd)",
+            "(& (Get-Command git).Source push)",
+            "(git push)",
+            "(git fetch)",
+            "Write-Output (git push)",
+            "Get-Content (git push)",
+            "echo (git push)",
+            "(echo ok & git push)",
+            "bash -c \"(echo ok & git push)\"",
+            "bash -c \"(git push)\"",
+            "powershell -c \"Write-Output (git push)\"",
+            "powershell -c \"(git push)\"",
+            "(Get-Process).Kill()",
+            "(Get-Content x",
+            "$(Get-Content x)",
+            "Add-Type -TypeDefinition 'class X {}'",
+            "New-Object System.Diagnostics.Process",
+            "new object System.Diagnostics.Process",
+            "New-PSDrive -Name z -Root '' Alias",
+            "git branch master",
+            "git checkout -B master",
+            "git branch -d $name",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein verstecktes Kommando durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): `ni` ist das Alias fuer `New-Item` und **nicht** fuer
+    /// `New-Object` — die Härtung aus den Fix-Runden darf nicht mit
+    /// erweitert werden.
+    #[test]
+    fn local_only_unterscheidet_ni_von_new_object() {
+        assert!(matches!(
+            evaluate_with_modes("ni System.Diagnostics.Process", false, true),
+            Decision::Allow
+        ));
+        assert!(matches!(
+            evaluate_with_modes("New-Object System.Diagnostics.Process", false, true),
+            Decision::Deny(_)
+        ));
+    }
+
+    /// B2 (2026-12-18): Die generische Denylist sah nur den ersten Token einer
+    /// Stage. `(Remove-Item C:\data -Recurse -Force)` fiel deshalb durch,
+    /// weil der Stage-Token `(remove-item` war. Der Gruppeninhalt wird jetzt
+    /// mit derselben Denylist rekursiv geprueft.
+    #[test]
+    fn denylist_sees_commands_inside_parenthesized_groups() {
+        for command in [
+            "(Remove-Item C:\\data -Recurse -Force)",
+            "Write-Output (Remove-Item C:\\data -Recurse -Force)",
+            "(rm -rf /)",
+            "echo (rm -rf /)",
+        ] {
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein Kommando in einer Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Der Strict-Modus verbietet Pipes und Gruppierungen
+    /// weiterhin — die Lockerung gilt nur fuer den Local-only-Modus.
+    #[test]
+    fn strict_mode_still_denies_parenthesized_chains() {
+        for command in [
+            "(Get-Content 'x.rs' | Measure-Object -Line).Lines",
+            "Set-Location 'C:\\repo'; git status -s",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, true, true), Decision::Deny(_)),
+                "Strict-Modus liess eine verkettete Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 2 (FINDING_3 / FINDING_13, P2): Ein Vergleichs-
+    /// Operand muss ein **einzelnes Literal** sein.
+    ///
+    /// Der Reviewer hat einen echten Bypass gefunden: die Operand-Pruefung
+    /// entfernte den Inhalt von Double-Quoted-Strings, bevor sie nach `$`
+    /// suchte. Dadurch blieb `(Get-Content x) -eq "$(Get-Process)"` erlaubt —
+    /// `$(...)` wird in einem Double-Quoted-String zur **Laufzeit** ausgefuehrt.
+    /// Zusaetzlich erreichte die Stufe die Substitutionspruefung nicht, weil
+    /// sie bei einer fuehrenden Gruppe frueh zurueckkehrt.
+    ///
+    /// Erlaubt ist jetzt nur: `$null`, ein vollstaendiger Single-Quoted-
+    /// String (PowerShell interpoliert dort nichts), ein Double-Quoted-String
+    /// **ohne** `$` und ohne Backtick, oder ein Wort ohne Leerzeichen.
+    #[test]
+    fn vergleichs_operand_muss_ein_einzelnes_literal_sein() {
+        for command in [
+            "(Get-Content x) -eq 'y'",
+            "(Get-Content x) -ne 'y'",
+            "(Get-Content x) -eq $null",
+            "(Get-Content x) -eq \"abc\"",
+            "(Get-Content x) -eq 1",
+            "(Get-Content x) -eq '$(Get-Process)'",
+            "(Get-Content x) -notin 'a'",
+            "(Get-Content x) -like 'a*'",
+            "(Get-Content x).Length -gt 0",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Allow),
+                "Local-only verweigerte einen statischen Vergleich: {command}"
+            );
+        }
+        for command in [
+            // Laufzeit-Substitution in einem Double-Quoted-String (Review-Bypass).
+            "(Get-Content x) -eq \"$(Get-Process)\"",
+            "(Get-Content x) -eq \"$(Invoke-Expression 'rm -rf /')\"",
+            "(Get-Content x) -eq \"`id`\"",
+            // Interpolation in einem Double-Quoted-String.
+            "(Get-Content x) -eq \"$env:SECRET\"",
+            "(Get-Content x) -eq \"$x\"",
+            // Mehr als ein Token: kein einzelnes Literal.
+            "(Get-Content x) -eq 'y' -replace 'a','b'",
+            "(Get-Content x) -eq cmd /c evil",
+            "(Get-Content x) -eq 'y' -f { scriptblock }",
+            "(Get-Content x) -eq 'a' -and $true",
+            "(Get-Content x) -eq (Get-Content y)",
+            "(Get-Content x) -match { scriptblock }",
+            // Unabgeschlossener Zitat-String.
+            "(Get-Content x) -eq 'y",
+            "(Get-Content x) -eq \"y",
+            // Variablen und Scriptbloecke.
+            "(Get-Content x) -eq $x",
+            "(Get-Content x) -eq $env:SECRET",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen dynamischen Vergleichsoperanden durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 2 (FINDING_3, P2): Hinter einer fuehrenden Gruppe ist
+    /// nur eine Property aus einer **festen Allowlist** erlaubt.
+    ///
+    /// Die Begruendung aus Runde 1 („ein Property-Getter fuehrt keinen Code
+    /// aus“) war nicht tragfaehig: PowerShell kann auf einem Objekt eine
+    /// `ScriptProperty` mit einem Scriptblock hinterlegen, die beim Zugriff
+    /// ausgefuehrt wird. Die Grenze liegt deshalb in der **Form**: feste
+    /// Allowlist, keine Argumente, keine Methoden, keine Indexer.
+    #[test]
+    fn property_zugriff_nur_aus_fester_allowlist() {
+        for command in [
+            "(Get-Content x).Length",
+            "(Get-Content x).Count",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "(Get-Content x).FullName",
+            "(Get-ChildItem x).Name",
+            "(Get-Process).Id",
+            "(Get-Date).Year",
+            "(Get-Content x).Length.ToString()",
+        ] {
+            let decision = evaluate_with_modes(command, false, true);
+            match command {
+                "(Get-Content x).Length.ToString()" => assert!(
+                    matches!(decision, Decision::Deny(_)),
+                    "Local-only liess einen Methodenaufruf durch: {command}"
+                ),
+                _ => assert!(
+                    matches!(decision, Decision::Allow),
+                    "Local-only verweigerte einen erlaubten Property-Zugriff: {command}"
+                ),
+            }
+        }
+        for command in [
+            "(Get-Content x).Foo",
+            "(Get-Content x).Kill",
+            "(Get-Content x).Deleted",
+            "(Get-Content x).Length.Foo",
+            "(Get-Content x).Invoke",
+            "(Get-Content x).ScriptBlock",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen Property-Zugriff ausserhalb der Allowlist durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 2 (FINDING_3, P2): Kommandos, die ausfuehrbaren Code
+    /// aus einer **Datei** in die Sitzung laden, sind im Local-only-Modus
+    /// gesperrt.
+    ///
+    /// `Import-Clixml` laedt `ScriptProperty`-Definitionen aus einer Datei;
+    /// beim Property-Zugriff laeuft der Scriptblock. `Update-TypeData
+    /// -TypeDataFile` hat denselben Effekt, `Update-FormatData
+    /// -FormattingData` laedt einen Scriptblock in einen Format-View. Alle
+    /// drei umgehen den Scriptblock-Guard, weil der Block nicht in der
+    /// Kommandozeile steht. Die Alias-Formen von `Import-Clixml` sind mit
+    /// gesperrt.
+    #[test]
+    fn ausfuehrbarer_code_loader_ist_gesperrt() {
+        for command in [
+            "Import-Clixml evil.xml",
+            "import-clixml evil.xml",
+            "clixml evil.xml",
+            "ConvertFrom-Clixml evil.xml",
+            "(Import-Clixml evil.xml).Length",
+            "(Import-Clixml evil.xml).Count",
+            "Update-TypeData -TypeDataFile evil.ps1xml",
+            "(Update-TypeData -TypeDataFile evil.ps1xml).Length",
+            "Update-FormatData -FormattingData evil.ps1xml",
+            "(Update-FormatData -FormattingData evil.ps1xml).Length",
+            "Get-Content evil.xml | Import-Clixml",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen ausfuehrbaren Code-Loader durch: {command}"
+            );
+        }
+    }
+
+    /// B2 (2026-12-18): Klammer-bewusste Zerlegung. Ein Trenner innerhalb
+    /// einer Gruppe trennt keine Anweisung und keine Pipeline-Stufe.
+    #[test]
+    fn splitter_behalten_gruppen_zusammen() {
+        assert_eq!(
+            split_statements("(Get-Content x; Measure-Object y).Lines"),
+            vec!["(Get-Content x; Measure-Object y).Lines".to_string()]
+        );
+        assert_eq!(
+            split_statements("Get-Content x; (Get-Content y).Lines"),
+            vec![
+                "Get-Content x".to_string(),
+                "(Get-Content y).Lines".to_string()
+            ]
+        );
+        assert_eq!(
+            pipeline_stages("(Get-Content x | Measure-Object -Line).Lines"),
+            vec!["(Get-Content x | Measure-Object -Line).Lines".to_string()]
+        );
+        assert_eq!(
+            pipeline_stages("(Get-Content x) | Select-String y"),
+            vec!["(Get-Content x)".to_string(), "Select-String y".to_string()]
+        );
+        // Review-Runde 1 (FINDING_11): der Test prueft nicht nur die
+        // Zerlegung, sondern auch die **abschliessende Policy-Entscheidung**.
+        assert!(
+            matches!(
+                evaluate_with_modes("(Get-Content x; Measure-Object y).Lines", false, true),
+                Decision::Allow
+            ),
+            "eine statische Klammergruppe wurde nicht erlaubt"
+        );
+        assert!(
+            matches!(
+                evaluate_with_modes("(echo ok; rm -rf /)", false, true),
+                Decision::Deny(_)
+            ),
+            "ein verstecktes Kommando in einer Klammergruppe wurde erlaubt"
+        );
+    }
+
+    /// B2, Review-Runde 1 (FINDING_6, P2): Die generische Denylist muss den
+    /// Inhalt einer Klammergruppe **noch einmal in Anweisungen zerlegen**.
+    /// Ohne das umging `(echo ok; rm -rf /)` die Denylist: die Gruppe sah nur
+    /// das erste Kommando (`echo`) und das `rm -rf /` blieb unbemerkt.
+    #[test]
+    fn denylist_zerlegt_mehrteilige_gruppeninhalte() {
+        for command in [
+            "(echo ok; rm -rf /)",
+            "(echo ok & rm -rf /)",
+            "((echo ok); rm -rf /)",
+            "(echo ok; Remove-Item C:\\data -Recurse -Force)",
+            "(echo ok; rm -rf ~)",
+            "(echo ok; rm -rf *)",
+            "(echo ok; format C: /q)",
+            "(echo ok; reg delete HKLM\\Software\\Foo /f)",
+            "(echo ok; mkfs.ext4 /dev/sda1)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein verstecktes Kommando in einer Klammergruppe durch: {command}"
+            );
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein verstecktes Kommando in einer Klammergruppe durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 1 (FINDING_6, P2): Jeder Pflicht-Deny bleibt auch dann
+    /// gesperrt, wenn er in einer Klammergruppe steckt. Der Lock-Test
+    /// `pflicht_denys_bleiben` prueft bisher nur die nackte Form.
+    #[test]
+    fn pflicht_denys_bleiben_in_klammergruppen() {
+        for command in PFLICHT_DENY {
+            let grouped = format!("(echo ok; {command})");
+            assert!(
+                matches!(
+                    evaluate_with_modes(&grouped, false, false),
+                    Decision::Deny(_)
+                ),
+                "Pflicht-Deny in einer Klammergruppe durchgelassen: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 1 (FINDING_3, P2) und Review-Runde 2: Hinter einer
+    /// fuehrenden Klammergruppe ist eine **reine Property-Kette** erlaubt —
+    /// Property-Zugriffe aus der festen Allowlist
+    /// [`SAFE_GROUP_PROPERTY_NAMES`], ohne Argumente. Der *Name* der Property
+    /// ist bewusst **begrenzt**: ein Property-Getter ist nicht generell
+    /// codefrei, weil PowerShell auf einem Objekt eine `ScriptProperty` mit
+    /// einem Scriptblock hinterlegen kann (siehe
+    /// `ausfuehrbarer_code_loader_ist_gesperrt`).
+    ///
+    /// Zulaessig ist ausserdem ein **Vergleich mit einem einzelnen Literal**
+    /// (`(Get-Content x) -eq 'y'`) — er vergleicht zwei Werte und kann keinen
+    /// Code ausfuehren. Ohne diese Regel war ein statischer Vergleich eine
+    /// falsche Ablehnung (derselbe Defektklasse wie B2 selbst).
+    #[test]
+    fn gruppen_suffix_erlaubt_property_und_vergleich() {
+        for command in [
+            "(Get-Content x).Length",
+            "(Get-Content x | Measure-Object -Line).Lines",
+            "((Get-Content x | Measure-Object -Line)).Count",
+            "(Get-Content x).FullName",
+            "(Get-Content x) -eq 'y'",
+            "(Get-Content x).Length -gt 0",
+            "(Get-Content x) -eq $null",
+            "(Get-Content x) -ne 'y'",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Allow),
+                "Local-only verweigerte einen statischen Wertausdruck: {command}"
+            );
+        }
+        for command in [
+            "(Get-Process).Kill()",
+            "(Get-Content x).ToString('o')",
+            "((Get-Content x))[0]",
+            "(Get-Content x) -eq $env:SECRET",
+            "(Get-Content x) -eq $x",
+            "(Get-Content x) -replace 'a','b'",
+            "(Get-Content x) -match { scriptblock }",
+            "(Get-Content x) -eq (Get-Content y)",
+            "(Get-Content x) Out-File evil.txt",
+            "(Get-Content x) > evil.txt",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess einen Aufruf hinter einem Klammerausdruck durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 3 (Eigenbefund neben NEW_FINDING_1): Ein **einzelnes**
+    /// `&` ist in POSIX ein Statement-Trenner und in PowerShell der
+    /// Aufrufoperator — beides fuehrt das folgende Kommando aus. Die
+    /// Stage-Pruefungen sahen nur die erste Stage der Kette, deshalb blieb
+    /// `echo ok & rm -rf /` von **beiden** Schichten (generische Denylist und
+    /// Local-only) erlaubt.
+    #[test]
+    fn ampersand_trenner_ist_gesperrt() {
+        for command in [
+            "echo ok & rm -rf /",
+            "echo ok & Remove-Item C:\\data -Recurse -Force",
+            "echo ok & rm -rf ~",
+            "echo ok & rm -rf *",
+            "echo ok & format C: /q",
+            "echo ok & mkfs.ext4 /dev/sda1",
+            "(echo ok & rm -rf /)",
+            "Write-Output \"x`\"; echo harmless\"& rm -rf /",
+        ] {
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein Kommando hinter einem `&` durch: {command}"
+            );
+        }
+        // Remote-Kommandos sind nur im Local-only-Modus gesperrt.
+        for command in ["echo ok & git push", "(echo ok & git push)"] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein Kommando hinter einem `&` durch: {command}"
+            );
+        }
+        // Keine Falsch-Positive: harmlose Ketten, Umleitungen und `&` in
+        // Quotes bleiben erlaubt.
+        for command in [
+            "echo ok 2>&1",
+            "echo a && echo b",
+            "echo 'a & b'",
+            "Write-Output \"a & b\"",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, false), Decision::Allow),
+                "Denylist verweigerte eine harmlose Kette: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 3 (NEW_FINDING_1, P2): Ein Backtick escaptet in
+    /// PowerShell das naechste Zeichen — auch innerhalb eines Double-Quoted-
+    /// Strings. Die Anweisungszerlegung (`split_posix_statements`) behandelte
+    /// ein escaptes `\"` als Quote-Ende und versteckte damit ein Kommando
+    /// hinter einem scheinbar harmlosen String:
+    ///
+    /// ```text
+    /// Write-Output "x`"; echo harmless"; rm -rf /
+    /// ```
+    ///
+    /// In PowerShell ist der erste String `x"; echo harmless"`; danach folgt
+    /// `rm -rf /` als eigenes Statement. Die Zerlegung sah stattdessen eine
+    /// harmlose `echo`-Stage mit verstecktem `rm -rf /` im String.
+    #[test]
+    fn backtick_quote_evasion_ist_gesperrt() {
+        for command in [
+            "(Write-Output \"x`\"; echo harmless\"; rm -rf /)",
+            "(Write-Output \"x`\"; echo harmless\"; Remove-Item C:\\data -Recurse -Force)",
+            "(echo \"x`\"; harmless\"; rm -rf ~)",
+            "(echo \"x`\"; harmless\"; rm -rf *)",
+            "(echo \"x`\"; harmless\"; format C: /q)",
+            // Backtick ausserhalb von Strings: `` `\" `` ist ein literales
+            // Anfuehrungszeichen und oeffnet keinen String — das `;` trennt
+            // also wirklich zwei Anweisungen.
+            "(echo `\" ; rm -rf /)",
+            "echo `\" ; rm -rf /",
+            // Doppelter Backtick: `` `` `` escaptet ein literales Backtick,
+            // das folgende `"` schliesst den String.
+            "Write-Output \"a``\"; rm -rf /",
+            // Der `&`-Trenner nach dem Stringende.
+            "Write-Output \"x`\"; echo harmless\"& rm -rf /",
+            "(Write-Output \"x`\"; echo harmless\"& rm -rf /)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein per Backtick verstecktes Kommando durch: {command}"
+            );
+            assert!(
+                matches!(
+                    evaluate_with_modes(command, false, false),
+                    Decision::Deny(_)
+                ),
+                "Denylist liess ein per Backtick verstecktes Kommando durch: {command}"
+            );
+        }
+        // Remote-/Publish-Kommandos sind nur im Local-only-Modus gesperrt.
+        for command in [
+            "(echo \"x`\"; harmless\"; git push)",
+            "(echo \"x`\"; harmless\"; git push origin master)",
+        ] {
+            assert!(
+                matches!(evaluate_with_modes(command, false, true), Decision::Deny(_)),
+                "Local-only liess ein per Backtick verstecktes Remote-Kommando durch: {command}"
+            );
+        }
+    }
+
+    /// B2, Review-Runde 3 (NEW_FINDING_1, P2): Die Zerlegung selbst muss
+    /// PowerShell-Escapes respektieren — sonst bleibt die Erkennung an der
+    /// falschen Stellegrenze haengen.
+    #[test]
+    fn split_posix_statements_respektiert_backtick_escapes() {
+        // Das escapte `"` beendet den String NICHT; der String endet erst beim
+        // `"` nach `harmless`. Erst danach trennt das `;`.
+        assert_eq!(
+            split_posix_statements("Write-Output \"x`\"; echo harmless\"; rm -rf /"),
+            vec!["Write-Output \"x`\"; echo harmless\"", "rm -rf /"]
+        );
+        // Ausserhalb von Strings escaptet ein Backtick ebenfalls: `` `; `` ist
+        // ein literales Semikolon, kein Anweisungstrenner.
+        assert_eq!(
+            split_posix_statements("echo a`; rm -rf /"),
+            vec!["echo a`; rm -rf /"]
+        );
+    }
+
+    /// B2, Review-Runde 3: Innerhalb eines Single-Quoted-Strings ist `''` ein
+    /// escaptes Anfuehrungszeichen und kein Stringende.
+    #[test]
+    fn split_posix_statements_respektiert_single_quote_escapes() {
+        assert_eq!(
+            split_posix_statements("Write-Output 'a''; rm -rf /'"),
+            vec!["Write-Output 'a''; rm -rf /'"]
+        );
     }
 }

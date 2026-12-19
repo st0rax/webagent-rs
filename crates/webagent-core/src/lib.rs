@@ -32,6 +32,7 @@ pub mod pool_failover;
 pub mod pool_state;
 pub mod prompts;
 pub mod protocol;
+pub mod provider_sessions;
 pub mod run_store;
 pub mod scoring;
 pub mod session_log;

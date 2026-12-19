@@ -1,5 +1,7 @@
 # Independent READ-ONLY review against ChatGPT — how we do it
 
+**Referenz:** Unabhängiges READ-ONLY-Review-Verfahren für jede Ship-Welle; nicht nachreichbar, an der Quelle pflegen.
+
 This is the procedure used for every ship wave in this repository (currently
 `feat/relay-conversation-resume`). It is written for the Linux/Alpine side so
 that the same standard is applied there.

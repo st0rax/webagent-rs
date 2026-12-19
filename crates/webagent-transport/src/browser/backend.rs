@@ -731,6 +731,31 @@ impl BrainBackend for WebBrainBackend {
             .map_err(|e| e.to_string())
     }
 
+    /// Restore mit erzwungenem Reload.
+    ///
+    /// Der Soft-Reuse im normalen Navigate ueberspringt das Laden, wenn die
+    /// Origin schon offen ist. Dann laedt die SPA die angeforderte Konversation
+    /// nicht nach — der Tab bleibt auf der Landingpage und eine Nachricht
+    /// landet in einem neuen Chat. Fuer das Wiederherstellen einer konkreten
+    /// Konversation muss die Seite deshalb wirklich neu geladen werden.
+    fn restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        if reference.is_empty() {
+            return Ok(false);
+        }
+        let mut guard = self.driver.borrow_mut();
+        let driver = match guard.as_mut() {
+            Some(c) => c,
+            None => return Err("Browser-Driver nicht gestartet".into()),
+        };
+        driver
+            .navigate_force(
+                reference,
+                webagent_core::timeouts::browser_navigate_timeout(),
+            )
+            .map(|_| true)
+            .map_err(|e| e.to_string())
+    }
+
     fn disable_toggle(&self, key: &str) -> bool {
         WebBrainBackend::disable_toggle(self, key)
     }
@@ -796,6 +821,10 @@ impl RelayBackend for WebBrainBackend {
 
     fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
         WebBrainBackend::restore_conversation(self, reference)
+    }
+
+    fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        WebBrainBackend::restore_conversation_forced(self, reference)
     }
 
     fn relay_send_with_attachments(

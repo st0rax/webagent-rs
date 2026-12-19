@@ -1,5 +1,7 @@
 # Agent Chat Server v2 — AUSGELIEFERT
 
+**Archiv:** Gelieferter Stand des Agent-Chat-Servers v2; Betrieb/Weiterentwicklung über scripts/agent_chat.
+
 ## Status: ✅ Erledigt
 
 Der universelle Kommunikationsserver ist implementiert, getestet und betriebsbereit.

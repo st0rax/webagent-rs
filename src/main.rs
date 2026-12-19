@@ -281,15 +281,19 @@ fn dispatch(command: Commands) -> i32 {
             session,
             message,
             chat_turn,
-        }) => cmd_relay(
-            &session.brain,
-            &message,
-            chat_turn.message_file.as_deref(),
-            session.headless,
-            chat_turn.timeout,
-            chat_turn.json,
-            chat_turn.model.as_deref(),
-        ),
+            conversation,
+        }) => cmd_relay(RelayOptions {
+            brain: &session.brain,
+            message: &message,
+            message_file: chat_turn.message_file.as_deref(),
+            headless: session.headless,
+            timeout: chat_turn.timeout,
+            json: chat_turn.json,
+            model: chat_turn.model.as_deref(),
+            conversation_url: conversation.conversation_url.as_deref(),
+            resume_last: conversation.resume_last,
+            resume_lax: conversation.resume_lax,
+        }),
 
         Commands::Swarm {
             message,

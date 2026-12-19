@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-18",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -4627,10 +4627,11 @@
       "title": "Launcher-Agent Provider-Session-URL (Grok-Bot Kontext)",
       "type": "enhancement",
       "phase": "22",
-      "status": "in_progress",
-      "owner": "grok-agent",
-      "claimed_at": "2026-12-12",
-      "branch": "master",
+      "status": "done",
+      "owner": "local/opencode",
+      "claimed_at": "2026-12-19T01:13:16+01:00",
+      "done_at": "2026-12-19T02:20:00+01:00",
+      "branch": "test/T-1062-live-smoke",
       "depends_on": [
         "T-1061"
       ],
@@ -4658,6 +4659,108 @@
         "docs/proofs/T-1061/README.md",
         "crates/webagent-api/src/relay.rs",
         "crates/webagent-webui/src/launcher.rs"
+      ]
+    },
+    {
+      "id": "T-1063",
+      "title": "G-003 Einstieg: nächsten belegbaren Slice ohne Maintainer-Auftrag liefern",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1063-g003-entry-proof",
+      "claimed_at": "2026-12-18T22:47:42+01:00",
+      "depends_on": [],
+      "objective": "Ein Contributor ohne Chat-Briefing und ohne Issue-Nummer claimt genau diese Zelle. Der Auftrag steht hier, nicht beim Maintainer. Geliefert wird der kleinste prüfbare Schritt in Richtung GOALS.md G-003, den der eigene Host belegen kann.",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch nach docs/GIT_GLOSSAR.md mit T-1063 im Namen; Beleg unter docs/proofs/T-1063/ mit Host, Commands und Exit-Codes; PR nach master. Keine Rückfrage, welches Issue zu bearbeiten ist. G-003 nicht als erledigt behaupten.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "sdlc.md anlegen",
+        "T-1062 oder fremde uncommitted Dateien anfassen",
+        "Maintainer um einen Auftrag bitten"
+      ],
+      "scope": [
+        "docs/proofs/T-1063/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1063/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1064",
+      "title": "G-003: Lokalen Host dokumentieren und kleinste prüfbare Code-/Teständerung liefern",
+      "type": "task",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1064-host-proof",
+      "claimed_at": "2026-12-18T23:58:36+01:00",
+      "depends_on": [],
+      "objective": "Ein Contributor ohne Chat-Briefing dokumentiert seinen Host (OS, Rust-Version, verfügbare Pakete) und liefert einen kleinen unabhängigen Schritt in Richtung G-003, den der eigene Host tatsächlich belegen kann (z. B. einen Test ergänzen, eine Dokumentationslücke schließen, einen vorbestehenden Fehler reproduzieren).",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1064 im Namen; Host-Dokumentation und Beleg (Commands, Exit-Codes) unter docs/proofs/T-1064/; PR nach master. G-003 nicht als erledigt behaupten.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Live-Provider-Tests",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1064/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1064/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1065",
+      "title": "G-003: Einstieg ohne Chat-Briefing auf fremdem Host verifizieren",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1065-readme-verification",
+      "claimed_at": "2026-12-19T00:09:10+01:00",
+      "depends_on": [],
+      "objective": "Ein zweiter Contributor verifiziert unabhängig, dass die README allein (ohne Chat, ohne Maintainer) ausreicht, um zu verstehen: was das Produkt ist (G-003), wie ein Task geclaimed wird, und welcher Host für welchen Build nötig ist. Liefert einen kurzen Verifikationsbericht mit gefundenen Lücken oder Bestätigung.",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1065 im Namen; Verifikationsbericht unter docs/proofs/T-1065/ mit Host, Schritten und Ergebnis (Lücken oder Bestätigung); PR nach master. Gefundene Lücken werden als findings beschrieben, nicht still behoben.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Einstiegstexte still umschreiben",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1065/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1065/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "CONTRIBUTING.md",
+        "webagent_linux_dev.md",
+        "webagent-rs-xcomp.txt"
       ]
     },
     {

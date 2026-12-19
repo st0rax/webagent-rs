@@ -1252,6 +1252,157 @@ mod tests {
     }
 
     #[test]
+    fn relay_akzeptiert_conversation_url_und_resume_last_getrennt() {
+        let url = "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df";
+        let parsed = Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--conversation-url",
+            url,
+            "--message",
+            "hallo",
+        ])
+        .expect("relay --conversation-url ist gueltig");
+        match parsed.command {
+            Some(Commands::Relay(RelayArgs {
+                conversation,
+                chat_turn,
+                ..
+            })) => {
+                assert_eq!(conversation.conversation_url.as_deref(), Some(url));
+                assert!(!conversation.resume_last);
+                assert!(chat_turn.message_file.is_none());
+            }
+            _ => panic!("unerwarteter Befehl (relay erwartet)"),
+        }
+
+        let parsed = Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--resume-last",
+            "--message",
+            "hallo",
+        ])
+        .expect("relay --resume-last ist gueltig");
+        match parsed.command {
+            Some(Commands::Relay(RelayArgs {
+                conversation,
+                chat_turn,
+                ..
+            })) => {
+                assert!(conversation.resume_last);
+                assert!(conversation.conversation_url.is_none());
+                assert!(chat_turn.message_file.is_none());
+            }
+            _ => panic!("unerwarteter Befehl (relay erwartet)"),
+        }
+    }
+
+    #[test]
+    fn relay_lehnt_conversation_url_und_resume_last_zusammen_ab() {
+        let error = match Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--conversation-url",
+            "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df",
+            "--resume-last",
+            "--message",
+            "hallo",
+        ]) {
+            Ok(_) => panic!("beide Flags zusammen sind unzulaessig"),
+            Err(e) => e,
+        };
+        let text = error.to_string();
+        assert!(
+            text.contains("cannot be used with") || text.contains("resume_last"),
+            "unerwartete Fehlermeldung: {text}"
+        );
+    }
+
+    #[test]
+    fn relay_akzeptiert_resume_lax_als_explizite_wahl() {
+        let parsed = Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--resume-lax",
+            "--message",
+            "hallo",
+        ])
+        .expect("relay --resume-lax ist gueltig");
+        match parsed.command {
+            Some(Commands::Relay(RelayArgs {
+                conversation,
+                chat_turn,
+                ..
+            })) => {
+                assert!(conversation.resume_lax, "--resume-lax wurde nicht gesetzt");
+                assert!(
+                    !conversation.resume_last,
+                    "--resume-lax ist eine eigene Wahl und setzt --resume-last nicht"
+                );
+                assert!(conversation.conversation_url.is_none());
+                assert!(chat_turn.message_file.is_none());
+            }
+            _ => panic!("unerwarteter Befehl (relay erwartet)"),
+        }
+    }
+
+    #[test]
+    fn relay_lehnt_conversation_url_und_resume_lax_zusammen_ab() {
+        let error = match Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--conversation-url",
+            "https://chatgpt.com/c/6b221439-3be8-83ed-b3d3-0cfb341565df",
+            "--resume-lax",
+            "--message",
+            "hallo",
+        ]) {
+            Ok(_) => panic!("conversation-url und resume-lax sind unzulaessig"),
+            Err(e) => e,
+        };
+        let text = error.to_string();
+        assert!(
+            text.contains("cannot be used with") || text.contains("resume_lax"),
+            "unerwartete Fehlermeldung: {text}"
+        );
+    }
+
+    #[test]
+    fn relay_lehnt_resume_last_und_resume_lax_zusammen_ab() {
+        // Strikt und lax sind widerspruechliche Wahlen — keine kombinierbaren
+        // Optionen. Der Konflikt muss auf der CLI sichtbar sein.
+        let error = match Cli::try_parse_from([
+            "webagent",
+            "relay",
+            "--brain",
+            "chatgpt",
+            "--resume-last",
+            "--resume-lax",
+            "--message",
+            "hallo",
+        ]) {
+            Ok(_) => panic!("resume-last und resume-lax sind unzulaessig"),
+            Err(e) => e,
+        };
+        let text = error.to_string();
+        assert!(
+            text.contains("cannot be used with") || text.contains("resume_lax"),
+            "unerwartete Fehlermeldung: {text}"
+        );
+    }
+
+    #[test]
     fn root_help_blendet_flache_aliasse_aus() {
         let commands = root_help_commands_section();
         let command_names: Vec<&str> = commands

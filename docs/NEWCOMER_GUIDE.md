@@ -13,7 +13,7 @@ This is **not** the same as connecting directly to a model provider with an API 
 
 - **I want to use the program:** start with the [README quick start](../README.md#quick-start-use-not-develop) and [latest releases](https://github.com/st0rax/webagent-rs/releases/latest).
 - **I want to understand the architecture:** read the [system overview](OVERVIEW.md), then the [module map](ARCHITECTURE.md).
-- **I want to contribute code:** start with [START_HERE.md](../START_HERE.md), then read [AGENTS.md](../AGENTS.md), the [work contract](WORK_CONTRACT.md), and [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **I want to contribute code:** start at the repository README, section “Sent here to contribute?”. That list is the only door. This page is the map, not a second start.
 - **I am a coding agent:** treat this repository as the source of project context; read the required files below, verify the actual branch and working state, and claim exactly one available task.
 - **I need the current state:** consult [current work](CURRENT_WORK.md) and the [machine-readable taskboard](TASKBOARD.json). Historical plans and dated status reports are not promises about current behavior.
 
@@ -21,8 +21,8 @@ This is **not** the same as connecting directly to a model provider with an API 
 
 | Question | Authoritative source | How to interpret it |
 |---|---|---|
-| What is the project goal? | [GOALS.md](../GOALS.md) | Long-term direction; not a substitute for a concrete task |
-| How do I start as a developer or agent? | [START_HERE.md](../START_HERE.md) | Required entry point and Bazaar workflow |
+| What is the finished product, until further notice? | [GOALS.md](../GOALS.md) G-003 | Wayfinder for every contributor. Closed goals are history. Not a substitute for a claimed task |
+| How do I start as a developer or agent? | [README](../README.md) “Sent here to contribute?” | The only door. [START_HERE.md](../START_HERE.md) is step 2 of that list |
 | Which tasks are available, claimed, or complete? | [TASKBOARD.json](TASKBOARD.json) | **Source of truth** for task status and claims |
 | What is the current handover state? | [CURRENT_WORK.md](CURRENT_WORK.md) | Concise operational state and next safe action |
 | How does the system work? | [OVERVIEW.md](OVERVIEW.md) | Current conceptual overview; live capabilities need separate evidence |
@@ -32,7 +32,7 @@ This is **not** the same as connecting directly to a model provider with an API 
 | What is the HTTP/API contract? | [API_BRIDGE.md](API_BRIDGE.md), [PROTOCOL_SCHEMA.md](PROTOCOL_SCHEMA.md) | Protocol documents to verify against code and tests |
 | What was observed in the past? | Dated handovers, `STATUS_LIVE.md`, `*_PLAN.md`, `*_CONCEPT.md` | Historical evidence or proposals, not automatically the current specification |
 
-**When sources conflict:** `docs/TASKBOARD.json` is authoritative for task status; `START_HERE.md` defines the entry workflow; binding safety rules in `AGENTS.md` also apply. Do not adopt old documents as specifications without checking them.
+**When sources conflict:** the README section “Sent here to contribute?” is the door. `docs/TASKBOARD.json` is authoritative for task status. Binding safety rules in `AGENTS.md` also apply. Do not adopt old documents as specifications without checking them.
 
 ## How the system fits together
 

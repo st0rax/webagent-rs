@@ -1,5 +1,7 @@
 # webagent-android-poc
 
+**Referenz:** Android-PoC als Machbarkeitsnachweis, nicht Produkt.
+
 Minimaler Android-PoC, der eine `wry`-WebView in einer Android-Activity startet.
 Ziel ist der Machbarkeitsnachweis für eine spätere Android-Version von
 webagent-rs – nicht die volle webagent-Funktionalität.
