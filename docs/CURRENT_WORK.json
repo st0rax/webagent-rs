@@ -1498,6 +1498,8 @@
       "no deletion of branches/worktrees",
       "no release/tag/deploy",
       "no cargo gates (no rustc/cargo in PATH)"
-    ]
+    ],
+    "pr": 254,
+    "pr_url": "https://github.com/st0rax/webagent-rs/pull/254"
   }
 }
