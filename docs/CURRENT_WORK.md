@@ -6,6 +6,13 @@
 - Anlass: Live-Smoke T-1062 (Team-Pipeline auf Release-Launcher v0.12.32): Coder-Delegationen endeten wiederholt mit `Agent-Loop: max_rounds=12 erreicht ohne Textabschluss` (claude, deepseek); auch mit reduzierter Umfang kam der Coder zwar durch, aber es landete keine Arbeit im Baum.
 - Grenze: keine weitere Verhaltensänderung, kein neues Flag/Env-Override; der TUI-Chat-Loop wurde aus Konsistenz mitgezogen.
 
+### T-1062 - Launcher-Agent Provider-Session-URL (2026-12-19, abgeschlossen mit dokumentierter Limitation)
+
+- Übernommen von `grok-agent` durch `local/opencode` (Board-Claim `46deeb6`), Branch `test/T-1062-live-smoke`. Feature war bereits gemergt (`72a88c7`, PR #233) und getaggt (`v0.12.28`).
+- Live-Smoke 2026-12-19 auf `LENOVOSIRIS` mit Release-Launcher (v0.12.32), sauberer Baum `webagent-rs-smoke` (Release-Ziel 0.12.33): **Versuch 1 (gemini)** hängt nach Session-Resume (D-2 WebView-Stall); **Versuch 2 (claude)** erreicht den Coder, scheitert an `max_rounds=12`; kein Tag/Release erzeugt. Beleg: `docs/proofs/T-1062/live-smoke-attempt-20261219.md`.
+- **Kern belegt:** durable Provider-Session-URL (Resume statt `new_chat`, capture/pin/drift) live auf gemini und claude. Der DoD-Checkbox „volle Team-Pipeline" bleibt **offen** und ist als Host-Blocker dokumentiert, nicht abgehakt.
+- Agent-Configs nach den Versuchen aus `agents-backup-20261219` wiederhergestellt (zurück auf gemini). Fremder WIP-Baum `C:\Users\lonov\webagent-rs` unangetastet.
+
 ### T-1065 - G-003 README-Verifikation (2026-12-19, abgeschlossen)
 
 - Claim und Abschluss: `docs/TASKBOARD.json` T-1065 `done` durch `local/opencode`, Branch `docs/T-1065-readme-verification`, `claimed_at=2026-12-19T00:09:10+01:00`. PR [#247](https://github.com/st0rax/webagent-rs/pull/247) nach `master` gemerged (Merge-Commit `0fabbf7b3209117dddcd7c25d7cb72622cd5c26e`, `mergedAt=2026-12-18T23:59:20Z`), alle 5 CI-Checks gruen.
