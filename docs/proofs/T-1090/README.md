@@ -1,4 +1,5 @@
 # Beleg T-1090 — Repo-Ordnung: WIP isolieren, sauberen Start und Board-/Doku-Konsistenz
+**Referenz:** Beleg/Arbeitsdokument für T-1090; kein Archiv.
 
 **Status:** implementiert auf `chore/T-1090-repo-order`; PR #254 offen, noch nicht gemerged — per Repo-Regel nicht `done`.
 **Owner:** `local/opencode`

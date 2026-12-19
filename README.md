@@ -33,6 +33,7 @@ The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requir
 - **Use the program:** follow the [Quick start](#quick-start-use-not-develop).
 - **Understand the design:** read [the system overview](docs/OVERVIEW.md) and [architecture map](docs/ARCHITECTURE.md).
 - **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Run a webagent SDLC dogfooding team:** see [SDLC-Dogfooding](docs/SDLC-DOGFOODING.md) for roles, phases, gates, dispatch and evidence.
 - **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json). The JSON file is the sole source of truth for task status and claims.
 
 ## Quick start (use, not develop)
@@ -112,7 +113,7 @@ For the current conceptual design, see [docs/OVERVIEW.md](docs/OVERVIEW.md) and 
 | `relay`, `oobe` | Single-turn relay and first-run setup wizard |
 | `timeouts`, `loop_guard`, `observer`, `prompts`, `config` | Policies and heuristics |
 
-Provider selectors live in [`selectors/`](selectors/); porting rules are in [`CONVENTIONS.md`](CONVENTIONS.md).
+Provider selectors live in [`crates/webagent-core/selectors/`](crates/webagent-core/selectors/); porting rules are in [`CONVENTIONS.md`](CONVENTIONS.md).
 
 ## Build and test
 

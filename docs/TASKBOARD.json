@@ -4823,6 +4823,75 @@
       "pr": 254,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/254",
       "merged": false
+    },
+    {
+      "id": "T-1091",
+      "title": "SDLC-Dogfooding-Anleitung für WebAgent-Team + WebAgent-Teamleiter bereinigt nach master bringen",
+      "type": "docs",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "docs/T-1091-sdlc-dogfooding-guide",
+      "claimed_at": "2026-12-19T09:10:00+01:00",
+      "depends_on": [],
+      "objective": "Eine plattformübergreifende, bereinigte Anleitung schreiben, wie ein WebAgent-Team von einem WebAgent-Teamleiter (teamleiter) einen SDLC-Dogfooding-Lauf durchführt; verlinkt aus README/GOALS; GOALS.md G-003 ergänzen; ohne lokale absolute Pfade; mit Rollen, Phasen, Gates, Nachweisen, Grenzen und kurzer Dispatch-Anleitung.",
+      "dod": "docs/SDLC-DOGFOODING.md existiert und ist plattformübergreifend/generisch (keine lokalen absoluten Pfade, keine Windows-/Linux-Spezifika als Pflicht); verlinkt GOALS.md G-003, WORK_CONTRACT.md §4, CURRENT_WORK.md/json und TASKBOARD.json; README/GOALS verweisen darauf; GOALS.md enthält den G-003-Offen-Abschnitt mit dem Verweis auf die Anleitung; TASKBOARD.json/md enthalten T-1091 in_progress mit Branch/owner; CURRENT_WORK.md/json dokumentieren die Welle; docs/proofs/T-1091/README.md enthält Beleg und Grenzen; Markdown-/JSON-Validierung und git diff --check grün; kein Code-/Release-/Deploy-Umfeld. Done erst nach Review/Merge des PRs.",
+      "non_goals": [
+        "Keine Code-, Release-, Tag- oder Deploy-Änderungen",
+        "Kein Merge des T-1089-WIPs",
+        "Keine Live-Provider-Tests ohne Freigabe",
+        "Keine lokalen absoluten Pfade oder Hostnamen als Pflicht",
+        "Keine Behauptung, der SDLC-Lauf sei abgeschlossen"
+      ],
+      "scope": [
+        "docs/SDLC-DOGFOODING.md",
+        "README.md",
+        "GOALS.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1091/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1091/README.md",
+      "verification": "Markdown-Linkprüfung; python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
+      "pr": 255,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/255",
+      "merged": false
+    },
+    {
+      "id": "T-1092",
+      "title": "Docs-Bündel T-1090/T-1091 nach master packen, CURRENT_WORK UTF-8 fixen, Startup-Test-Fixture anpassen",
+      "type": "docs",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "docs/T-1092-master-docs",
+      "claimed_at": "2026-12-19T09:40:00+01:00",
+      "depends_on": [],
+      "objective": "T-1090 (#254) und T-1091 (#255) in einem Docs-Bündel nach master bringen, docs/CURRENT_WORK.md auf gültiges UTF-8 normalisieren und den Startup-Test-Fixture/living-List sowie die neuen Belege anpassen, damit der CI-Test nicht an der Encoding-Sache scheitert.",
+      "dod": "Kombinierter Branch enthält T-1090/T-1091-Inhalte, gültiges UTF-8 in docs/CURRENT_WORK.md, Anpassung von src/startup.rs (living list) und Referenz-Banner für die neuen Belege; TASKBOARD.json/md enthalten T-1092 in_progress; CURRENT_WORK.md/json dokumentieren das Bündel; Simulation des Startup-Markdown-Tests grün; JSON/diff/UTF-8-Prüfungen grün; kein Code-/Release-/Deploy-Umfeld. Done erst nach Review/Merge des Bundles.",
+      "non_goals": [
+        "Keine Feature-Code-Änderungen",
+        "Kein Merge des T-1089-WIP in master",
+        "Kein Release/Tag/Deploy",
+        "Keine done-Setzung vor dem Merge"
+      ],
+      "scope": [
+        "docs/SDLC-DOGFOODING.md",
+        "README.md",
+        "GOALS.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1090/README.md",
+        "docs/proofs/T-1091/README.md",
+        "docs/proofs/T-1092/README.md",
+        "src/startup.rs"
+      ],
+      "proof_path": "docs/proofs/T-1092/README.md",
+      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; UTF-8-Prüfung; Simulation des Startup-Markdown-Tests; kein cargo-gate (kein rustc/cargo in PATH)"
     }
   ]
 }

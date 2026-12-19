@@ -1,4 +1,4 @@
-﻿## Repo-Ordnung / T-1090 (2026-12-19)
+## Repo-Ordnung / T-1090 (2026-12-19)
 
 - **T-1090 implementiert, nicht gemerged** (`local/opencode`, Branch `chore/T-1090-repo-order`): gemischten T-1089-WIP isoliert, sauberen Start hergestellt, README-/Board-/CURRENT_WORK-Konsistenz repariert. PR #254 ist offen; `done` erst nach Merge in `master`. Detailbeleg: `docs/proofs/T-1090/README.md`.
 - **Pull-Request:** #254 — https://github.com/st0rax/webagent-rs/pull/254 (open, docs-only; T-1090-Commit `4d1c7d7cc3515b2162b5cb5a31c5e718c1d5b35f`, Pinning-Commit `147a0ff`).
@@ -9,6 +9,15 @@
 - **Verifikation:** `python3 -m json.tool` für beide JSON-Dateien grün; `git diff --check` sauber; `git status` nach dem Commit clean. **Keine Rust-Gates gelaufen** — die Umgebung hat kein `rustc`/`cargo` in `PATH`; es wurden keine Tests als grün gemeldet.
 - **Grenzen:** Kein Merge des WIP in `master` oder T-1089, keine Löschung von Branches/Worktrees, kein Release/Tag/Deploy, keine Live-Provider-Tests. Die WIP-Inhalte brauchen künftig eigene Tasks/Branches.
 - **Nächste Aktion:** Zuerst die T-1089-WIP-Inhalte triagen und künftig in eigene Tasks/Branches aufteilen; danach wie im D-2-Abschnitt unten weiterarbeiten (Runde 2c/Re-Review). Diese Ordnungs-Welle ändert die D-2-Lage nicht.
+
+## SDLC-Dogfooding-Anleitung / T-1091 (2026-12-19)
+
+- **T-1091 in_progress** (`local/opencode`, Branch `docs/T-1091-sdlc-dogfooding-guide`, PR #255 open, nicht gemerged): neue, plattformübergreifende Anleitung `docs/SDLC-DOGFOODING.md` für einen SDLC-Dogfooding-Lauf mit WebAgent-Team und WebAgent-Teamleiter (`teamleiter`). Sie ist generisch, ohne lokale absolute Pfade, mit Rollen, Phasen 0–10, Dispatch, Parallelität, Harness-Regeln, Gates/Nachweisen, Fehlerbehandlung, Abnahme/Publish und kurzem Start. VERWEIS: `docs/proofs/T-1091/README.md`.
+- **Verknüpfung:** README verweist auf die Anleitung; `GOALS.md` enthält jetzt den G-003-Offen-Abschnitt mit dem Verweis; `docs/TASKBOARD.json/-md` enthalten T-1091 `in_progress`; `docs/CURRENT_WORK.md/.json` dokumentieren die Welle.
+- **Herkunft/Bereinigung:** Die Inhalte sind aus dem WIP-`sdlc-dogfooding-goal-linux.md` und `goal_aider.md` abgeleitet, aber generisch gemacht: lokale Windows-/Linux-Pfade, Hostnamen und Betriebssystem-Pflichten entfernt; Rollen aus der Konfiguration statt Doku; `done` erst nach Merge; kein Publish ohne Freigabe; keine `sdlc.md`.
+- **Verifikation:** Markdown-Linkprüfung; `python3 -m json.tool` für beide JSON-Dateien; `git diff --check` sauber; Worktree nach dem Commit clean. **Keine Cargo-Gates** — die Umgebung hat kein `rustc`/`cargo` in `PATH`; keine Tests als grün gemeldet.
+- **Grenzen:** Keine Code-, Release-, Tag- oder Deploy-Änderungen; kein Live-Provider-Test; die Anleitung ist eine Prozedur, kein Statusbericht. G-003 bleibt offen; der SDLC-Lauf ist nicht abgeschlossen.
+- **Nächste Aktion:** PR reviewen/mergen; dann T-1091 `done`. Danach wie im D-2-Abschnitt weiterarbeiten (Runde 2c/Re-Review). Diese Doku-Welle ändert die D-2-Lage nicht.
 
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 - **Branch:** `fix/d2-renderer-stall` (eigene Ship-Welle **D-2**, **implementiert** — Implementierungs-Commit der Runde 2b `a0ac3970dd825c8f7522f1238cd939228478c485`, Basis `0e378bbbfca89ff431b09821b92f9387a7d5246e`, Version **0.12.33**; **Review-Runde 1 ist REJECTED**, Review-Runde 2 **REJECTED**, Runde 2b **REJECTED** (F13/F14 offen, F1 PARTIAL); Korrekturen in Runde 2c (Doku-only-Commit D2), Re-Review Runde 2c ausstehend, Abnahme, PR, Merge, Tag, Release und Deploy stehen aus — nichts davon wird behauptet). Vorwelle B2 `fix/local-only-static-command-chain` (**veroeffentlicht** — PR #238, Merge-Commit `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859`, Tag `v0.12.32`, Release-Workflow `50241082221`, Deploy aus dem Release-Asset verifiziert). Vorwelle `feat/relay-conversation-resume` (**veroeffentlicht** — PR #236, Merge-Commit `815648c0a8fa5c10456aae3116f87b2801365cff`, Tag `v0.12.31`, Release-Workflow `50138979940`).
@@ -212,26 +221,4 @@
   
  # # #   M e r g e  
  -   * * M e r g e - C o m m i t : * *   ` 3 f 0 f 7 2 7 `   ( M e r g e   b r a n c h   ' f i x / d 2 - r e n d e r e r - s t a l l ' )  
- -   * * T r e e - G l e i c h h e i t : * *   B e s t � � t i g t   g e g e n   g e p r � � f t e n   H E A D   ` 8 9 3 9 c e 5 `   ( D - 2   D o k u - C o m m i t   D 2 )  
-  
- # # #   T a g  
- -   * * T a g : * *   ` v 0 . 1 2 . 3 3 `   ( F o r c e - P u s h   a u f   M e r g e - C o m m i t   ` 3 f 0 f 7 2 7 ` ,   v o r h e r   z e i g t e   T a g   a u f   u n v e r w a n d t e n   C o m m i t   ` 1 f 7 6 5 0 4 ` )  
- -   * * F o r c e - P u s h : * *   E r f o r d e r l i c h ,   d a   T a g   a u f   R e m o t e   b e r e i t s   e x i s t i e r t e   u n d   a u f   f a l s c h e n   C o m m i t   z e i g t e  
-  
- # # #   R e l e a s e  
- -   * * R e l e a s e : * *   h t t p s : / / g i t h u b . c o m / s t 0 r a x / w e b a g e n t - r s / r e l e a s e s / t a g / v 0 . 1 2 . 3 3  
- -   * * R e l e a s e - W o r k f l o w : * *   ` 5 0 4 5 6 4 7 0 9 1 5 `   ( i n i t i a l   f e h l g e s c h l a g e n ,   R e l e a s e   w u r d e   m a n u e l l   v i a   ` g h   r e l e a s e   c r e a t e `   e r s t e l l t )  
- -   * * A s s e t s : * *   ` w e b a g e n t . e x e `   ( G N U   R e l e a s e ,   S H A - 2 5 6   ` B 6 B D 0 8 0 A 4 F 6 1 8 6 8 A 2 7 7 C 3 F 2 1 5 F C 4 1 A 5 4 7 8 0 F 4 6 6 D 5 3 D C 5 3 1 A 4 C 5 1 9 3 A 5 2 9 6 B A D F A ` ) ,   ` W e b V i e w 2 L o a d e r . d l l `  
-  
- # # #   D e p l o y  
- -   * * M e t h o d e : * *   A u s   G i t H u b   R e l e a s e   A s s e t   ( ` w e b a g e n t . e x e `   +   ` W e b V i e w 2 L o a d e r . d l l ` )  
- -   * * S t a t u s : * *   A s s e t   v e r f � � g b a r   u n t e r   R e l e a s e   ` v 0 . 1 2 . 3 3 `  
-  
- # # #   P o l i c y   G a p  
- * * D o k u - P o l i c y - G a p : * *   D i e   P u b l i s h - F a k t e n   ( P R ,   M e r g e ,   T a g ,   R e l e a s e ,   D e p l o y )   s i n d   * * e r s t   n a c h   d e m   D e p l o y * *   b e k a n n t   u n d   w e r d e n   d e s h a l b   i n   d i e s e m   * * D o k u - o n l y - C o m m i t   a u f   ` m a s t e r ` * *   n a c h g e t r a g e n .   D i e s   i s t   e i n   * * P o l i c y - G a p * *   d e r   S h i p - W e l l e - R e g e l   ( " D o k u   w i r d   n i c h t   n a c h g e r e i c h t " )   u n d   w i r d   h i e r   a l s   * * G a p * *   g e f � � h r t ,   b i s   d i e   R e g e l   e i n e   V o r a b - F a s s u n g   o h n e   R e l e a s e - F a k t e n   e r l a u b t .  
-  
- # # #   T r e e - G l e i c h h e i t  
- -   * * M e r g e - C o m m i t : * *   ` 3 f 0 f 7 2 7 `  
- -   * * G e p r � � f t e r   H E A D : * *   ` 8 9 3 9 c e 5 `   ( D - 2   D o k u - C o m m i t   D 2 )  
- -   * * T r e e - G l e i c h h e i t : * *   B e s t � � t i g t   ( M e r g e - C o m m i t   T r e e   =   ` 8 9 3 9 c e 5 `   T r e e )  
- 
+ -   * * T r e e - G l e i c h h e i t : * *   B e s琀쌀ꐀ琀椀最琀 最攀最攀渀 最攀瀀爀쌀밀昀琀攀渀 䠀䔀䄀䐀 怀㠀㤀㌀㤀挀攀㔀怀 ⠀䐀ⴀ㈀ 䐀漀欀甀ⴀ䌀漀洀洀椀琀 䐀㈀⤀ഀ਀ഀ਀⌀⌀⌀ 吀愀最ഀ਀ⴀ ⨀⨀吀愀最㨀⨀⨀ 怀瘀　⸀㄀㈀⸀㌀㌀怀 ⠀䘀漀爀挀攀ⴀ倀甀猀栀 愀甀昀 䴀攀爀最攀ⴀ䌀漀洀洀椀琀 怀㌀昀　昀㜀㈀㜀怀Ⰰ 瘀漀爀栀攀爀 稀攀椀最琀攀 吀愀最 愀甀昀 甀渀瘀攀爀眀愀渀搀琀攀渀 䌀漀洀洀椀琀 怀㄀昀㜀㘀㔀　㐀怀⤀ഀ਀ⴀ ⨀⨀䘀漀爀挀攀ⴀ倀甀猀栀㨀⨀⨀ 䔀爀昀漀爀搀攀爀氀椀挀栀Ⰰ 搀愀 吀愀最 愀甀昀 刀攀洀漀琀攀 戀攀爀攀椀琀猀 攀砀椀猀琀椀攀爀琀攀 甀渀搀 愀甀昀 昀愀氀猀挀栀攀渀 䌀漀洀洀椀琀 稀攀椀最琀攀ഀ਀ഀ਀⌀⌀⌀ 刀攀氀攀愀猀攀ഀ਀ⴀ ⨀⨀刀攀氀攀愀猀攀㨀⨀⨀ 栀琀琀瀀猀㨀⼀⼀最椀琀栀甀戀⸀挀漀洀⼀猀琀　爀愀砀⼀眀攀戀愀最攀渀琀ⴀ爀猀⼀爀攀氀攀愀猀攀猀⼀琀愀最⼀瘀　⸀㄀㈀⸀㌀㌀ഀ਀ⴀ ⨀⨀刀攀氀攀愀猀攀ⴀ圀漀爀欀昀氀漀眀㨀⨀⨀ 怀㔀　㐀㔀㘀㐀㜀　㤀㄀㔀怀 ⠀椀渀椀琀椀愀氀 昀攀栀氀最攀猀挀栀氀愀最攀渀Ⰰ 刀攀氀攀愀猀攀 眀甀爀搀攀 洀愀渀甀攀氀氀 瘀椀愀 怀最栀 爀攀氀攀愀猀攀 挀爀攀愀琀攀怀 攀爀猀琀攀氀氀琀⤀ഀ਀ⴀ ⨀⨀䄀猀猀攀琀猀㨀⨀⨀ 怀眀攀戀愀最攀渀琀⸀攀砀攀怀 ⠀䜀一唀 刀攀氀攀愀猀攀Ⰰ 匀䠀䄀ⴀ㈀㔀㘀 怀䈀㘀䈀䐀　㠀　䄀㐀䘀㘀㄀㠀㘀㠀䄀㈀㜀㜀䌀㌀䘀㈀㄀㔀䘀䌀㐀㄀䄀㔀㐀㜀㠀　䘀㐀㘀㘀䐀㔀㌀䐀䌀㔀㌀㄀䄀㐀䌀㔀㄀㤀㌀䄀㔀㈀㤀㘀䈀䄀䐀䘀䄀怀⤀Ⰰ 怀圀攀戀嘀椀攀眀㈀䰀漀愀搀攀爀⸀搀氀氀怀ഀ਀ഀ਀⌀⌀⌀ 䐀攀瀀氀漀礀ഀ਀ⴀ ⨀⨀䴀攀琀栀漀搀攀㨀⨀⨀ 䄀甀猀 䜀椀琀䠀甀戀 刀攀氀攀愀猀攀 䄀猀猀攀琀 ⠀怀眀攀戀愀最攀渀琀⸀攀砀攀怀 ⬀ 怀圀攀戀嘀椀攀眀㈀䰀漀愀搀攀爀⸀搀氀氀怀⤀ഀ਀ⴀ ⨀⨀匀琀愀琀甀猀㨀⨀⨀ 䄀猀猀攀琀 瘀攀爀昀쌀밀最戀愀爀 甀渀琀攀爀 刀攀氀攀愀猀攀 怀瘀　⸀㄀㈀⸀㌀㌀怀ഀ਀ഀ਀⌀⌀⌀ 倀漀氀椀挀礀 䜀愀瀀ഀ਀⨀⨀䐀漀欀甀ⴀ倀漀氀椀挀礀ⴀ䜀愀瀀㨀⨀⨀ 䐀椀攀 倀甀戀氀椀猀栀ⴀ䘀愀欀琀攀渀 ⠀倀刀Ⰰ 䴀攀爀最攀Ⰰ 吀愀最Ⰰ 刀攀氀攀愀猀攀Ⰰ 䐀攀瀀氀漀礀⤀ 猀椀渀搀 ⨀⨀攀爀猀琀 渀愀挀栀 搀攀洀 䐀攀瀀氀漀礀⨀⨀ 戀攀欀愀渀渀琀 甀渀搀 眀攀爀搀攀渀 搀攀猀栀愀氀戀 椀渀 搀椀攀猀攀洀 ⨀⨀䐀漀欀甀ⴀ漀渀氀礀ⴀ䌀漀洀洀椀琀 愀甀昀 怀洀愀猀琀攀爀怀⨀⨀ 渀愀挀栀最攀琀爀愀最攀渀⸀ 䐀椀攀猀 椀猀琀 攀椀渀 ⨀⨀倀漀氀椀挀礀ⴀ䜀愀瀀⨀⨀ 搀攀爀 匀栀椀瀀ⴀ圀攀氀氀攀ⴀ刀攀最攀氀 ⠀∀䐀漀欀甀 眀椀爀搀 渀椀挀栀琀 渀愀挀栀最攀爀攀椀挀栀琀∀⤀ 甀渀搀 眀椀爀搀 栀椀攀爀 愀氀猀 ⨀⨀䜀愀瀀⨀⨀ 最攀昀쌀밀栀爀琀Ⰰ 戀椀猀 搀椀攀 刀攀最攀氀 攀椀渀攀 嘀漀爀愀戀ⴀ䘀愀猀猀甀渀最 漀栀渀攀 刀攀氀攀愀猀攀ⴀ䘀愀欀琀攀渀 攀爀氀愀甀戀琀⸀ഀ਀ഀ਀⌀⌀⌀ 吀爀攀攀ⴀ䜀氀攀椀挀栀栀攀椀琀ഀ਀ⴀ ⨀⨀䴀攀爀最攀ⴀ䌀漀洀洀椀琀㨀⨀⨀ 怀㌀昀　昀㜀㈀㜀怀ഀ਀ⴀ ⨀⨀䜀攀瀀爀쌀밀昀琀攀爀 䠀䔀䄀䐀㨀⨀⨀ 怀㠀㤀㌀㤀挀攀㔀怀 ⠀䐀ⴀ㈀ 䐀漀欀甀ⴀ䌀漀洀洀椀琀 䐀㈀⤀ഀ਀ⴀ ⨀⨀吀爀攀攀ⴀ䜀氀攀椀挀栀栀攀椀琀㨀⨀⨀ 䈀攀猀琀쌀ꐀ琀椀最琀 ⠀䴀攀爀最攀ⴀ䌀漀洀洀椀琀 吀爀攀攀 㴀 怀㠀㤀㌀㤀挀攀㔀怀 吀爀攀攀⤀ഀ਀਀
