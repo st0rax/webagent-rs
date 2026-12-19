@@ -241,6 +241,12 @@ impl WebViewRuntime {
     }
 
     /// Öffnet einen neuen Tab und liefert einen [`WebViewPageDriver`].
+    ///
+    /// **D-2 (Runde 2):** ein **leeres** `url` oeffnet den Tab **ohne**
+    /// Navigation (about:blank). Das ist der Weg, den die Startpfade nutzen:
+    /// `with_url` wuerde sofort navigieren — die harte Navigation faende damit
+    /// **vor** dem Liveness-Gate statt. Mit leerer URL laeuft die Navigation
+    /// spaeter durch das Gate.
     pub fn open_page(
         &self,
         profile_dir: &Path,
@@ -307,6 +313,24 @@ impl WebViewRuntime {
         view_id: ViewId,
         bounds: Option<crate::panel_sink::Rect>,
     ) -> Result<()> {
+        self.set_bounds_within(
+            view_id,
+            bounds,
+            webagent_core::timeouts::webview_wake_timeout(),
+        )
+    }
+
+    /// Wie [`Self::set_bounds`], aber mit **eigenem** Kanal-Budget.
+    ///
+    /// D-2 (Runde 2): im Stall-Pfad darf das Onscreen-Holen nicht den
+    /// Standard-Wake-Timeout (15 s) je Kommando blockieren — der komplette
+    /// Stall-Pfad hat eine eigene, kurze Deadline.
+    pub fn set_bounds_within(
+        &self,
+        view_id: ViewId,
+        bounds: Option<crate::panel_sink::Rect>,
+        timeout: Duration,
+    ) -> Result<()> {
         let (resp_tx, resp_rx) = mpsc::channel();
         self.tx
             .send(RuntimeMessage::SetBounds {
@@ -315,7 +339,7 @@ impl WebViewRuntime {
                 respond: resp_tx,
             })
             .map_err(|_| PageDriverError::Protocol("WebView-Thread beendet".into()))?;
-        self.wake_and_wait(resp_rx, webagent_core::timeouts::webview_wake_timeout())
+        self.wake_and_wait(resp_rx, timeout)
     }
 
     /// Holt den Fokus ausdruecklich auf eine Kachel (`focus = true`) oder gibt
@@ -327,6 +351,15 @@ impl WebViewRuntime {
     /// Aufruf nimmt das Flag fuer die Dauer der Uebernahme weg — angestossen
     /// ausschliesslich durch Alt+Nummer bzw. Esc in der TUI.
     pub fn focus_view(&self, view_id: ViewId, focus: bool) -> Result<()> {
+        self.focus_view_within(
+            view_id,
+            focus,
+            webagent_core::timeouts::webview_wake_timeout(),
+        )
+    }
+
+    /// Wie [`Self::focus_view`], aber mit **eigenem** Kanal-Budget (D-2 Runde 2).
+    pub fn focus_view_within(&self, view_id: ViewId, focus: bool, timeout: Duration) -> Result<()> {
         let (resp_tx, resp_rx) = mpsc::channel();
         self.tx
             .send(RuntimeMessage::FocusView {
@@ -335,7 +368,7 @@ impl WebViewRuntime {
                 respond: resp_tx,
             })
             .map_err(|_| PageDriverError::Protocol("WebView-Thread beendet".into()))?;
-        self.wake_and_wait(resp_rx, webagent_core::timeouts::webview_wake_timeout())
+        self.wake_and_wait(resp_rx, timeout)
     }
 
     fn wake_and_wait<T>(&self, resp_rx: Receiver<Result<T>>, timeout: Duration) -> Result<T> {

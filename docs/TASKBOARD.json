@@ -4481,73 +4481,178 @@
       "verification": "PR #173 merged (779844c); tag v0.12.3 @1c7cc90 + Release https://github.com/st0rax/webagent-rs/releases/tag/v0.12.3 (EXE SHA 9D734BF9...B6DB57); DEPLOY_OK 2026-12-08 13:53 (Doctor PASS 23/23, test-bridge 9/9); tests tool_runner 6/6 + chat_agent 6/6; Launcher-Smoke HTTP 200."
     },
     {
-      "id": "T-1063",
-      "title": "Silent Test: fehlendes #[test] in session_state_run_status_uses_canonical_run_store_values",
-      "type": "fix",
+      "id": "T-1058",
+      "title": "Legacy fallback: cmd.exe wenn pwsh/powershell fehlen (Windows XP)",
+      "type": "enhancement",
       "phase": "22",
       "status": "done",
-      "owner": "rust_coder",
-      "claimed_at": "2026-12-13",
-      "branch": "feature/T-1063-atomic-save-run-store",
+      "owner": "grok-agent",
+      "branch": "fix/T-1058-cmd-shell-fallback",
+      "claimed_at": "2026-12-12",
+      "done_at": "2026-12-12",
       "depends_on": [],
-      "objective": "Testfunktion ohne #[test]-Attribut nachtragen, damit der Test laeuft und clippy -D warnings gruen wird.",
-      "dod": "cargo test -p webagent-controller --lib session_state_run_status -> 1 passed; cargo clippy -p webagent-controller --all-targets -- -D warnings -> rc 0; Proof docs/proofs/T-1063/README.md; CURRENT_WORK.md/.json aktualisiert.",
-      "non_goals": [],
+      "objective": "GitHub #225: shell_launch_spec auf Windows pwsh → powershell.exe → cmd.exe; shell_available(cmd /c ver); wrap_cmd_command mit Temp-.cmd, chcp 65001 und Marker __W2T_DONE_{nonce}__%ERRORLEVEL%__; wrap_command dispatch; Tests.",
+      "dod": "Executor startet ohne PowerShell über cmd; Marker-Exit-Code bleibt; UTF-8 via chcp 65001; Unit-Tests für cmd-Wrapper grün; CURRENT_WORK + TASKBOARD; Issue #225 geschlossen; PR gegen master.",
+      "non_goals": [
+        "Kein XP-CI-Runner.",
+        "Kein Spielewiese-Deploy ohne Freigabe."
+      ],
       "scope": [
-        "crates/webagent-controller/src/controller/tests.rs",
-        "docs/CURRENT_WORK.md",
-        "docs/CURRENT_WORK.json",
-        "docs/proofs/T-1063/README.md"
+        "crates/webagent-core/src/executor.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md"
       ],
-      "proof_path": "docs/proofs/T-1063/README.md",
+      "proof_path": "docs/proofs/T-1058/README.md",
+      "verification": "PR #226 merged (07876d0); executor:: 15/15; follow-up proof Banner für betriebs_markdown.",
       "context_files": [
-        "crates/webagent-controller/src/controller/helpers.rs"
+        "crates/webagent-core/src/executor.rs",
+        "https://github.com/st0rax/webagent-rs/issues/225"
       ],
-      "done_at": "2026-12-13"
+      "github_issue": 225
     },
     {
-      "id": "T-1064",
-      "title": "redact_secrets fuer Logging (Cookie/Bearer/Session-IDs maskieren)",
-      "type": "code",
+      "id": "T-1059",
+      "title": "Launcher Grok-Bot Messenger default (Sidebar-Agenten, Settings wrap)",
+      "type": "enhancement",
       "phase": "22",
       "status": "done",
-      "owner": "rust_coder",
-      "claimed_at": "2026-12-13",
-      "branch": "feature/T-1064-redact-secrets-logging",
+      "owner": "grok-agent",
+      "branch": "feat/T-1059-launcher-grok-bot",
+      "claimed_at": "2026-12-12",
+      "done_at": "2026-12-12",
       "depends_on": [],
-      "objective": "redact_secrets in session_log ergaenzen: Cookie/Set-Cookie-Werte, Authorization-Bearer-Token und Session-ID-Parameter in Log-Texten maskieren (Autoresearch Top-1 20261210-164115, Dogfooding v10-T1).",
-      "dod": "cargo test -p webagent-core --lib session_log gruen (6 passed, inkl. 4 neue redact_secrets-Tests); cargo fmt --check -p webagent-core rc 0; cargo clippy -p webagent-core --all-targets -- -D warnings rc 0; Review REVIEW_OK; Proof docs/proofs/redact-secrets/README.md; CURRENT_WORK.md/.json aktualisiert.",
+      "objective": "Launcher-Default = Messenger (Sidebar Agenten, Neuer Agent: Name/Aufgabe/Brain=auto). Alte Pool/Login/Update-UI hinter Settings. Persistenz unter data/agents/*.json via GET/POST/DELETE /api/agents.",
+      "dod": "Messenger ist Default-View; Settings zeigt Legacy-Launcher; Agent CRUD speichert task+brain; Unit-Tests HTML+sanitize; CURRENT_WORK in derselben Welle; PR; nach Merge Tag v0.12.25 + GitHub-Release-Asset (kein Spielewiese-only).",
       "non_goals": [
-        "Kein Push/Tag/Release/Deploy in dieser Welle (nur Freigabe durch Nutzer).",
-        "Keine Aenderung der Log-Formate ausser der Maskierung."
+        "Kein Spielewiese-Deploy ohne Freigabe.",
+        "Kein Live-Chat-Dispatch der Agenten in diesem Ticket."
       ],
       "scope": [
-        "crates/webagent-core/src/session_log.rs",
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
+        "Cargo.toml",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json"
+      ],
+      "proof_path": "docs/proofs/T-1059/README.md",
+      "verification": "PR #228 merged (637d881); CI green; tag v0.12.25; cargo test agents_api_persists_name_task_brain_auto + launcher_html_is_embedded",
+      "context_files": [
+        "crates/webagent-webui/web/launcher.html",
+        "crates/webagent-webui/src/launcher.rs"
+      ]
+    },
+    {
+      "id": "T-1060",
+      "title": "Launcher Grok-Bot messenger relay (functional chat)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "done",
+      "done_at": "2026-12-12",
+      "owner": "grok-agent",
+      "branch": "master",
+      "claimed_at": "2026-12-12",
+      "depends_on": ["T-1059"],
+      "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
+      "dod": "POST /api/agents/message + transcript API; Launcher-HTML Chat-Pfad; Unit/HTTP-Tests gruen; PR #231 gemergt; Tag v0.12.26 + GitHub-Release-Asset; Live-Smoke mit eingeloggtem Brain.",
+      "non_goals": [
+        "Venice/autorotate-Stash in diesem Ticket",
+        "Spielewiese-Deploy ohne GitHub-Release"
+      ],
+      "scope": [
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
+        "Cargo.toml",
+        "Cargo.lock",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1059/messenger-relay-pr231.md"
+      ],
+      "proof_path": "docs/proofs/T-1059/messenger-relay-pr231.md",
+      "verification": "PR #231 merged 0973f79; v0.12.26 release; live smoke docs/proofs/T-1059/live-smoke-v0.12.26.md (relay 200, reply ok)",
+      "context_files": [
+        "crates/webagent-webui/web/launcher.html",
+        "crates/webagent-api/src/relay.rs"
+      ]
+    },
+    {
+      "id": "T-1061",
+      "title": "Grok-Bot mesh: Orchestrator + Direktchat + Managed Tools",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "done",
+      "done_at": "2026-12-12",
+      "owner": "grok-agent",
+      "claimed_at": "2026-12-12",
+      "branch": "feat/launcher-agent-mesh-tools",
+      "depends_on": ["T-1060"],
+      "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
+      "dod": "role+primary im Agent-JSON; webagent-api tool-loop (kein tui-Dep); launcher Dispatch + Direktchat; UI Role/Hints/Peer-Zeilen; Unit/HTTP/Embed-Tests; CURRENT_WORK+Proof T-1061; PR; nach Merge Tag/Release.",
+      "non_goals": [
+        "Parallele Worker-Turns gleichzeitig (v1 sequentiell)",
+        "Gruppenkanal-View",
+        "Preset-Templates GitHub/Docs/Coder",
+        "Venice/autorotate-Stash",
+        "Spielewiese-Deploy ohne Freigabe"
+      ],
+      "scope": [
+        "crates/webagent-api/src/agent_tools.rs",
+        "crates/webagent-api/src/lib.rs",
+        "crates/webagent-webui/src/launcher.rs",
+        "crates/webagent-webui/web/launcher.html",
         "docs/CURRENT_WORK.md",
         "docs/CURRENT_WORK.json",
         "docs/TASKBOARD.json",
-        "docs/proofs/redact-secrets/README.md"
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1061/"
       ],
-      "proof_path": "docs/proofs/redact-secrets/README.md",
-      "verification": "Projektleiter: fmt rc0, gefilterte Tests 6 passed, clippy rc0; Volltest webagent-core --lib nach TASKBOARD-Fix (T-1063 done_at) gruen; Review designer/gemini REVIEW_OK; Commits 5c71ae3 + 6df23df auf feat/redact-secrets-logging.",
+      "proof_path": "docs/proofs/T-1061/README.md",
+      "verification": "PR #232 merged f25eb57; tag v0.12.27; live-smoke-v0.12.27.md (read tool + message_agent delegation)",
       "context_files": [
-        "crates/webagent-core/src/session_log.rs"
+        "docs/proofs/T-1061/README.md",
+        "crates/webagent-tui/src/chat_agent.rs",
+        "crates/webagent-webui/src/group_run.rs",
+        "crates/webagent-webui/src/launcher.rs"
       ],
-      "done_at": "2026-12-13"
+      "handoff": "Parallel: Slice A api/agent_tools, B launcher dispatch, C launcher.html, D docs/tests. Getrennte Worktrees oder disjunkte Dateien. Basis origin/master nach v0.12.26."
     },
     {
-      "id": "T-1066",
-      "phase": "v11",
-      "title": "Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs",
-      "type": "code",
-      "status": "done",
-      "owner": "rust_coder",
-      "branch": "feature/T-1066-singletonlock-stale-cleanup",
-      "claimed_at": "2026-12-13",
-      "proof_path": "docs/proofs/T-1066-v12-summary.md",
-      "dod": "Stale SingletonLock/SingletonCookie/SingletonSocket cleanup in webview_runtime/runtime.rs (not set to done until merged to master)",
-      "done_at": "2026-12-13",
-      "merged_commit": "eb11c33f2e1dfc8995c47048c839d67b263744ab"
+      "id": "T-1062",
+      "title": "Launcher-Agent Provider-Session-URL (Grok-Bot Kontext)",
+      "type": "enhancement",
+      "phase": "22",
+      "status": "in_progress",
+      "owner": "grok-agent",
+      "claimed_at": "2026-12-12",
+      "branch": "master",
+      "depends_on": ["T-1061"],
+      "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
+      "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
+      "non_goals": [
+        "Transcript-Zeilen in den Prompt stopfen",
+        "Parallele Turns auf demselben Shared-Tab",
+        "Forced Re-Login bei Login-False-Negative"
+      ],
+      "scope": [
+        "crates/webagent-api/src/relay.rs",
+        "crates/webagent-api/src/agent_tools.rs",
+        "crates/webagent-core/src/brain.rs",
+        "crates/webagent-transport/src/browser/backend.rs",
+        "crates/webagent-webui/src/launcher.rs",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1062/"
+      ],
+      "proof_path": "docs/proofs/T-1062/README.md",
+      "context_files": [
+        "docs/proofs/T-1061/README.md",
+        "crates/webagent-api/src/relay.rs",
+        "crates/webagent-webui/src/launcher.rs"
+      ]
     }
   ]
 }

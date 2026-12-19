@@ -160,6 +160,14 @@ impl WorkerPool {
     }
 
     fn spawn_worker(brain: &str, poll_secs: u64, headless: bool) -> std::io::Result<Child> {
+        // Im Local-only-Modus muss der Supervisor selbst bereits im Job sein.
+        // Dann erbt jeder neu gestartete Worker die Job-Mitgliedschaft, bevor
+        // er Browser-/WebView-Kinder spawnen kann. Ein nach dem Spawn
+        // nachgeholter Assignment haette ein konkretes Race-Fenster.
+        if crate::config::local_only_mode() {
+            crate::config::ensure_local_only_environment().map_err(std::io::Error::other)?;
+            assign_current_process_to_kill_on_exit_job().map_err(std::io::Error::other)?;
+        }
         let exe = std::env::current_exe()?;
         let log_dir = crate::config::data_dir().join("logs");
         fs::create_dir_all(&log_dir)?;
@@ -180,7 +188,11 @@ impl WorkerPool {
             cmd.arg("--headless");
         }
         let child = cmd.spawn()?;
-        assign_to_kill_on_exit_job(&child);
+        if let Err(error) = assign_to_kill_on_exit_job(&child) {
+            crate::bench_events::eprint_line(&format!(
+                "[worker_pool] Worker-Job-Zuweisung fehlgeschlagen: {error}"
+            ));
+        }
         Ok(child)
     }
 
@@ -545,13 +557,31 @@ pub fn run_worker_pool(active: usize, brains: &str, poll_secs: u64, headless: bo
 /// Aufraeumen haengt nicht mehr daran, dass der Agent noch zum Aufraeumen
 /// kommt.
 #[cfg(all(windows, feature = "webview"))]
-fn kill_on_exit_job() -> Option<windows::Win32::Foundation::HANDLE> {
-    use std::sync::OnceLock;
-    use windows::Win32::Foundation::HANDLE;
+fn create_kill_on_exit_job() -> Option<windows::Win32::Foundation::HANDLE> {
     use windows::Win32::System::JobObjects::{
         CreateJobObjectW, JobObjectExtendedLimitInformation, SetInformationJobObject,
         JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
     };
+
+    unsafe {
+        let job = CreateJobObjectW(None, None).ok()?;
+        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
+        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            &info as *const _ as *const core::ffi::c_void,
+            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+        )
+        .ok()?;
+        Some(job)
+    }
+}
+
+#[cfg(all(windows, feature = "webview"))]
+fn kill_on_exit_job() -> Option<windows::Win32::Foundation::HANDLE> {
+    use std::sync::OnceLock;
+    use windows::Win32::Foundation::HANDLE;
 
     struct JobHandle(HANDLE);
     // HANDLE ist ein rohes Betriebssystem-Handle; der Job lebt bis Prozessende.
@@ -559,44 +589,69 @@ fn kill_on_exit_job() -> Option<windows::Win32::Foundation::HANDLE> {
     unsafe impl Sync for JobHandle {}
 
     static JOB: OnceLock<Option<JobHandle>> = OnceLock::new();
-    JOB.get_or_init(|| unsafe {
-        let job = CreateJobObjectW(None, None).ok()?;
-        let mut info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION::default();
-        info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        let ok = SetInformationJobObject(
-            job,
-            JobObjectExtendedLimitInformation,
-            &info as *const _ as *const core::ffi::c_void,
-            std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
-        )
-        .is_ok();
-        if ok {
-            Some(JobHandle(job))
-        } else {
-            None
-        }
-    })
-    .as_ref()
-    .map(|h| h.0)
+    JOB.get_or_init(|| create_kill_on_exit_job().map(JobHandle))
+        .as_ref()
+        .map(|h| h.0)
+}
+
+#[cfg(all(windows, feature = "webview"))]
+fn assign_process_handle_to_job(
+    job: windows::Win32::Foundation::HANDLE,
+    process: windows::Win32::Foundation::HANDLE,
+) -> Result<(), String> {
+    use windows::Win32::System::JobObjects::AssignProcessToJobObject;
+    unsafe { AssignProcessToJobObject(job, process) }
+        .map_err(|error| format!("AssignProcessToJobObject fehlgeschlagen: {error}"))
 }
 
 /// Haengt einen frisch gestarteten Kindprozess in den Kill-on-Exit-Job.
 #[cfg(all(windows, feature = "webview"))]
-fn assign_to_kill_on_exit_job(child: &Child) {
+fn assign_to_kill_on_exit_job(child: &Child) -> Result<(), String> {
     use std::os::windows::io::AsRawHandle;
     use windows::Win32::Foundation::HANDLE;
-    use windows::Win32::System::JobObjects::AssignProcessToJobObject;
 
     let Some(job) = kill_on_exit_job() else {
-        return;
+        return Err("Kill-on-Exit-Job konnte nicht erstellt werden".into());
     };
-    unsafe {
-        let _ = AssignProcessToJobObject(job, HANDLE(child.as_raw_handle()));
-    }
+    assign_process_handle_to_job(job, HANDLE(child.as_raw_handle()))
 }
 
 #[cfg(not(all(windows, feature = "webview")))]
-fn assign_to_kill_on_exit_job(_child: &Child) {}
+fn assign_to_kill_on_exit_job(_child: &Child) -> Result<(), String> {
+    Ok(())
+}
+
+/// Aktuellen Prozess in den Kill-on-Exit-Job aufnehmen.
+///
+/// Im Local-only-Modus wird der Launcher dadurch selbst Teil des Jobs. Alle
+/// normalen Nachfahren (WebView2, Executor-PowerShell, Worker) erben die
+/// Job-Mitgliedschaft; beim harten Launcher-Ende raeumt der Kernel sie mit.
+/// Fehler werden bewusst zurueckgegeben: der lokale Harness darf ohne diesen
+/// Cleanup-Guaranten nicht starten.
+#[cfg(all(windows, feature = "webview"))]
+pub fn assign_current_process_to_kill_on_exit_job() -> Result<(), String> {
+    use windows::Win32::Foundation::BOOL;
+    use windows::Win32::System::JobObjects::{AssignProcessToJobObject, IsProcessInJob};
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    let Some(job) = kill_on_exit_job() else {
+        return Err("Kill-on-Exit-Job konnte nicht erstellt werden".into());
+    };
+    let mut already_assigned = BOOL(0);
+    unsafe { IsProcessInJob(GetCurrentProcess(), job, &mut already_assigned) }
+        .map_err(|error| format!("IsProcessInJob fehlgeschlagen: {error}"))?;
+    if already_assigned.0 != 0 {
+        return Ok(());
+    }
+    unsafe { AssignProcessToJobObject(job, GetCurrentProcess()) }
+        .map_err(|error| format!("AssignProcessToJobObject fehlgeschlagen: {error}"))
+}
+
+#[cfg(not(all(windows, feature = "webview")))]
+pub fn assign_current_process_to_kill_on_exit_job() -> Result<(), String> {
+    Err("Kill-on-Exit-Job ist auf dieser Plattform/Feature-Kombination nicht verfuegbar".into())
+}
+
 /// Beim Verlassen alle Worker mitnehmen.
 ///
 /// Der Job (`kill_on_exit_job`) faengt den harten Fall ab — Fenster zu,
@@ -627,6 +682,188 @@ mod tests {
             crate::now_run_stamp(),
             id
         ))
+    }
+
+    #[cfg(all(windows, feature = "webview"))]
+    #[test]
+    fn local_only_self_job_assignment_helper() {
+        if std::env::var_os("WEBAGENT_TEST_SELF_JOB_HELPER").is_none() {
+            return;
+        }
+        assign_current_process_to_kill_on_exit_job().expect("aktuellen Prozess dem Job zuweisen");
+    }
+
+    #[cfg(all(windows, feature = "webview"))]
+    #[test]
+    fn local_only_self_job_assignment_succeeds_in_subprocess() {
+        let child = Command::new(std::env::current_exe().expect("test-exe"))
+            .args([
+                "--exact",
+                "worker_pool::tests::local_only_self_job_assignment_helper",
+                "--nocapture",
+            ])
+            .env("WEBAGENT_TEST_SELF_JOB_HELPER", "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("Job-Helfer starten");
+        let output = child.wait_with_output().expect("Job-Helfer beenden");
+        assert!(
+            output.status.success(),
+            "Self-Job-Zuweisung fehlgeschlagen: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    #[cfg(all(windows, feature = "webview"))]
+    #[test]
+    fn local_only_self_job_assignment_cleans_descendant_on_process_exit() {
+        use windows::Win32::Foundation::CloseHandle;
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+        let dir = tmp_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let pid_file = dir.join("cleanup-grandchild.pid");
+        let child = Command::new(std::env::current_exe().expect("test-exe"))
+            .args([
+                "--exact",
+                "worker_pool::tests::local_only_self_job_cleanup_helper",
+                "--nocapture",
+            ])
+            .env("WEBAGENT_TEST_SELF_JOB_CLEANUP_HELPER", "1")
+            .env("WEBAGENT_TEST_SELF_JOB_CLEANUP_PID_FILE", &pid_file)
+            .stdout(Stdio::null())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("Job-Cleanup-Helfer starten");
+        let output = child
+            .wait_with_output()
+            .expect("Job-Cleanup-Helfer beenden");
+        assert!(
+            output.status.success(),
+            "Self-Job-Cleanup-Helfer fehlgeschlagen: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let pid = std::fs::read_to_string(&pid_file)
+            .expect("Enkel-PID lesen")
+            .trim()
+            .parse::<u32>()
+            .expect("Enkel-PID parsen");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) };
+            let Some(handle) = handle.ok() else {
+                break;
+            };
+            unsafe { CloseHandle(handle) }.expect("Prozesshandle schliessen");
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Enkelprozess ueberlebte das Self-Job-Cleanup"
+            );
+            thread::sleep(Duration::from_millis(25));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(all(windows, feature = "webview"))]
+    #[test]
+    #[allow(clippy::zombie_processes)]
+    fn local_only_self_job_cleanup_helper() {
+        if std::env::var_os("WEBAGENT_TEST_SELF_JOB_CLEANUP_HELPER").is_none() {
+            return;
+        }
+        assign_current_process_to_kill_on_exit_job().expect("aktuellen Prozess dem Job zuweisen");
+        let pid_file =
+            std::env::var_os("WEBAGENT_TEST_SELF_JOB_CLEANUP_PID_FILE").expect("PID-Datei gesetzt");
+        let descendant = Command::new("ping.exe")
+            .args(["127.0.0.1", "-n", "30"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("Enkelprozess starten");
+        std::fs::write(pid_file, descendant.id().to_string()).expect("PID schreiben");
+        // Der Helfer beendet sich absichtlich ohne den Enkel zu beenden. Beim
+        // Prozessende schliesst das Kernel-Handle des Jobs; genau dann muss
+        // KILL_ON_JOB_CLOSE den geerbten Enkelprozess beenden.
+    }
+
+    #[cfg(all(windows, feature = "webview"))]
+    #[test]
+    fn kill_on_exit_job_covers_assigned_descendant_tree() {
+        use std::os::windows::io::AsRawHandle;
+        use windows::Win32::Foundation::{BOOL, HANDLE};
+        use windows::Win32::System::JobObjects::IsProcessInJob;
+        use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+        let dir = tmp_dir();
+        std::fs::create_dir_all(&dir).unwrap();
+        let gate = dir.join("gate.txt");
+        let pid_file = dir.join("grandchild.pid");
+        let gate_ps = gate.display().to_string().replace('\'', "''");
+        let pid_ps = pid_file.display().to_string().replace('\'', "''");
+        let script = format!(
+            "while (-not (Test-Path -LiteralPath '{gate_ps}')) {{ Start-Sleep -Milliseconds 20 }}; \
+             $p = Start-Process -FilePath 'ping.exe' -ArgumentList @('127.0.0.1','-n','30') -PassThru; \
+             Set-Content -LiteralPath '{pid_ps}' -Value $p.Id; Wait-Process -Id $p.Id"
+        );
+        let mut child = Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-Command", &script])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("PowerShell-Hilfsprozess starten");
+
+        let job = create_kill_on_exit_job().expect("Job erstellen");
+        if let Err(error) = assign_process_handle_to_job(job, HANDLE(child.as_raw_handle())) {
+            let _ = child.kill();
+            let _ = unsafe { windows::Win32::Foundation::CloseHandle(job) };
+            panic!("Kindprozess dem Job zuweisen: {error}");
+        }
+
+        std::fs::write(&gate, b"go").expect("Gate schreiben");
+        let deadline = std::time::Instant::now() + Duration::from_secs(15);
+        let grandchild_pid = loop {
+            if let Ok(text) = std::fs::read_to_string(&pid_file) {
+                if let Ok(pid) = text.trim().parse::<u32>() {
+                    break pid;
+                }
+            }
+            if std::time::Instant::now() >= deadline {
+                let _ = child.kill();
+                let _ = unsafe { windows::Win32::Foundation::CloseHandle(job) };
+                panic!("Enkelprozess meldete keine PID");
+            }
+            thread::sleep(Duration::from_millis(25));
+        };
+
+        let grandchild =
+            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, grandchild_pid) }
+                .expect("Enkelprozess oeffnen");
+        let mut in_job = BOOL(0);
+        unsafe { IsProcessInJob(grandchild, job, &mut in_job) }
+            .expect("Job-Mitgliedschaft pruefen");
+        assert_ne!(in_job.0, 0, "Enkelprozess muss den Job geerbt haben");
+        unsafe { windows::Win32::Foundation::CloseHandle(grandchild) }
+            .expect("Prozesshandle schliessen");
+
+        unsafe { windows::Win32::Foundation::CloseHandle(job) }.expect("Job schliessen");
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while child.try_wait().expect("Kindstatus").is_none() {
+            assert!(std::time::Instant::now() < deadline, "Job-Kind ueberlebt");
+            thread::sleep(Duration::from_millis(25));
+        }
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        while let Ok(handle) =
+            unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, grandchild_pid) }
+        {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "Job-Enkelprozess ueberlebt"
+            );
+            let _ = unsafe { windows::Win32::Foundation::CloseHandle(handle) };
+            thread::sleep(Duration::from_millis(25));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

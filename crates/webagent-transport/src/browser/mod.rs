@@ -24,6 +24,7 @@ use webagent_core::brain::{BrainBackend, SessionState};
 
 mod blocking;
 mod send;
+pub(crate) mod stall_guard;
 mod submission_proof;
 mod surface;
 
@@ -31,7 +32,9 @@ mod surface;
 pub(crate) use blocking::{
     banner_is_prompt_echo, PROSE_STABILITY_SECONDS, STABILITY_SECONDS, TRUNCATED_STABILITY_SECONDS,
 };
-pub(crate) use blocking::{classify_completion, stable_norm, Completion};
+pub(crate) use blocking::{
+    classify_completion, next_phase, stable_norm, Completion, GenerationPhase, PhaseObservation,
+};
 pub use send::is_send_disabled_error;
 #[cfg(test)]
 pub(crate) use send::submit_verify_rounds;
@@ -124,8 +127,18 @@ impl WebBrainBackend {
             .ok_or_else(|| format!("Unbekanntes Brain: {brain_id}"))?;
         let url = spec.get("url").cloned().unwrap_or_default();
         let profile_dir = PathBuf::from(spec.get("profile_dir").cloned().unwrap_or_default());
-        // Account-Slot / Relay-Failover: Thread-Override schlaegt kanonisches Profil.
-        let profile_override = webagent_core::account_slots::thread_profile_override();
+        // Account-Slot: Thread-Override > erster eingeloggter Pool-Slot > kanonisch.
+        // Ohne das landet jeder from_config-Pfad blind auf profiles/<brain> (= acct-1).
+        let profile_override =
+            webagent_core::account_slots::thread_profile_override().or_else(|| {
+                let (_reg, dir, _id) =
+                    webagent_core::account_slots::resolve_active_profile(brain_id);
+                if dir.as_os_str().is_empty() {
+                    None
+                } else {
+                    Some(dir)
+                }
+            });
         let selectors = webagent_core::config::load_selectors(brain_id)
             .map(selectors::Selectors::from_value)
             .map_err(|e| format!("Selektoren nicht ladbar: {e}"))?;
@@ -224,6 +237,41 @@ impl WebBrainBackend {
         }
     }
 
+    /// Holt das Brain-Fenster onscreen — mit **kurzem** Budget (D-2 Runde 2).
+    ///
+    /// Im Stall-Pfad darf das Onscreen-Holen nicht den Standard-Wake-Timeout
+    /// (15 s je Runtime-Kommando) blockieren: der komplette Stall-Pfad hat
+    /// eine eigene, kurze Deadline.
+    pub fn reveal_onscreen_within(&self, timeout: std::time::Duration) -> Result<(), String> {
+        #[cfg(not(feature = "webview"))]
+        {
+            let _ = timeout;
+            Err(crate::page_driver::webview_unavailable().to_string())
+        }
+        #[cfg(feature = "webview")]
+        {
+            let rect = crate::webview_reveal::reveal_rect();
+            if let (Some(rt), Some(vid)) = (
+                self.runtime.borrow().as_ref(),
+                self.view_id.borrow().as_ref().copied(),
+            ) {
+                let ctrl = crate::webview_reveal::RuntimeViewControl {
+                    runtime: rt,
+                    view_id: vid,
+                };
+                crate::webview_reveal::reveal_onscreen_within(&ctrl, rect, timeout)?;
+                self.revealed.set(true);
+                return Ok(());
+            }
+            let mut pool = crate::browser_pool::BrowserPool::global()
+                .lock()
+                .map_err(|_| "BrowserPool-Sperre verloren".to_string())?;
+            pool.reveal_brain_within(&self.brain_id, timeout)?;
+            self.revealed.set(true);
+            Ok(())
+        }
+    }
+
     /// Parkt das Brain-Fenster wieder offscreen.
     pub fn park_offscreen(&self) -> Result<(), String> {
         #[cfg(not(feature = "webview"))]
@@ -305,12 +353,24 @@ impl WebBrainBackend {
 
     /// Wie [`Self::is_logged_in_quick`], plus best-effort Account-Label/E-Mail
     /// aus dem DOM (nur wenn eingeloggt; oft `None` bei Cookie-only-Sessions).
+    /// Status-Probe: standardmäßig headless (keine Fenster-Flut).
     pub fn is_logged_in_quick_detail(&self) -> Result<LoginQuickDetail, String> {
+        self.is_logged_in_quick_detail_headless(true)
+    }
+
+    /// Status-Probe mit wählbarer Fenster-Sichtbarkeit (Launcher-Auge).
+    pub fn is_logged_in_quick_detail_headless(
+        &self,
+        headless: bool,
+    ) -> Result<LoginQuickDetail, String> {
         let mut probe = WebBrainBackend::from_config(&self.brain_id)?;
         if let Some(p) = &self.profile_override {
             probe = probe.with_profile_override(p.clone());
         }
-        probe.start(true)?;
+        probe.start(headless)?;
+        if !headless {
+            let _ = probe.reveal_onscreen();
+        }
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(12);
         let mut logged;
         loop {
@@ -340,7 +400,15 @@ impl WebBrainBackend {
             std::thread::sleep(std::time::Duration::from_millis(500));
         }
         let email = if logged {
-            probe.account_label().filter(|s| !s.trim().is_empty())
+            // Manche Anbieter (mistral/deepseek/…) zeigen die Mail erst nach
+            // Wake + zweitem Async-Scan (Profilmenü).
+            let mut label = probe.account_label().filter(|s| !s.trim().is_empty());
+            if label.is_none() {
+                probe.wake_renderer();
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                label = probe.account_label().filter(|s| !s.trim().is_empty());
+            }
+            label
         } else {
             None
         };
@@ -918,7 +986,7 @@ mod tests {
         let r = classify_completion(
             "Antworttext ohne JSON",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             PROSE_STABILITY_SECONDS + 0.1,
             true,
@@ -929,22 +997,70 @@ mod tests {
     #[test]
     fn keep_waiting_while_stop_button_visible() {
         // Solange der Stop-Button sichtbar ist, weiter warten (kein Timeout im Stream).
-        let r = classify_completion("Teiltext, streamt noch", true, true, true, 5.0, true);
+        let r = classify_completion(
+            "Teiltext, streamt noch",
+            true,
+            GenerationPhase::Streaming,
+            true,
+            5.0,
+            true,
+        );
         assert_eq!(r, Completion::Continue);
     }
 
     #[test]
     fn valid_protocol_json_completes_immediately() {
-        // Vollständiges JSON gilt sofort als fertig, selbst wenn der Stop-Button
-        // scheinbar noch sichtbar ist (Polling-Timing).
-        let r = classify_completion(VALID_JSON, true, true, true, 0.0, true);
+        // Vollständiges JSON gilt sofort als fertig — aber nur, wenn der
+        // Stop-Button NICHT sichtbar ist. Solange er sichtbar ist, arbeitet
+        // der Provider (harte Invariante, Fix-Runde 9).
+        let r = classify_completion(
+            VALID_JSON,
+            true,
+            GenerationPhase::Completed,
+            false,
+            0.0,
+            true,
+        );
         assert_eq!(r, Completion::Complete);
+    }
+
+    #[test]
+    fn valid_protocol_json_keeps_waiting_while_stop_button_visible() {
+        // Regression zum P1-Befund des unabhängigen Reviews (Runde 7):
+        // `classify_completion` lieferte bei gültigem Protokoll-JSON `Complete`,
+        // BEVOR die Phasenentscheidung griff — also auch bei sichtbarem
+        // Stop-Knopf. Damit war die Antwort vorzeitig geerntet.
+        let r = classify_completion(
+            VALID_JSON,
+            true,
+            GenerationPhase::Streaming,
+            true,
+            0.0,
+            true,
+        );
+        assert_eq!(r, Completion::Continue);
+    }
+
+    #[test]
+    fn stop_button_visible_never_completes_regardless_of_text_state() {
+        // Die Invariante gilt unabhaengig vom Textzustand: Protokoll-JSON,
+        // Prosa, abgeschnittener Text und stabiler Text liefern bei sichtbarem
+        // Stop-Knopf niemals `Complete`.
+        let cases = [
+            VALID_JSON,
+            "Antwort, streamt noch",
+            r#"{"protocol":"webagent/1","actions":[{"id":"a","type":"shell","command":"unterminated"#,
+        ];
+        for text in cases {
+            let r = classify_completion(text, true, GenerationPhase::Streaming, true, 120.0, true);
+            assert_eq!(r, Completion::Continue, "text={text}");
+        }
     }
 
     #[test]
     fn truncated_json_keeps_waiting() {
         let partial = r#"{"protocol":"webagent/1","actions":[{"id":"a","type":"shell","command":"unterminated"#;
-        let r = classify_completion(partial, true, true, false, 5.0, true);
+        let r = classify_completion(partial, true, GenerationPhase::Completed, false, 5.0, true);
         assert_eq!(r, Completion::Continue);
     }
 
@@ -955,7 +1071,7 @@ mod tests {
         let r = classify_completion(
             partial,
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             TRUNCATED_STABILITY_SECONDS + 0.1,
             false,
@@ -966,7 +1082,14 @@ mod tests {
 
     #[test]
     fn transient_label_keeps_waiting() {
-        let r = classify_completion("Thinking…", true, false, true, 0.0, true);
+        let r = classify_completion(
+            "Thinking…",
+            true,
+            GenerationPhase::Streaming,
+            true,
+            0.0,
+            true,
+        );
         assert_eq!(r, Completion::Continue);
     }
 
@@ -975,7 +1098,7 @@ mod tests {
         let r = classify_completion(
             "You have reached your usage limit for Claude.",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             0.0,
             true,
@@ -991,7 +1114,7 @@ mod tests {
         let r = classify_completion(
             "You have reached your usage limit for Claude.",
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             0.0,
             false, // rate_limit_aware=false
@@ -1002,12 +1125,19 @@ mod tests {
     #[test]
     fn no_stop_button_falls_back_to_stability() {
         // UI ohne Stop-Button: erst nach Stabilitätsfenster fertig.
-        let unstable = classify_completion("{\"a\":1}", false, false, false, 0.5, true);
+        let unstable = classify_completion(
+            "{\"a\":1}",
+            false,
+            GenerationPhase::Waiting,
+            false,
+            0.5,
+            true,
+        );
         assert_eq!(unstable, Completion::Continue);
         let stable = classify_completion(
             "{\"a\":1}",
             false,
-            false,
+            GenerationPhase::Waiting,
             false,
             STABILITY_SECONDS + 0.1,
             true,
@@ -1019,14 +1149,14 @@ mod tests {
     fn closed_invalid_message_reaches_repair_after_stability() {
         let text = "WEBAGENT/1 MESSAGE\nid: final\n---CONTENT---\nfertig\n---END MESSAGE---";
         assert_eq!(
-            classify_completion(text, true, false, false, 0.5, false),
+            classify_completion(text, true, GenerationPhase::Waiting, false, 0.5, false),
             Completion::Continue
         );
         assert_eq!(
             classify_completion(
                 text,
                 true,
-                false,
+                GenerationPhase::Waiting,
                 false,
                 PROSE_STABILITY_SECONDS + 0.1,
                 false
@@ -1090,6 +1220,7 @@ mod tests {
                 WebBrainBackend::probe_generation_js(&assistant, &stop, "[]", 0),
             ),
             ("account_label", b.account_label_js()),
+            ("account_label_async", b.account_label_async_js()),
         ] {
             assert!(
                 js.contains("var QA=function"),
@@ -1167,7 +1298,7 @@ mod tests {
         let r = classify_completion(
             "{\"kurze\":\"Antwort\"}",
             true,
-            false,
+            GenerationPhase::Waiting,
             false,
             STABILITY_SECONDS * 1.5 + 0.1,
             true,
@@ -1184,14 +1315,15 @@ mod tests {
                      WebAgent-Runner gestartet. Ich muss zuerst den aktuellen Zustand \
                      des Projekts erfassen, um zu verstehen, welche der offenen Tasks \
                      machbar sind. Die Langzeiterinnerungen zeigen drei offene";
-        let fruch = classify_completion(prosa, true, false, false, 3.0, true);
+        let fruch = classify_completion(prosa, true, GenerationPhase::Waiting, false, 3.0, true);
         assert_eq!(fruch, Completion::Continue, "Prosa zu früh als fertig");
-        let transition = classify_completion(prosa, true, true, false, 3.0, true);
+        let transition =
+            classify_completion(prosa, true, GenerationPhase::Completed, false, 3.0, true);
         assert_eq!(transition, Completion::Continue);
         let spaet = classify_completion(
             prosa,
             true,
-            true,
+            GenerationPhase::Completed,
             false,
             PROSE_STABILITY_SECONDS + 0.1,
             true,

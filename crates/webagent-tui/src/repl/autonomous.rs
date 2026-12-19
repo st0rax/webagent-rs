@@ -65,7 +65,13 @@ impl ReplSession {
         let run_id = webagent_core::now_run_stamp();
         let mut profiles = Vec::with_capacity(targets.len());
         for brain in &targets {
-            match webagent_core::config::prepare_swarm_profile(&run_id, brain) {
+            let (_reg, dir, _id) = webagent_core::account_slots::resolve_active_profile(brain);
+            let prepared = if dir.is_dir() {
+                webagent_core::config::prepare_swarm_profile_from(&run_id, brain, &dir)
+            } else {
+                webagent_core::config::prepare_swarm_profile(&run_id, brain)
+            };
+            match prepared {
                 Ok(lease) => profiles.push(lease),
                 Err(error) => {
                     eprintln!(
@@ -335,7 +341,13 @@ impl ReplSession {
         let run_id = webagent_core::now_run_stamp();
         let mut profiles = Vec::with_capacity(targets.len());
         for brain in &targets {
-            match webagent_core::config::prepare_swarm_profile(&run_id, brain) {
+            let (_reg, dir, _id) = webagent_core::account_slots::resolve_active_profile(brain);
+            let prepared = if dir.is_dir() {
+                webagent_core::config::prepare_swarm_profile_from(&run_id, brain, &dir)
+            } else {
+                webagent_core::config::prepare_swarm_profile(&run_id, brain)
+            };
+            match prepared {
                 Ok(lease) => profiles.push(lease),
                 Err(error) => {
                     eprintln!(

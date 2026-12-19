@@ -1,0 +1,75 @@
+{
+  "composer": [
+    "textarea[name='prompt-textarea']",
+    "textarea[placeholder*='Ask anything' i]",
+    "textarea[aria-label*='Chat message' i]",
+    "textarea.chakra-textarea",
+    "textarea",
+    "div[contenteditable='true']"
+  ],
+  "send_button": [
+    "button[aria-label='Submit chat']",
+    "button[aria-label*='Submit chat' i]",
+    "button[aria-label*='Send' i]",
+    "button[type='submit']"
+  ],
+  "stop_button": [
+    "button[aria-label*='stop' i]",
+    "button[aria-label*='Stop' i]",
+    "button[aria-label*='stopp' i]",
+    "button:has-text('Stop')"
+  ],
+  "assistant_message": [
+    "div.prose",
+    "div[class*='markdown' i]",
+    "div[class*='assistant' i]",
+    "article[data-role='assistant']",
+    "[data-message-author-role='assistant']"
+  ],
+  "new_chat_button": [
+    "button[aria-label='New chat']",
+    "button:has-text('New chat')",
+    "button:has-text('New Chat')",
+    "button:has-text('Neuer Chat')"
+  ],
+  "login_button": [
+    "button:has-text('Venice Guest')",
+    "menuitem:has-text('Sign in / Sign up')",
+    "menuitem:has-text('Sign in')",
+    "button:has-text('Sign in / Sign up')",
+    "a[href*='venice.ai'][href*='sign-in' i]",
+    "a[href*='venice.ai'][href*='login' i]"
+  ],
+  "login_indicator": [
+    "button:has-text('@')",
+    "button.chakra-menu__menu-button:has-text('@')"
+  ],
+  "google_sso_button": [
+    "button:has-text('Continue with Google')",
+    "button:has-text('Sign in with Google')",
+    "button:has-text('Mit Google fortfahren')"
+  ],
+  "account": [
+    "button.chakra-menu__menu-button:has-text('@')",
+    "button:has-text('@')"
+  ],
+  "model_menu": [
+    "button:has-text('Auto')",
+    "button[aria-label*='model' i]"
+  ],
+  "model_option": [
+    "[role=menuitem]",
+    "[role=option]"
+  ],
+  "attach_button": [
+    "button[aria-label*='Attach' i]",
+    "button[aria-label*='file or image' i]"
+  ],
+  "ui_options": [
+    "chat",
+    "new_chat",
+    "model_switch",
+    "file_attach",
+    "stop_generation"
+  ]
+}

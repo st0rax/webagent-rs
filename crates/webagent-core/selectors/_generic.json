@@ -134,6 +134,19 @@
     "button:has-text('Nur notwendige')",
     "#didomi-notice-disagree-button"
   ],
+  "account": [
+    "[data-testid='accounts-profile-button']",
+    "button[data-testid*='profile' i]",
+    "button[data-testid*='account' i]",
+    "button[aria-label*='Account' i]",
+    "button[aria-label*='Profil' i]",
+    "button[aria-label*='Profile' i]",
+    "button[aria-label*='Konto' i]",
+    "[aria-label*='Google-Konto' i]",
+    "[aria-label*='Google Account' i]",
+    "a[aria-label*='@']",
+    "button[aria-label*='@']"
+  ],
   "focus_login": [
     "input[type='email']",
     "input[type='password']",

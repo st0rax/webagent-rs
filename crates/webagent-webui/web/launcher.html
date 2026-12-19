@@ -27,10 +27,18 @@
       background: var(--bg); color: var(--ink);
       font: 14px/1.4 "Segoe UI", ui-sans-serif, system-ui, sans-serif;
     }
-    main { max-width: 480px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
-    h1 { font-size: 1.15rem; font-weight: 650; margin: 0 0 .25rem; letter-spacing: -.01em; }
+    main.app { max-width: 720px; margin: 0 auto; padding: 1rem 1rem 1.5rem; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: .75rem; margin-bottom: .75rem;
+    }
+    .topbar-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+    h1 { font-size: 1.15rem; font-weight: 650; margin: 0; letter-spacing: -.01em; }
+    .view { display: none; }
+    .view.open { display: block; }
     .hint { color: var(--muted); font-size: .85rem; margin: 0 0 1rem; }
-    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .55rem; }
+    .toolbar.secondary { margin-bottom: 1rem; }
     button {
       font: inherit; cursor: pointer; border: 1px solid var(--line);
       background: var(--card); color: var(--ink); border-radius: 8px;
@@ -49,7 +57,29 @@
       border-radius: 10px; padding: .65rem .75rem;
     }
     .meta { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+    .name-row {
+      display: flex; align-items: center; gap: .35rem;
+    }
     .name { font-weight: 600; text-transform: lowercase; }
+    button.brain-refresh {
+      padding: .05rem .35rem; font-size: .72rem; line-height: 1.2;
+      border-radius: 6px; min-width: 1.5rem; color: var(--muted);
+    }
+    button.brain-refresh:hover { color: var(--ink); }
+    label.brain-vis {
+      display: inline-flex; align-items: center; gap: .15rem;
+      cursor: pointer; color: var(--muted); font-size: .78rem;
+      user-select: none; margin: 0;
+    }
+    label.brain-vis:hover { color: var(--ink); }
+    label.brain-vis input {
+      width: .9rem; height: .9rem; margin: 0;
+      accent-color: var(--accent); cursor: pointer;
+    }
+    label.brain-vis.on { color: var(--accent); }
+    .status-row {
+      display: flex; align-items: center; gap: .35rem; flex-wrap: wrap;
+    }
     .status {
       font-size: .78rem; font-weight: 600; width: fit-content;
       padding: .1rem .45rem; border-radius: 999px;
@@ -57,11 +87,44 @@
     .status.ok { color: var(--ok); background: var(--ok-bg); }
     .status.no { color: var(--bad); background: var(--bad-bg); }
     .status.wait { color: var(--wait); background: var(--wait-bg); }
-    .emails {
-      font-size: .75rem; color: var(--muted); line-height: 1.35;
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      max-width: 100%;
+    button.expand {
+      padding: .05rem .4rem; font-size: .78rem; line-height: 1.2;
+      border-radius: 6px; min-width: 1.6rem;
     }
+    /* Keine eingeklappte Einzeiler-Mailzeile (account-1: … · account-2: …) —
+       Mails nur in der aufgeklappten Slot-Liste. */
+    .emails { display: none; }
+    .slot-list {
+      display: none; list-style: none; margin: .35rem 0 0; padding: 0;
+      font-size: .75rem; line-height: 1.4; color: var(--ink);
+    }
+    .slot-list.open { display: grid; gap: .2rem; }
+    .slot-list li {
+      display: grid; grid-template-columns: auto auto 1fr auto; gap: .35rem .5rem;
+      align-items: center; padding: .2rem .35rem; border-radius: 6px;
+      background: #f7f3ec;
+    }
+    .slot-list .pool {
+      width: 1rem; height: 1rem; margin: 0; accent-color: var(--accent); cursor: pointer;
+    }
+    .slot-list .sid { font-weight: 600; font-family: Consolas, ui-monospace, monospace; }
+    .slot-list .mail {
+      color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .slot-list .mail.clickable {
+      cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .slot-list .mail.clickable:hover { color: var(--ink); }
+    .slot-list .st { font-weight: 600; white-space: nowrap; }
+    .slot-list .st.ok { color: var(--ok); }
+    .slot-list .st.no { color: var(--bad); }
+    .slot-list .st.wait { color: var(--wait); }
+    .slot-list .st.clickable,
+    .status.clickable {
+      cursor: pointer; text-decoration: underline; text-underline-offset: 2px;
+    }
+    .slot-list .st.clickable:hover,
+    .status.clickable:hover { filter: brightness(0.92); }
     .actions { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-end; }
     .flash {
       min-height: 1.2rem; color: var(--muted); font-size: .82rem; margin-top: .85rem;
@@ -83,31 +146,177 @@
       display: block; height: 100%; background: var(--accent); width: 0%;
       transition: width .25s ease;
     }
+    .bar.indeterminate > span {
+      width: 36%;
+      transition: none;
+      animation: status-indeterminate 1.1s ease-in-out infinite;
+    }
+    @keyframes status-indeterminate {
+      0% { transform: translateX(-120%); }
+      100% { transform: translateX(280%); }
+    }
     .panel pre {
       margin: 0; white-space: pre-wrap; font: .78rem/1.35 Consolas, ui-monospace, monospace;
       color: var(--ink); max-height: 12rem; overflow: auto;
     }
     .ver-line { font-size: .78rem; color: var(--muted); margin: 0 0 .75rem; }
+    .ver-line button.restart-link {
+      display: inline; padding: 0; margin: 0; border: 0; background: none;
+      font: inherit; color: var(--accent); cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+    .ver-line button.restart-link:hover { filter: brightness(0.9); }
+    #status-panel h2 { font-size: .9rem; font-weight: 650; margin: 0 0 .15rem; }
+    #status-step {
+      margin: 0; color: var(--ink); font-size: .82rem; font-family: Consolas, ui-monospace, monospace;
+      min-height: 1.2rem;
+    }
+    /* Messenger default (Grok-Bot style): Chat oben, Formular unten */
+    .agents-panel {
+      display: none; margin-top: .25rem; background: var(--card);
+      border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+      height: min(78vh, 640px); min-height: 360px;
+    }
+    .agents-panel.open { display: flex; }
+    .agents-sidebar {
+      width: 200px; min-width: 160px; border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; background: #f7f3ec;
+    }
+    .agents-sidebar .sb-header {
+      padding: .6rem .75rem; font-weight: 650; font-size: .9rem;
+      border-bottom: 1px solid var(--line); display: flex;
+      justify-content: space-between; align-items: center;
+    }
+    .agents-sidebar .sb-list { flex: 1; overflow: auto; padding: .4rem; }
+    .agents-sidebar .sb-item {
+      padding: .45rem .6rem; border-radius: 8px; cursor: pointer;
+      margin-bottom: .25rem; font-size: .85rem;
+    }
+    .agents-sidebar .sb-item:hover { background: #ebe6de; }
+    .agents-sidebar .sb-item.active { background: var(--accent); color: var(--accent-ink); }
+    .agents-main {
+      flex: 1; min-width: 0; display: flex; flex-direction: column;
+      overflow: hidden; padding: 0;
+    }
+    .agents-chat {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      padding: .75rem .75rem .5rem;
+    }
+    .chat-head {
+      font-weight: 650; font-size: .95rem; margin: 0 0 .15rem;
+    }
+    .chat-head-meta {
+      margin: 0 0 .5rem; color: var(--muted); font-size: .78rem;
+    }
+    .chat-log {
+      flex: 1; min-height: 0; overflow: auto; padding: .5rem .6rem;
+      border: 1px solid var(--line); border-radius: 8px; background: #faf8f4;
+      font-size: .88rem; line-height: 1.4;
+    }
+    .chat-log .msg {
+      margin: 0 0 .55rem; padding: .4rem .55rem; border-radius: 8px;
+      max-width: 92%; white-space: pre-wrap; word-break: break-word;
+    }
+    .chat-log .msg.user { background: #e8f0ff; margin-left: auto; }
+    .chat-log .msg.agent { background: #fff; border: 1px solid var(--line); }
+    .chat-log .msg.peer { background: #f3faf3; border: 1px solid #c5e0c5; font-size: .85rem; }
+    .chat-log .msg.sys { color: var(--muted); font-size: .8rem; background: transparent; padding-left: 0; }
+    .sb-item .role-tag { color: var(--muted); font-size: .72rem; margin-left: .35rem; }
+    .sb-item .role-tag.orch { color: #1a5f2a; font-weight: 600; }
+    .chat-compose {
+      display: flex; gap: .4rem; margin-top: .5rem; align-items: flex-end;
+    }
+    .chat-compose textarea {
+      flex: 1; min-height: 2.6rem; max-height: 7rem; resize: vertical;
+      font: inherit; padding: .4rem .5rem;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+    }
+    .agents-form-dock {
+      border-top: 1px solid var(--line); padding: .65rem .75rem .75rem;
+      background: #f7f3ec; flex-shrink: 0; max-height: 46%; overflow: auto;
+    }
+    .agents-form-dock[hidden] { display: none !important; }
+    .agents-form-dock h2 { font-size: .9rem; margin: 0 0 .45rem; }
+    .agents-form-dock .form-row { margin-bottom: .45rem; }
+    .agents-form-dock label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: .15rem; }
+    .agents-form-dock input, .agents-form-dock textarea, .agents-form-dock select {
+      width: 100%; font: inherit; padding: .35rem .45rem;
+      border: 1px solid var(--line); border-radius: 6px; background: var(--card);
+    }
+    .agents-form-dock textarea { min-height: 56px; resize: vertical; }
+    .agents-form-dock .form-actions { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+    .agents-main .form-actions { display: flex; gap: .5rem; margin-top: .5rem; flex-wrap: wrap; }
+    #view-settings { max-width: 480px; }
   </style>
 </head>
 <body>
-  <main>
-    <h1>WebAgent</h1>
-    <p class="hint">[+]=erster leerer Slot / neuer Account · switch · run. Profile bleiben. Bridge :8788 parallel vermeiden.</p>
-    <p class="ver-line" id="ver-line">Version wird gelesen…</p>
-    <div class="toolbar">
-      <button type="button" class="primary" id="btn-refresh">Status</button>
-      <button type="button" id="btn-login-all">Login all</button>
-      <button type="button" id="btn-info" title="Projektstand von GitHub">Info</button>
-      <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
-    </div>
-    <div class="list" id="brains" aria-live="polite"></div>
-    <div class="panel" id="info-panel" aria-live="polite">
-      <h2>Projektstand</h2>
-      <p class="meta-line" id="info-meta"></p>
-      <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
-      <pre id="info-body"></pre>
-    </div>
+  <main class="app">
+    <header class="topbar">
+      <h1>WebAgent</h1>
+      <div class="topbar-actions">
+        <button type="button" id="btn-settings" title="Brain-Pool, Login, Update">Settings</button>
+        <button type="button" class="primary" id="btn-messenger" hidden title="Zurück zu Agenten">Agenten</button>
+      </div>
+    </header>
+
+    <section id="view-messenger" class="view open" aria-label="Agenten">
+      <p class="hint">Grok-Bot-Messenger · Chat = WebAgent-Relay · [+] Agent (Name/Aufgabe/Brain=auto) · Settings = Pool &amp; Login.</p>
+      <div class="agents-panel open" id="agents-panel" aria-live="polite">
+        <div class="agents-sidebar">
+          <div class="sb-header">
+            <span>Agenten</span>
+            <button type="button" id="btn-new-agent" title="Neuen Agent anlegen">+</button>
+          </div>
+          <div class="sb-list" id="agents-list"></div>
+        </div>
+        <div class="agents-main" id="agents-main">
+          <div class="agents-chat" id="agents-chat">
+            <h2 class="chat-head" id="chat-head">Chat</h2>
+            <p class="chat-head-meta" id="chat-head-meta">Agent auswählen oder „+“ für neuen Agent.</p>
+            <div class="chat-log" id="chat-log" aria-live="polite"></div>
+            <div class="chat-compose">
+              <textarea id="chat-input" rows="2" placeholder="Nachricht… (@Name = Delegation beim Teamleiter)" disabled></textarea>
+              <button type="button" class="primary" id="chat-send" disabled title="Nachricht senden">Senden</button>
+            </div>
+          </div>
+          <div class="agents-form-dock" id="agents-form-dock" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-settings" class="view" aria-label="Settings">
+      <p class="hint">Checkbox = Pool · „nicht angemeldet“ = Login · ↻ = Brain prüfen · [+]=Slot · run. „Accounts ausrichten“ = gleiche Mail→account-N (manuell). Bridge :8788 parallel vermeiden.</p>
+      <p class="ver-line" id="ver-line">Version wird gelesen…</p>
+      <div class="toolbar">
+        <button type="button" class="primary" id="btn-refresh">Status</button>
+        <button type="button" id="btn-login-all">Login all</button>
+        <button type="button" id="btn-align" title="Profile so umhängen, dass account-N überall dieselbe E-Mail ist (ChatGPT-Reihenfolge)">Accounts ausrichten</button>
+        <button type="button" id="btn-info" title="Projektstand von GitHub" aria-expanded="false" aria-controls="info-panel">Info</button>
+        <button type="button" id="btn-update" title="Mit GitHub-Release vergleichen/aktualisieren">Update</button>
+      </div>
+      <div class="toolbar secondary">
+        <button type="button" id="btn-evolve" title="webagent autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2">start evolving</button>
+        <button type="button" id="btn-evolve-history" title="Vergangene autoresearch-self Läufe (Wiki)" aria-expanded="false" aria-controls="evolve-panel">Historie</button>
+      </div>
+      <div class="list" id="brains" aria-live="polite"></div>
+      <div class="panel" id="status-panel" aria-live="polite">
+        <h2>Status wird geprüft</h2>
+        <div class="bar indeterminate" id="status-bar-wrap" aria-hidden="true"><span id="status-bar"></span></div>
+        <p class="meta-line" id="status-step">…</p>
+      </div>
+      <div class="panel" id="info-panel" aria-live="polite">
+        <h2>Projektstand</h2>
+        <p class="meta-line" id="info-meta"></p>
+        <div class="bar" aria-hidden="true"><span id="info-bar"></span></div>
+        <pre id="info-body"></pre>
+      </div>
+      <div class="panel" id="evolve-panel" aria-live="polite">
+        <h2>autoresearch-self Historie</h2>
+        <p class="meta-line" id="evolve-meta"></p>
+        <pre id="evolve-body"></pre>
+      </div>
+    </section>
+
     <p class="flash" id="flash" role="status"></p>
   </main>
   <script>
@@ -116,16 +325,67 @@
     const verEl = document.getElementById('ver-line');
     const btnRefresh = document.getElementById('btn-refresh');
     const btnLoginAll = document.getElementById('btn-login-all');
+    const btnAlign = document.getElementById('btn-align');
     const btnInfo = document.getElementById('btn-info');
     const btnUpdate = document.getElementById('btn-update');
+    const btnEvolve = document.getElementById('btn-evolve');
+    const btnEvolveHistory = document.getElementById('btn-evolve-history');
     const infoPanel = document.getElementById('info-panel');
     const infoMeta = document.getElementById('info-meta');
     const infoBar = document.getElementById('info-bar');
     const infoBody = document.getElementById('info-body');
+    const evolvePanel = document.getElementById('evolve-panel');
+    const evolveMeta = document.getElementById('evolve-meta');
+    const evolveBody = document.getElementById('evolve-body');
+    const statusPanel = document.getElementById('status-panel');
+    const statusBarWrap = document.getElementById('status-bar-wrap');
+    const statusBar = document.getElementById('status-bar');
+    const statusStep = document.getElementById('status-step');
+    /** Brain-IDs mit aufgeklappter Account-Liste. */
+    const expandedBrains = new Set();
+    /** Letzter bekannter Brain-Stand (für Einzel-Refresh mergen). */
+    let lastBrains = [];
+    /** Pro Brain: WebView bei Status-↻ sichtbar (Server: launcher_visibility.json). */
+    const visibilityByBrain = Object.create(null);
 
     function setFlash(msg, isErr) {
       flashEl.textContent = msg || '';
       flashEl.classList.toggle('err', !!isErr);
+    }
+
+    function showStatusProgress(on) {
+      statusPanel.classList.toggle('open', !!on);
+      if (!on) {
+        statusBarWrap.classList.add('indeterminate');
+        statusBar.style.width = '';
+        statusStep.textContent = '';
+      }
+    }
+
+    function setStatusStep(label, index, total) {
+      const n = Number(total) || 0;
+      const i = Number(index) || 0;
+      if (n > 0 && i > 0) {
+        statusBarWrap.classList.remove('indeterminate');
+        statusBar.style.width = Math.max(2, Math.min(100, (i / n) * 100)) + '%';
+        statusStep.textContent = i + '/' + n + ' · ' + (label || '…');
+      } else {
+        statusBarWrap.classList.add('indeterminate');
+        statusBar.style.width = '';
+        statusStep.textContent = label || '…';
+      }
+    }
+
+    /** Interne Slot-ID `acct-N` → stabile Anzeige `account-N` (nie Mail-Index:
+     *  sonst Löcher/Duplikate wie 1/2/3/6/7/7 während Status oder bei Junk-Mails). */
+    function displaySlotId(id) {
+      const s = String(id || '');
+      if (s.indexOf('acct-') === 0) return 'account-' + s.slice(5);
+      return s || 'account-1';
+    }
+
+    function slotDisplayId(s) {
+      return displaySlotId(s && s.id);
     }
 
     function statusClass(s) {
@@ -133,57 +393,224 @@
       if (s === 'logged_out') return 'no';
       return 'wait';
     }
+    function slotStateLabel(s) {
+      if (s === 'logged_in') return 'eingeloggt';
+      if (s === 'logged_out') return 'nicht angemeldet';
+      return 'unbekannt';
+    }
     function statusLabel(b) {
       const s = b.status;
+      const pool = b.pool_count != null ? b.pool_count : (b.slot_count || 1);
       if (s === 'logged_in') {
-        const active = b.active_slot || 'acct-1';
+        const activeId = b.active_slot || 'acct-1';
+        const activeSlot = (b.slots || []).find(function (x) { return x.id === activeId; });
+        const active = activeSlot ? slotDisplayId(activeSlot) : displaySlotId(activeId);
         const n = b.logged_in_count || 0;
         const total = b.slot_count || 1;
-        return 'eingeloggt · ' + active + ' (' + n + '/' + total + ')';
+        return 'eingeloggt · ' + active + ' (' + n + '/' + total + ', Pool ' + pool + ')';
       }
       if (s === 'logged_out') return 'nicht angemeldet';
       return 'unbekannt';
     }
 
-    function slotEmailsLine(b) {
-      if (!b.slots || !b.slots.length) return '';
-      const parts = [];
-      for (const s of b.slots) {
-        if (s.status !== 'logged_in') continue;
-        const mail = (s.email || '').trim();
-        if (mail) parts.push(s.id + ': ' + mail);
+    function collectPoolSlots(listEl) {
+      const out = [];
+      listEl.querySelectorAll('input.pool').forEach(function (cb) {
+        if (cb.checked && cb.dataset.slot) out.push(cb.dataset.slot);
+      });
+      return out;
+    }
+
+    function savePool(brainId, listEl) {
+      const slots = collectPoolSlots(listEl);
+      if (!slots.length) {
+        setFlash(brainId + ': mindestens einen Account für den Pool wählen', true);
+        return;
       }
-      return parts.join(' · ');
+      // Nur Registry neu lesen — kein Live-Status-Scan aller Brains.
+      postAction('/api/pool', { brain: brainId, slots: slots }, 'pool ' + brainId, false)
+        .then(function (ok) {
+          if (ok) return loadCachedStatus();
+        });
+    }
+
+    function loginSlot(brainId, slotId) {
+      postAction(
+        '/api/login',
+        { brain: brainId, mode: 'slot', slot: slotId },
+        'login ' + brainId + ' ' + displaySlotId(slotId)
+      );
+    }
+
+    function fillSlotList(listEl, b) {
+      listEl.innerHTML = '';
+      const slots = b.slots || [];
+      if (!slots.length) {
+        const li = document.createElement('li');
+        li.textContent = 'keine Accounts';
+        listEl.appendChild(li);
+        return;
+      }
+      for (const s of slots) {
+        const li = document.createElement('li');
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.className = 'pool';
+        cb.dataset.slot = s.id;
+        cb.checked = s.in_pool !== false;
+        cb.title = 'Zum Pool für ' + b.id;
+        cb.setAttribute('aria-label', 'Pool ' + slotDisplayId(s));
+        cb.onchange = function () {
+          if (!collectPoolSlots(listEl).length) {
+            cb.checked = true;
+            setFlash(b.id + ': mindestens einen Account für den Pool wählen', true);
+            return;
+          }
+          savePool(b.id, listEl);
+        };
+
+        const sid = document.createElement('span');
+        sid.className = 'sid';
+        sid.textContent = slotDisplayId(s);
+
+        const mail = document.createElement('span');
+        mail.className = 'mail clickable';
+        const mailText = (s.email || '').trim();
+        mail.textContent = mailText || '—';
+        mail.title = mailText
+          ? ('E-Mail ändern: ' + mailText)
+          : 'E-Mail setzen (Klick) — nötig wenn die Seite keine Mail zeigt';
+        mail.setAttribute('role', 'button');
+        mail.tabIndex = 0;
+        mail.onclick = function () {
+          var next = window.prompt(
+            'E-Mail für ' + b.id + ' / ' + slotDisplayId(s) + ':',
+            mailText || ''
+          );
+          if (next === null) return;
+          next = String(next).trim();
+          postAction(
+            '/api/slot-email',
+            { brain: b.id, slot: s.id, email: next },
+            'E-Mail ' + b.id,
+            false
+          ).then(function (ok) {
+            if (ok) return loadCachedStatus();
+          });
+        };
+        mail.onkeydown = function (ev) {
+          if (ev.key === 'Enter' || ev.key === ' ') {
+            ev.preventDefault();
+            mail.click();
+          }
+        };
+
+        const st = document.createElement('span');
+        st.className = 'st ' + statusClass(s.status);
+        st.textContent = slotStateLabel(s.status);
+        if (s.status !== 'logged_in') {
+          st.classList.add('clickable');
+          st.title = 'Login für ' + slotDisplayId(s);
+          st.setAttribute('role', 'button');
+          st.tabIndex = 0;
+          st.onclick = function () { loginSlot(b.id, s.id); };
+          st.onkeydown = function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              loginSlot(b.id, s.id);
+            }
+          };
+        }
+
+        li.appendChild(cb);
+        li.appendChild(sid);
+        li.appendChild(mail);
+        li.appendChild(st);
+        listEl.appendChild(li);
+      }
     }
 
     function render(brains) {
+      lastBrains = brains || [];
       brainsEl.innerHTML = '';
       for (const b of brains) {
         const row = document.createElement('div');
         row.className = 'row';
-        const canSwitch = (b.slot_count || 1) >= 2;
+        const expanded = expandedBrains.has(b.id);
         row.innerHTML =
           '<div class="meta">' +
-            '<div class="name"></div>' +
-            '<span class="status"></span>' +
-            '<div class="emails"></div>' +
+            '<div class="name-row">' +
+              '<div class="name"></div>' +
+              '<button type="button" class="brain-refresh" data-act="refresh" title="Nur dieses Brain prüfen">↻</button>' +
+              '<label class="brain-vis" title="WebView bei Status prüfen sichtbar">' +
+                '<input type="checkbox" class="vis" data-act="vis" />' +
+                '<span aria-hidden="true">👁</span>' +
+              '</label>' +
+            '</div>' +
+            '<div class="status-row">' +
+              '<span class="status"></span>' +
+              '<button type="button" class="expand" data-act="expand" title="Accounts auf-/zuklappen">→</button>' +
+            '</div>' +
+            '<ul class="slot-list"></ul>' +
           '</div>' +
           '<div class="actions">' +
             '<button type="button" data-act="add" title="Ersten leeren Slot öffnen oder neuen Account anlegen">+</button>' +
-            '<button type="button" data-act="switch" title="Nächsten Account aktivieren">switch</button>' +
             '<button type="button" class="primary" data-act="chat" title="Agent starten">run</button>' +
           '</div>';
         row.querySelector('.name').textContent = b.id;
+        row.querySelector('[data-act="refresh"]').onclick = function () {
+          loadStatus(b.id);
+        };
+        const visLabel = row.querySelector('label.brain-vis');
+        const visBox = row.querySelector('[data-act="vis"]');
+        visBox.checked = !!visibilityByBrain[b.id];
+        visLabel.classList.toggle('on', visBox.checked);
+        visBox.onchange = function () {
+          const on = !!visBox.checked;
+          visibilityByBrain[b.id] = on;
+          visLabel.classList.toggle('on', on);
+          postAction(
+            '/api/visibility',
+            { brain: b.id, visible: on },
+            (on ? '👁 an ' : '👁 aus ') + b.id,
+            false
+          );
+        };
         const st = row.querySelector('.status');
         st.textContent = statusLabel(b);
         st.classList.add(statusClass(b.status));
-        const emailsEl = row.querySelector('.emails');
-        const emailsLine = slotEmailsLine(b);
-        emailsEl.textContent = emailsLine;
-        emailsEl.title = emailsLine;
+        if (b.status !== 'logged_in') {
+          st.classList.add('clickable');
+          const targetSlot = (b.active_slot || (b.slots && b.slots[0] && b.slots[0].id) || 'acct-1');
+          st.title = 'Login für ' + displaySlotId(targetSlot);
+          st.setAttribute('role', 'button');
+          st.tabIndex = 0;
+          const doLogin = function () { loginSlot(b.id, targetSlot); };
+          st.onclick = doLogin;
+          st.onkeydown = function (ev) {
+            if (ev.key === 'Enter' || ev.key === ' ') {
+              ev.preventDefault();
+              doLogin();
+            }
+          };
+        }
+        const listEl = row.querySelector('.slot-list');
+        fillSlotList(listEl, b);
+        listEl.classList.toggle('open', expanded);
+        const expandBtn = row.querySelector('[data-act="expand"]');
+        expandBtn.textContent = expanded ? '↓' : '→';
+        expandBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        expandBtn.onclick = function () {
+          if (expandedBrains.has(b.id)) expandedBrains.delete(b.id);
+          else expandedBrains.add(b.id);
+          const now = expandedBrains.has(b.id);
+          listEl.classList.toggle('open', now);
+          expandBtn.textContent = now ? '↓' : '→';
+          expandBtn.setAttribute('aria-expanded', now ? 'true' : 'false');
+        };
         if (b.slots && b.slots.length) {
-          st.title = b.slots.map(function (s) {
-            return s.id + '=' + s.status + (s.email ? ('/' + s.email) : '');
+          st.title = (st.title ? st.title + ' · ' : '') + b.slots.map(function (s) {
+            return slotDisplayId(s) + '=' + s.status + (s.email ? ('/' + s.email) : '');
           }).join(', ');
         } else if (b.detail) {
           st.title = b.detail;
@@ -192,14 +619,6 @@
           '/api/login',
           { brain: b.id, mode: 'add' },
           '+ ' + b.id
-        );
-        const switchBtn = row.querySelector('[data-act="switch"]');
-        switchBtn.disabled = !canSwitch;
-        switchBtn.onclick = () => postAction(
-          '/api/switch',
-          { brain: b.id },
-          'switch ' + b.id,
-          true
         );
         row.querySelector('[data-act="chat"]').onclick = () => postAction(
           '/api/chat',
@@ -210,18 +629,113 @@
       }
     }
 
-    async function loadStatus() {
-      btnRefresh.disabled = true;
-      setFlash('Status wird geprüft…');
+    async function readStatusStream(response, opts) {
+      const mergeOnly = !!(opts && opts.mergeOnly);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      let brains = [];
+      let note = '';
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line) continue;
+          let ev;
+          try { ev = JSON.parse(line); } catch (_) { continue; }
+          if (ev.event === 'plan') {
+            setStatusStep(ev.label || 'Prüfplan…', 0, ev.total || 0);
+          } else if (ev.event === 'step') {
+            setStatusStep(ev.label || (ev.brain || '…'), ev.index, ev.total);
+          } else if (ev.event === 'brain' && ev.brain) {
+            const id = ev.brain.id;
+            const idx = brains.findIndex(function (b) { return b.id === id; });
+            if (idx >= 0) brains[idx] = ev.brain;
+            else brains.push(ev.brain);
+            brains = brains.slice().sort(function (a, b) {
+              return String(a.id || '').localeCompare(String(b.id || ''));
+            });
+            // Einzel-Brain: nicht die ganze Liste mit einem Eintrag überschreiben.
+            if (!mergeOnly) render(brains);
+            else if (ev.brain) mergeBrain(ev.brain);
+          } else if (ev.event === 'done') {
+            brains = ev.brains || brains;
+            note = ev.note || note;
+            if (!mergeOnly) render(brains);
+          } else if (ev.error) {
+            throw new Error(ev.error);
+          }
+        }
+      }
+      return { brains: brains, note: note };
+    }
+
+    function mergeBrain(updated) {
+      if (!updated || !updated.id) return;
+      const next = lastBrains.slice();
+      const i = next.findIndex(function (x) { return x.id === updated.id; });
+      if (i >= 0) next[i] = updated;
+      else next.push(updated);
+      next.sort(function (a, b) {
+        return String(a.id).localeCompare(String(b.id));
+      });
+      render(next);
+    }
+
+    async function loadCachedStatus() {
+      setFlash('Lade letzten Stand…');
       try {
-        const r = await fetch('/api/status');
+        const r = await fetch('/api/status?cached=1');
         const j = await r.json();
         if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
         render(j.brains || []);
-        setFlash(j.note || 'Status aktualisiert.');
+        setFlash(j.note || 'Registry-Stand (ohne Prüfung).');
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      }
+    }
+
+    async function loadStatus(brainId) {
+      btnRefresh.disabled = true;
+      showStatusProgress(true);
+      const label = brainId ? ('Prüfe ' + brainId + '…') : 'Status wird geprüft…';
+      setStatusStep(label, 0, 0);
+      setFlash('');
+      try {
+        const url = brainId
+          ? ('/api/status?brain=' + encodeURIComponent(brainId))
+          : '/api/status';
+        const r = await fetch(url);
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        if (!r.ok) {
+          const j = await r.json().catch(function () { return {}; });
+          throw new Error(j.error || ('HTTP ' + r.status));
+        }
+        if (ct.indexOf('ndjson') >= 0 && r.body) {
+          const result = await readStatusStream(r, brainId ? { mergeOnly: true } : null);
+          if (brainId && result.brains && result.brains.length === 1) {
+            mergeBrain(result.brains[0]);
+          } else if (!brainId) {
+            render(result.brains || lastBrains);
+          }
+          setFlash(result.note || 'Status aktualisiert.');
+        } else {
+          const j = await r.json();
+          if (brainId && j.brains && j.brains.length === 1) {
+            mergeBrain(j.brains[0]);
+          } else {
+            render(j.brains || []);
+          }
+          setFlash(j.note || 'Status aktualisiert.');
+        }
       } catch (e) {
         setFlash(String(e.message || e), true);
       } finally {
+        showStatusProgress(false);
         btnRefresh.disabled = false;
       }
     }
@@ -241,12 +755,28 @@
           await loadStatus();
         }
         setFlash(msg);
+        return true;
       } catch (e) {
         setFlash(String(e.message || e), true);
+        return false;
       }
     }
 
-    async function showInfo() {
+    function setInfoOpen(open) {
+      infoPanel.classList.toggle('open', !!open);
+      btnInfo.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btnInfo.title = open
+        ? 'Projektstand einklappen'
+        : 'Projektstand von GitHub';
+    }
+
+    async function toggleInfo() {
+      // Gleicher Button klappt auf und zu (kein zweites Fetch nötig zum Schließen).
+      if (infoPanel.classList.contains('open')) {
+        setInfoOpen(false);
+        setFlash('Info eingeklappt.');
+        return;
+      }
       btnInfo.disabled = true;
       setFlash('Projektstand von GitHub…');
       try {
@@ -265,9 +795,10 @@
           (j.tasks_free ? (', free ' + j.tasks_free) : '');
         infoBar.style.width = Math.max(0, Math.min(100, pct)) + '%';
         infoBody.textContent = j.summary || '(keine Zusammenfassung)';
-        infoPanel.classList.add('open');
-        setFlash('Info geladen.');
+        setInfoOpen(true);
+        setFlash('Info geladen — erneut Info zum Einklappen.');
       } catch (e) {
+        setInfoOpen(false);
         setFlash(String(e.message || e), true);
       } finally {
         btnInfo.disabled = false;
@@ -307,7 +838,7 @@
         if (!u.ok) throw new Error(j.error || ('HTTP ' + u.status));
         setFlash(j.message || 'Update fertig — Launcher neu starten.');
         if (j.new_version) {
-          verEl.textContent = 'Neu installiert: ' + j.new_version + ' (Neustart nötig)';
+          showRestartRequired(j.new_version);
         }
       } catch (e) {
         setFlash(String(e.message || e), true);
@@ -316,10 +847,396 @@
       }
     }
 
+    function showRestartRequired(newVersion) {
+      verEl.textContent = '';
+      verEl.appendChild(document.createTextNode('Neu installiert: ' + newVersion + ' ('));
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'restart-link';
+      btn.textContent = 'Neustart nötig';
+      btn.title = 'Launcher jetzt neu starten (klicken)';
+      btn.onclick = function () { restartLauncher(); };
+      verEl.appendChild(btn);
+      verEl.appendChild(document.createTextNode(')'));
+    }
+
+    async function restartLauncher() {
+      setFlash('Starte Launcher neu…');
+      try {
+        const r = await fetch('/api/restart', { method: 'POST' });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        setFlash(j.message || 'Neustart… Fenster schließt gleich.');
+      } catch (e) {
+        setFlash(String(e.message || e), true);
+      }
+    }
+
+    function setEvolveOpen(open) {
+      evolvePanel.classList.toggle('open', !!open);
+      btnEvolveHistory.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btnEvolveHistory.title = open
+        ? 'Historie einklappen'
+        : 'Vergangene autoresearch-self Läufe (Wiki)';
+    }
+
+    async function toggleEvolveHistory() {
+      if (evolvePanel.classList.contains('open')) {
+        setEvolveOpen(false);
+        setFlash('Historie eingeklappt.');
+        return;
+      }
+      btnEvolveHistory.disabled = true;
+      setFlash('Lade autoresearch-self Historie…');
+      try {
+        const r = await fetch('/api/evolve/history');
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        evolveMeta.textContent =
+          (j.count || 0) + ' Lauf/Läufe · ' +
+          'zeige ' + (j.shown || 0) +
+          (j.source ? (' · ' + j.source) : '');
+        evolveBody.textContent = j.summary || '(leer)';
+        setEvolveOpen(true);
+        setFlash('Historie geladen — erneut Historie zum Einklappen.');
+      } catch (e) {
+        setEvolveOpen(false);
+        setFlash(String(e.message || e), true);
+      } finally {
+        btnEvolveHistory.disabled = false;
+      }
+    }
+
     btnRefresh.onclick = () => loadStatus();
     btnLoginAll.onclick = () => postAction('/api/login-all', {}, 'Login all');
-    btnInfo.onclick = () => showInfo();
+    btnAlign.onclick = async function () {
+      await postAction('/api/align-accounts', {}, 'Accounts ausrichten', false);
+      await loadCachedStatus();
+    };
+    btnInfo.onclick = () => toggleInfo();
     btnUpdate.onclick = () => runUpdate();
+    btnEvolve.onclick = () => postAction(
+      '/api/evolve',
+      {},
+      'start evolving (autoresearch-self --suggestions 3 --top 5 --consensus-rounds 2)'
+    );
+    btnEvolveHistory.onclick = () => toggleEvolveHistory();
+
+    // --- Messenger default / Settings toggle ---
+    const viewMessenger = document.getElementById('view-messenger');
+    const viewSettings = document.getElementById('view-settings');
+    const btnSettings = document.getElementById('btn-settings');
+    const btnMessenger = document.getElementById('btn-messenger');
+    const agentsList = document.getElementById('agents-list');
+    const agentsFormDock = document.getElementById('agents-form-dock');
+    const chatHead = document.getElementById('chat-head');
+    const chatHeadMeta = document.getElementById('chat-head-meta');
+    const chatLog = document.getElementById('chat-log');
+    const chatInput = document.getElementById('chat-input');
+    const chatSend = document.getElementById('chat-send');
+    const btnNewAgent = document.getElementById('btn-new-agent');
+    let agentsData = [];
+    let settingsBooted = false;
+    let selectedAgentName = null;
+    /** Chat-Verlauf pro Agent-Name (nur UI-Session). */
+    const chatByAgent = Object.create(null);
+
+    function appendChatMsg(role, text) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = text;
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+    function renderChatLog(name) {
+      chatLog.innerHTML = '';
+      const lines = (name && chatByAgent[name]) || [];
+      if (!lines.length) {
+        appendChatMsg('sys', name
+          ? 'Noch keine Nachrichten. Aufgabe steht unten in der Meta-Zeile.'
+          : 'Agent auswählen oder „+“ für neuen Agent.');
+        return;
+      }
+      for (const m of lines) appendChatMsg(m.role, m.text);
+    }
+    function setChatEnabled(on) {
+      chatInput.disabled = !on;
+      chatSend.disabled = !on;
+      if (!on) chatInput.value = '';
+    }
+    function hideAgentForm() {
+      agentsFormDock.hidden = true;
+      agentsFormDock.innerHTML = '';
+    }
+    function showIdleChat() {
+      selectedAgentName = null;
+      chatHead.textContent = 'Chat';
+      chatHeadMeta.textContent = 'Agent auswählen oder „+“ für neuen Agent.';
+      setChatEnabled(false);
+      renderChatLog(null);
+    }
+
+    function showView(which) {
+      const messenger = which === 'messenger';
+      viewMessenger.classList.toggle('open', messenger);
+      viewSettings.classList.toggle('open', !messenger);
+      btnSettings.hidden = !messenger;
+      btnMessenger.hidden = messenger;
+    }
+
+    async function loadAgents() {
+      try {
+        const r = await fetch('/api/agents');
+        const j = await r.json();
+        agentsData = j.agents || [];
+        renderAgentsList();
+        if (selectedAgentName) {
+          selectAgent(selectedAgentName);
+        } else {
+          const prim = agentsData.find(function (a) { return a.primary; })
+            || agentsData.find(function (a) { return a.role === 'orchestrator'; });
+          if (prim && prim.name) selectAgent(prim.name);
+        }
+      } catch (e) { setFlash(String(e.message || e), true); }
+    }
+    async function saveAgent(spec) {
+      const r = await fetch('/api/agents', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(spec)
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      await loadAgents();
+      return j.name || spec.name;
+    }
+    async function deleteAgent(name) {
+      const r = await fetch('/api/agents/' + encodeURIComponent(name), { method: 'DELETE' });
+      const j = await r.json().catch(function () { return {}; });
+      if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+      if (selectedAgentName === name) selectedAgentName = null;
+      delete chatByAgent[name];
+      await loadAgents();
+      if (!selectedAgentName) showIdleChat();
+      else selectAgent(selectedAgentName);
+    }
+    function renderAgentsList() {
+      agentsList.innerHTML = '';
+      if (!agentsData.length) {
+        const d = document.createElement('div');
+        d.className = 'sb-item';
+        d.textContent = 'keine Agenten';
+        d.style.color = 'var(--muted)';
+        agentsList.appendChild(d);
+        return;
+      }
+      for (const a of agentsData) {
+        const item = document.createElement('div');
+        item.className = 'sb-item' + (a.name === selectedAgentName ? ' active' : '');
+        const label = document.createElement('span');
+        label.textContent = a.name || '(unnamed)';
+        item.appendChild(label);
+        if (a.role === 'orchestrator' || a.primary) {
+          const tag = document.createElement('span');
+          tag.className = 'role-tag orch';
+          tag.textContent = a.primary ? 'lead' : 'orch';
+          item.appendChild(tag);
+        }
+        item.onclick = function () { selectAgent(a.name); };
+        agentsList.appendChild(item);
+      }
+    }
+    async function selectAgent(name) {
+      const a = agentsData.find(function (x) { return x.name === name; });
+      if (!a) return;
+      selectedAgentName = name;
+      hideAgentForm();
+      renderAgentsList();
+      chatHead.textContent = a.name;
+      const taskOne = ((a.task || '').trim() || '(keine Aufgabe)').replace(/\s+/g, ' ');
+      const roleLabel = a.role === 'orchestrator'
+        ? (a.primary ? 'Teamleiter (primary)' : 'Teamleiter')
+        : 'Bot';
+      chatHeadMeta.textContent =
+        roleLabel + ' · Brain: ' + (a.brain || 'auto') + ' · ' +
+        (taskOne.length > 100 ? taskOne.slice(0, 97) + '…' : taskOne);
+      setChatEnabled(false);
+      await loadTranscript(name);
+      renderChatLog(name);
+      setChatEnabled(true);
+      // Kompakte Aktionen unter dem Chat (nicht die große Neuanlage-Form).
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML =
+        '<div class="form-actions">' +
+          '<button type="button" id="ag-edit">Bearbeiten</button>' +
+          '<button type="button" id="ag-delete">Löschen</button>' +
+        '</div>';
+      document.getElementById('ag-edit').onclick = function () { showEditAgentForm(a); };
+      document.getElementById('ag-delete').onclick = async function () {
+        if (!window.confirm('Agent „' + a.name + '“ löschen?')) return;
+        try {
+          await deleteAgent(a.name);
+          setFlash('Agent „' + a.name + '“ gelöscht.');
+        } catch (e) { setFlash(String(e.message || e), true); }
+      };
+    }
+    function agentFormFields(spec) {
+      const brain = (spec && spec.brain) || 'auto';
+      const role = (spec && spec.role) === 'orchestrator' ? 'orchestrator' : 'worker';
+      const primary = !!(spec && spec.primary);
+      const brains = ['auto','chatgpt','claude','deepseek','gemini','kimi','mistral','perplexity','qwen','venice','zai'];
+      let opts = '';
+      for (const b of brains) {
+        opts += '<option value="' + b + '"' + (b === brain ? ' selected' : '') + '>' + b + '</option>';
+      }
+      return (
+        '<div class="form-row"><label>Name</label><input id="ag-name" type="text" placeholder="z.B. coder" value="' +
+          String((spec && spec.name) || '').replace(/"/g, '&quot;') + '"></div>' +
+        '<div class="form-row"><label>Aufgabe</label><textarea id="ag-task" placeholder="Was soll der Agent tun?">' +
+          String((spec && spec.task) || '').replace(/</g, '&lt;') + '</textarea></div>' +
+        '<div class="form-row"><label>Brain</label><select id="ag-brain">' + opts + '</select></div>' +
+        '<div class="form-row"><label>Rolle</label><select id="ag-role">' +
+          '<option value="worker"' + (role === 'worker' ? ' selected' : '') + '>Bot / Worker</option>' +
+          '<option value="orchestrator"' + (role === 'orchestrator' ? ' selected' : '') + '>Teamleiter</option>' +
+        '</select></div>' +
+        '<div class="form-row"><label><input id="ag-primary" type="checkbox"' +
+          (primary ? ' checked' : '') + '> Primärer Teamleiter (Default-Chat)</label></div>' +
+        '<div class="form-actions">' +
+          '<button type="button" class="primary" id="ag-save">Speichern</button>' +
+          '<button type="button" id="ag-cancel">Abbrechen</button>' +
+        '</div>'
+      );
+    }
+    function bindAgentFormSave(isNew) {
+      document.getElementById('ag-save').onclick = async function () {
+        const name = (document.getElementById('ag-name').value || '').trim();
+        if (!name) { setFlash('Name erforderlich', true); return; }
+        try {
+          const role = document.getElementById('ag-role').value || 'worker';
+          const primary = !!(document.getElementById('ag-primary') && document.getElementById('ag-primary').checked);
+          const saved = await saveAgent({
+            name: name,
+            task: document.getElementById('ag-task').value || '',
+            brain: document.getElementById('ag-brain').value || 'auto',
+            role: role,
+            primary: primary && role === 'orchestrator'
+          });
+          hideAgentForm();
+          selectedAgentName = saved;
+          selectAgent(saved);
+          setFlash('Agent „' + saved + '“ gespeichert.');
+        } catch (e) { setFlash(String(e.message || e), true); }
+      };
+      document.getElementById('ag-cancel').onclick = function () {
+        hideAgentForm();
+        if (selectedAgentName) selectAgent(selectedAgentName);
+        else showIdleChat();
+      };
+    }
+    function showNewAgentForm() {
+      selectedAgentName = null;
+      renderAgentsList();
+      chatHead.textContent = 'Neuer Agent';
+      chatHeadMeta.textContent = 'Name / Aufgabe / Brain unten ausfüllen — Chat bleibt hier.';
+      setChatEnabled(false);
+      renderChatLog(null);
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML = '<h2>Neuer Agent</h2>' + agentFormFields({ brain: 'auto' });
+      bindAgentFormSave(true);
+      const nameEl = document.getElementById('ag-name');
+      if (nameEl) nameEl.focus();
+    }
+    function showEditAgentForm(a) {
+      agentsFormDock.hidden = false;
+      agentsFormDock.innerHTML = '<h2>Agent bearbeiten</h2>' + agentFormFields(a);
+      bindAgentFormSave(false);
+    }
+
+    async function loadTranscript(name) {
+      try {
+        const r = await fetch('/api/agents/transcript?agent=' + encodeURIComponent(name));
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const msgs = (j.messages || []).map(function (m) {
+          return { role: m.role || 'sys', text: m.text || '' };
+        }).filter(function (m) { return m.text; });
+        chatByAgent[name] = msgs;
+      } catch (_) {
+        if (!chatByAgent[name]) chatByAgent[name] = [];
+      }
+    }
+
+    async function sendChatMessage() {
+      const text = (chatInput.value || '').trim();
+      if (!text || !selectedAgentName) return;
+      const a = agentsData.find(function (x) { return x.name === selectedAgentName; });
+      if (!a) return;
+      if (!chatByAgent[selectedAgentName]) chatByAgent[selectedAgentName] = [];
+      chatByAgent[selectedAgentName].push({ role: 'user', text: text });
+      chatInput.value = '';
+      renderChatLog(selectedAgentName);
+      setChatEnabled(false);
+      appendChatMsg('sys', '… ' + (a.brain || 'auto') + ' denkt (Tools/Relay) …');
+      try {
+        const r = await fetch('/api/agents/message', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ agent: selectedAgentName, text: text })
+        });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+        const reply = (j.reply || '').trim() || '(leere Antwort)';
+        const via = j.brain ? ('via ' + j.brain) : '';
+        const tools = (j.tools_used || []).join(', ');
+        // Placeholder-Zeile entfernen, echte Antwort speichern.
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
+        (j.delegations || []).forEach(function (d) {
+          if (d && d.agent && d.reply) {
+            chatByAgent[selectedAgentName].push({
+              role: 'peer',
+              text: '[' + d.agent + '] ' + d.reply
+            });
+          }
+        });
+        chatByAgent[selectedAgentName].push({ role: 'agent', text: reply });
+        renderChatLog(selectedAgentName);
+        setFlash(
+          'Antwort von ' + selectedAgentName +
+          (via ? (' (' + via + ')') : '') +
+          (tools ? ('; Tools: ' + tools) : '') + '.'
+        );
+      } catch (e) {
+        const err = String(e.message || e);
+        chatByAgent[selectedAgentName] = chatByAgent[selectedAgentName].filter(function (m) {
+          return !(m.role === 'sys' && String(m.text || '').indexOf('denkt') >= 0);
+        });
+        chatByAgent[selectedAgentName].push({ role: 'sys', text: err });
+        renderChatLog(selectedAgentName);
+        setFlash(err, true);
+      } finally {
+        setChatEnabled(true);
+        chatInput.focus();
+      }
+    }
+    chatSend.onclick = function () { sendChatMessage(); };
+    chatInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey) {
+        ev.preventDefault();
+        sendChatMessage();
+      }
+    });
+
+    btnNewAgent.onclick = function () { showNewAgentForm(); };
+    btnSettings.onclick = async function () {
+      showView('settings');
+      if (!settingsBooted) {
+        settingsBooted = true;
+        await bootSettings();
+      }
+    };
+    btnMessenger.onclick = function () { showView('messenger'); };
+
     fetch('/api/update/check').then(function (r) { return r.json(); }).then(function (j) {
       if (j.local_version) {
         verEl.textContent =
@@ -329,7 +1246,45 @@
     }).catch(function () {
       verEl.textContent = 'Version unbekannt';
     });
-    loadStatus();
+    // Status-Prompt erst beim Öffnen von Settings (Messenger ist Default).
+    var STATUS_TTL_MS = 3 * 24 * 60 * 60 * 1000;
+    var LAST_STATUS_KEY = 'webagent.launcher.lastStatusAt';
+    function markStatusDone() {
+      try { localStorage.setItem(LAST_STATUS_KEY, String(Date.now())); } catch (_) {}
+    }
+    function statusIsFresh() {
+      try {
+        var t = Number(localStorage.getItem(LAST_STATUS_KEY) || 0);
+        return t > 0 && (Date.now() - t) < STATUS_TTL_MS;
+      } catch (_) { return false; }
+    }
+    var _loadStatus = loadStatus;
+    loadStatus = async function (brainId) {
+      await _loadStatus(brainId);
+      if (!brainId) markStatusDone();
+    };
+    async function bootSettings() {
+      try {
+        const r = await fetch('/api/visibility');
+        const j = await r.json().catch(function () { return {}; });
+        const map = (j && j.webview_visible) || {};
+        Object.keys(map).forEach(function (k) {
+          visibilityByBrain[k] = !!map[k];
+        });
+      } catch (_) {}
+      if (statusIsFresh()) {
+        loadCachedStatus();
+        setFlash('Status <3 Tage alt — Registry-Stand. Status oder ↻ für Live-Prüfung.');
+      } else if (window.confirm(
+        'Status-Prüfung jetzt ausführen?\n\n(Letzte Live-Prüfung >3 Tage oder nie.)\n\nOK = alle Brains prüfen\nAbbrechen = nur Registry-Stand'
+      )) {
+        loadStatus();
+      } else {
+        loadCachedStatus();
+      }
+    }
+    showView('messenger');
+    loadAgents();
   </script>
 </body>
 </html>

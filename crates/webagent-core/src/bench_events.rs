@@ -302,7 +302,7 @@ pub fn seconds_since_last_event() -> Option<u64> {
     Some(uptime_seconds().saturating_sub(last))
 }
 
-/// Meldet Panics aus beliebigen Threads in den Ereignisstrom.
+/// Meldet Panics aus beliebigen Threads im Ereignisstrom.
 ///
 /// Ein Panic in einem gespawnten Thread beendet nur diesen Thread, nicht den
 /// Prozess. Ohne Hook verschwindet er spurlos: am 02.08.2026 starb so die
@@ -311,43 +311,137 @@ pub fn seconds_since_last_event() -> Option<u64> {
 ///
 /// Der Hook nimmt bewusst `try_lock`: passiert der Panic ausgerechnet,
 /// waehrend der Bus gesperrt ist, wuerde ein blockierendes Sperren im selben
-/// Thread verklemmen. Lieber eine Meldung verlieren als den Prozess einfrieren
-/// — die Kopie auf stderr bleibt in jedem Fall.
+/// Thread verklemmen. Lieber eine Meldung verlieren als den Prozess einfrieren.
+///
+/// Wichtig fuer den Launcher: Ein Panic-Hook darf selbst nicht paniken. Das
+/// alte `eprintln!` panikt bei einer kaputten/geschlossenen stderr-Pipe und
+/// kann dadurch genau den Fail-Fast `0xc0000409` erzeugen, den wir
+/// diagnostizieren wollten. Deshalb wird zuerst die Session-Persistenz
+/// versucht; ihr Fehlerstatus wird sichtbar gemacht, und stderr folgt nur
+/// best effort.
+///
+/// Der vorherige Hook wird bewusst nicht aufgerufen. Ein Panic aus einem Hook,
+/// der waehrend eines laufenden Panics ausgefuehrt wird, fuehrt unter Rust zum
+/// Double-Panic-Abbruch; auch `catch_unwind` faengt das an der Aufrufstelle
+/// nicht zuverlaessig ab. Dieser Hook gibt Ort, Threadnamen und Payload selbst
+/// aus. Mit `RUST_BACKTRACE=1` erfasst er zusaetzlich ein eigenes Backtrace.
 pub fn install_panic_hook() {
-    static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if INSTALLED.swap(true, Ordering::SeqCst) {
-        return;
-    }
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        let thread = std::thread::current();
-        let name = thread.name().unwrap_or("unbenannt").to_string();
-        let location = info
-            .location()
-            .map(|l| format!("{}:{}", l.file(), l.line()))
-            .unwrap_or_else(|| "unbekannte Stelle".to_string());
-        let text = format!("PANIC in Thread '{name}' bei {location}");
-        // Immer auf stderr — auch wenn der Bus gerade gesperrt ist.
-        eprintln!("{text}\n{info}");
-        let detail = cap_detail(&info.to_string());
-        let ev = BenchEvent {
-            id: next_event_id(),
-            ts: crate::timestamp(),
-            level: Level::Fail,
-            brain: None,
-            text: text.clone(),
-            detail: Some(detail.clone()),
-        };
-        crate::session_log::append_bench_event(&ev);
-        if let Ok(mut q) = bus().try_lock() {
-            LAST_EVENT_AT.store(uptime_seconds(), Ordering::Relaxed);
-            if q.len() >= CAPACITY {
-                q.pop_front();
-            }
-            q.push_back(ev);
+    static INSTALLED: OnceLock<()> = OnceLock::new();
+    INSTALLED.get_or_init(|| {
+        std::panic::set_hook(Box::new(|info| {
+            // Ein Panic-Hook laeuft immer im panikenden Thread; `current()` kann
+            // hier nicht fehlschlagen.
+            let thread = std::thread::current();
+            let name = thread.name().unwrap_or("unbenannt").to_string();
+            let location = info
+                .location()
+                .map(|l| format!("{}:{}", l.file(), l.line()))
+                .unwrap_or_else(|| "unbekannte Stelle".to_string());
+            let text = format!("PANIC in Thread '{name}' bei {location}");
+            let detail = panic_detail(info);
+            let ev = BenchEvent {
+                id: next_event_id(),
+                ts: crate::timestamp(),
+                level: Level::Fail,
+                brain: None,
+                text,
+                detail: Some(detail),
+            };
+            dispatch_panic_event(
+                ev,
+                crate::session_log::append_bench_event_checked,
+                |event| {
+                    if let Ok(mut q) = bus().try_lock() {
+                        LAST_EVENT_AT.store(uptime_seconds(), Ordering::Relaxed);
+                        if q.len() >= CAPACITY {
+                            q.pop_front();
+                        }
+                        q.push_back(event);
+                    }
+                },
+                |message| {
+                    let mut stderr = std::io::stderr().lock();
+                    write_best_effort(&mut stderr, message);
+                },
+            );
+        }));
+    });
+}
+
+/// Reihenfolge des Panic-Berichts: erst die Session-Persistenz versuchen,
+/// dann den In-Memory-Bus fuellen, erst danach stderr best effort beschreiben.
+///
+/// Die Senken sind injizierbar, damit der Regressionstest die Reihenfolge
+/// beweisen kann. Insbesondere darf ein stderr-Fehler die Session-Persistenz
+/// nicht verhindern oder den primaeren Panic durch einen zweiten Panic
+/// ersetzen.
+fn dispatch_panic_event<P, B, W>(ev: BenchEvent, persist: P, push_bus: B, write_stderr: W)
+where
+    P: FnOnce(&BenchEvent) -> crate::session_log::BenchEventPersistStatus,
+    B: FnOnce(BenchEvent),
+    W: FnOnce(&str),
+{
+    let persist_status = persist(&ev);
+    let stderr_text = match &ev.detail {
+        Some(detail) => format!("{}\n{detail}", ev.text),
+        None => ev.text.clone(),
+    };
+    let stderr_text = match persist_status {
+        crate::session_log::BenchEventPersistStatus::Persisted => stderr_text,
+        crate::session_log::BenchEventPersistStatus::Unavailable => format!(
+            "{stderr_text}\nSESSION-PERSIST UNAVAILABLE: Session-Log ist nicht initialisiert"
+        ),
+        crate::session_log::BenchEventPersistStatus::Partial {
+            failed_sink,
+            error,
+        } => {
+            let sink = match failed_sink {
+                crate::session_log::BenchEventPersistSink::Log => "Session-Log",
+                crate::session_log::BenchEventPersistSink::Jsonl => "Session-JSONL",
+            };
+            format!("{stderr_text}\nSESSION-PERSIST PARTIAL: {sink}: {error}")
         }
-        previous(info);
-    }));
+        crate::session_log::BenchEventPersistStatus::Failed {
+            log_error,
+            jsonl_error,
+        } => format!(
+            "{stderr_text}\nSESSION-PERSIST FAILED: Session-Log: {log_error}; Session-JSONL: {jsonl_error}"
+        ),
+    };
+    push_bus(ev);
+    write_stderr(&stderr_text);
+}
+
+/// Panic-Payload und optional ein Backtrace als Diagnosedetail.
+///
+/// Das Detail bleibt auf [`DETAIL_CAP_CHARS`] begrenzt; mit
+/// `WEBAGENT_FULL_LOG` wird es nicht gekuerzt. Ein Backtrace wird nur bei
+/// `RUST_BACKTRACE=1` oder `RUST_BACKTRACE=full` erfasst, damit der normale
+/// Launcher-Lauf nicht unnoetig Speicher und Zeit im Panic-Fall verbraucht.
+fn panic_detail(info: &std::panic::PanicHookInfo<'_>) -> String {
+    let mut detail = info.to_string();
+    if backtrace_requested() {
+        detail.push_str("\n\nstack backtrace:\n");
+        detail.push_str(&std::backtrace::Backtrace::force_capture().to_string());
+    }
+    cap_detail(&detail)
+}
+
+/// Ist ein Rust-Backtrace ausdruecklich angefordert?
+fn backtrace_requested() -> bool {
+    match std::env::var("RUST_BACKTRACE") {
+        Ok(value) => {
+            let value = value.trim();
+            !value.is_empty() && value != "0"
+        }
+        Err(_) => false,
+    }
+}
+
+/// Schreibt einen Panic-Hinweis fallibel auf stderr. `writeln!` liefert einen
+/// `Result`; `eprintln!` panikt dagegen bei einem Schreibfehler.
+fn write_best_effort(writer: &mut impl std::io::Write, text: &str) {
+    let _ = writeln!(writer, "{text}");
 }
 
 /// Kappt einen Detailblock auf [`DETAIL_CAP_CHARS`] Zeichen, zeichensicher.
@@ -420,38 +514,352 @@ mod tests {
     /// verhindert; deshalb stirbt hier wirklich ein Thread.
     #[test]
     fn panic_in_fremdem_thread_landet_im_ereignisstrom() {
-        let _test_guard = test_bus_mutex().lock();
-        install_panic_hook();
-        clear();
+        const CHILD_ENV: &str = "WEBAGENT_TEST_PANIC_HOOK_BUS_CHILD";
 
-        let died = std::thread::Builder::new()
-            .name("kanarienvogel".into())
-            .spawn(|| panic!("absichtlich gestorben"))
-            .expect("Thread startet")
-            .join();
-        assert!(died.is_err(), "der Thread muss wirklich gepanickt sein");
+        if std::env::var_os(CHILD_ENV).is_some() {
+            // Expliziter Handshake: Der Parent darf einen erfolgreichen
+            // Kindprozess nicht mit "Filter passte zu keinem Test" verwechseln.
+            println!("PANIC_HOOK_CHILD_EXECUTED");
+            let _test_guard = test_bus_mutex().lock();
+            install_panic_hook();
+            clear();
 
-        let snap = snapshot();
-        let found = snap
-            .iter()
-            .find(|e| e.text.contains("PANIC") && e.text.contains("kanarienvogel"));
-        let found = found.unwrap_or_else(|| {
-            panic!(
-                "kein Panic-Ereignis im Bus: {:?}",
-                snap.iter().map(|e| &e.text).collect::<Vec<_>>()
-            )
-        });
-        assert_eq!(found.level, Level::Fail, "ein Panic ist kein Hinweis");
+            let died = std::thread::Builder::new()
+                .name("kanarienvogel".into())
+                .spawn(|| panic!("absichtlich gestorben"))
+                .expect("Thread startet")
+                .join();
+            assert!(died.is_err(), "der Thread muss wirklich gepanickt sein");
+
+            let snap = snapshot();
+            let found = snap
+                .iter()
+                .find(|e| e.text.contains("PANIC") && e.text.contains("kanarienvogel"));
+            let found = found.unwrap_or_else(|| {
+                panic!(
+                    "kein Panic-Ereignis im Bus: {:?}",
+                    snap.iter().map(|e| &e.text).collect::<Vec<_>>()
+                )
+            });
+            assert_eq!(found.level, Level::Fail, "ein Panic ist kein Hinweis");
+            assert!(
+                found
+                    .detail
+                    .as_deref()
+                    .unwrap_or("")
+                    .contains("absichtlich gestorben"),
+                "die Panic-Meldung selbst muss im Detail stehen"
+            );
+            // Und der Totmannschalter muss den Panic als Lebenszeichen zaehlen.
+            assert!(seconds_since_last_event().is_some());
+            return;
+        }
+
+        // Der Panic-Hook ist prozessglobal. Deshalb laeuft diese Pruefung in
+        // einem isolierten Kindprozess; der Haupt-Testprozess behaelt seinen
+        // eigenen Harness-Hook unveraendert.
+        let mut child = std::process::Command::new(std::env::current_exe().expect("Testbinary"))
+            .args([
+                "--exact",
+                "bench_events::tests::panic_in_fremdem_thread_landet_im_ereignisstrom",
+                "--nocapture",
+            ])
+            .env(CHILD_ENV, "1")
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("Subprozess starten");
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        let status = loop {
+            match child.try_wait().expect("Subprozess-Status") {
+                Some(status) => break status,
+                None if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                None => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    panic!("isolierter Panic-Hook-Bus-Test hat nicht innerhalb von 15s beendet");
+                }
+            }
+        };
+        let mut stdout = String::new();
+        let mut stderr = String::new();
+        use std::io::Read;
+        if let Some(mut pipe) = child.stdout.take() {
+            let _ = pipe.read_to_string(&mut stdout);
+        }
+        if let Some(mut pipe) = child.stderr.take() {
+            let _ = pipe.read_to_string(&mut stderr);
+        }
         assert!(
-            found
-                .detail
-                .as_deref()
-                .unwrap_or("")
-                .contains("absichtlich gestorben"),
-            "die Panic-Meldung selbst muss im Detail stehen"
+            status.success(),
+            "isolierter Panic-Hook-Bus-Test muss erfolgreich sein: {status}\nstdout: {stdout}\nstderr: {stderr}"
         );
-        // Und der Totmannschalter muss den Panic als Lebenszeichen zaehlen.
-        assert!(seconds_since_last_event().is_some());
+        assert!(
+            stdout.contains("PANIC_HOOK_CHILD_EXECUTED"),
+            "Kindprozess muss den Test tatsaechlich ausgefuehrt haben: {stdout}"
+        );
+        assert!(
+            stdout.contains("running 1 test") && stdout.contains("1 passed; 0 failed"),
+            "Kindprozess muss genau den isolierten Test ausgefuehrt haben: {stdout}"
+        );
+    }
+
+    #[test]
+    fn stderr_schreibfehler_beim_panic_hook_panikiert_nicht() {
+        struct FailingWriter;
+
+        impl std::io::Write for FailingWriter {
+            fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "stderr geschlossen",
+                ))
+            }
+
+            fn flush(&mut self) -> std::io::Result<()> {
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "stderr geschlossen",
+                ))
+            }
+        }
+
+        // Regression 2026-12-13: `eprintln!` panikt bei BrokenPipe. Der
+        // Panic-Hook lief dadurch in einen zweiten Panic und beendete den
+        // Launcher mit FAST_FAIL 0xc0000409, ohne die primaere Ursache zu
+        // protokollieren.
+        let ev = BenchEvent {
+            id: 1,
+            ts: "00:00:00".into(),
+            level: Level::Fail,
+            brain: None,
+            text: "PANIC-Test".into(),
+            detail: Some("Testdetail".into()),
+        };
+        dispatch_panic_event(
+            ev,
+            |_| crate::session_log::BenchEventPersistStatus::Persisted,
+            |_| {},
+            |message| write_best_effort(&mut FailingWriter, message),
+        );
+    }
+
+    #[test]
+    fn panic_hook_persistiert_vor_bus_und_stderr() {
+        use std::cell::Cell;
+
+        let persisted = Cell::new(false);
+        let bus_pushed = Cell::new(false);
+        let stderr_written = Cell::new(false);
+        let ev = BenchEvent {
+            id: 1,
+            ts: "00:00:00".into(),
+            level: Level::Fail,
+            brain: None,
+            text: "PANIC-Test".into(),
+            detail: Some("Testdetail".into()),
+        };
+
+        dispatch_panic_event(
+            ev,
+            |_| {
+                persisted.set(true);
+                crate::session_log::BenchEventPersistStatus::Persisted
+            },
+            |_| {
+                assert!(persisted.get(), "Session muss vor dem Bus gefuellt sein");
+                bus_pushed.set(true);
+            },
+            |_| {
+                assert!(persisted.get(), "Session muss vor stderr gefuellt sein");
+                assert!(bus_pushed.get(), "Bus muss vor stderr gefuellt sein");
+                stderr_written.set(true);
+            },
+        );
+
+        assert!(persisted.get());
+        assert!(bus_pushed.get());
+        assert!(stderr_written.get());
+    }
+
+    #[test]
+    fn panic_hook_meldet_persistenzfehler_sichtbar_und_fuellt_den_bus_trotzdem() {
+        use std::cell::RefCell;
+
+        let stderr = RefCell::new(String::new());
+        let bus_pushed = std::cell::Cell::new(false);
+        let ev = BenchEvent {
+            id: 1,
+            ts: "00:00:00".into(),
+            level: Level::Fail,
+            brain: None,
+            text: "PANIC-Test".into(),
+            detail: Some("Testdetail".into()),
+        };
+
+        dispatch_panic_event(
+            ev,
+            |_| crate::session_log::BenchEventPersistStatus::Partial {
+                failed_sink: crate::session_log::BenchEventPersistSink::Jsonl,
+                error: "Session gesperrt".into(),
+            },
+            |_| bus_pushed.set(true),
+            |message| stderr.borrow_mut().push_str(message),
+        );
+
+        assert!(
+            bus_pushed.get(),
+            "Bus muss auch bei Sessionfehler gefuellt werden"
+        );
+        let stderr = stderr.borrow();
+        assert!(
+            stderr.contains("PANIC-Test"),
+            "primaerer Panictext muss erhalten bleiben: {stderr}"
+        );
+        assert!(
+            stderr.contains("Testdetail"),
+            "primaere Panic-Payload muss erhalten bleiben: {stderr}"
+        );
+        assert!(
+            stderr.contains("SESSION-PERSIST PARTIAL: Session-JSONL: Session gesperrt"),
+            "Persistenzfehler muss sichtbar sein: {stderr}"
+        );
+    }
+
+    #[test]
+    fn panic_hook_ueberlebt_geschlossene_stderr_pipe_und_ignoriert_vor_hook() {
+        const CHILD_ENV: &str = "WEBAGENT_TEST_PANIC_HOOK_CLOSED_STDERR";
+        const SESSION_LOG_ENV: &str = "WEBAGENT_TEST_PANIC_HOOK_SESSION_LOG";
+        const SESSION_JSONL_ENV: &str = "WEBAGENT_TEST_PANIC_HOOK_SESSION_JSONL";
+
+        if std::env::var_os(CHILD_ENV).is_some() {
+            // Wird der vorherige Hook aufgerufen, endet der Kindprozess sofort
+            // mit Exit 42. Damit ist der Nicht-Aufruf ohne Dateimarker und ohne
+            // Windows-Popup eindeutig beweisbar.
+            std::panic::set_hook(Box::new(|_| std::process::exit(42)));
+
+            let log_path = std::path::PathBuf::from(
+                std::env::var_os(SESSION_LOG_ENV).expect("Session-Log-Pfad im Kindprozess"),
+            );
+            let jsonl_path = std::path::PathBuf::from(
+                std::env::var_os(SESSION_JSONL_ENV).expect("Session-JSONL-Pfad im Kindprozess"),
+            );
+            crate::session_log::set_test_session_files(&log_path, &jsonl_path)
+                .expect("Test-Session initialisieren");
+            install_panic_hook();
+
+            // Der Elternprozess schliesst das stderr-Read-Ende, bevor er dieses
+            // Signal schreibt. Damit ist der Schreibfehler beim Panic sicher.
+            let mut signal = String::new();
+            let _ = std::io::stdin().read_line(&mut signal);
+            panic!("absichtlicher Primaerpanic mit geschlossener stderr-Pipe");
+        }
+
+        struct TempDirGuard {
+            path: std::path::PathBuf,
+        }
+
+        impl TempDirGuard {
+            fn new() -> Self {
+                let path = std::env::temp_dir().join(format!(
+                    "webagent-panic-hook-session-{}-{}",
+                    std::process::id(),
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .expect("Systemzeit")
+                        .as_nanos()
+                ));
+                std::fs::create_dir_all(&path).expect("Temp-Sessionverzeichnis anlegen");
+                Self { path }
+            }
+        }
+
+        impl Drop for TempDirGuard {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.path);
+            }
+        }
+
+        let temp = TempDirGuard::new();
+        let session_log_path = temp.path.join("panic-hook.log");
+        let session_jsonl_path = temp.path.join("panic-hook.jsonl");
+
+        let mut child = std::process::Command::new(std::env::current_exe().expect("Testbinary"))
+            .args([
+                "--exact",
+                "bench_events::tests::panic_hook_ueberlebt_geschlossene_stderr_pipe_und_ignoriert_vor_hook",
+                "--nocapture",
+            ])
+            .env(CHILD_ENV, "1")
+            .env(SESSION_LOG_ENV, &session_log_path)
+            .env(SESSION_JSONL_ENV, &session_jsonl_path)
+            .env("RUST_BACKTRACE", "1")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("Subprozess starten");
+
+        // Read-Ende schliessen: Der Kindprozess behaelt nur das Write-Ende.
+        drop(child.stderr.take());
+
+        // Erst jetzt darf der Kindprozess paniken.
+        let mut stdin = child.stdin.take().expect("stdin des Kindprozesses");
+        use std::io::Write;
+        stdin.write_all(b"panic-now\n").expect("Signal schreiben");
+        drop(stdin);
+
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        let status = loop {
+            match child.try_wait().expect("Subprozess-Status") {
+                Some(status) => break status,
+                None if std::time::Instant::now() < deadline => {
+                    std::thread::sleep(std::time::Duration::from_millis(25));
+                }
+                None => {
+                    let _ = child.kill();
+                    panic!("Panic-Hook-Subprozess hat nicht innerhalb von 15s beendet");
+                }
+            }
+        };
+
+        // Der Test-Harness faengt den primaeren Panic ab und beendet sich mit 101.
+        // Ein doppelter Panic im Hook wuerde dagegen mit FAST_FAIL
+        // 0xc0000409 enden; ein aufgerufener Vor-Hook mit Exit 42.
+        assert_eq!(
+            status.code(),
+            Some(101),
+            "Panic-Hook muss den primaeren Panic weiterreichen, nicht selbst abzustuerzen"
+        );
+
+        let jsonl = std::fs::read_to_string(&session_jsonl_path).expect("Session-JSONL lesen");
+        assert!(
+            jsonl.contains("\"kind\":\"bench\""),
+            "Panic-Event fehlt: {jsonl}"
+        );
+        assert!(
+            jsonl.contains("\"level\":\"fail\""),
+            "Panic-Level fehlt: {jsonl}"
+        );
+        assert!(
+            jsonl.contains("PANIC in Thread"),
+            "Panic-Ort fehlt: {jsonl}"
+        );
+        assert!(
+            jsonl.contains("absichtlicher Primaerpanic"),
+            "primaere Panic-Payload fehlt: {jsonl}"
+        );
+        assert!(
+            jsonl.contains("stack backtrace:"),
+            "Backtrace fehlt trotz RUST_BACKTRACE=1: {jsonl}"
+        );
+
+        let log = std::fs::read_to_string(&session_log_path).expect("Session-Log lesen");
+        assert!(log.contains("PANIC in Thread"), "Panic-Ort fehlt: {log}");
     }
 
     #[test]

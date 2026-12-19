@@ -148,6 +148,18 @@ pub trait BrainBackend {
     /// Stellt eine gespeicherte Conversation wieder her.
     fn restore_conversation(&mut self, reference: &str) -> Result<bool, String>;
 
+    /// Stellt eine gespeicherte Conversation wieder her und laedt die Seite
+    /// dabei **wirklich** neu.
+    ///
+    /// Der Standard laedt genauso wie [`BrainBackend::restore_conversation`];
+    /// das Browser-Backend ueberschreibt die Methode, weil eine blosse
+    /// Navigation von der SPA uebergangen werden kann, wenn die Origin schon
+    /// offen ist. Dann laedt die Konversation nicht nach und eine Nachricht
+    /// landet in einem neuen Chat.
+    fn restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        self.restore_conversation(reference)
+    }
+
     /// Gibt Zugriff auf die Playwright-Page für Diagnose (optional).
     fn page(&self) -> Option<&dyn std::any::Any> {
         None
@@ -164,6 +176,37 @@ pub trait BrainBackend {
     fn diagnostic_state(&self) -> String {
         format!("session_state={:?}", self.session_state())
     }
+}
+
+/// Marker in einer Fehlermeldung: der Renderer hat nicht geantwortet (D-2).
+///
+/// Ein eingefrorener WebView2-Renderer laesst jede harte Navigation das volle
+/// Navigationsbudget (30 s) verbrauchen und beendet den Turn. Mit diesem
+/// Marker erkennt der Relay-Pfad den Stall, startet den Browser mit einer
+/// frischen Runtime neu und meldet die Ursache statt eines generischen
+/// Navigationstimeouts.
+pub const RENDERER_STALL_MARKER: &str = "renderer_unresponsive";
+
+/// Ist die Fehlermeldung ein Renderer-Stall (D-2)?
+///
+/// **Eng, nicht lose:** der Marker muss am Anfang eines Fehlersegments stehen
+/// und dort von einem Doppelpunkt gefolgt werden. Die Fehlermeldungen der
+/// Produzenten sehen so aus:
+///
+/// ```text
+/// renderer_unresponsive: start: WebView antwortete nicht auf den Liveness-Ping
+/// ```
+///
+/// Ein blosser Teilstring-Abgleich (`error.contains("renderer_unresponsive")`)
+/// wuerde auch einen Provider-Text treffen, der das Wort zufaellig erwaehnt,
+/// und damit einen doppelten Attach ausloesen. Segment-Anfang + Doppelpunkt
+/// faengt dagegen nur die Marker-Erzeuger — auch dann, wenn eine aeussere
+/// Schicht den Fehler einpackt (`auto_attach_timeout: ... (renderer_unresponsive: ...)`).
+pub fn is_renderer_stall(error: &str) -> bool {
+    let marker = format!("{RENDERER_STALL_MARKER}:");
+    error
+        .split(['(', ')', '[', ']', '\n'])
+        .any(|segment| segment.trim_start().starts_with(&marker))
 }
 
 /// Core-facing relay turn loop. The concrete browser implementation lives in
@@ -191,6 +234,21 @@ pub trait RelayBackend {
     /// Aktuelle Provider-Thread-URL, falls der Browser auf einer Konversation sitzt.
     fn relay_conversation_ref(&self) -> Option<String> {
         None
+    }
+    /// Provider-Thread wiederherstellen (Launcher-Agent-Kontext). Default: no-op.
+    fn relay_restore_conversation(&mut self, _reference: &str) -> Result<bool, String> {
+        Ok(false)
+    }
+    /// Provider-Thread wiederherstellen und dabei die Seite **wirklich** neu
+    /// laden.
+    ///
+    /// Der Browser-Tab kann bereits auf derselben Origin stehen (z. B. auf der
+    /// Landingpage). Dann genuegt eine blosse Navigation nicht: die SPA laedt
+    /// die Konversation nicht nach, und eine Nachricht landet in einem neuen
+    /// Chat. Der strikte Resume-Pfad nutzt diese Variante; der Default
+    /// delegiert, damit bestehende Backends unveraendert bleiben.
+    fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        self.relay_restore_conversation(reference)
     }
     fn relay_send_with_attachments(
         &mut self,
@@ -562,6 +620,44 @@ mod tests {
     fn test_session_state_enum() {
         assert_eq!(SessionState::Ready, SessionState::Ready);
         assert_ne!(SessionState::Ready, SessionState::LoginRequired);
+    }
+
+    /// D-2: der Stall-Marker erkennt genau die Renderer-Stalls. Ein
+    /// Navigationstimeout **ohne** Marker darf nicht als Stall gelten — sonst
+    /// wuerde der Relay-Pfad einen Login-Fehler oder ein Cloudflare-Problem
+    /// mit einer frischen Runtime wiederholen.
+    #[test]
+    fn renderer_stall_marker_erkennt_nur_den_stall() {
+        assert!(is_renderer_stall(&format!(
+            "{RENDERER_STALL_MARKER}: start: WebView antwortete nicht"
+        )));
+        // Eingepackt von einer aeusseren Schicht: der Marker sitzt in einem
+        // Klammer-Segment und muss trotzdem erkannt werden.
+        assert!(is_renderer_stall(
+            "auto_attach_timeout: routed=chatgpt after 33s (renderer_unresponsive: start: WebView antwortete nicht)"
+        ));
+        assert!(!is_renderer_stall(
+            "Navigation timeout after 32.01s to https://chatgpt.com/ (limit 30s): page-timeout"
+        ));
+        assert!(!is_renderer_stall("Login erforderlich"));
+        assert!(!is_renderer_stall(""));
+    }
+
+    /// D-2 (Runde 2): der Marker darf **nicht** an einem beliebigen Provider-Text
+    /// haengen. Ein Fehler, der das Wort nur erwaehnt, ist kein Stall — sonst
+    /// wuerde der Relay-Pfad einen doppelten Attach ausloesen.
+    #[test]
+    fn renderer_stall_marker_igniert_zufaellige_woerter() {
+        assert!(!is_renderer_stall(
+            "provider error: the page mentioned renderer_unresponsive in its body"
+        ));
+        assert!(!is_renderer_stall(
+            "navigation failed: https://example.com/renderer_unresponsive"
+        ));
+        // Der Marker als **eigenes** Segment (Anfang) bleibt ein Stall.
+        assert!(is_renderer_stall(
+            "(renderer_unresponsive: start: WebView antwortete nicht)"
+        ));
     }
 
     #[test]

@@ -318,16 +318,37 @@ where
     });
 }
 
+#[cfg(windows)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WindowsShell {
+    Pwsh,
+    Powershell,
+    Cmd,
+}
+
+#[cfg(windows)]
+fn windows_shell_kind() -> WindowsShell {
+    if shell_available("pwsh") {
+        WindowsShell::Pwsh
+    } else if shell_available("powershell.exe") {
+        WindowsShell::Powershell
+    } else {
+        // Legacy (XP o.ä.): nur cmd.exe.
+        WindowsShell::Cmd
+    }
+}
+
 fn shell_launch_spec() -> (&'static str, Vec<&'static str>) {
     #[cfg(windows)]
     {
-        if shell_available("pwsh") {
-            ("pwsh", vec!["-NoLogo", "-NoProfile", "-Command", "-"])
-        } else {
-            (
+        match windows_shell_kind() {
+            WindowsShell::Pwsh => ("pwsh", vec!["-NoLogo", "-NoProfile", "-Command", "-"]),
+            WindowsShell::Powershell => (
                 "powershell.exe",
                 vec!["-NoLogo", "-NoProfile", "-Command", "-"],
-            )
+            ),
+            // /Q = Echo aus, /K = Session offen (persistenter Executor wie PS).
+            WindowsShell::Cmd => ("cmd.exe", vec!["/Q", "/K"]),
         }
     }
     #[cfg(unix)]
@@ -341,13 +362,23 @@ fn shell_launch_spec() -> (&'static str, Vec<&'static str>) {
 }
 
 fn shell_available(bin: &str) -> bool {
-    Command::new(bin)
-        .arg(if bin == "pwsh" {
-            "-Version"
-        } else {
-            "--version"
-        })
-        .stdout(Stdio::null())
+    let mut cmd = Command::new(bin);
+    match bin {
+        "pwsh" => {
+            cmd.arg("-Version");
+        }
+        "powershell.exe" | "powershell" => {
+            // `-Version` allein hängt/wartet auf manchen Builds; kurzer Exit-Probe.
+            cmd.args(["-NoLogo", "-NoProfile", "-Command", "exit 0"]);
+        }
+        "cmd" | "cmd.exe" => {
+            cmd.args(["/c", "ver"]);
+        }
+        _ => {
+            cmd.arg("--version");
+        }
+    }
+    cmd.stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
         .map(|s| s.success())
@@ -373,12 +404,40 @@ fn marker_regex(nonce: &str) -> regex::Regex {
 fn wrap_command(command: &str, nonce: &str) -> String {
     #[cfg(windows)]
     {
-        wrap_powershell_command(command, nonce)
+        match windows_shell_kind() {
+            WindowsShell::Cmd => wrap_cmd_command(command, nonce),
+            WindowsShell::Pwsh | WindowsShell::Powershell => {
+                wrap_powershell_command(command, nonce)
+            }
+        }
     }
     #[cfg(unix)]
     {
         wrap_bash_command(command, nonce)
     }
+}
+
+/// Schreibt ein temporäres `.cmd` mit UTF-8 (`chcp 65001`) und Marker-Zeile;
+/// an die persistente `cmd /K`-Session geht nur `call "…"`.
+#[cfg(windows)]
+fn wrap_cmd_command(command: &str, nonce: &str) -> String {
+    let path = std::env::temp_dir().join(format!("webagent-w2t-{nonce}.cmd"));
+    // Marker auf eigener Zeile: %ERRORLEVEL% bezieht sich auf den User-Befehl.
+    let body = format!(
+        "@echo off\r\n\
+         chcp 65001 >nul\r\n\
+         {cmd}\r\n\
+         echo __W2T_DONE_{nonce}__%ERRORLEVEL%__\r\n",
+        cmd = command.trim()
+    );
+    if std::fs::write(&path, &body).is_err() {
+        // Ohne Tempdatei: eine Zeile (ERRORLEVEL nach & gilt für echo).
+        return format!(
+            "chcp 65001 >nul & {cmd} & echo __W2T_DONE_{nonce}__%ERRORLEVEL%__\r\n",
+            cmd = command.trim()
+        );
+    }
+    format!("call \"{}\"\r\n", path.display())
 }
 
 #[cfg(windows)]
@@ -490,6 +549,47 @@ mod tests {
         assert!(wrapped.contains("$PSStyle.OutputRendering = 'PlainText'"));
         assert!(wrapped.contains("$PSDefaultParameterValues['Get-Content:Encoding'] = 'utf8'"));
         assert!(wrapped.contains("[System.Text.Encoding]::UTF8.GetString"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cmd_wrapper_writes_temp_script_with_utf8_and_marker() {
+        let nonce = "cmdnonce01";
+        let wrapped = wrap_cmd_command("echo hello", nonce);
+        assert!(
+            wrapped.starts_with("call \""),
+            "erwartet call auf Temp-.cmd, got {wrapped}"
+        );
+        let path = wrapped
+            .trim()
+            .trim_start_matches("call \"")
+            .trim_end_matches('"');
+        let body = std::fs::read_to_string(path).expect("temp .cmd lesbar");
+        let _ = std::fs::remove_file(path);
+        assert!(body.contains("chcp 65001"), "UTF-8 via chcp: {body}");
+        assert!(body.contains("echo hello"), "{body}");
+        assert!(
+            body.contains(&format!("__W2T_DONE_{nonce}__%ERRORLEVEL%__")),
+            "Marker mit ERRORLEVEL: {body}"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn cmd_shell_available_probe_works() {
+        assert!(
+            shell_available("cmd.exe") || shell_available("cmd"),
+            "cmd.exe muss auf Windows erreichbar sein"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_shell_cascade_prefers_powershell_when_present() {
+        // Auf CI/Dev-Hosts mit PS: nie stumm auf Cmd fallen.
+        if shell_available("pwsh") || shell_available("powershell.exe") {
+            assert_ne!(windows_shell_kind(), WindowsShell::Cmd);
+        }
     }
 
     #[cfg(windows)]

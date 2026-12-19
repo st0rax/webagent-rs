@@ -10,14 +10,18 @@ mod profiles;
 mod selectors;
 mod writeback;
 
+use std::path::{Path, PathBuf};
+
+use sha2::Digest;
+
 pub use brains::{
     block_cooldown_secs, bot2bot_root, brains, consensus_workspace, continue_provider_chat,
-    custom_brains_path, ensure_data_dirs, keep_windows_visible, load_custom_brains,
-    parse_custom_brains, persist_browser_tabs, reference_profile_dir, reference_profile_dir_in,
-    register_custom_brain, resolve_selectors_path, retry_unavailable_secs, sanitize_brain_id,
-    selectors_dir, shared_debug_port, stale_heartbeat_secs, swarm_profile_dir,
-    swarm_profile_dir_in, use_shared_browser, use_sparse_profile_copy, user_selectors_dir,
-    BRAIN_TABLE, SPARSE_COPY_WHITELIST,
+    custom_brains_path, ensure_data_dirs, generation_trace_enabled, keep_windows_visible,
+    load_custom_brains, parse_custom_brains, persist_browser_tabs, reference_profile_dir,
+    reference_profile_dir_in, register_custom_brain, resolve_selectors_path,
+    retry_unavailable_secs, sanitize_brain_id, selectors_dir, shared_debug_port,
+    stale_heartbeat_secs, swarm_profile_dir, swarm_profile_dir_in, use_shared_browser,
+    use_sparse_profile_copy, user_selectors_dir, BRAIN_TABLE, SPARSE_COPY_WHITELIST,
 };
 pub use clone::{CloneEntry, DryRunReport, ProfileClonePlan, ProfileClonePlanner};
 pub use limits::{
@@ -35,9 +39,10 @@ pub use paths::{
 pub use profiles::{
     acquire_swarm_profile, acquire_swarm_profile_in, cleanup_swarm_profiles,
     cleanup_swarm_profiles_in, copy_dir_all, copy_dir_sparse, copy_dir_without_caches,
-    ensure_stable_layout, prepare_swarm_profile, prepare_swarm_profile_in, record_reset_in,
-    swarm_profile_lease_state, sweep_stale_runtime_profiles, sweep_stale_runtime_profiles_in,
-    SwarmProfileLease, SwarmProfileLeaseState,
+    ensure_stable_layout, prepare_swarm_profile, prepare_swarm_profile_from,
+    prepare_swarm_profile_in, record_reset_in, swarm_profile_lease_state,
+    sweep_stale_runtime_profiles, sweep_stale_runtime_profiles_in, SwarmProfileLease,
+    SwarmProfileLeaseState,
 };
 pub use selectors::{
     available_brain_ids, debug_port, embedded_selector, encapsulated_profile_dir, load_selectors,
@@ -52,6 +57,222 @@ pub use writeback::{
 
 pub(crate) use selectors::fnv1a;
 
+/// Normaler Orchestrator-Budget bleibt unveraendert.
+pub const DEFAULT_MAX_WORKER_CALLS_PER_TURN: usize = 12;
+
+/// In Local-only-Modus kann der Request den Cap nie ueber 8 erhoehen.
+pub const LOCAL_ONLY_MAX_WORKER_CALLS_PER_TURN: usize = 8;
+
+/// Prozesslokaler Local-only-Schalter.
+///
+/// `1`, `true`, `yes` und `on` aktivieren den Modus. Er ist absichtlich
+/// prozesslokal: die Controller-Umgebung setzt ihn nur fuer den isolierten
+/// Dogfooding-Lauf.
+pub fn local_only_mode() -> bool {
+    matches!(
+        std::env::var("WEBAGENT_LOCAL_ONLY_MODE")
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase()
+            .as_str(),
+        "1" | "true" | "yes" | "on"
+    )
+}
+
+/// Environment-Variablen, die einen Container-Client auf einen entfernten
+/// Daemon oder eine benannte Remote-Verbindung umleiten koennen.
+const LOCAL_ONLY_CONTAINER_ENV_VARS: &[&str] = &[
+    "DOCKER_HOST",
+    "DOCKER_CONTEXT",
+    "CONTAINER_HOST",
+    "CONTAINER_CONNECTION",
+    "PODMAN_CONNECTION",
+    "NERDCTL_ADDRESS",
+];
+
+/// Ist ein Container-Endpoint nachweisbar lokal?
+fn local_container_endpoint_is_local(value: &str) -> bool {
+    let value = value.trim();
+    if value.is_empty() {
+        return true;
+    }
+    let lower = value.to_ascii_lowercase();
+    if lower.starts_with("unix://") || lower.starts_with("npipe://") {
+        return true;
+    }
+    let Some(authority) = lower.strip_prefix("tcp://") else {
+        return false;
+    };
+    let authority = authority.split('/').next().unwrap_or(authority);
+    let host = if let Some(rest) = authority.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "::1")
+}
+
+/// Ist eine Container-Environment-Variable im Local-only-Modus unbedenklich?
+fn local_container_environment_value_is_local(name: &str, value: &str) -> bool {
+    let value = value.trim();
+    if value.is_empty() {
+        return true;
+    }
+    match name {
+        "DOCKER_CONTEXT" => value.eq_ignore_ascii_case("default"),
+        "CONTAINER_CONNECTION" | "PODMAN_CONNECTION" => {
+            value.eq_ignore_ascii_case("system") || value.eq_ignore_ascii_case("local")
+        }
+        _ => local_container_endpoint_is_local(value),
+    }
+}
+
+/// Verzeichnis der Docker-Konfiguration.
+fn docker_config_dir() -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("DOCKER_CONFIG") {
+        let path = PathBuf::from(dir);
+        if !path.as_os_str().is_empty() {
+            return Some(path);
+        }
+    }
+    std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(|home| PathBuf::from(home).join(".docker"))
+}
+
+/// Ist der persistierte Docker-Context nachweisbar lokal?
+///
+/// `docker context use` ist im Local-only-Modus gesperrt, ein zuvor
+/// persistierter `currentContext` aus `~/.docker/config.json` wuerde aber
+/// weiterhin von `docker images` uebernommen. Ohne lesbare Endpunkt-Angabe
+/// kann der Context nicht als lokal verifiziert werden; der Start wird dann
+/// fail-closed verweigert.
+fn local_only_docker_context_is_local() -> Result<(), String> {
+    let Some(config_dir) = docker_config_dir() else {
+        return Ok(());
+    };
+    docker_context_is_local_in(&config_dir)
+}
+
+/// Ist der in einem Docker-Konfigurationsverzeichnis persistierte Context
+/// nachweisbar lokal?
+fn docker_context_is_local_in(config_dir: &Path) -> Result<(), String> {
+    let config_path = config_dir.join("config.json");
+    if !config_path.exists() {
+        // Ohne Config-Datei nutzt Docker den lokalen Default.
+        return Ok(());
+    }
+    let raw = std::fs::read_to_string(&config_path)
+        .map_err(|error| format!("Docker-Konfiguration ist nicht lesbar: {error}"))?;
+    let value: serde_json::Value = serde_json::from_str(&raw)
+        .map_err(|error| format!("Docker-Konfiguration ist nicht lesbar: {error}"))?;
+    let Some(context) = value.get("currentContext").and_then(|item| item.as_str()) else {
+        return Ok(());
+    };
+    let context = context.trim();
+    if context.is_empty()
+        || context.eq_ignore_ascii_case("default")
+        || context.eq_ignore_ascii_case("desktop-linux")
+    {
+        return Ok(());
+    }
+    // Docker speichert Context-Metadaten unter sha256(context-name).
+    let digest = sha2::Sha256::digest(context.as_bytes());
+    let digest_hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    let meta_path = config_dir
+        .join("contexts")
+        .join("meta")
+        .join(digest_hex)
+        .join("meta.json");
+    let Ok(raw_meta) = std::fs::read_to_string(&meta_path) else {
+        return Err(format!(
+            "Docker-Context '{context}' kann nicht als lokal verifiziert werden"
+        ));
+    };
+    let meta: serde_json::Value = serde_json::from_str(&raw_meta).map_err(|error| {
+        format!("Docker-Context-Metadaten von '{context}' sind nicht lesbar: {error}")
+    })?;
+    let host = meta
+        .get("Endpoints")
+        .and_then(|endpoints| endpoints.get("docker"))
+        .and_then(|docker| docker.get("Host"))
+        .and_then(|host| host.as_str())
+        .unwrap_or("")
+        .trim();
+    if host.is_empty() {
+        // Ohne Endpoint-Angabe ist der Context nicht als lokal verifizierbar.
+        return Err(format!(
+            "Docker-Context '{context}' nennt keinen Docker-Endpoint"
+        ));
+    }
+    if local_container_endpoint_is_local(host) {
+        Ok(())
+    } else {
+        Err(format!(
+            "Docker-Context '{context}' zeigt auf einen entfernten Endpunkt"
+        ))
+    }
+}
+
+/// Verweigert den Local-only-Start bei geerbten Remote-Container-Endpunkten.
+///
+/// Die Shell-Policy verhindert nur Mutationen innerhalb eines Kommandos. Ein
+/// bereits geerbtes `DOCKER_HOST`/`DOCKER_CONTEXT` wuerde sonst beim ersten
+/// erlaubten `docker images` einen entfernten Daemon erreichen. Prozess-lokale
+/// Starts werden deshalb fail-closed abgewiesen; die Fehlermeldung nennt nur
+/// Variablennamen, keine Werte.
+pub fn ensure_local_only_environment() -> Result<(), String> {
+    if !local_only_mode() {
+        return Ok(());
+    }
+    let violations: Vec<&str> = LOCAL_ONLY_CONTAINER_ENV_VARS
+        .iter()
+        .copied()
+        .filter(|name| {
+            std::env::var_os(name).is_some_and(|value| {
+                !local_container_environment_value_is_local(name, &value.to_string_lossy())
+            })
+        })
+        .collect();
+    if !violations.is_empty() {
+        return Err(format!(
+            "Local-only vererbt potenziell entfernte Container-Umgebung: {}",
+            violations.join(", ")
+        ));
+    }
+    local_only_docker_context_is_local()
+}
+
+/// Rohwert des Worker-Caps in eine positive Obergrenze normalisieren.
+fn parse_worker_call_cap(raw: Option<&str>) -> Option<usize> {
+    let value = raw?.trim().parse::<usize>().ok()?;
+    (value > 0).then_some(value)
+}
+
+/// Worker-Cap fuer den aktuellen Prozess.
+///
+/// Ausserhalb von Local-only bleibt der historische Default 12. Im
+/// Local-only-Modus ist 8 die harte Obergrenze; eine kleinere Umgebung
+/// ist erlaubt, eine groessere kann das Budget nicht erhoehen.
+pub fn max_worker_calls_per_turn() -> usize {
+    resolve_worker_call_cap(
+        local_only_mode(),
+        std::env::var("WEBAGENT_MAX_WORKER_CALLS_PER_TURN")
+            .ok()
+            .as_deref(),
+    )
+}
+
+/// Reine Cap-Aufloesung fuer Tests ohne Prozess-globalen Env-Zustand.
+fn resolve_worker_call_cap(local_only: bool, raw: Option<&str>) -> usize {
+    if !local_only {
+        return DEFAULT_MAX_WORKER_CALLS_PER_TURN;
+    }
+    parse_worker_call_cap(raw)
+        .unwrap_or(LOCAL_ONLY_MAX_WORKER_CALLS_PER_TURN)
+        .min(LOCAL_ONLY_MAX_WORKER_CALLS_PER_TURN)
+}
+
 #[cfg(test)]
 mod tests {
     use super::profiles::restore_sparse_backup;
@@ -63,6 +284,108 @@ mod tests {
     };
     use super::*;
     use std::env;
+
+    #[test]
+    fn worker_call_cap_parser_rejects_zero_and_invalid_values() {
+        assert_eq!(parse_worker_call_cap(Some("8")), Some(8));
+        assert_eq!(parse_worker_call_cap(Some(" 1 ")), Some(1));
+        assert_eq!(parse_worker_call_cap(Some("0")), None);
+        assert_eq!(parse_worker_call_cap(Some("-1")), None);
+        assert_eq!(parse_worker_call_cap(Some("eight")), None);
+        assert_eq!(parse_worker_call_cap(None), None);
+    }
+
+    #[test]
+    fn local_only_worker_cap_never_exceeds_eight() {
+        assert_eq!(resolve_worker_call_cap(true, Some("8")), 8);
+        assert_eq!(resolve_worker_call_cap(true, Some("3")), 3);
+        assert_eq!(resolve_worker_call_cap(true, Some("100")), 8);
+        assert_eq!(resolve_worker_call_cap(true, Some("invalid")), 8);
+        assert_eq!(resolve_worker_call_cap(true, None), 8);
+        assert_eq!(
+            resolve_worker_call_cap(false, Some("100")),
+            DEFAULT_MAX_WORKER_CALLS_PER_TURN
+        );
+    }
+
+    #[test]
+    fn local_only_docker_context_must_be_provably_local() {
+        let root = std::env::temp_dir().join(format!(
+            "webagent-local-only-docker-context-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+
+        // Ohne Config-Datei wird der lokale Default verwendet.
+        assert!(docker_context_is_local_in(&root).is_ok());
+
+        std::fs::write(root.join("config.json"), r#"{"currentContext":"default"}"#).unwrap();
+        assert!(docker_context_is_local_in(&root).is_ok());
+
+        std::fs::write(root.join("config.json"), r#"{"currentContext":"remote"}"#).unwrap();
+        // Ohne lesbare Endpunkt-Angabe ist der Context nicht verifizierbar.
+        assert!(docker_context_is_local_in(&root).is_err());
+
+        let digest = sha2::Sha256::digest(b"remote");
+        let digest_hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+        let meta_dir = root.join("contexts").join("meta").join(digest_hex);
+        std::fs::create_dir_all(&meta_dir).unwrap();
+        std::fs::write(
+            meta_dir.join("meta.json"),
+            r#"{"Endpoints":{"docker":{"Host":"tcp://remote:2375"}}}"#,
+        )
+        .unwrap();
+        assert!(docker_context_is_local_in(&root).is_err());
+
+        std::fs::write(
+            meta_dir.join("meta.json"),
+            r#"{"Endpoints":{"docker":{"Host":"npipe:////./pipe/docker_engine"}}}"#,
+        )
+        .unwrap();
+        assert!(docker_context_is_local_in(&root).is_ok());
+
+        std::fs::write(meta_dir.join("meta.json"), r#"{"Endpoints":{}}"#).unwrap();
+        assert!(docker_context_is_local_in(&root).is_err());
+
+        std::fs::write(root.join("config.json"), "{not json").unwrap();
+        assert!(docker_context_is_local_in(&root).is_err());
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn local_only_container_environment_accepts_only_provably_local_endpoints() {
+        assert!(local_container_endpoint_is_local(
+            "unix:///var/run/docker.sock"
+        ));
+        assert!(local_container_endpoint_is_local(
+            "npipe:////./pipe/docker_engine"
+        ));
+        assert!(local_container_endpoint_is_local("tcp://localhost:2375"));
+        assert!(local_container_endpoint_is_local("tcp://127.0.0.1:2375"));
+        assert!(local_container_endpoint_is_local("tcp://[::1]:2375"));
+        assert!(!local_container_endpoint_is_local("tcp://remote:2375"));
+        assert!(!local_container_endpoint_is_local("ssh://remote"));
+        assert!(!local_container_endpoint_is_local("https://remote"));
+
+        assert!(local_container_environment_value_is_local(
+            "DOCKER_CONTEXT",
+            "default"
+        ));
+        assert!(!local_container_environment_value_is_local(
+            "DOCKER_CONTEXT",
+            "remote"
+        ));
+        assert!(local_container_environment_value_is_local(
+            "PODMAN_CONNECTION",
+            "system"
+        ));
+        assert!(!local_container_environment_value_is_local(
+            "CONTAINER_CONNECTION",
+            "production"
+        ));
+    }
 
     /// Der Rueckweg darf eine gute Anmeldung niemals durch eine leere Kopie
     /// ersetzen.

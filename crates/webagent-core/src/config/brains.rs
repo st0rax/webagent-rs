@@ -192,6 +192,23 @@ pub fn keep_windows_visible() -> bool {
     )
 }
 
+/// Diagnose-Trace fuer den Generationspfad (Renderer, Stop-Sichtbarkeit, ...).
+///
+/// D-2: mit `WEBAGENT_GENERATION_TRACE=1` protokolliert der Browserpfad den
+/// Zustand des Renderers **vor** jeder harten Navigation. Ohne diesen Trace
+/// laesst sich ein Renderer-Stall hinterher nicht von einem langsamen
+/// Provider unterscheiden.
+pub fn generation_trace_enabled() -> bool {
+    env::var("WEBAGENT_GENERATION_TRACE")
+        .map(|value| {
+            !matches!(
+                value.trim().to_lowercase().as_str(),
+                "0" | "false" | "no" | "off"
+            )
+        })
+        .unwrap_or(false)
+}
+
 /// Fester Debug-Port für den Shared-Browser-Pool (ein Chromium, viele Tabs).
 pub fn shared_debug_port() -> u16 {
     env::var("WEBAGENT_SHARED_DEBUG_PORT")
@@ -226,6 +243,9 @@ pub const BRAIN_TABLE: &[(&str, &str)] = &[
     // `/work`→`/chat` friert den Shared-WebView ein. Start-URL = echte SPA.
     ("mistral", "https://chat.mistral.ai/work"),
     ("zai", "https://chat.z.ai/"),
+    // Live 2026-12-12: SPA unter /chat/*; Classic-Chat hat name=prompt-textarea
+    // + Submit chat. Gast zeigt „Venice Guest“ (Login-Signal).
+    ("venice", "https://venice.ai/chat/classic"),
 ];
 
 /// Brain-Definitionen: ID -> {url, selectors, profile_dir}.
@@ -466,6 +486,40 @@ mod tests {
         assert!(keep_windows_visible());
         env::set_var(KEY, "0");
         assert!(!keep_windows_visible());
+
+        restore();
+    }
+
+    /// D-2: der Diagnose-Trace ist **opt-in**. Nur ein explizit gesetztes
+    /// Flag schaltet ihn ein; "0/false/no/off" (und ein leeres Flag) bleiben
+    /// aus. Das Flag darf keinen Normalbetrieb beeinflussen.
+    #[test]
+    fn generation_trace_ist_opt_in() {
+        const KEY: &str = "WEBAGENT_GENERATION_TRACE";
+        let previous = env::var(KEY).ok();
+        let restore = || match &previous {
+            Some(v) => env::set_var(KEY, v),
+            None => env::remove_var(KEY),
+        };
+
+        env::remove_var(KEY);
+        assert!(!generation_trace_enabled(), "ohne Flag kein Trace");
+
+        for off in ["0", "false", "no", "off", " 0 ", "OFF"] {
+            env::set_var(KEY, off);
+            assert!(
+                !generation_trace_enabled(),
+                "'{off}' muss den Trace ausschalten"
+            );
+        }
+
+        for on in ["1", "true", "yes", "on", " 1 ", "debug"] {
+            env::set_var(KEY, on);
+            assert!(
+                generation_trace_enabled(),
+                "'{on}' muss den Trace einschalten"
+            );
+        }
 
         restore();
     }

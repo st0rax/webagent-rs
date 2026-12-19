@@ -122,6 +122,9 @@ jobs:
       # Umgekehrt kann jetzt auch der Windows-Pfad brechen, ohne dass es
       # auffaellt — dieser Job schliesst die andere Haelfte.
       #
+      # `default = [webview, tui]` (seit 0.12.22): bare `cargo build` = Produkt.
+      # Release zusaetzlich `scripts/assert-windows-release-features.ps1`.
+      #
       # `windows-latest` hat WebView2 vorinstalliert; die Tests brauchen keinen
       # echten Browserstart, sie pruefen Logik und Selektor-Aufloesung.
       - name: Format check

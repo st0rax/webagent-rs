@@ -1,0 +1,2 @@
+[runs] Startup-Reconcile ├╝bersprungen (--skip-startup-reconcile).
+{"brain":"gemini","ok":true,"answer":"VERDICT: ACCEPTED\nREASON: Committed smoke evidence at bc1c781d0262ce518e7fa9dacf017bebd6b5b260 is substantiated with no blockers, open defects and unknowns accurately disclosed, and both prior Low observations resolved by controller cleanup provenance and transport-only rendering artifacts.","latency_ms":22131,"reason":"ok"}

@@ -42,9 +42,11 @@
     "button:has-text('Neuer Chat')"
   ],
   "login_button": [
-    "text=Log in",
-    "text=Anmelden",
-    "button:has-text('Sign in')"
+    "button:has-text('Log in')",
+    "button:has-text('Sign in')",
+    "button:has-text('Anmelden')",
+    "a[href*='login' i]:has-text('Log in')",
+    "a[href*='login' i]:has-text('Sign in')"
   ],
   "login_indicator": [
     "textarea",
