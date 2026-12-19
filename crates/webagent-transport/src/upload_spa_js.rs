@@ -1,5 +1,12 @@
 //! Pure SPA/CDP upload JS snippets and helpers (no WebView deps).
 //! Kept outside `webview` so Linux `--no-default-features` unit tests cover them.
+//!
+//! Alle Aufrufstellen (`webview_runtime/file_input.rs`, CDP-Upload-Pfad) sind
+//! `cfg(windows)`; unter Linux sind die Funktionen damit bewusst ungenutzt,
+//! obwohl das Modul cross-platform für die Unit-Tests bleibt. Darum
+//! `allow(dead_code)` NUR außerhalb Windows — der Windows-Lint bleibt strikt
+//! (dort werden die Funktionen tatsächlich genutzt).
+#![cfg_attr(not(windows), allow(dead_code))]
 
 /// SPA notify body for `Runtime.callFunctionOn` on the chooser file input.
 /// Dispatches bubbling `input` + `change` (and InputEvent when available) and

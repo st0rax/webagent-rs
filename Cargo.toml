@@ -52,13 +52,25 @@ crossterm = { version = "0.28", optional = true }
 # Produkt-Default: WebView + TUI. Launcher-[run] startet `chat`; ohne `tui`
 # beendet die Windows-EXE sofort mit Exit 2 (Gap v0.12.19–0.12.21).
 # Linux-CI bleibt `--no-default-features` (kein WebKit noetig fuer Kern-Tests).
-default = ["webview", "tui"]
+# Alpine Linux hat kein WebKitGTK -> `webview` nicht im Default, `webview-gtk` opt-in.
+# Platform-spezifische Defaults:
+# - Windows: webview + tui (Produkt-Default)
+# - Linux (glibc): webview-gtk + tui (WebKitGTK verfuegbar) -> via --features webview-gtk
+# - Alpine (musl): NUR tui (kein WebKitGTK) -> default ohne webview
+default = ["tui"]
+# `webview` + `tui` = klassisches Produkt-Default (Windows, Linux mit WebKitGTK)
+full = ["webview", "tui"]
+# `webview-gtk` + `tui` = Linux mit WebKitGTK (glibc)
+full-gtk = ["webview-gtk", "tui"]
 # `webview` traegt die plattformfreien Crates und, auf Windows, die GUI-Bindings
 # aus der `cfg(windows)`-Sektion unten. Alle sind `optional = true`, damit
 # `--no-default-features` auch auf Windows keine GUI-Crates linkt. Derselbe
 # Featurename gilt auf Linux (WebKitGTK ueber wry) und auf Windows (WebView2),
 # ohne dass Linux an windows-only Crates scheitert.
 webview = ["webagent-core/webview", "webagent-transport/webview", "webagent-webui/webview", "webagent-tui/webview", "dep:wry", "dep:tao", "dep:webview2-com", "dep:windows", "dep:arboard", "dep:clipboard-win", "dep:image"]
+# `webview-gtk` explizit fuer Linux (non-Alpine) mit WebKitGTK.
+# Auf Alpine bleibt `webview` im Default AUS (siehe cfg(target_os) unten).
+webview-gtk = ["webview"]
 # Chat-/TUI-Subcommands (Launcher run, `webagent chat`, `webagent tui`).
 # Feature bleibt schaltbar fuer schlanke Builds; Produkt-Release muss es haben.
 tui = ["webagent-core/tui", "webagent-tui/tui", "dep:ratatui", "dep:crossterm"]

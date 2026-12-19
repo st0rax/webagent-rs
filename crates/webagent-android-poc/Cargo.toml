@@ -1,0 +1,18 @@
+[package]
+name = "webagent-android-poc"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal wry/android-activity WebView PoC for Android"
+license = "MIT"
+
+# Standalone workspace: this PoC must not be built together with the desktop
+# workspace, because the Android entry point is cfg(target_os = "android").
+[workspace]
+
+[lib]
+name = "webagent_android_poc"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+tao = "0.29"
+wry = "0.47"

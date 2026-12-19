@@ -1309,7 +1309,7 @@ fn focus_brain_tile(index: usize) -> String {
     }
 }
 
-#[cfg_attr(not(feature = "tui"), allow(dead_code))]
+#[allow(dead_code)]
 #[cfg(not(feature = "webview"))]
 fn focus_brain_tile(_index: usize) -> String {
     "Fokus: ohne webview-Feature nicht verfuegbar".to_string()
@@ -1330,7 +1330,7 @@ fn release_brain_focus() -> String {
     }
 }
 
-#[cfg_attr(not(feature = "tui"), allow(dead_code))]
+#[allow(dead_code)]
 #[cfg(not(feature = "webview"))]
 fn release_brain_focus() -> String {
     "Fokus: ohne webview-Feature nicht verfuegbar".to_string()

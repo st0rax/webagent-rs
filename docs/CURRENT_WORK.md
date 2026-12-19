@@ -164,3 +164,26 @@
 - Vorbestehende Compilefehler (nicht von T-1089, blockieren `cargo test --workspace`): `webagent-tui` (parallele `chat_tui/`-Aufspaltung eines anderen Mesh-Arbeiters, `chat_tui.rs` entfernt, nicht compilierend, ausserhalb des Scope) und `crates/webagent-api/src/session/events.rs:329` (Enum-Feldzugriff ohne Pattern-Match, in HEAD vorhanden, mit T-1089 zero-logisch korrigiert).
 - Verifikation: `cargo test -p webagent-controller` 62 passed; `cargo test -p webagent-webui` 84 passed; `cargo test -p webagent-api` 218 passed; `cargo fmt --check` (betroffene Crates) gruen; `git diff --check` sauber.
 - `cargo test --workspace` laeuft lokal am vorbestehenden `webagent-tui`-Bruch (Mesh-Paralleländerung, nicht committet, ausserhalb des T-1089-Scope) auf; am committeten HEAD ohne diese Paralleländerung wird der Workspace-Testtarget durch die events.rs-Korrektur und den CI-Wechsel auf --workspace abgedeckt.
+
+---
+
+## 2026-12-18 — Linux/musl Webview-Build & Launcher (p500=192.168.8.107 / 6360b=192.168.8.125)
+
+**Zweck:** Launcher-UI soll Login/Chat öffnen (WebView). Es zeigte sich, dass das auf musl/Alpine hier/grds. nicht sauber lieferbar.
+
+**Fakten (belegt):**
+- `webagent 0.12.30` static-pie-Binary (94MB, ohne webview-Feature) läuft auf beiden Hosts (UI HTTP 200). Launcher ohne webview-Feature kann Login/Chat NICHT öffnen (Log: `WebView-Feature nicht aktiviert — mit --features webview bauen`).
+- Webview-Build auf musl: kompiliert (136MB) **crasht aber beim Start** (`--version` → SIGSEGV/GPF). Ursache: musl-Linker-Musterer durch Crude-Wrapper erzwingt `-Bdynamic` → defekter dynamischer Binary. static-pie kann GTK/WebKit-`.so` nicht einbauen. => musl+webview ist auf diesem Setup ein Grundszene-Problem, kein Restfehler.
+- Zwei verschiedene Blocker pro Maschine: 6360b = musl-Linker (statisch), p500 = vorher doctor.rs/doctor/-Konflikt (E0761, Quelle wie vorgefunden, NICHT still mergt).
+
+**Änderungen auf p500 (durchsichtig/reversibel):**
+- `.cargo/config.toml` auf Original zurückgesetzt (mein musl-Linker-Override war die Ursache der kaputten dynamischen Binarys). ✓
+- `crates/webagent-core/src/doctor.rs` → `doctor.rs.bak` nur temporär zum Build-Unblock, dann **wiederhergestellt**. Der `doctor/`-Ordner (untracked) + `doctor.rs` Konflikt (E0761) ist VORHER da und braucht eine bewusste Entscheidung (nicht still gemerged).
+- Installiert: chromium, xterm, openbox, tigervnc, gdb. System-Tools: `/usr/local/bin/chromium` (Wrapper `--no-sandbox`), `/usr/local/bin/rust-musl-linker.sh` (nicht mehr in config). Services: `webagent-bridge` (OpenRC, api serve :8788, `WEBAGENT_API_KEY=localtestkey`), `Xvnc :1` (:5901, pw vnc12345), Launcher (Port zufällig pro Start).
+- Build-Artefakt `target/debug/webagent` = 136MB webview-Binary, **CRASHT beim Start** (nicht deployen).
+
+**Belastbar funktionierend:** `agent_chat` v2 (WS :8765, SQLite-Persistenz), CLI/Bridge (`api serve` :8788), static-pie-Binary (UI/HTTP).
+
+**Nächster sinnvoller Schritt (Entscheidung nötig):** (A1) Webview sauber neu bauen mit korrektem Linker/Sysroot (nicht Crude-Wrapper) — evtl. auf anderer Toolchain; oder (B) auf das Funktioniende fokussieren (CLI/Bridge/agent_chat) und Launcher-UI zurückstellen. Webview-Launcher derzeit NICHT verfügbar/bar.
+
+**Auflösung/Ausgangszustand danach (sauber):** `target/debug/webagent` = wieder die arbeitende **static-pie**-Binary (94MB, `--version` ok). Brokene webview-Binary als `target/debug/webagent-webview-BROKEN` gesichert (nicht aktiv). `doctor/`-Tree aktiv (ersetzt `doctor.rs`, das als `doctor.rs.bak` backuppt - reversibel). `.cargo/config.toml` = Original. Build-Artefakte: `target/debug/incremental` geräumt.

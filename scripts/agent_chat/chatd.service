@@ -1,0 +1,21 @@
+[Unit]
+Description=Agent Chat Server v2 — Universeller Kommunikationsserver
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/webagent-rs/scripts/agent_chat
+ExecStart=/usr/bin/python3 /root/webagent-rs/scripts/agent_chat/chat_server_v2.py --host 0.0.0.0 --port 8765
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5
+User=root
+# Sicherheit: keine unnötigen Rechte
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/root/webagent-rs/scripts/agent_chat/data /tmp
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

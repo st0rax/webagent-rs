@@ -32,7 +32,8 @@ use super::window::{
 
 /// Main-Threads (panic in event_loop.rs) — dieser Loop laeuft aber bewusst im
 /// dedizierten `webagent-webview`-Thread, damit die PageDriver-API sync bleibt.
-/// `with_any_thread(true)` ist der von tao selbst genannte Weg dafuer.
+/// Der Builder-Weg `with_any_thread(true)` (Windows/Unix) ist der von tao
+/// selbst genannte Weg dafuer; ohne das panikt tao >= 0.29 unter Linux.
 pub(crate) fn build_event_loop() -> EventLoop<()> {
     #[cfg(windows)]
     {
@@ -40,7 +41,34 @@ pub(crate) fn build_event_loop() -> EventLoop<()> {
         use tao::platform::windows::EventLoopBuilderExtWindows;
         EventLoopBuilder::new().with_any_thread(true).build()
     }
-    #[cfg(not(windows))]
+    // cfg-Liste exakt wie taos `platform::unix`-Geltungsbereich (macOS ist
+    // NICHT dabei und faellt in den Fallback-Zweig unten).
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        // tao 0.29 paniert in `EventLoop::new()` ausserhalb des Main-Threads.
+        // Der Panic-Text schlaet `EventLoopExtUnix::new_any_thread` vor --
+        // dieser Trait existiert in 0.29.1 aber NICHT (veraltete Meldung);
+        // der reale Weg ist das Builder-Attribut `any_thread` (see
+        // platform_impl/linux/event_loop.rs:181 -- der Assert feuert nur bei
+        // `!attrs.any_thread`), analog zum Windows-Zweig.
+        use tao::event_loop::EventLoopBuilder;
+        use tao::platform::unix::EventLoopBuilderExtUnix;
+        EventLoopBuilder::new().with_any_thread(true).build()
+    }
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "dragonfly",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd",
+        windows
+    )))]
     {
         EventLoop::new()
     }

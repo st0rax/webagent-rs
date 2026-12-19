@@ -194,3 +194,42 @@ Windows Terminal mit Titel `webagent TUI`) ist die TUI, nicht ein Brain-Tab.
 ### OCR
 Nur wenn ein Fensterstand belegt werden muss: Windows PowerShell (nicht pwsh),
 `screenshot_ocr.ps1`. Keine Sichtbarkeitsbehauptung ohne HWND+Rect oder OCR.
+
+## 7. Review gegen ChatGPT (externes unabhaengiges Review)
+
+Vor Merge, Tag, Release und Deployment braucht jede Ship-Welle ein
+**unabhaengiges READ-ONLY-Review** gegen eine ChatGPT-Konversation. Die
+vollstaendige Anleitung - Aufbau der Review-Nachricht, exaktes Antwortformat,
+fail-closed Parser, Publish-Reihenfolge und die am 2026-12-17 beobachteten
+Fallstricke - liegt in **`REVIEW-CHATGPT-HOWTO.md`** im Repo-Wurzelverzeichnis
+und ist vor dem Review zu lesen.
+
+Kurzform:
+- Der Reviewer liest den Stand **auf GitHub** (Commit, Compare-Diff, Dateien).
+  Bindung ueber `IMPLEMENTATION_COMMIT` (letzter Verhaltens-Commit) und
+  `FINAL_HEAD` (finaler HEAD der Welle); das Antwortformat ist exakt wie in der
+  Howto vorgegeben.
+- **Unabhaengigkeit des Reviewers (harte Voraussetzung):** die Review-Konversation
+  darf **nicht** die Konversation (bzw. der Agent) sein, die den geprueften Code
+  geschrieben hat - das waere eine **Selbstpruefung** und ist **nicht zulaessig**,
+  gleichgueltig wie gruendlich sie ausfaellt. Wurde die Implementierung in einer
+  ChatGPT-Konversation erstellt (z. B. die Linux-/Alpine-Aenderungen der
+  „Linux-Coder“-Session), muss das Review dieser Aenderungen in einer
+  **anderen** Konversation laufen, die diesen Code nie geschrieben hat. Bei
+  Zweifeln wird die Beziehung im Review-Auftrag ausdruecklich benannt, damit der
+  Reviewer das Mandat als Selbstpruefung ablehnen kann.
+- Der Reviewer baut, testet, schreibt und mutiert **nichts**; das Review ist
+  read-only. Gate-Belege werden ihm als *vorgelegte* Belege genannt, nicht als
+  unabhaengig verifiziertes Ergebnis.
+- `REJECTED` oder offene Befunde blockieren Merge/Tag/Release/Deploy. Es wird
+  **kein** Verdikt erfunden oder "repariert"; der Parser bricht fail-closed ab.
+  Der Reviewer wird ausdruecklich gebeten, bei fehlender Evidenz `UNRESOLVED`
+  zu schreiben statt `RESOLVED`.
+- Ist die Reviewer-Konversation **voll**, deaktiviert ChatGPT den Absendeknopf
+  (`ABSENDEKNOPF_DEAKTIVIERT`). Das ist **kein** Codefehler: eine neue Session
+  starten. Ebenso: gibt der Relay eine **fremde/stale** Antwort zurueck (die
+  Konversation enthaelt bereits eine stabile Antwort), muss das Ergebnis am
+  Inhalt geprueft werden (Verdikt-Block vorhanden?) - und nicht blind
+  uebernommen werden.
+- Merge/Tag/Release/Deploy werden **erst behauptet, wenn sie stattgefunden
+  haben**; der Deploy erfolgt ausschliesslich aus dem GitHub-Release-Asset.
