@@ -451,6 +451,13 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | done |
 | T-1060 | done |
 | T-1061 | done |
-| T-1062 | in_progress |
+| T-1062 | in_progress (grok-agent, master; Live-Smoke-Kern belegt, volle Team-Pipeline als Host-Blocker offen) |
+| T-1063 | done (local/opencode, docs/T-1063-g003-entry-proof, PR #242 merged) |
+| T-1064 | done (local/opencode, docs/T-1064-host-proof, PR #245 merged) |
+| T-1065 | done (local/opencode, docs/T-1065-readme-verification, PR #247 merged) |
+| T-1089 | claimed (local/opencode, refactor/T-1089-test-organisation; WIP-Snapshot chore/T-1089-wip-ordnung-20261219) |
+| T-1090 | in_progress (local/opencode, chore/T-1090-repo-order, PR #254 open, not merged; WIP isoliert, sauberer Start, Board/README konsistent) |
+| T-1091 | in_progress (local/opencode, docs/T-1091-sdlc-dogfooding-guide, PR #255 open, not merged; SDLC-Dogfooding-Anleitung) |
+| T-1092 | in_progress (local/opencode, docs/T-1092-master-docs, PR #256 open, not merged; Bündel T-1090/T-1091, UTF-8-Fix, Startup-Fixture, Layering-Fixture) |
 <!-- TASKBOARD-MIRROR-END -->
 
