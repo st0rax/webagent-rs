@@ -14,7 +14,7 @@
 - **Abschluss:** T-1090/T-1091/T-1092 sind `done`; PR #257 schließt nur noch Board/CURRENT_WORK-Status und Merge-Commit. T-1062 bleibt `in_progress`; G-003 bleibt offen.
 - **Verifikation:** PR #256-CI grün (aarch64, build & test, Windows full features, Linux WebView, dependency audit). PR #257 ist der abschließende Doku-/Status-Cleanup.
 - **Grenzen:** Doku-/Status-Cleanup, kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge.
-- **Nächste Aktion:** PR #257 reviewen/mergen; danach D-2 Runde 2c/Re-Review.
+- **Abschluss:** PR #257 merged as `a0fba9a`; T-1090/T-1091/T-1092 are done on master. Nächste Aktion: D-2 Runde 2c/Re-Review.
 
 ## Repo-Ordnung / T-1090 (2026-12-19)
 
