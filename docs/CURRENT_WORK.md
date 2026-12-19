@@ -1,5 +1,11 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
+### Agent-Loop-Budget 12 -> 50 (2026-12-19, T-1062-Live-Smoke-Enablement)
+
+- Änderung: `webagent_api::agent_tools::DEFAULT_MAX_ROUNDS` und `webagent_tui::chat_agent::DEFAULT_MAX_ROUNDS` von 12 auf 50 angehoben; `ORCHESTRATOR_MAX_ROUNDS` bleibt 24.
+- Anlass: Live-Smoke T-1062 (Team-Pipeline auf Release-Launcher v0.12.32): Coder-Delegationen endeten wiederholt mit `Agent-Loop: max_rounds=12 erreicht ohne Textabschluss` (claude, deepseek); auch mit reduzierter Umfang kam der Coder zwar durch, aber es landete keine Arbeit im Baum.
+- Grenze: keine weitere Verhaltensänderung, kein neues Flag/Env-Override; der TUI-Chat-Loop wurde aus Konsistenz mitgezogen.
+
 ### T-1065 - G-003 README-Verifikation (2026-12-19, abgeschlossen)
 
 - Claim und Abschluss: `docs/TASKBOARD.json` T-1065 `done` durch `local/opencode`, Branch `docs/T-1065-readme-verification`, `claimed_at=2026-12-19T00:09:10+01:00`. PR [#247](https://github.com/st0rax/webagent-rs/pull/247) nach `master` gemerged (Merge-Commit `0fabbf7b3209117dddcd7c25d7cb72622cd5c26e`, `mergedAt=2026-12-18T23:59:20Z`), alle 5 CI-Checks gruen.
