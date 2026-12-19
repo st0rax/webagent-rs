@@ -1,3 +1,12 @@
+## Repo-Doku-Bündel / T-1092 (2026-12-19)
+
+- **T-1092 in_progress** (`local/opencode`, Branch `docs/T-1092-master-docs`, PR #256 open, nicht gemerged): bündelt T-1090 (#254) und T-1091 (#255) für master. Inhalt: Repo-Ordnung/WIP-Snapshot, generische SDLC-Dogfooding-Anleitung, GOALS.md G-003, README/Verweise, Taskboard und CURRENT_WORK.
+- **UTF-8-Fix:** `docs/CURRENT_WORK.md` enthielt einen UTF-16LE-Anteil und war kein gültiges UTF-8. Der Windows-CI-Test `startup::tests::betriebs_markdown_hat_eine_wahrheit` las lebende Doku mit `read_to_string` und scheiterte mit „stream did not contain valid UTF-8“. Die Datei ist jetzt gültiges UTF-8.
+- **Test-Fixture:** `src/startup.rs` living list erweitert um `docs/SDLC-DOGFOODING.md` und fünf bestehende Proof-Dateien ohne Banner; neue Belege erhalten `**Referenz:**`-Banner. Simulation des Startup-Markdown-Tests: OK (25 living Docs, 274 md files).
+- **Verifikation:** JSON valid, UTF-8 valid, Markdown-Links okay, `git diff --check` sauber; Startup-Test-Simulation grün. **Keine Cargo-Gates** — kein `rustc`/`cargo` in `PATH`.
+- **Grenzen:** Docs/test-fixture only; kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge. T-1090/T-1091/T-1092 bleiben `in_progress`, bis PR #256 gemerged ist.
+- **Nächste Aktion:** PR #256 reviewen/mergen; danach T-1090/T-1091/T-1092 `done` und CURRENT_WORK mit Merge-Commit aktualisieren. Danach D-2 Runde 2c/Re-Review.
+
 ## Repo-Ordnung / T-1090 (2026-12-19)
 
 - **T-1090 implementiert, nicht gemerged** (`local/opencode`, Branch `chore/T-1090-repo-order`): gemischten T-1089-WIP isoliert, sauberen Start hergestellt, README-/Board-/CURRENT_WORK-Konsistenz repariert. PR #254 ist offen; `done` erst nach Merge in `master`. Detailbeleg: `docs/proofs/T-1090/README.md`.

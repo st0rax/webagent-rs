@@ -7,6 +7,7 @@
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
 **T-1091-Commit:** `7d31df0` (vollständig in `docs/CURRENT_WORK.json`).
 **Pull-Request:** #255 — https://github.com/st0rax/webagent-rs/pull/255 (open, docs-only; nicht gemerged).
+**Bundel:** Diese Inhalte sind in T-1092/PR #256 gebündelt; #255 wird als superseded geschlossen.
 
 ## Ausgangslage
 

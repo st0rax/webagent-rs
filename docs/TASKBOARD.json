@@ -4822,7 +4822,8 @@
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 254,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/254",
-      "merged": false
+      "merged": false,
+      "superseded_by_pr": 256
     },
     {
       "id": "T-1091",
@@ -4857,7 +4858,8 @@
       "verification": "Markdown-Linkprüfung; python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 255,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/255",
-      "merged": false
+      "merged": false,
+      "superseded_by_pr": 256
     },
     {
       "id": "T-1092",
@@ -4891,7 +4893,10 @@
         "src/startup.rs"
       ],
       "proof_path": "docs/proofs/T-1092/README.md",
-      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; UTF-8-Prüfung; Simulation des Startup-Markdown-Tests; kein cargo-gate (kein rustc/cargo in PATH)"
+      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; UTF-8-Prüfung; Simulation des Startup-Markdown-Tests; kein cargo-gate (kein rustc/cargo in PATH)",
+      "pr": 256,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/256",
+      "merged": false
     }
   ]
 }
