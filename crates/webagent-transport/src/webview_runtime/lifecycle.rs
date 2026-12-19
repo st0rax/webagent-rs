@@ -30,9 +30,12 @@ use super::window::{
     disable_native_script_dialogs, focus_view, set_bounds, set_no_activate, wake_hwnd_compositor,
 };
 
-/// Main-Threads (panic in event_loop.rs) — dieser Loop laeuft aber bewusst im
-/// dedizierten `webagent-webview`-Thread, damit die PageDriver-API sync bleibt.
-/// `with_any_thread(true)` ist der von tao selbst genannte Weg dafuer.
+/// Der Loop laeuft bewusst im dedizierten `webagent-webview`-Thread, damit die
+/// PageDriver-API synchron bleibt. tao panicpt aber, wenn die Event-Loop ausserhalb
+/// des Main-Threads erstellt wird (event_loop.rs) — auf Windows UND Linux/Unix.
+/// Deshalb ueberall `with_any_thread(true)`: Windows via EventLoopBuilderExtWindows,
+/// Unix/Linux via EventLoopBuilderExtUnix. Der Non-Windows-Zweig liess das Flag
+/// bisher weg und panicpte auf Linux beim Launch (Dogfooding 2026-12-19).
 pub(crate) fn build_event_loop() -> EventLoop<()> {
     #[cfg(windows)]
     {
@@ -42,7 +45,9 @@ pub(crate) fn build_event_loop() -> EventLoop<()> {
     }
     #[cfg(not(windows))]
     {
-        EventLoop::new()
+        use tao::event_loop::EventLoopBuilder;
+        use tao::platform::unix::EventLoopBuilderExtUnix;
+        EventLoopBuilder::new().with_any_thread(true).build()
     }
 }
 
