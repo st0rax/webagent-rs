@@ -4628,9 +4628,9 @@
       "type": "enhancement",
       "phase": "22",
       "status": "in_progress",
-      "owner": "grok-agent",
-      "claimed_at": "2026-12-12",
-      "branch": "master",
+      "owner": "local/opencode",
+      "claimed_at": "2026-12-19T01:13:16+01:00",
+      "branch": "test/T-1062-live-smoke",
       "depends_on": [
         "T-1061"
       ],
