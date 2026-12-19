@@ -1569,24 +1569,26 @@
     "closed_via_pr": 256
   },
   "closure": {
-    "status": "in_progress",
+    "status": "done",
     "owner": "local/opencode",
     "branch": "docs/T-1093-close-docs-tasks",
     "base_sha": "e21488eeea0a0b0bb6e86d36a6ac76581c2c042e",
-    "commit_sha": "PENDING_T1093_COMMIT",
+    "commit_sha": "5b96ca8",
     "pr": 257,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/257",
-    "merged": false,
+    "merged": true,
     "merged_tasks": [
       "T-1090",
       "T-1091",
       "T-1092"
     ],
-    "merge_commit": "e21488eeea0a0b0bb6e86d36a6ac76581c2c042e",
+    "merge_commit": "a0fba9af53a1e8dd69594c7a8c5bd4623a6088aa",
     "boundaries": [
       "no feature-code/release/tag/deploy changes",
       "no T-1089 WIP merge into master",
       "T-1062 remains in_progress"
-    ]
+    ],
+    "merged_at": "2026-12-19T10:20:00+01:00",
+    "note": "T-1090/T-1091/T-1092 are done on master; this closure record is complete."
   }
 }
