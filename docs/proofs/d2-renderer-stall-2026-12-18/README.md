@@ -183,11 +183,23 @@ Reveal-Budget < Gate-Deadline.
 | `browser_pool.rs` Weiche Pfade (gleiche Origin / `continue_provider_chat`) | **keine harte Navigation** | kein `load_url`, nur Ping/Nudge |
 | `backend.rs::new_chat()` **Klick** (New-Chat-Button) | **nein** | siehe „Grenzen“ |
 
-### Vollständiges Navigation-Inventar (Runde 2b)
+### Vollständiges Navigation-Inventar (Runde 2c)
 
-Repositoryweite Suche nach `navigate(`, `navigate_force(`, `load_url(`,
-`navigate_url`/`navigate_url_force` und `with_url(` am Stand von `a0ac397`.
-Jeder Treffer, sortiert nach Datei/Zeile:
+Stand: `a0ac3970dd825c8f7522f1238cd939228478c485`. Zwei getrennte,
+repositoryweite Suchen über **alle** Crates (nicht nur Transport):
+
+```text
+git grep -n -E '\.navigate(_force)?\(|\.load_url\(' -- crates
+  -> 19 Treffer
+git grep -n -E 'with_url\(|open_page\(|navigate_url(_force)?\(' -- crates
+  -> 32 Treffer
+```
+
+Jeder Treffer, sortiert nach Datei/Zeile. Die erste Suche erfasst die
+Navigation selbst, die zweite die Tab-/Builder-Funktionen, über die die
+Navigationen laufen.
+
+**A. 19 Treffer von `.navigate(_force)?(` / `.load_url(`**
 
 | Datei:Zeile | Aufruf | Art | Status | Gate/Stellung |
 |---|---|---|---|---|
@@ -200,22 +212,71 @@ Jeder Treffer, sortiert nach Datei/Zeile:
 | `browser_pool.rs:575` | `driver.navigate(backend.brain_url(), ...)` gekapselt wiederverwendet | hart, Produktionspfad | Encapsulated reuse | `gated_navigation("pool-encapsulated-reuse", ...)` |
 | `browser_pool.rs:633` | `driver.navigate(backend.brain_url(), ...)` gekapselt neu | hart, Produktionspfad | Encapsulated fresh | `gated_navigation("pool-encapsulated", ...)` |
 | `verify/navigation.rs:75` | `driver.navigate(&url, Duration::from_secs(30))` in `navigate_back()` | hart, Verify-Pfad | Verify | `gated_navigation("verify-navigate-back", ...)` |
-| `stall_guard.rs:304/325/368/395/455` | `driver.navigate("https://example.com/", ...)` in Tests | hart, Test | Testonly | `gated_navigation` in den Tests |
-| `mock_page.rs:359/375` | `driver.navigate(...)` im Mock/Test | hart, Test | Testonly | Testcode |
+| `stall_guard.rs:304` | `driver.navigate("https://example.com/", ...)` im Test | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `stall_guard.rs:325` | dito | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `stall_guard.rs:368` | dito | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `stall_guard.rs:395` | dito | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `stall_guard.rs:455` | dito | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `mock_page.rs:359` | `driver.navigate(...)` im Mock/Test | hart, Test | Testonly | Testcode |
+| `mock_page.rs:375` | dito | hart, Test | Testonly | Testcode |
 | `page_ops.rs:380` | `webview.load_url(url)` in `navigate_url()` | Implementierung des weichen `driver.navigate` | Produktionsimplementierung | wird nur über `driver.navigate` aufgerufen; die Produktions-Caller sind oben gegatet |
 | `page_ops.rs:399` | `webview.load_url(url)` in `navigate_url_force()` | Implementierung des harten `driver.navigate_force` | Produktionsimplementierung | wird nur über `driver.navigate_force` aufgerufen; der Produktionsaufruf ist `backend.rs:827` und gegatet |
-| `dispatch.rs:41/43` | `navigate_url(_force)` für `PageMessage::Navigate` | Implementierung des Kanals | Laufzeitimplementierung | Sender sind `driver.navigate`/`navigate_force` (`driver.rs:160/175`), die die Produktions-Caller oben gegatet aufrufen |
-| `driver.rs:160/175` | `PageMessage::Navigate { ... force: false/true }` | Kanal-Implementierung | Laufzeitimplementierung | nicht ein separater Aufrufer; der Gate-Aufruf umschliesst `driver.navigate(_force)` |
 | `page_driver.rs:67` | Default `navigate_force` → `self.navigate` | Trait-Default | Implementierung | nicht ein separater Aufrufer |
-| `lifecycle.rs:386-389` | `builder.with_url(target)` nur bei nicht-leerer URL | Implementierung des Tab-Oeffnens | Laufzeitimplementierung | Produktions-Caller uebergeben `""` (backend.rs:427, browser_pool.rs:416/622); die Wiring-Tests `backend.rs:1101/1105` und `browser_pool.rs:1143-1154` pinnen das |
-| `lifecycle.rs:104` | `open_page(...)` im Event-Loop fuer `RuntimeMessage::OpenPage` | Implementierung | Laufzeitimplementierung | nicht ein separater Aufrufer; der URL-String kommt vom Sender (oben `""`) |
+
+**B. 32 Treffer von `with_url(` / `open_page(` / `navigate_url(_force)?(`**
+
+| Datei:Zeile | Aufruf | Art | Status | Gate/Stellung |
+|---|---|---|---|---|
+| `backend.rs:427` | `open_page(&profile, "", ...)` in `start()` | Produktionsaufruf von `open_page` | leere URL | keine Navigation; die spätere Navigation läuft über `gated_navigation` |
+| `backend.rs:1039` | `.with_url("about:blank")` | Test-Fixture | Testonly | Testcode |
+| `backend.rs:1057` | `MockPageState::new().with_url("about:blank")` | Test-Fixture | Testonly | Testcode |
+| `backend.rs:1101` | `start.contains("open_page(&profile, \"\"")` | Test-Assertion auf Quelltext | Testonly | pinnt den leeren URL-Parameter |
+| `backend.rs:1105` | `!start.contains("open_page(&profile, &self.url")` | Test-Assertion auf Quelltext | Testonly | pinnt, dass die URL nicht direkt an `open_page` geht |
+| `operations.rs:1221` | `MockPageState::new().with_url("https://chatgpt.com/c/abc")` | Test-Fixture in `#[cfg(test)]` | Testonly | Testcode |
+| `operations.rs:1230` | `MockPageState::new().with_url("about:blank")` | Test-Fixture in `#[cfg(test)]` | Testonly | Testcode |
+| `operations.rs:1236` | `MockPageState::new().with_url("")` | Test-Fixture in `#[cfg(test)]` | Testonly | Testcode |
+| `operations.rs:1243` | `MockPageState::new().with_url("  https://chatgpt.com/c/def\t\n")` | Test-Fixture in `#[cfg(test)]` | Testonly | Testcode |
+| `operations.rs:1276` | `.with_url(url)` in `diagnose_state()` | Test-Helper in `#[cfg(test)]` | Testonly | Testcode |
+| `stall_guard.rs:282` | `MockPageState::new().with_url("about:blank")` | Test-Helper in `mod tests` | Testonly | Testcode |
+| `stall_guard.rs:321` | `MockPageState::new().with_url("about:blank")` | Test | Testonly | Testcode |
+| `stall_guard.rs:350` | `MockPageState::new().with_url("about:blank")` | Test | Testonly | Testcode |
+| `stall_guard.rs:385` | `MockPageState::new().with_url("about:blank")` | Test | Testonly | Testcode |
+| `stall_guard.rs:411` | `MockPageState::new().with_url("about:blank")` | Test | Testonly | Testcode |
+| `stall_guard.rs:445` | `.with_url("about:blank")` | Test | Testonly | Testcode |
+| `browser_pool.rs:416` | `open_page(&profile, "", ...)` | Produktionsaufruf von `open_page` | leere URL | keine Navigation; die spätere Navigation läuft über `gated_navigation` |
+| `browser_pool.rs:622` | `open_page(guard.path(), "", ...)` | Produktionsaufruf von `open_page` | leere URL | keine Navigation; die spätere Navigation läuft über `gated_navigation` |
+| `browser_pool.rs:1143` | `src.contains("open_page(&profile, \"\"")` | Test-Assertion auf Quelltext | Testonly | pinnt den leeren URL-Parameter |
+| `browser_pool.rs:1147` | `src.contains("open_page(guard.path(), \"\"")` | Test-Assertion auf Quelltext | Testonly | pinnt den leeren URL-Parameter |
+| `browser_pool.rs:1153` | `format!("open_page(&profile, {}.brain_url()", "backend")` | Test-Assertion auf Quelltext | Testonly | dokumentiert den gegateten Produktionsaufruf |
+| `browser_pool.rs:1154` | `format!("open_page(guard.path(), {}.brain_url()", "backend")` | Test-Assertion auf Quelltext | Testonly | dokumentiert den gegateten Produktionsaufruf |
+| `mock_page.rs:58` | `pub fn with_url(self, url: impl Into<String>) -> Self` | Definition des Mock-API | Implementierung | Mock-Helfer, kein Produktionsaufruf |
+| `mock_page.rs:354` | `.with_url("about:blank")` | Test-Fixture | Testonly | Testcode |
+| `dispatch.rs:41` | `navigate_url_force(...)` für `PageMessage::Navigate { force: true }` | Kanal-Implementierung | Laufzeitimplementierung | Sender sind `driver.navigate_force` (`driver.rs:175`), die die Produktions-Caller gegatet aufrufen |
+| `dispatch.rs:43` | `navigate_url(...)` für `PageMessage::Navigate { force: false }` | Kanal-Implementierung | Laufzeitimplementierung | Sender sind `driver.navigate` (`driver.rs:160`), die die Produktions-Caller gegatet aufrufen |
+| `lifecycle.rs:104` | `open_page(rt, event_loop, &profile_dir, &url, ...)` | Event-Loop-Implementierung | Laufzeitimplementierung | der URL-String kommt vom Sender (oben `""`); keine eigene Navigation |
+| `lifecycle.rs:306` | `pub(crate) fn open_page(...)` | Definition | Implementierung | öffnet den Tab; leere URL bleibt leer |
+| `lifecycle.rs:387` | `Some(target) => builder.with_url(target)` | Builder-Implementierung | Laufzeitimplementierung | nur bei non-leerem `target`; die Produktions-Caller übergeben `""` (Wiring-Tests pinnen das) |
+| `page_ops.rs:353` | `pub(crate) fn navigate_url(...)` | Definition | Implementierung | öffnet/ navigiert nur, wenn aufgerufen; Aufrufer sind `driver.navigate` (gegatet) |
+| `page_ops.rs:387` | `pub(crate) fn navigate_url_force(...)` | Definition | Implementierung | dito; Aufrufer ist `driver.navigate_force` (gegatet) |
+| `runtime.rs:49` | `pub fn open_page(...)` | Definition | Implementierung | öffnet den Tab; leere URL bleibt leer |
 
 Ergebnis: **kein** Produktionsaufruf von `navigate`/`navigate_force`/`load_url`
-umgeht das Gate. Die einzigen nicht-gegateten Treffer sind (a) Testcode,
-(b) die Kanal-/Implementierungsfunktionen, die ausschließlich von den
-gegateten `driver.navigate(_force)`-Aufrufen erreicht werden, und (c) der
-New-Chat-**Klick** (keine Navigation). Die frühere Formulierung „21 Dateien“
-war zu grob: korrekt sind **20 Code-Dateien + 3 Doku-Dateien = 23**.
+umgeht das Gate. Die neun produktiven harten Navigationen sind genau die
+neun gegateten Zeilen in Tabelle A; die Übrigen sind Testcode, Trait-Default,
+Kanal-/Implementierungsfunktionen, die ausschließlich von den gegateten
+`driver.navigate(_force)`-Aufrufen erreicht werden, bzw. der New-Chat-**Klick**
+(keine Navigation). In Tabelle B öffnen die drei Produktionsaufrufer von
+`open_page` (`backend.rs:427`, `browser_pool.rs:416/622`) mit **leerer**
+URL; `lifecycle.rs:387` ruft `with_url` nur bei non-leerem `target` auf, und
+die Produktions-Caller übergeben `""` (die Wiring-Tests
+`backend.rs:1101/1105` und `browser_pool.rs:1143-1154` pinnen das).
+`dispatch.rs:41/43` ist die Kanal-Implementierung, die ausschließlich von den
+gegateten `driver.navigate(_force)`-Aufrufen erreicht wird.
+`browser/send/*` enthält **keinen** Treffer für alle drei Muster;
+`diagnostics.rs:118` liest nur `location.href`. `operations.rs:1221-1276`
+liegt ausschließlich in `#[cfg(test)]`-Modulen (Test-Fixtures).
+Die frühere Formulierung „21 Dateien“ war zu grob: korrekt sind **20
+Code-Dateien + 3 Doku-Dateien = 23**.
 
 ### Recovery-Kette
 
@@ -426,14 +487,19 @@ False-Green.
 | `workspace_check` / `transport_webview_check` | Build mit und ohne `webview` | PASS |
 | `committed_diff_check` | `git diff --check <base>..HEAD` | PASS |
 
-Summary: `d2-gates-r2b-c-a0ac397\d2-gates.json`
+Summary (Implementierungs-Commit `a0ac397`): `d2-gates-r2b-c-a0ac397\d2-gates.json`
 (SHA-256 `db20936195cb791facca69b49e58131b24f2cb3c59cfb858018f63f8b3616b8a`).
-Ein Gate-Lauf entsteht **immer nach** dem Commit, dessen Zustand er prüft:
-der Lauf am finalen HEAD (dieser Doku-Commit) entsteht nach diesem Commit und
-wird im Re-Review-Beleg geführt; ein Hash für den finalen HEAD wäre daher
-eine falsche Aussage — dieses Dokument nennt bewusst keinen. Der bindende
-Beleg für das Review ist das SHA-256-gepinnte Gate-Summary, das dem Review
-der Runde 2 beiliegt.
+
+Gate-Lauf am finalen HEAD `26c59b741f70e922dc43a6f6efee1455e22d7c61` (Doku-only, D):
+**19/19 grün**, Summary-SHA-256 `56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e`
+(Artefakt `d2-gates-final-r2b-d-26c59b7\d2-gates.json`, `at=2026-12-19T01:04:17Z`;
+HEAD vor/nach unverändert; `all_passed=True`, `gates=19`, `failed=[]`).
+Ein Gate-Lauf entsteht **immer nach** dem Commit, dessen Zustand er prüft.
+Dieser Doku-Commit (D2) ist Doku-only; sein eigener Lauf entsteht nach dem
+Commit und wird im Re-Review-Beleg der Runde 2c geführt. Ein SHA für D2 wird
+hier bewusst nicht genannt (Selbstreferenz); er steht in der Runde-2c-Nachricht
+und im Review-Artefakt. Der bindende Beleg für das Review ist jeweils das
+SHA-256-gepinnte Gate-Summary.
 
 ### Vorbestehende Fehler (nicht von dieser Welle verursacht)
 
@@ -474,9 +540,13 @@ Der Watchdog der Spielewiese bekommt dafür die Stall-Erkennung:
 
 ## Grenzen — was diese Welle NICHT behauptet
 
-- **Kein A/B-Beleg** zur Sichtbarkeitshypothese (siehe oben); die frühere
-  Aussage „Sichtbarkeit ist nicht der Hebel“ in `CURRENT_WORK.json` war falsch
-  und ist korrigiert — Sichtbarkeit bleibt eine unbewiesene Hypothese.
+- **Kein A/B-Beleg** zur Sichtbarkeitshypothese (siehe oben). Die frühere
+  Aussage „Sichtbarkeit ist nicht der Hebel“ war falsch: sie stand in
+  `CURRENT_WORK.json` (Zeile 721) und im B2-`scope_limit` („window visibility
+  is not the cause“) und wird in **diesem** Commit durch einen ausdruecklichen
+  Evidence-Gap ersetzt — ob Sichtbarkeit vor der Navigation schon ein Faktor
+  war, ist nicht etabliert (kein A/B-Beleg). Sichtbarkeit bleibt eine
+  unbewiesene Hypothese.
 - **Keine in-process-Heilung** eines eingefrorenen WebView2-*Prozesses* und
   nicht einmal eines blockierten UI-Threads: `WebViewRuntime::drop` sendet
   Shutdown und verwirft den JoinHandle, ohne auf den Thread zu warten. Die
@@ -513,9 +583,17 @@ Der Watchdog der Spielewiese bekommt dafür die Stall-Erkennung:
   (P0 0/0, P1 0/0, **P2 1/1**, P3 0/0, **DOC_TRUTHFULNESS FALSE**; offen
   F1/F3/F8/F13/F14; Rohantwort `d2-review-raw-round2-newconv.txt`,
   12.547 Zeichen; `NEW_FINDINGS: none`). Korrekturen in Runde 2b: `a0ac397`
-  (Laufzeittest) + dieser Doku-Commit (Inventar, Prozessgrenze,
-  Sichtbarkeitskorrektur, Dateizählung 20+3=23, Gate-Beleg). **Re-Review am
-  finalen HEAD ausstehend.**
+  (Laufzeittest) + Doku-Commit `D` `26c59b741f70e922dc43a6f6efee1455e22d7c61`
+  (Inventar, Prozessgrenze, Sichtbarkeitskorrektur, Dateizählung 20+3=23,
+  Gate-Beleg).
+- **Review Runde 2b: REJECTED** am FINAL_HEAD `26c59b741f70e922dc43a6f6efee1455e22d7c61`
+  (P0 0/0, P1 0/0, **P2 1/1** = F13, P3 0/0, **DOC_TRUTHFULNESS FALSE**; offen
+  F13/F14, F1 PARTIAL; Rohantwort `d2-review-raw-round2b-rereview.txt`,
+  60 Zeilen; `NEW_FINDINGS: none`). Korrekturen in Runde 2c: dieser
+  Doku-only-Commit D2 (vollständiges Inventar inkl. `operations.rs` und
+  `send/` ohne Treffer, Sichtbarkeitskorrektur an beiden Stellen,
+  Gate-Beleg für D mit SHA, vollständige D2-Bindung). **Re-Review Runde 2c
+  ausstehend.**
 - **Abnahme, PR, Merge, Tag, Release, Deploy: nicht stattgefunden und nicht
   behauptet.** Merge-Methode: **Merge-Commit** mit Tree-Gleichheits-Assertion
   gegen den geprüften HEAD.
