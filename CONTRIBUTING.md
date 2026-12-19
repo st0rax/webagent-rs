@@ -1,8 +1,10 @@
 # Entwicklung und Beiträge
 
-Mit [`START_HERE.md`](START_HERE.md) beginnen. Dieses Dokument beschreibt den
-wiederholbaren Entwicklungsprozess. Produkt- und Arbeitsstand stehen in
-[`docs/OVERVIEW.md`](docs/OVERVIEW.md) und
+Mit [`START_HERE.md`](START_HERE.md) beginnen. Wegweiser für jeden
+Contributor: [`GOALS.md`](GOALS.md). Bis auf weiteres definiert **G-003**
+das fertige Produkt. Ein grüner Build ist das nicht. Dieses Dokument
+beschreibt den wiederholbaren Entwicklungsprozess. Produkt- und
+Arbeitsstand stehen in [`docs/OVERVIEW.md`](docs/OVERVIEW.md) und
 [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md).
 
 ## Voraussetzungen

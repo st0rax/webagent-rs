@@ -1,5 +1,7 @@
 # SDLC-Dogfooding — Arbeitsauftrag (Linux) für `teamleiter`
 
+**Archiv:** Abgeleiteter Arbeitsauftrag vom 2026-12-16; maßgeblich sind GOALS.md und der aktuelle Stand.
+
 > Abgeleitet aus `goal_aider.md` (§4.3, §6, §7, §9, §13) am 2026-12-16 für den
 > Linux-Betrieb. Ersetzt die gelöschte `sdlc-dogfooding-goal.md` (veraltete
 > `sdlc.md`-Referenz, falscher Rollenname `webagent-rust_coder`).

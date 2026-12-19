@@ -46,6 +46,12 @@ struct GraphInput {
     module_crate: BTreeMap<String, String>,
 }
 
+fn is_standalone_workspace(path: &Path) -> bool {
+    fs::read_to_string(path.join("Cargo.toml"))
+        .map(|manifest| manifest.lines().any(|line| line.trim() == "[workspace]"))
+        .unwrap_or(false)
+}
+
 fn crate_roots(root: &Path) -> Vec<PathBuf> {
     let mut roots = vec![root.to_path_buf()];
     let crates_dir = root.join("crates");
@@ -54,7 +60,13 @@ fn crate_roots(root: &Path) -> Vec<PathBuf> {
             .expect("crates/ must be readable")
             .flatten()
             .map(|entry| entry.path())
-            .filter(|path| path.is_dir() && path.join("src").join("lib.rs").is_file())
+            .filter(|path| {
+                path.is_dir()
+                    && path.join("src").join("lib.rs").is_file()
+                    // Standalone-Workspaces (z. B. der Android-PoC) sind
+                    // keine Mitglieder des Desktop-Workspaces.
+                    && !is_standalone_workspace(path)
+            })
             .collect();
         dirs.sort();
         roots.extend(dirs);

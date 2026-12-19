@@ -1,5 +1,7 @@
 # Pi-Agent Remote Communication — 192.168.8.107 & Beyond
 
+**Referenz:** Remote-Kommunikationsdesign; nicht der Projekteinstieg.
+
 ## Problem
 
 Lokales Mesh funktioniert via **stdin/stdout Pipes** (Subprocess). Remote-Agent auf `192.168.8.107` braucht **Network-Transport**.

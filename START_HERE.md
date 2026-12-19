@@ -45,8 +45,7 @@ Gegenprobe mit einem Symbol, das vorher schon existierte, gehört dazu.
 
 ## 0b. Neuer Agent/Contributor?
 
-Lies zuerst `docs/ONBOARDING.md` (5 Min) und `docs/ROLES.md`.
-Dann zurück hier und weiter mit §1.
+Die Tür ist die README, Abschnitt „Sent here to contribute?“. Diese Datei ist Schritt 2 der dort genannten Lesereihenfolge. Nicht in `docs/ONBOARDING.md` oder `docs/AGENTS_QUICK.md` anfangen; die verweisen zurück auf die README. `docs/ROLES.md` erst lesen, wenn die Aufgabe eine Rolle nennt.
 
 ## 1. Was ist dieses Repo?
 
@@ -62,7 +61,7 @@ beliebige Harnesses die angemeldeten Chats wie eine API ansprechen können.
 | # | Datei | Worum es geht |
 |---|---|---|
 | 1 | `AGENTS.md` | Repo-Regeln, verbindlich |
-| 2 | `GOALS.md` | Nordstern G-001, Richtung bestimmt der Mensch |
+| 2 | `GOALS.md` | Wegweiser für jeden Contributor. G-003 definiert bis auf weiteres das fertige Produkt |
 | 3 | `docs/WORK_CONTRACT.md` | Arbeitsvertrag für jeden, der eine Aufgabe übernimmt |
 | 4 | `docs/CURRENT_WORK.md` | aktueller Stand und nächste sichere Aktion |
 | 5 | `docs/TASKBOARD.json` | Claim-Quelle der Wahrheit |
@@ -78,7 +77,17 @@ datierte Übergaben sind **Log oder Entwurf**, kein Soll-Zustand.
 
 Ein Task, ein Branch, ein Scope. Nichts davon ist optional.
 
+Der Auftrag kommt aus `docs/TASKBOARD.json`, nicht aus einem Chat und nicht
+aus einer Issue-Nummer. Mehrere Contributors können gleichzeitig arbeiten:
+jeder claimt eine eigene `free`-Zelle und arbeitet auf einem eigenen,
+isolierten Branch. Die ersten freien Zellen sind **T-1063, T-1064, T-1065**;
+sie sind unabhängig voneinander. Claimst du eine, ist sie dein Auftrag;
+claimst du nie eine, die bereits einen `owner` trägt. G-003
+ist die Produktdefinition, das Board ist die Claim-Quelle.
+
 1. Freien Task (`"status": "free"`) in `docs/TASKBOARD.json` wählen.
+   Ist keiner frei: nicht den Maintainer fragen. Nächste ID anlegen, G-003
+   als Ziel, Zelle sofort claimen, Slice aus `docs/CURRENT_WORK.md`.
 2. Dort eintragen: `status: "claimed"`, `owner`, `branch`, `claimed_at`.
 3. **Genau den Branch anlegen, der im Board steht** — Namensschema in
    `docs/GIT_GLOSSAR.md`:

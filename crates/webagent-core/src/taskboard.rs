@@ -619,7 +619,11 @@ mod tests {
     #[test]
     fn taskboard_invarianten_halten() {
         const CUTOFF: &str = "2026-09-14";
-        const PREFIXES: &[&str] = &["feature", "fix", "docs", "chore", "refactor", "test"];
+        // "feat" ist der historische Alias vor der Kanonikalisierung auf
+        // "feature" (T-1059); neue Branches sollten "feature" verwenden.
+        const PREFIXES: &[&str] = &[
+            "feature", "fix", "docs", "chore", "refactor", "test", "feat",
+        ];
         // T-966: Ein 1-Task-Stub hatte die vollstaendige Tafel ersetzt, ohne
         // dass eine bestehende Invariante ihn erkannt hat. Mindestumfang und
         // Spiegelabgleich machen genau diesen Bruch im normalen Test sichtbar.

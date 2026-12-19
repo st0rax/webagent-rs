@@ -1,5 +1,7 @@
 # Pi-Agent Kommunikationskanal — Design & Implementation
 
+**Referenz:** Design-/Implementationsnotiz für den Pi-Agenten-Kanal; nicht der Projekteinstieg.
+
 ## Übersicht
 
 Mehrere Pi-Agent-Instanzen sollen miteinander kommunizieren können (Delegation, Status, Artefakte, Handoffs). Der Kanal nutzt **bestehende Pi-Primitiven** — keine externe Infrastruktur nötig.

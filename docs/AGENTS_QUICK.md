@@ -1,8 +1,8 @@
 # AGENTS_QUICK — Kurzreferenz (5 Min)
 
 > **Referenz.** Kurzfassung der verbindlichen Arbeitsdirektive; die
-> vollständige Fassung ist `AGENTS.md`. Diese Datei ist eine Kurzfassung für
-> neue Agenten, die schnell starten wollen.
+> vollständige Fassung ist `AGENTS.md`. Kein Einstieg. Neue Contributor
+> starten in der README, Abschnitt „Sent here to contribute?“.
 
 ## Leitbild
 Erst Resonanz, dann Aktion. Ambitioniert denken, sauber prüfen,

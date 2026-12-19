@@ -21,7 +21,10 @@ use crate::chat_tui::{SessionTurnKind, ToolPhase, TurnEvent};
 use crate::repl::{PersistentQueryPool, TURN_CANCELLED};
 
 /// Maximale Brain↔Tool-Runden pro Nutzerprompt.
-pub const DEFAULT_MAX_ROUNDS: usize = 12;
+///
+/// Anhebung 12 -> 50, konsistent zum Launcher-Loop in
+/// `webagent_api::agent_tools::DEFAULT_MAX_ROUNDS` (T-1062 Live-Smoke).
+pub const DEFAULT_MAX_ROUNDS: usize = 50;
 
 /// Die vier Pi-ähnlichen Werkzeuge als Browser-Tool-Schemas.
 pub fn managed_browser_tools() -> Vec<BrowserTool> {

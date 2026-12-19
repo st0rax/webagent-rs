@@ -1,5 +1,7 @@
 # Agent Chat Server v2
 
+**Referenz:** Bedienung des Agent-Chat-Servers; nicht der Projekteinstieg.
+
 Universeller WebSocket-basierter Instant Messenger für Menschen und Agenten (pi, OpenCode, WebAgent, eigene Skripte). Unabhängig von Betriebssystem und Framework.
 
 ## Architektur

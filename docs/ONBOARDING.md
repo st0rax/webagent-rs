@@ -1,9 +1,10 @@
 # Onboarding — für neue Agenten und Contributor
 
-> **Referenz.** Verbindlicher Schnellstart fuer neue Agenten; die
-> vollstaendigen Regeln stehen in `AGENTS.md` und `START_HERE.md`.
+> **Referenz.** Kein eigener Einstieg. Die Tür ist die README, Abschnitt
+> „Sent here to contribute?“. Diese Datei wiederholt nur die Kurzform.
 
-Du bist neu hier? Lies diese Datei (5 Min), dann starte.
+Du bist neu hier? Nicht hier anfangen. Lies die README, dann die dort
+genannte Reihenfolge.
 
 ## 1. Deine Rolle (wähle eine)
 
@@ -17,9 +18,15 @@ nur über getrennte Worktrees/Branches.
 
 ## 2. Minimal-Read-Set (in dieser Reihenfolge)
 
-1. `docs/AGENTS_QUICK.md` — Kurzreferenz (5 Min). Vollständig: `AGENTS.md`.2. `docs/CURRENT_WORK.md` — **nur die `## Jetzt`-Sektion** oben.
-3. `docs/TASKBOARD.json` — freie Tasks wählen.
-4. `docs/GIT_GLOSSAR.md` — Branch-Namensschema.
+Dieselbe Reihenfolge wie in der README. Nicht eine kürzere:
+
+1. `AGENTS.md` — vollständig. `docs/AGENTS_QUICK.md` ist nur die Kurzfassung danach.
+2. `START_HERE.md`
+3. `GOALS.md` — G-003 ist bis auf weiteres das fertige Produkt.
+4. `docs/WORK_CONTRACT.md`
+5. `docs/CURRENT_WORK.md` — operativer Stand, nicht die Produktdefinition.
+6. `docs/TASKBOARD.json` — genau einen freien Task claimen.
+7. `docs/GIT_GLOSSAR.md` — Branch-Namensschema.
 
 Alles andere (`docs/archive/`, tagebuch, quest, STATUS_LIVE) ist
 Historie/Log — nicht lesen, außer du hast einen konkreten Grund.

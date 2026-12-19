@@ -150,6 +150,22 @@ impl PageDriver for WebViewPageDriver {
         self.call_with_timeout(channel_wait, |respond| PageMessage::Navigate {
             url: url.to_string(),
             timeout,
+            force: false,
+            respond,
+        })
+    }
+
+    fn navigate_force(&mut self, url: &str, timeout: Duration) -> Result<()> {
+        // Wie `navigate`, aber ohne Soft-Reuse: die Seite wird wirklich neu
+        // geladen. Noetig, um eine konkrete Provider-Konversation zu erreichen.
+        let channel_wait = timeout
+            .checked_add(Duration::from_secs(2))
+            .unwrap_or(timeout)
+            .max(webagent_core::timeouts::webview_recv_timeout());
+        self.call_with_timeout(channel_wait, |respond| PageMessage::Navigate {
+            url: url.to_string(),
+            timeout,
+            force: true,
             respond,
         })
     }

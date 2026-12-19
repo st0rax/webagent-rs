@@ -1,19 +1,37 @@
 # webagent (Rust)
 
-> **Required before contributing:** Read [`AGENTS.md`](AGENTS.md) in full and follow it. Project-specific rules apply as well; where rules conflict, follow the stricter safety requirement.
-
 webagent is a **local, browser-driven agent harness**. A logged-in web chat (“Brain”) plans; local tools such as PowerShell or a shell execute actions. Brains are interchangeable web chats (ChatGPT, Claude, DeepSeek, Gemini, Kimi, Qwen, Mistral, Z.ai). The browser session is used instead of a provider API key.
 
 This is the Rust port of the original Python project. It provides a session web UI, REPL, and CLI on Windows, Linux, and Android/Termux. Embedded WebView brains use WebView2 on Windows and WebKitGTK on Linux.
 
+## Sent here to contribute?
+
+This README is the door. You already have an Auftrag. Do not wait for a chat, an Issue number, `CLAUDE.md`, or `.ai-collab/`. There is no `sdlc.md`.
+
+**Until further notice, the finished product is [G-003 in `GOALS.md`](GOALS.md).** A green build, a release download, or an empty-looking board is not that product. G-003 is open. Older goals in that file are history.
+
+### Your Auftrag (do this, do not ask)
+
+**Prerequisite:** a GitHub account with write access to `github.com/st0rax/webagent-rs`. Without it, clone only works anonymously (read) and no push, PR, or merge is possible. Create it first if needed (https://github.com/join).
+
+1. Clone `https://github.com/st0rax/webagent-rs` (that spelling) using a GitHub account with write access. (If you don't have one, create it first at https://github.com/join).
+2. Read, in this order: [`AGENTS.md`](AGENTS.md) (entire file), [`START_HERE.md`](START_HERE.md), [`GOALS.md`](GOALS.md), [`docs/WORK_CONTRACT.md`](docs/WORK_CONTRACT.md), the `## Jetzt` section of [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md).
+3. Open [`docs/TASKBOARD.json`](docs/TASKBOARD.json). Claim **exactly one** task with `"status": "free"` (`owner`, `branch`, `claimed_at`). The JSON is the source of truth; [`docs/TASKBOARD.md`](docs/TASKBOARD.md) is only a mirror. Multiple contributors can work in parallel — each claims a **different** `free` cell and works on an **isolated branch**. Do not claim a cell that already has an `owner`.
+4. If you find a free task, that cell **is** the Auftrag. Follow its `objective` and `dod`. Do not ask which Issue to take.
+5. If none is free, the standing Auftrag is still G-003: add the next id as `free` then immediately claim it, named from `docs/CURRENT_WORK.md` „Nächste Aktion“, on a branch that contains that id. If that slice needs a host you do not have, deliver a documented blocker plus the smallest G-003 step you *can* run, with commands and exit codes. Asking the maintainer for a task is a process bug.
+6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
+
+Free cells for new contributors: **T-1063**, **T-1064**, **T-1065**. Each is independent; multiple contributors can claim different cells and work in parallel on separate branches. If all are claimed, the standing rule above applies: next free id in the board. Shipped platforms are in [Platforms and release binaries](#platforms-and-release-binaries). Do not treat `ANDROID_POC.md`, a musl binary, or a guessed Issue as the product path.
+
 ## New here?
 
-The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requiring previous chat context and links to the right entry point for users, contributors, and agents.
+The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) is the same door, with the map of which file answers which question. It does not replace the list above.
 
 - **Use the program:** follow the [Quick start](#quick-start-use-not-develop).
 - **Understand the design:** read [the system overview](docs/OVERVIEW.md) and [architecture map](docs/ARCHITECTURE.md).
-- **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
-- **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json). The JSON file is the sole source of truth for task status and claims.
+- **Contribute:** the section above is the start. Do not begin in `docs/ONBOARDING.md` or `docs/AGENTS_QUICK.md`; those files point back here.
+- **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json).
 
 ## Quick start (use, not develop)
 

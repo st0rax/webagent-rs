@@ -1,5 +1,7 @@
 # Beleg T-1089 — Test-Organisation: Integration-Tests in tests/ verschieben
 
+**Referenz:** Beleg für T-1089; nicht der Projekteinstieg.
+
 ## Aufgabe
 Alle Integrationstests aus den Crates (`api_bridge/tests.rs`, `controller/tests.rs`,
 `webui_tests.rs` etc.) wurden in das workspace-weite `tests/`-Verzeichnis verschoben,

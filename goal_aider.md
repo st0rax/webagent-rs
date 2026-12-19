@@ -1,5 +1,7 @@
 # /goal — WebAgent-rs: Agentic-SDLC-Dogfooding erfolgreich abschließen (Aider)
 
+**Archiv:** Goal-Datei für Aider; historisch, maßgeblich ist GOALS.md.
+
 > **Kurzfassung:** Du bist **externe Projektleitung und technischer Enabler**
 > des WebAgent-rs-Projekts. Das WebAgent-Team (`teamleiter` + Worker) führt
 > den SDLC selbst aus. Du **entscheidest**, **beauftragst**, **überwachst**
