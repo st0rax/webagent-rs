@@ -1,10 +1,10 @@
 # Beleg T-1090 — Repo-Ordnung: WIP isolieren, sauberen Start und Board-/Doku-Konsistenz
 
-**Status:** abgeschlossen (Doku-/Ordnungs-Scheibe, kein Code-Release).
+**Status:** implementiert auf `chore/T-1090-repo-order`; PR #254 offen, noch nicht gemerged — per Repo-Regel nicht `done`.
 **Owner:** `local/opencode`
 **Branch:** `chore/T-1090-repo-order`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
-**T-1090-Commit:** `4d1c7d7cc3515b2162b5cb5a31c5e718c1d5b35f` (erster T-1090-Commit; der folgende Doku-Commit pinnt diesen SHA).
+**T-1090-Commit:** `4d1c7d7cc3515b2162b5cb5a31c5e718c1d5b35f` (erster T-1090-Commit; Folge-Doku-Commits pinnen diesen SHA).
 **Pull-Request:** #254 — https://github.com/st0rax/webagent-rs/pull/254 (open, docs-only).
 
 ## Ausgangslage
@@ -22,9 +22,10 @@
    - T-1062 bleibt **`in_progress`** (der WIP hatte es auf `done` gesetzt; das wurde **nicht** übernommen, weil die DoD „volle Team-Pipeline“ nicht erfüllt ist und der Host-Blocker offen bleibt).
    - T-1063, T-1064, T-1065 sind **`done`** (Doku-Belege/PRs wie im WIP dokumentiert).
    - T-1089 bleibt **`claimed`** (`local/opencode`, `refactor/T-1089-test-organisation`; WIP-Snapshot `chore/T-1089-wip-ordnung-20261219`).
-   - T-1090 ist **`done`** (diese Welle).
+   - T-1090 ist **`in_progress`** (implementiert, PR #254 offen, nicht gemerged; `done` erst nach Merge in `master`).
 4. **README repariert:** Der Master-README erhielt den fehlenden Abschnitt „Sent here to contribute?“ in der aktuellen Fassung. Die frühere stale-Zellen-Liste T-1063..T-1065 als „frei“ wurde **nicht** übernommen; stattdessen steht der Board-Verweis plus der Standing-Rule.
 5. **Übergabe aktualisiert:** `docs/CURRENT_WORK.md` und `docs/CURRENT_WORK.json` enthalten einen neuen T-1090-Abschnitt mit Snapshot-Branch, sauberem Start, Board-Stand und Grenzen. Die D-2-Informationen bleiben erhalten und sind nicht überlagert.
+6. **Merge offen:** T-1090 bleibt `in_progress`, bis PR #254 reviewt und in `master` gemerged ist. Der Snapshot-Branch und der T-1089-WIP bleiben unverändert erhalten.
 
 ## Verifikation (tatsächlich gelaufen)
 

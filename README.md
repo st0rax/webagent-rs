@@ -24,7 +24,7 @@ This README is the door. You already have an Auftrag. Do not wait for a chat, an
 6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
 
-**Board status as of 2026-12-19:** there is no `free` cell (T-1062 is `in_progress`, T-1089 is `claimed`, T-1090 is `done`). `docs/TASKBOARD.json` is authoritative; `docs/TASKBOARD.md` is only a mirror. If a new cell is needed, use the standing rule in step 5.
+**Board status as of 2026-12-19:** there is no `free` cell (T-1062 is `in_progress`, T-1089 is `claimed`, T-1090 is `in_progress` with PR #254 open and not merged). `docs/TASKBOARD.json` is authoritative; `docs/TASKBOARD.md` is only a mirror. If a new cell is needed, use the standing rule in step 5.
 
 ## New here?
 

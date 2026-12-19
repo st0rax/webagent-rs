@@ -4796,14 +4796,13 @@
       "title": "Repo-Ordnung: gemischten T-1089-WIP isolieren, sauberen Start und Board-/Doku-Konsistenz herstellen",
       "type": "docs",
       "phase": "24",
-      "status": "done",
+      "status": "in_progress",
       "owner": "local/opencode",
       "branch": "chore/T-1090-repo-order",
       "claimed_at": "2026-12-19T08:20:00+01:00",
-      "done_at": "2026-12-19T08:20:00+01:00",
       "depends_on": [],
       "objective": "Den gemischten T-1089-WIP ohne Verlust auf einem separaten Snapshot-Branch isolieren, den Arbeitsbaum sauber machen, einen frischen Startbaum aus origin/master verwenden und README, TASKBOARD sowie CURRENT_WORK auf denselben Stand bringen.",
-      "dod": "Snapshot-Branch chore/T-1089-wip-ordnung-20261219 mit Merge-Commit 0314fa4 existiert auf origin; T-1089-Worktree clean; neuer Worktree /root/webagent-rs-clean auf origin/master 50b19ad; README enthält den mit START_HERE verknüpften Beitragsabschnitt; TASKBOARD.json/md enthalten T-1062 in_progress, T-1063..T-1065 done, T-1089 claimed und T-1090 done; CURRENT_WORK.md/json dokumentieren Snapshot, sauberen Start und Grenzen; git diff --check und JSON-Validierung grün; kein Code-, Release- oder Deploy-Umfeld.",
+      "dod": "Snapshot-Branch chore/T-1089-wip-ordnung-20261219 mit Merge-Commit 0314fa4 existiert auf origin; T-1089-Worktree clean; neuer Worktree /root/webagent-rs-clean auf origin/master 50b19ad; README enthält den mit START_HERE verknüpften Beitragsabschnitt; TASKBOARD.json/md enthalten T-1062 in_progress, T-1063..T-1065 done, T-1089 claimed und T-1090 in_progress (PR #254 offen, nicht gemerged); CURRENT_WORK.md/json dokumentieren Snapshot, sauberen Start und Grenzen; git diff --check und JSON-Validierung grün; kein Code-, Release- oder Deploy-Umfeld. Done erst nach Review/Merge von PR #254 in master.",
       "non_goals": [
         "Kein Merge des WIP in master oder T-1089",
         "Keine Löschung von Branches/Worktrees ohne Freigabe",
@@ -4820,7 +4819,10 @@
         "docs/proofs/T-1090/README.md"
       ],
       "proof_path": "docs/proofs/T-1090/README.md",
-      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)"
+      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)",
+      "pr": 254,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/254",
+      "merged": false
     }
   ]
 }

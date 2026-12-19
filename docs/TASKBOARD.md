@@ -456,6 +456,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1064 | done (local/opencode, docs/T-1064-host-proof, PR #245 merged) |
 | T-1065 | done (local/opencode, docs/T-1065-readme-verification, PR #247 merged) |
 | T-1089 | claimed (local/opencode, refactor/T-1089-test-organisation; WIP-Snapshot chore/T-1089-wip-ordnung-20261219) |
-| T-1090 | done (local/opencode, chore/T-1090-repo-order; WIP isoliert, sauberer Start, Board/README konsistent) |
+| T-1090 | in_progress (local/opencode, chore/T-1090-repo-order, PR #254 open, not merged; WIP isoliert, sauberer Start, Board/README konsistent) |
 <!-- TASKBOARD-MIRROR-END -->
 
