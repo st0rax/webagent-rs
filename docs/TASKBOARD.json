@@ -8,7 +8,7 @@
     "chief",
     "spock"
   ],
-  "as_of": "2026-12-12",
+  "as_of": "2026-12-19",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -4554,7 +4554,9 @@
       "owner": "grok-agent",
       "branch": "master",
       "claimed_at": "2026-12-12",
-      "depends_on": ["T-1059"],
+      "depends_on": [
+        "T-1059"
+      ],
       "objective": "Messenger sendet Nutzer-Nachricht an WebAgent-Relay; Antwort im Chat; Form unten; brain=auto; Settings unveraendert.",
       "dod": "POST /api/agents/message + transcript API; Launcher-HTML Chat-Pfad; Unit/HTTP-Tests gruen; PR #231 gemergt; Tag v0.12.26 + GitHub-Release-Asset; Live-Smoke mit eingeloggtem Brain.",
       "non_goals": [
@@ -4587,7 +4589,9 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "feat/launcher-agent-mesh-tools",
-      "depends_on": ["T-1060"],
+      "depends_on": [
+        "T-1060"
+      ],
       "objective": "Beliebig viele Sidebar-Bots; User chattet direkt mit jedem ODER primaer mit Teamleiter (orchestrator), der Worker via message_agent/@ ansteuert; jeder Turn mit Managed Tools read/bash/edit/write.",
       "dod": "role+primary im Agent-JSON; webagent-api tool-loop (kein tui-Dep); launcher Dispatch + Direktchat; UI Role/Hints/Peer-Zeilen; Unit/HTTP/Embed-Tests; CURRENT_WORK+Proof T-1061; PR; nach Merge Tag/Release.",
       "non_goals": [
@@ -4627,7 +4631,9 @@
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "master",
-      "depends_on": ["T-1061"],
+      "depends_on": [
+        "T-1061"
+      ],
       "objective": "Jeder Launcher-Agent behält seinen Provider-Chat-Thread über Turns hinweg via durable Session-URL (restore_conversation), inkl. Tool-Runden — kein Transcript-Paste.",
       "dod": "relay_agent_turn resume+capture; agent_tools Session über Runden; data/agents/<name>.session.json; Unit-Tests; CURRENT_WORK+Proof T-1062; PR; nach Merge Tag/Release + Live-Smoke Kontext.",
       "non_goals": [
@@ -4653,6 +4659,168 @@
         "crates/webagent-api/src/relay.rs",
         "crates/webagent-webui/src/launcher.rs"
       ]
+    },
+    {
+      "id": "T-1063",
+      "title": "G-003 Einstieg: nächsten belegbaren Slice ohne Maintainer-Auftrag liefern",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1063-g003-entry-proof",
+      "claimed_at": "2026-12-18T22:47:42+01:00",
+      "depends_on": [],
+      "objective": "Ein Contributor ohne Chat-Briefing und ohne Issue-Nummer claimt genau diese Zelle. Der Auftrag steht hier, nicht beim Maintainer. Geliefert wird der kleinste prüfbare Schritt in Richtung GOALS.md G-003, den der eigene Host belegen kann.",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch nach docs/GIT_GLOSSAR.md mit T-1063 im Namen; Beleg unter docs/proofs/T-1063/ mit Host, Commands und Exit-Codes; PR nach master. Keine Rückfrage, welches Issue zu bearbeiten ist. G-003 nicht als erledigt behaupten.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "sdlc.md anlegen",
+        "T-1062 oder fremde uncommitted Dateien anfassen",
+        "Maintainer um einen Auftrag bitten"
+      ],
+      "scope": [
+        "docs/proofs/T-1063/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1063/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1064",
+      "title": "G-003: Lokalen Host dokumentieren und kleinste prüfbare Code-/Teständerung liefern",
+      "type": "task",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1064-host-proof",
+      "claimed_at": "2026-12-18T23:58:36+01:00",
+      "depends_on": [],
+      "objective": "Ein Contributor ohne Chat-Briefing dokumentiert seinen Host (OS, Rust-Version, verfügbare Pakete) und liefert einen kleinen unabhängigen Schritt in Richtung G-003, den der eigene Host tatsächlich belegen kann (z. B. einen Test ergänzen, eine Dokumentationslücke schließen, einen vorbestehenden Fehler reproduzieren).",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1064 im Namen; Host-Dokumentation und Beleg (Commands, Exit-Codes) unter docs/proofs/T-1064/; PR nach master. G-003 nicht als erledigt behaupten.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Live-Provider-Tests",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1064/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1064/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1065",
+      "title": "G-003: Einstieg ohne Chat-Briefing auf fremdem Host verifizieren",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1065-readme-verification",
+      "claimed_at": "2026-12-19T00:09:10+01:00",
+      "depends_on": [],
+      "objective": "Ein zweiter Contributor verifiziert unabhängig, dass die README allein (ohne Chat, ohne Maintainer) ausreicht, um zu verstehen: was das Produkt ist (G-003), wie ein Task geclaimed wird, und welcher Host für welchen Build nötig ist. Liefert einen kurzen Verifikationsbericht mit gefundenen Lücken oder Bestätigung.",
+      "dod": "Claim (owner, branch, claimed_at) in dieser JSON-Datei; Branch mit T-1065 im Namen; Verifikationsbericht unter docs/proofs/T-1065/ mit Host, Schritten und Ergebnis (Lücken oder Bestätigung); PR nach master. Gefundene Lücken werden als findings beschrieben, nicht still behoben.",
+      "non_goals": [
+        "vollständiger SDLC-Lauf",
+        "Tag, Release oder Deploy",
+        "Einstiegstexte still umschreiben",
+        "fremde uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "docs/proofs/T-1065/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1065/README.md",
+      "context_files": [
+        "GOALS.md",
+        "README.md",
+        "START_HERE.md",
+        "CONTRIBUTING.md",
+        "webagent_linux_dev.md",
+        "webagent-rs-xcomp.txt"
+      ]
+    },
+    {
+      "id": "T-1089",
+      "title": "Test-Organisation: Integration-Tests in tests/ verschieben (Top-Level)",
+      "type": "refactor",
+      "phase": 24,
+      "status": "claimed",
+      "owner": "local/opencode",
+      "branch": "refactor/T-1089-test-organisation",
+      "claimed_at": "2026-12-17T00:00:00+01:00",
+      "depends_on": [],
+      "objective": "Alle Integrationstests aus den Crates (api_bridge/tests.rs, controller/tests.rs, webui_tests.rs, etc.) in das workspace-weite tests/-Verzeichnis verschieben, nach Feature gruppiert (api/, browser/, tui/, benchmark/). Cargo workspace test-target nutzen. Intended branch on claim: refactor/T-1089-test-organisation.",
+      "dod": "tests/ Verzeichnis mit Feature-Ordnern; crate-interne test-Module bleiben für Unit-Tests; cargo test --workspace gruen; CI angepasst; Beleg docs/proofs/T-1089/; PR.",
+      "non_goals": [
+        "Keine Unit-Tests aus den Crates entfernen.",
+        "Keine Test-Logik ändern, nur verschieben.",
+        "Kein Feature-Flag-Umbau."
+      ],
+      "scope": [
+        "tests/",
+        "crates/*/src/**/tests.rs",
+        "Cargo.toml",
+        "docs/proofs/T-1089/README.md",
+        "docs/CURRENT_WORK.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1089/README.md",
+      "verification": "cargo test --workspace; git diff --check"
+    },
+    {
+      "id": "T-1090",
+      "title": "Repo-Ordnung: gemischten T-1089-WIP isolieren, sauberen Start und Board-/Doku-Konsistenz herstellen",
+      "type": "docs",
+      "phase": "24",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "chore/T-1090-repo-order",
+      "claimed_at": "2026-12-19T08:20:00+01:00",
+      "done_at": "2026-12-19T08:20:00+01:00",
+      "depends_on": [],
+      "objective": "Den gemischten T-1089-WIP ohne Verlust auf einem separaten Snapshot-Branch isolieren, den Arbeitsbaum sauber machen, einen frischen Startbaum aus origin/master verwenden und README, TASKBOARD sowie CURRENT_WORK auf denselben Stand bringen.",
+      "dod": "Snapshot-Branch chore/T-1089-wip-ordnung-20261219 mit Merge-Commit 0314fa4 existiert auf origin; T-1089-Worktree clean; neuer Worktree /root/webagent-rs-clean auf origin/master 50b19ad; README enthält den mit START_HERE verknüpften Beitragsabschnitt; TASKBOARD.json/md enthalten T-1062 in_progress, T-1063..T-1065 done, T-1089 claimed und T-1090 done; CURRENT_WORK.md/json dokumentieren Snapshot, sauberen Start und Grenzen; git diff --check und JSON-Validierung grün; kein Code-, Release- oder Deploy-Umfeld.",
+      "non_goals": [
+        "Kein Merge des WIP in master oder T-1089",
+        "Keine Löschung von Branches/Worktrees ohne Freigabe",
+        "Keine Rust-Gates ohne Toolchain als grün gemeldet",
+        "Kein Release/Deploy",
+        "Keine fremden uncommitted Dateien anfassen"
+      ],
+      "scope": [
+        "README.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1090/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1090/README.md",
+      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; git status --short --branch; kein cargo-gate (kein rustc/cargo in PATH)"
     }
   ]
 }
