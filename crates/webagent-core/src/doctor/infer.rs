@@ -4,19 +4,8 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use crate::run_store::RunMeta;
-use crate::civil_utc;
-use super::runs::{calculate_age_hours, find_recent_run_meta};
-
-/// `suspect_no_actions`-Flag aus dem Extra-Block eines Laufs.
-fn extra_suspect_no_actions(extra: &HashMap<String, Value>) -> bool {
-    extra
-        .get("suspect_no_actions")
-        .and_then(|v| v.as_bool())
-        .unwrap_or(false)
-}
+use super::runs::find_recent_run_meta;
 
 /// `done` ohne Act-Step ist kein bestandener Lauf — Doctor darf ihn nicht
 /// als „ready" zählen.

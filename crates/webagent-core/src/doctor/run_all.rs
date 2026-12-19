@@ -1,20 +1,16 @@
 //! Alle read-only Doctor-Checks für ein einzelnes oder alle Gehirne.
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
-use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
-use crate::config::embedded_selector;
 use crate::run_store::RunMeta;
-use crate::civil_utc;
 
 use super::check::{BrainCheck, DoctorReport};
 use super::infer::infer_login_state;
 use super::locks::{find_lock_files, stat_mtime};
 use super::recovery::build_recovery_hint;
-use super::runs::{find_last_done_run, find_recent_run_meta};
+use super::runs::find_last_done_run;
 
 type RunMetaLoader<'a> = dyn Fn(&str) -> Option<RunMeta> + 'a;
 

@@ -8,7 +8,6 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use time::{format_description::well_known::Rfc3339, OffsetDateTime};
 
 use crate::run_store::RunMeta;
-use crate::civil_utc;
 
 /// Run-IDs eines runs-Verzeichnisses, neueste zuerst.
 pub fn list_run_ids(runs_dir: &str) -> Vec<String> {
