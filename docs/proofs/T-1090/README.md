@@ -4,7 +4,7 @@
 **Owner:** `local/opencode`
 **Branch:** `chore/T-1090-repo-order`
 **Base:** `origin/master` `50b19ad20b82c6c65d442151ce6c4d3951a317e`
-**T-1090-Commit:** wird nach dem Commit hier eingetragen (Selbstreferenz wird vermieden).
+**T-1090-Commit:** `4d1c7d7cc3515b2162b5cb5a31c5e718c1d5b35f` (erster T-1090-Commit; der folgende Doku-Commit pinnt diesen SHA).
 
 ## Ausgangslage
 
