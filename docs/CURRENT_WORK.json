@@ -5,7 +5,7 @@
   "base_sha": "6366324cc18df8ff212cb4f54e906056443ca7ee",
   "branch_base_sha": "18fcfffe62bc978575973c04a95f3114fbca2324",
   "status": "SDLC-Lauf T-1063 (Linux-Dogfooding). Rolle: Dogfooding-Supervisor (nicht Implementierer/Reviewer). Phasen 0-3 und 5 abgeschlossen (Commits 6fc1f6d, df6a2f8, 0a30a3e), Abschlussbericht geschrieben (0a30a3e).\nInfrastruktur: Bridge :8788 (HTTP 200), agent_chat :8765 (WS+SQLite), webagent static-pie (--version ok) - alle verifiziert (verify_20261219-000640.json, ALLE GRÜN).\nGate-Ergebnisse: fmt ✓, check --no-default-features ✓, clippy 5 Crates ✓; Tests: core 714/1 (T-1059 vorbestehend), transport 297/0, webui 84/0, benchmark 200/0, controller 62/0; api/tui/root vorbestehend/Infrastruktur.\nPhase 4: Review-Auftrag an reviewer über agent_chat (:8765, ID 15e9a65e) gesendet (veranlasst). Reviewer muss gespannt werden, um zu antworten (REVIEW_OK oder Findings P0-P3).\nPhase 6: Push/Merge/Tag/Release von Eigentümer freigegeben; ohne GitHub-Credentials aus dieser Umgebung nicht ausführbar.\nPhase 7: Unabhängige Abnahme (acceptance_agent) offen.\nPhase 8: Abschlussbericht vorhanden.\nNächste Aktion: Supervisor überwacht Reviewer-Antwort; bei REVIEW_OK: Findings bearbeiten (falls nötig), dann Ship-Welle (nach Freigabe, GitHub-Kontext). Bei Findings: Fix-Runde + erneutes Review.",
-  "next_action": "Dogfooding-Supervisor überwacht Reviewer-Antwort (agent_chat :8765, ID 15e9a65e). Bei REVIEW_OK: Ship-Welle (Push, PR, Merge, Tag, Release-Asset webagent-linux-x86_64) - GitHub-Kontext erforderlich. Bei Findings: Fix-Runde, erneutes unabhängiges Review.",
+  "next_action": "Supervisor: Entweder WebView-Binary bauen (musl-Linker-Problem) ODER Reviewer auf System mit funktionierendem Brain spannen ODER Review extern (goal_aider.md §9). Prüfung dokumentiert (SUPERVISOR_PROTOCOL.md §6).",
   "taskboard": "T-1063 claimed auf feature/sdlc-linux-dogfooding",
   "gates": {
     "diff_check": "passed",
@@ -507,5 +507,6 @@
   ],
   "authorization": "The owner explicitly authorized push, merge, tag, release, deployment and pull requests on 2026-12-15. The publish wave is authorized but has not been executed yet: a merge, tag, release or deployment is only claimed once it actually happened, and only a gated, independently re-reviewed state may be published.",
   "role": "dogfooding-supervisor",
-  "supervisor": "Supervisor überwacht SDLC-Lauf T-1063; verantwortlich für Gate-Überwachung, Prozesssteuerung (Reviewer spannen/Antwort), Ship-Welle-Steuerung, Doku-Konsistenz. Nicht für Code-Implementierung und nicht für Review zuständig (Reviewer muss extern sein)."
+  "supervisor": "Supervisor überwacht SDLC-Lauf T-1063; verantwortlich für Gate-Überwachung, Prozesssteuerung (Reviewer spannen/Antwort), Ship-Welle-Steuerung, Doku-Konsistenz. Nicht für Code-Implementierung und nicht für Review zuständig (Reviewer muss extern sein).",
+  "reviewer_capability": "Reviewer kann nicht antworten: alle 9 Brains blockiert (WebView-Feature nicht aktiviert). static-pie Binary kein webview-Feature; WebView-Binary crasht (musl-Linker-Problem)."
 }

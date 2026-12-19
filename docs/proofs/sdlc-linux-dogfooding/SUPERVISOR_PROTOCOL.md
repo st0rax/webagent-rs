@@ -61,3 +61,22 @@
 - Ambitioniert denken, sauber prüfen: Gates/Belege verifizieren, keine unbelegten Behauptungen.
 - Rückmeldung: Jede Phase mit Beleg, jede Blockade mit Grund.
 - Sicher und reversibel: Commits, Working Tree sauber, keine Datenverluste.
+
+---
+
+## 6. Reviewer-Fähigkeitsprüfung (2026-12-19)
+
+**Befund:** Die webagent-Funktionalität reicht derzeit **nicht** für einen gespannten Reviewer mit Brain.
+
+**Prüfung:** Alle 9 Brain-Konten (gemini, chatgpt, claude, deepseek, qwen, kimi, mistral, venice, zai) liefern `page-unavailable: WebView-Feature nicht aktiviert`. Der Reviewer (`reviewer`, brain `auto`) kann daher keinen Review-Auftrag durchführen und keine `REVIEW_OK`/Findings-Antwort liefern.
+
+**Ursache:** Die laufende static-pie Binary hat kein `webview`-Feature. Die WebView-Binary crasht beim Start (musl-Linker-Problem: SIGSEGV/GPF, bekanntes Known Issue). Ohne WebView-Feature sind keine Browser-Brains nutzbar.
+
+**Konsequenz:** Phase 4 (Review) kann nicht durchgeführt werden, solange die WebView-Funktionalität nicht verfügbar ist. Der Reviewer ist nicht der Flaschenhals — die Brains sind es.
+
+**Optionen (nächste Schritte):**
+1. WebView-Binary mit `--features webview` bauen und starten (musl-Linker-Problem ist blockiert; erfordert Build/Tools).
+2. Reviewer auf einem System mit funktionierendem Brain spannen (externer Node mit WebView/Brain).
+3. Review über einen externen Reviewer (nicht webagent), wie in goal_aider.md §9/§6.2 definiert.
+
+**Dokumentiert von:** Dogfooding-Supervisor. Der Reviewer wurde veranlasst (:8765, ID `15e9a65e`), aber die Brains blockieren die Antwort.
