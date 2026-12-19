@@ -57,6 +57,16 @@ pub trait PageDriver: Send {
     /// kein stilles Ok bei halbfertiger Seite.
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()>;
 
+    /// Navigiert zu einer URL und laedt die Seite **wirklich** neu, auch wenn
+    /// die Origin bereits offen und bereit ist.
+    ///
+    /// Der Standardtreiber verhaelt sich wie [`PageDriver::navigate`]; der
+    /// WebView2-Treiber umgeht den Soft-Reuse, damit eine konkrete
+    /// Provider-Konversation wirklich geladen wird.
+    fn navigate_force(&mut self, url: &str, timeout: Duration) -> Result<()> {
+        self.navigate(url, timeout)
+    }
+
     /// Aktuelle URL der Seite.
     fn current_url(&mut self) -> Result<String>;
 

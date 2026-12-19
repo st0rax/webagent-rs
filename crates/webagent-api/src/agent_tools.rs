@@ -13,7 +13,11 @@ use crate::browser_inference::{frame_prompt_with_tools, parse_tool_response};
 use crate::relay;
 
 /// Maximale Brain↔Tool-Runden pro Nutzerprompt.
-pub const DEFAULT_MAX_ROUNDS: usize = 12;
+///
+/// Anhebung 12 -> 50 (T-1062 Live-Smoke): echte Umsetzungs-Delegationen
+/// (Datei schreiben, Test laufen lassen, committen) brauchen mehr Runden;
+/// 12 endeten wiederholt mit "max_rounds erreicht ohne Textabschluss".
+pub const DEFAULT_MAX_ROUNDS: usize = 50;
 
 /// Teamleiter: autoresearch-self starten, Historie pollen, mehrere `message_agent`.
 pub const ORCHESTRATOR_MAX_ROUNDS: usize = 24;

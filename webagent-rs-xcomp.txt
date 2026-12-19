@@ -1,0 +1,219 @@
+webagent-rs — drei lauffähige Ziele, Host nicht vorgeschrieben
+Stand: abgeglichen mit README.md und .github/workflows/release.yml
+Quelle der Produktaussage: https://github.com/st0rax/webagent-rs
+
+Lauffähig ist in GOALS.md festgelegt, nicht hier.
+
+  G-003, offen: ein vollständiger SDLC-Lauf
+  (Coder, Reviewer mit REVIEW_OK, GitHub-Pfleger, Dokumentator),
+  belegt, in dieser Reihenfolge.
+  Keine Datei sdlc.md. Die Definition des Eigentümers:
+  der Supervisor (OpenCode oder Pi) dogfoodet und debuggt,
+  bis dieser Lauf sauber durch ist.
+  Local-only (LOCAL_SDLC_ACCEPTED_INTEGRATION_PENDING) zählt nicht.
+  Attempt 6 und ältere Dogfood-Läufe zählen nicht.
+
+Die drei Release-Artefakte sind der Ship-Beleg dieses Laufs, nicht der
+Ersatz dafür. Ein Binary für alles gibt es nicht. Android hat keinen
+eingebetteten Browser.
+
+  Windows x86_64
+    webagent-windows-x86_64.exe
+    WebView2Loader.dll daneben
+    Web-UI, REPL, CLI, eingebettetes WebView2
+    Laufzeit: aktuelles Windows, WebView2 ist dort schon da
+    Start scheitert ohne die DLL mit 0xC0000135 (DLL nicht gefunden),
+    nicht mit einem Access Violation.
+
+  Linux x86_64
+    webagent-linux-x86_64
+    Web-UI, REPL, CLI, eingebettetes WebView über WebKitGTK
+    Laufzeitpaket: libwebkit2gtk-4.1-0
+    chmod +x, dann oobe / login / run wie im README.
+    Der CI-Build ist grün. Ein durchgeklickter Linux-Desktop ist damit
+    nicht belegt (README: "Linux status").
+
+  Android aarch64, nur Termux
+    webagent-aarch64-linux-android
+    Kern, REPL, CLI. Kein Play-Store-APK, kein eingebettetes WebView.
+    Browser-Brains laufen dort nicht. Dafür wäre eine APK nötig;
+    die gibt es in diesem Repo nicht.
+    Target: aarch64-linux-android
+    Features: tui, ohne webview
+
+Eingebettete Brains: Windows = WebView2, Linux = WebKitGTK.
+Android/Termux = derselbe Kern ohne Browser.
+
+Der Rechner des Coders ist nicht die Zielplattform. Alpine, proot-Debian,
+Termux oder ein fremdes musl erzeugen die drei Artefakte nicht dadurch,
+dass man die Android-PoC-Anleitung (NDK, cargo-ndk, zigbuild) darauf
+anwendet. Die Android-PoC-Dateien bauen ein wry-WebView-Experiment,
+nicht die Release-Binaries.
+
+
+1. Fertige Binaries, ohne lokalen Cross-Build
+
+Tag v* lässt .github/workflows/release.yml die drei Artefakte bauen und
+an das GitHub-Release hängen. Das ist der Weg, der keinen bestimmten
+Coder-Rechner vorschreibt.
+
+  https://github.com/st0rax/webagent-rs/releases/latest
+
+Linux:   chmod +x webagent-linux-x86_64
+         Laufzeit: libwebkit2gtk-4.1-0
+Windows: exe und WebView2Loader.dll im selben Ordner
+Android: Binary nach Termux kopieren (aarch64), ausführbar machen.
+         Kein WebView erwarten.
+
+
+2. Wer welches Artefakt linken kann
+
+Der Host ist frei, die Link-Abhängigkeit nicht.
+
+  Artefakt                  Linker-Host, der das Release wirklich baut
+  ------------------------  ------------------------------------------
+  Windows exe + DLL         Windows (release.yml: windows-latest)
+  Linux gnu + WebKitGTK     glibc-Linux mit den WebKit-Dev-Paketen
+                            (release.yml: ubuntu-latest)
+  Android/Termux aarch64    Cross von einem Host, der den NDK-Clang
+                            ausführen kann (release.yml: ubuntu-latest,
+                            NDK r26d, API 24)
+
+Ein Host muss nicht alle drei können. Was er nicht linken kann, kommt
+aus dem Release, nicht aus einem geratenen Sysroot.
+
+Alpine/musl kann den offiziellen Linux-Artefakt nicht ersetzen.
+webagent-linux-x86_64 ist gnu und gegen WebKitGTK gelinkt.
+Ein musl-Binary mit --no-default-features ist ein anderes Programm:
+Kern/TUI ja, eingebetteter Browser nein, und es ist nicht das
+Release-Artefakt.
+
+proot-Debian auf Alpine oder Termux ist kein unterstützter Linker-Host.
+Wenn dort apt, pkg-config oder der NDK-Clang schon scheitern, nicht
+flicken. Artefakt anderswo bauen und nur die fertige Datei hinüberschieben.
+
+Termux kann das Android-Target nicht hosten. Der NDK-Prebuilt im
+Release-Job ist linux-x86_64 (glibc). Unter Termux läuft er nicht.
+Die lauffähige Android-Datei wird woanders gebaut und nach Termux kopiert.
+
+.cargo/config.toml in diesem Arbeitsbaum ist ein Termux-PoC
+(ANDROID_NDK_HOME erzwungen, cargo-ndk-Linker). Das ist nicht die
+Release-Konfiguration. Für die Befehle unten die Workflow-Umgebung
+setzen, nicht diese Datei als Wahrheit nehmen.
+
+
+3. Linux-Artefakt
+
+Host: glibc-Linux, auf dem pkg-config diese Module findet:
+  webkit2gtk-4.1, gtk+-3.0, libsoup-3.0
+Debian/Ubuntu-Namen, wie im Workflow:
+
+  sudo apt-get update
+  sudo apt-get install -y \
+    libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev pkg-config build-essential
+
+  rustup default stable
+  cargo build --locked --release --no-default-features --features tui,webview
+
+  Binary: target/release/webagent
+  Release-Name: webagent-linux-x86_64
+
+Zum Starten reicht libwebkit2gtk-4.1-0. Zum Linken die -dev-Pakete.
+Andere Distribution: dieselben pkg-config-Module, nicht die apt-Zeile
+nachbauen und nicht über das Android-NDK linken.
+
+Prüfung:
+
+  pkg-config --modversion webkit2gtk-4.1
+  ldd target/release/webagent | grep -E 'not found|webkit|gtk'
+
+
+4. Android/Termux-Artefakt (Cross)
+
+Host im Workflow: ubuntu-latest, NDK r26d, Target aarch64-linux-android,
+API 24. Kein cargo-ndk, kein webview, kein armv7 im Release.
+
+  rustup target add aarch64-linux-android
+
+  export ANDROID_NDK_HOME=/pfad/zu/ndk/r26d
+  export TC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+  export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$TC/aarch64-linux-android24-clang"
+  export CC_aarch64_linux_android="$TC/aarch64-linux-android24-clang"
+  export AR_aarch64_linux_android="$TC/llvm-ar"
+
+  cargo build --locked --release \
+    --target aarch64-linux-android \
+    --no-default-features --features tui
+
+  Binary: target/aarch64-linux-android/release/webagent
+  Release-Name: webagent-aarch64-linux-android
+
+Der Clang unter prebuilt/linux-x86_64 ist ein glibc-x86_64-Programm.
+Auf Alpine/musl und in Termux startet er nicht. Dann den Cross-Build
+auf einem glibc-x86_64-Linux machen (echtes Debian/Ubuntu, CI) und nur
+die fertige Binary nach Termux kopieren.
+
+Windows als NDK-Host ist im Release-Job nicht belegt. Der Prebuilt-Ordner
+heisst dort windows-x86_64, nicht linux-x86_64. Nicht raten: entweder
+den Linux-Job nachbauen oder das Release-Binary nehmen.
+
+Nicht bauen, wenn "Android lauffähig" gemeint ist:
+  cargo ndk, APK, wry, android-activity, webagent-android-poc,
+  armv7-linux-androideabi, cargo-zigbuild
+
+
+5. Windows-Artefakt
+
+Release-Job, nativ auf windows-latest, nicht von Linux gekreuzt:
+
+  rustup default stable
+  cargo build --locked --release --features tui
+
+  scripts/copy-webview2-loader.ps1 -Profile release
+  Ergebnis: target\release\webagent.exe und daneben WebView2Loader.dll
+  Release-Namen: webagent-windows-x86_64.exe und WebView2Loader.dll
+
+build.rs kopiert die DLL im WebView-Build mit, das Skript bleibt der
+Fallback. Ohne DLL startet die EXE nicht.
+
+Ein Linux-Host erzeugt diese EXE im Workflow nicht. build.rs kennt einen
+GNU/mingw-Zweig für die Versionsressource; das ist kein belegter
+Cross-Release. Solange kein Windows-Rechner da ist: Release-EXE laden,
+nicht von Alpine nach x86_64-pc-windows-gnu raten. WebView2 und die DLL
+hängen am Windows-Build.
+
+
+6. Was auf einem schwachen Host trotzdem entwickelbar ist
+
+Kern ohne Browser, auf dem Host, der rustc hat, einschliesslich Alpine:
+
+  cargo test --locked --no-default-features
+  cargo build --locked --no-default-features --features tui
+
+Das prüft Kern, REPL und CLI. Es ist nicht webagent-linux-x86_64 und
+nicht das Windows-Produkt. Nacktes cargo build zieht default =
+webview,tui und will auf Linux WebKitGTK. Auf Alpine und im proot
+deshalb die Flags immer setzen.
+
+Plattform, die man nicht linken kann, nicht lokal erzwingen.
+Artefakt aus Abschnitt 1 oder 3–5 nehmen und auf dem Ziel nur starten.
+
+
+7. Abnahme
+
+"Lauffähig" nur nach GOALS.md G-003 verbuchen: vollständiger SDLC-Lauf
+mit REVIEW_OK, gemergtem PR, Tag v*, grünem Release-Workflow und
+Dokumentation, die zum gemessenen SHA passt.
+
+Der Plattform-Rauch dieses Laufs, am Release-Asset:
+
+  Windows: exe und DLL gleiche Ordner, webagent --version, oobe.
+  Linux:   ldd ohne "not found", libwebkit2gtk-4.1-0 installiert,
+           webagent --version, oobe. Login braucht eine grafische Session.
+  Android: file(1) sagt aarch64, ELF für Android; in Termux starten;
+           REPL/CLI. Ein WebView-Fenster ist ein Fehlschlag der Erwartung,
+           kein fehlendes Paket.
+
+Nicht als Erfolg werten: Kompilat von webagent-android-poc, ein
+musl-Binary, ein proot-Debian, das nur bis pkg-config kommt,
+drei Artefakte ohne den SDLC-Lauf.

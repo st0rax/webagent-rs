@@ -384,6 +384,23 @@ pub(crate) fn navigate_url(
     wait_document_ready(webview, window, timeout, event_loop)
 }
 
+pub(crate) fn navigate_url_force(
+    webview: &wry::WebView,
+    window: &tao::window::Window,
+    url: &str,
+    timeout: Duration,
+    event_loop: &mut EventLoop<()>,
+) -> Result<()> {
+    // Kein Soft-Reuse: die Ziel-URL wird wirklich geladen. Das ist noetig,
+    // wenn die SPA auf derselben Origin steht (z. B. Landingpage) und eine
+    // bestimmte Konversation geladen werden soll.
+    nudge_compositor(webview, window, event_loop);
+    webview
+        .load_url(url)
+        .map_err(|e| PageDriverError::Protocol(e.to_string()))?;
+    wait_document_ready(webview, window, timeout, event_loop)
+}
+
 pub(crate) fn current_url(webview: &wry::WebView) -> Result<String> {
     webview
         .url()

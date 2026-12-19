@@ -9,7 +9,7 @@ use super::cdp::{
 use super::file_input::set_file_input_files_cdp;
 use super::page_ops::{
     capture_png, click_at_js, current_url, eval_js_with_timeout, insert_text_js, navigate_url,
-    press_key_js,
+    navigate_url_force, press_key_js,
 };
 use super::paste::paste_image_from_clipboard;
 use super::types::{PageMessage, PageSlot};
@@ -34,9 +34,14 @@ pub(crate) fn dispatch_page(slot: &mut PageSlot, msg: PageMessage, event_loop: &
         PageMessage::Navigate {
             url,
             timeout,
+            force,
             respond,
         } => {
-            let r = navigate_url(&slot.webview, &slot.window, &url, timeout, event_loop);
+            let r = if force {
+                navigate_url_force(&slot.webview, &slot.window, &url, timeout, event_loop)
+            } else {
+                navigate_url(&slot.webview, &slot.window, &url, timeout, event_loop)
+            };
             let _ = respond.send(r);
         }
         PageMessage::CurrentUrl { respond } => {

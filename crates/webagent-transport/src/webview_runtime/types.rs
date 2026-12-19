@@ -73,6 +73,10 @@ pub(crate) enum PageMessage {
     Navigate {
         url: String,
         timeout: Duration,
+        /// `true` laedt die Seite wirklich neu, auch wenn die Origin schon
+        /// offen und bereit ist. Noetig, um eine bestimmte Provider-
+        /// Konversation zu erreichen (die SPA laedt sie sonst nicht nach).
+        force: bool,
         respond: Sender<Result<()>>,
     },
     CurrentUrl {
