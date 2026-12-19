@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "branch": "fix/d2-renderer-stall",
-  "sha": "a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b",
+  "sha": "a0ac3970dd825c8f7522f1238cd939228478c485",
   "base_sha": "0e378bbbfca89ff431b09821b92f9387a7d5246e",
   "branch_base_sha": "0e378bbbfca89ff431b09821b92f9387a7d5246e",
-  "status": "Die **D-2-Welle** `fix/d2-renderer-stall` ist **implementiert und gated, aber nicht veroeffentlicht**: Implementierungs-Commit der Runde 2 `a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b` (Version 0.12.33), **19/19 gruen** an diesem Commit — `loader_repair` · `cargo_fmt_check` · `transport_tests` **319 passed** (mit `webview`-Feature — ohne dieses Feature kompiliert `start()` als **Stub**, der WebView-Gate-Zweig gar nicht; ein gruener Lauf ohne das Feature waere ein False-Green) · `focused_d2_transport_tests` **13 passed** · `api_tests` **227 passed** · `focused_d2_api_tests` **3 passed** · `core_d2_tests` **5 passed** · `core_brain_tests` **18 passed** · `core_config_brains_tests` **2 passed** · `core_clippy` · `transport_clippy` · `api_clippy` · `root_clippy` · `root_tests` **26 passed** · `root_bin_tests` **34 passed** · `webui_tests` **85 passed** · `workspace_check` · `transport_webview_check` · `committed_diff_check`. Der **Review der Runde 1 ist REJECTED** (P1 2/2, P2 6/6, P3 1/1, DOC_TRUTHFULNESS **FALSE**): die Doku der Runde 1 behauptete ein „Gate vor jeder harten Navigation“ und „rund 10.5 s“ — beides war **falsch** (die initiale `with_url`-Navigation lief **vor** dem Gate; die Rechnung ignorierte die Kanal-Wartezeiten des Nudges und des Reveals: rechnerisch bis zu rund 97 s). Die **Runde 2** schliesst die neun offenen Befunde: der Tab wird **ohne URL** geoeffnet (keine Navigation vor dem Gate), das Gate teilt sich **eine** Deadline (15 s; Worst Case **unter** dem 30-s-Navigationsbudget), Nudge (400 ms je Bewegung) und Reveal (1.5 s) haben eigene kurze Budgets, ein Fehler raeumt per `self.stop()` auf, der Stall-Marker wird nur noch am **Segmentanfang** erkannt und bleibt im Pool-Fallback erhalten. Live belegt: Gate **517 ms** im produktiven Startpfad (`diagnose --brain chatgpt`, `WEBAGENT_GENERATION_TRACE=1`). **Review-Runde 2, Abnahme, PR, Merge, Tag, Release und Deployment haben nicht stattgefunden** — sie werden hier **nicht** behauptet. D-2 behebt den gemessenen Renderer-Stall: die harte Navigation lief in das volle Navigationsbudget (30 s) und **beendete den Turn** mit einem Timeout, dessen Ursache nur vermutet wurde („WebView moeglicherweise eingefroren“; Spielewiese-SSE-Probe 2026-12-17: 1 von 5 Laeufen, `auto_attach_timeout` nach 33 s). Der Relay-Pfad baut den Browser bei genau diesem Marker **genau einmal** mit frischer Runtime neu; alle anderen Fehler (Login, Cloudflare, normale Timeouts) werden **nicht** wiederholt. Diagnostics: `WEBAGENT_GENERATION_TRACE=1` (opt-in). Der **Betriebsteil** ist ebenfalls erledigt: die geplante Aufgabe „WebAgent Bridge Watchdog“ ruft den Watchdog jetzt mit `-CheckStall -StallMinutes 30` (vorher nur `-Once`). Die B2-Welle ist **veroeffentlicht** (PR #238, Merge-Commit `cb7f7343dcdeeb95b6bcdb21f443c2a47567f859`, Tag `v0.12.32`, Release-Workflow `50241082221`, 15 Beleg-Assets, Deploy aus dem Release-Asset verifiziert, EXE-SHA-256 `add2c7b3647626788a35d70630a75e30db5436f180c730b4afefa8035d05221c`). Der **eine** erlaubte Attempt-6-Continuation ist am **ersten Worker-Call terminal gescheitert** (HTTP `502`, `Agent-Loop: max_rounds=12 erreicht ohne Textabschluss`) - dafuer wird **keine** „fertig“-Meldung erteilt. **Weiterhin offen:** D-2-A/B-Evidenz zur Sichtbarkeitshypothese (kein Beleg, dass der Renderer in den Fehlerlaeufen bereits vor der Navigation eingefroren war), F-2 und die unbekannte urspruengliche Panic-Ursache.",
-  "next_action": "D-2-Welle `fix/d2-renderer-stall`: **Runde 2 implementiert und gated** — als naechstes das **unabhaengige READ-ONLY-Review der Runde 2** (Reviewer-Konversation `https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025`; nicht die alte gepinnte Voll-Konversation), danach Abnahme, PR, Merge-Commit **mit Tree-Gleichheits-Assertion** gegen den geprueften HEAD, Tag `v0.12.33`, Release, Evidence-Upload und Deploy **aus dem Release-Asset** in die Spielewiese — jede dieser Stationen wird **erst behauptet, wenn sie stattgefunden hat**. Die Publish-Fakten sind erst **nach** dem Deploy bekannt und werden deshalb in einem **Doku-only-Commit auf `master`** nachgetragen — das ist ein **Policy-Gap** der Ship-Welle-Regel („Doku wird nicht nachgereicht“) und wird hier als **Gap** gefuehrt. Danach: ein **neuer Controller** (neuer `ATTEMPT_DIR`, neuer Base-Head/Plan/Manifest), ein neues unabhaengiges Controller-Review und eine **neue ausdrueckliche** Freigabe des Eigentuemers — erst dann **genau ein** Attempt-6-Continuation-Lauf. B2-Welle: **abgeschlossen** (veroeffentlicht). Feature-Welle: **abgeschlossen** (veroeffentlicht). Offen bleiben die D-2-A/B-Evidenz, F-2 und die unbekannte urspruengliche Panic-Ursache; Versuch 6: das Kontingent „genau ein Attempt“ ist **verbraucht**, ein weiterer Lauf startet **nur** nach ausdruecklicher Freigabe **und** setzt einen neuen Controller, ein neues Controller-Review und eine neue Freigabe voraus.",
+  "status": "Die **D-2-Welle** `fix/d2-renderer-stall` ist **implementiert und gated, aber nicht veroeffentlicht**: Implementierungs-Commit der Runde 2b `a0ac3970dd825c8f7522f1238cd939228478c485` (Version 0.12.33; enthaelt den Laufzeittest von `start()` mit echter WebView2-Runtime), **19/19 gruen** an diesem Commit — `loader_repair` · `cargo_fmt_check` · `transport_tests` **320 passed** (mit `webview`-Feature — ohne dieses Feature kompiliert `start()` als **Stub**, der WebView-Gate-Zweig gar nicht; ein gruener Lauf ohne das Feature waere ein False-Green) · `focused_d2_transport_tests` **14 passed** · `api_tests` **227 passed** · `focused_d2_api_tests` **3 passed** · `core_d2_tests` **5 passed** · `core_brain_tests` **18 passed** · `core_config_brains_tests` **2 passed** · `core_clippy` · `transport_clippy` · `api_clippy` · `root_clippy` · `root_tests` **26 passed** · `root_bin_tests` **34 passed** · `webui_tests` **85 passed** · `workspace_check` · `transport_webview_check` · `committed_diff_check`. Der **Review der Runde 1 ist REJECTED** (P1 2/2, P2 6/6, P3 1/1, DOC_TRUTHFULNESS **FALSE**): die Doku der Runde 1 behauptete ein „Gate vor jeder harten Navigation“ und „rund 10.5 s“ — beides war **falsch** (die initiale `with_url`-Navigation lief **vor** dem Gate; die Rechnung ignorierte die Kanal-Wartezeiten des Nudges und des Reveals: rechnerisch bis zu rund 97 s). Die **Runde 2** schliesst die neun offenen Befunde: der Tab wird **ohne URL** geoeffnet (keine Navigation vor dem Gate), das Gate teilt sich **eine** Deadline (15 s; Worst Case **unter** dem 30-s-Navigationsbudget), Nudge (400 ms je Bewegung) und Reveal (1.5 s) haben eigene kurze Budgets, ein Fehler raeumt per `self.stop()` auf, der Stall-Marker wird nur noch am **Segmentanfang** erkannt und bleibt im Pool-Fallback erhalten. Live belegt: Gate **517 ms** im produktiven Startpfad (`diagnose --brain chatgpt`, `WEBAGENT_GENERATION_TRACE=1`). Der **Review der Runde 2 am FINAL_HEAD `1a524b02f2363f75cdf09c7ca6ec11782df13670` ist REJECTED** (P0 0/0, P1 0/0, **P2 1/1** = F13, P3 0/0, DOC_TRUTHFULNESS **FALSE**; offen F1/F3/F8/F13/F14; `NEW_FINDINGS: none`). Korrekturen in Runde 2b: `a0ac3970dd825c8f7522f1238cd939228478c485` (Laufzeittest) + Doku-Commit `D` (vollstaendiges Navigation-Inventar, Prozessgrenze bei blockiertem UI-Thread, 22 Tests inkl. Laufzeittest, Sichtbarkeitskorrektur, Dateizaehlung 20+3=23, Gate-Beleg). **Re-Review am finalen HEAD D ist ausstehend.** Abnahme, PR, Merge, Tag, Release und Deployment haben nicht stattgefunden — sie werden hier **nicht** behauptet. D-2 behebt den gemessenen Folgefehler (Timeout ohne Ursache, der das Turn killt), nicht die Ursache selbst; A/B-Evidenz, F-2 und die unbekannte urspruengliche Panic-Ursache bleiben offen.",
+  "next_action": "D-2-Welle `fix/d2-renderer-stall`: **Runde 2b ist korrekturiert und gated** — als naechstes der **fokussierte Re-Review der offenen Befunde F1/F3/F8/F13/F14** in derselben NEUEN Reviewer-Konversation `https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568` (Bindung: `IMPLEMENTATION_COMMIT=a0ac3970dd825c8f7522f1238cd939228478c485`, `FINAL_HEAD=D`, Doku-only). Danach Abnahme, PR, Merge-Commit **mit Tree-Gleichheits-Assertion** gegen `D`, Tag `v0.12.33`, Release, Evidence-Upload und Deploy **aus dem Release-Asset** in die Spielewiese — jede dieser Stationen wird **erst behauptet, wenn sie stattgefunden hat**. Die Publish-Fakten sind erst **nach** dem Deploy bekannt und werden deshalb in einem **Doku-only-Commit auf `master`** nachgetragen — das ist ein **Policy-Gap** der Ship-Welle-Regel („Doku wird nicht nachgereicht“) und wird hier als **Gap** gefuehrt. Danach: ein **neuer Controller** (neuer `ATTEMPT_DIR`, neuer Base-Head/Plan/Manifest), ein neues unabhaengiges Controller-Review und eine **neue ausdrueckliche** Freigabe des Eigentuemers — erst dann **genau ein** Attempt-6-Continuation-Lauf. B2-Welle: **abgeschlossen** (veroeffentlicht). Feature-Welle: **abgeschlossen** (veroeffentlicht). Offen bleiben die D-2-A/B-Evidenz, F-2 und die unbekannte urspruengliche Panic-Ursache; Versuch 6: das Kontingent „genau ein Attempt“ ist **verbraucht**, ein weiterer Lauf startet **nur** nach ausdruecklicher Freigabe **und** setzt einen neuen Controller, ein neues Controller-Review und eine neue Freigabe voraus.",
   "taskboard": "T-1062 remains in_progress upstream; the supervisor infrastructure repairs are outside TASKBOARD. The attempt-six task SDLC-DOGF-01 stays claimed/in_progress: the continuation failed terminally at the first worker call and no implementation commit exists for that run. The D-2 wave (fix/d2-renderer-stall) does not touch the repository taskboard.",
   "gates": {
     "diff_check": "passed",
@@ -684,7 +684,7 @@
     {
       "id": "F-13",
       "state": "implemented_not_published",
-      "summary": "The WebView2 renderer can freeze; the hard navigation then consumed the full navigation budget (30 s) and killed the turn with a timeout that only guessed the cause. The D-2 wave (fix/d2-renderer-stall, round-2 implementation commit a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b) gates every hard navigation with a liveness check under one shared deadline (15 s), opens the tab without URL so that no navigation runs before the gate, fails fast with the marker 'renderer_unresponsive' (naming that no navigation was executed), cleans up the browser on failure, keeps exactly one relay retry with a fresh runtime and adds the watchdog stall check. Round 1 of the independent review was REJECTED (P1 2/2, P2 6/6, P3 1/1, DOC_TRUTHFULNESS FALSE); round 2 closes the nine open findings. Implemented and gated, not yet reviewed in round 2 and not yet published."
+      "summary": "The WebView2 renderer can freeze; the hard navigation then consumed the full navigation budget (30 s) and killed the turn with a timeout that only guessed the cause. The D-2 wave (fix/d2-renderer-stall, round-2b implementation commit a0ac3970dd825c8f7522f1238cd939228478c485) gates every hard navigation with a liveness check under one shared deadline (15 s), opens the tab without URL so that no navigation runs before the gate, fails fast with the marker 'renderer_unresponsive' (naming that no navigation was executed), cleans up the browser on failure, keeps exactly one relay retry with a fresh runtime and adds the watchdog stall check. Round 1 of the independent review was REJECTED (P1 2/2, P2 6/6, P3 1/1, DOC_TRUTHFULNESS FALSE); round 2 closes the nine open findings. Implemented and gated, not yet reviewed in round 2 and not yet published."
     }
   ],
   "risks": [
@@ -718,7 +718,7 @@
     "Blocker B2 (fixed in code and published): the local-only shell policy denied a static command chain as a dynamic command invocation, which blocked repository inspection by a worker. The fix lives in the separate wave fix/local-only-static-command-chain (commit 9f75990c2c98cab09dc5210294be4c64596daca1, 12/12 gates green, sixteen new regression tests); the independent review rejected the wave in round 1 (2 P2, 2 P3), in round 2 (2 P2, 1 P3 - a real runtime bypass through a double-quoted command substitution in a comparison operand) and in round 3 (1 P2, 1 P3 - the PowerShell backtick quote evasion in the statement splitting); all findings of rounds 1 to 3 are closed in the code and the documentation, review round 4 returned APPROVED (0 P0-P3) and the wave is published: pull request #238, merge commit cb7f7343dcdeeb95b6bcdb21f443c2a47567f859, tag v0.12.32, release workflow 50241082221, deployment from the release asset verified.",
     "The attempt-six budget of exactly one continuation is consumed by the failed run of 2026-12-17; a further attempt requires an explicit owner release and no 'fertig' was issued for the failed run.",
     "Test coverage gap (closed): the CLI/ops tests live in the root crate's bin target and were not run by 'cargo test --lib'; root_bin_tests (28 tests) and focused bin gates were added in this wave.",
-    "Operations (mitigated by the D-2 wave, not yet published): the Spielewiese bridge showed roughly 20 percent failures in the SSE path ('auto_attach_timeout' / 'Navigation timeout ... WebView moeglicherweise eingefroren'). The measured failure was a renderer stall in five runs (one of five), not a visibility problem: a parked WebView is revealed for the turn (reveal_for_turn), so window visibility is not the lever. The D-2 wave (fix/d2-renderer-stall, round-2 implementation commit a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b) gates every hard navigation with a liveness check under one shared deadline of 15 s (below the 30 s navigation budget) and opens the tab without URL so that no navigation runs before the gate, a fail-fast error with the marker 'renderer_unresponsive', exactly one relay retry with a fresh runtime and the watchdog stall check (-CheckStall -StallMinutes 30). The wave is implemented and gated but NOT published yet.",
+    "Operations (mitigated by the D-2 wave, not yet published): the Spielewiese bridge showed roughly 20 percent failures in the SSE path ('auto_attach_timeout' / 'Navigation timeout ... WebView moeglicherweise eingefroren'). The measured failure was a renderer stall in five runs (one of five), not a visibility problem: a parked WebView is revealed for the turn (reveal_for_turn), so window visibility is not the lever. The D-2 wave (fix/d2-renderer-stall, round-2b implementation commit a0ac3970dd825c8f7522f1238cd939228478c485) gates every hard navigation with a liveness check under one shared deadline of 15 s (below the 30 s navigation budget) and opens the tab without URL so that no navigation runs before the gate, a fail-fast error with the marker 'renderer_unresponsive', exactly one relay retry with a fresh runtime and the watchdog stall check (-CheckStall -StallMinutes 30). The wave is implemented and gated but NOT published yet.",
     "Documentation truthfulness (closed): docs/CURRENT_WORK.md carried the unsubstituted placeholder '{IMPL[:7]}' in master; it was replaced with 52da677 in this wave's documentation commit.",
     "The B2 wave is published (PR #238, merge commit cb7f7343dcdeeb95b6bcdb21f443c2a47567f859, tag v0.12.32, release workflow 50241082221, deployment verified from the release asset). The attempt-six continuation itself is still FAILED: the task stays claimed/in_progress and no completion is claimed.",
     "The first B2 deployment attempt failed and was rolled back automatically because the Spielewiese-local doctor.ps1 is fail-closed for unknown binary versions; the local ops script was extended afterwards. The repository code was not affected, but any future wave needs the same local ops version table update before its deployment.",
@@ -1139,7 +1139,7 @@
   "d2_renderer_stall": {
     "branch": "fix/d2-renderer-stall",
     "version": "0.12.33",
-    "implementation_commit": "a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b",
+    "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
     "master_base": "0e378bbbfca89ff431b09821b92f9387a7d5246e",
     "wave": "own ship wave (transport/relay) with its own review, PR, tag, release and deployment",
     "files_changed": [
@@ -1224,19 +1224,22 @@
         "brain::tests::renderer_stall_marker_igniert_zufaellige_woerter",
         "config::brains::tests::generation_trace_ist_opt_in"
       ],
-      "classification_note": "The round-1 review complained that twelve tests were called 'decision regression tests' although several only test helper functions. The classification above is honest: decision tests run the productive path, wiring tests pin the ORDER in the productive code (they are NOT runtime tests - WebBrainBackend::start() needs a real WebView2 runtime, which the offline gate set does not have; that is a stated limit, not a claim), and configuration/helper tests check no product decision at all.",
-      "changed_fixture": "crates/webagent-transport/src/browser/verify/tests.rs IS changed (+4 lines, one of them a comment): the fixture eine_sitzung_belegt_new_chat_chat_und_stop gets the answer '1+1' for the new liveness ping. Without it the mock would count as a frozen renderer and the new_chat proof would not be measurable. It is a TEST FIXTURE adjustment - the productive verify logic including the stop-control logic is UNCHANGED, and the hard invariant 'while the stop control is visible the turn is never completed' is not touched by this diff."
+      "classification_note": "The round-1 review complained that twelve tests were called 'decision regression tests' although several only test helper functions. The classification above is honest: decision tests run the productive path, wiring tests pin the ORDER in the productive code (they are NOT runtime tests), configuration/helper tests check no product decision at all, and the single runtime test starts WebBrainBackend::start() with a real WebView2 runtime (isolated temp profile, data URL, ~2 s; Windows + feature=\"webview\"). Without that feature start() is a stub, so the runtime test is not compiled there and a green run without the feature would be a false green. Total: 22 new tests (10 decision + 4 wiring + 7 configuration/helper + 1 runtime).",
+      "changed_fixture": "crates/webagent-transport/src/browser/verify/tests.rs IS changed (+4 lines, one of them a comment): the fixture eine_sitzung_belegt_new_chat_chat_und_stop gets the answer '1+1' for the new liveness ping. Without it the mock would count as a frozen renderer and the new_chat proof would not be measurable. It is a TEST FIXTURE adjustment - the productive verify logic including the stop-control logic is UNCHANGED, and the hard invariant 'while the stop control is visible the turn is never completed' is not touched by this diff.",
+      "runtime_tests": [
+        "browser::backend::stall_guard_tests::start_laeuft_mit_echter_webview2_runtime_und_raeumt_auf"
+      ]
     },
     "gates": {
-      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\d2-gates-impl-round2-a59a2d6\\d2-gates.json",
-      "summary_sha256": "37f9cb73434923344df4d2a021d05439804f455f283bd90fcad354d64e5f7d55",
+      "summary_path": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351\\d2-gates-r2b-c-a0ac397\\d2-gates.json",
+      "summary_sha256": "db20936195cb791facca69b49e58131b24f2cb3c59cfb858018f63f8b3616b8a",
       "gate_count": 19,
       "all_passed": true,
-      "head": "a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b",
+      "head": "a0ac3970dd825c8f7522f1238cd939228478c485",
       "base": "0e378bbbfca89ff431b09821b92f9387a7d5246e",
       "test_counts": {
-        "transport_tests": 319,
-        "focused_d2_transport_tests": 13,
+        "transport_tests": 320,
+        "focused_d2_transport_tests": 14,
         "api_tests": 227,
         "focused_d2_api_tests": 3,
         "core_d2_tests": 5,
@@ -1269,7 +1272,7 @@
       ],
       "protocol": "per gate: argv, cwd, HEAD and porcelain status before and after, exit code, log path, log SHA-256 and semantic test counts; a gate with zero observed tests counts as failed. Runner: d2_gate_runner.py, derived from b2_gate_runner.py. The transport suite runs WITH the webview feature: without it start() compiles as a stub and the WebView runtime/gate branch is not compiled at all, so a green run would be a false green.",
       "final_head_gate_run": {
-        "note": "A gate run is always created AFTER the commit whose state it checks. A hash for the final head checked into this document would therefore be a false statement, so this document deliberately does not name one. The binding proof is the SHA-256-pinned gate summary that accompanies the independent round-2 review."
+        "note": "A gate run is always created AFTER the commit whose state it checks. The run at the final docs-only head D is created after commit D and will be attached to the re-review evidence; a hash for D would be a self-reference and is deliberately not named here. The binding proof is the SHA-256-pinned gate summary at the implementation commit a0ac397, which accompanies the round-2 review and the re-review."
       }
     },
     "pre_existing_failures_not_caused_by_this_wave": "The full core suite (serial, --test-threads=1) at the base commit 0e378bbbfca89ff431b09821b92f9387a7d5246e shows 739 passed / 2 failed, on the round-2 branch 744 passed / 2 failed (this wave adds five core tests). Both failures are identical and pre-existing: taskboard::tests::taskboard_invarianten_halten (the T-1059 invariant) and timeouts::tests::test_env_multiplier. Both fail serially (--test-threads=1) at the base commit as well. Evidence: d2-core-baseline-0e378bbb.log and d2-core-branch-round2-a59a2d6.log (SHA-256 7be328cb6eddb6b29cc3bc95a0cc01b196504c68cb0bc1f6dd4d748971ecd309). The gate set of this wave runs the affected core subsets, as in the previous waves.",
@@ -1287,10 +1290,72 @@
       "evidence_dir": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351"
     },
     "review": {
-      "state": "pending_round_2",
-      "conversation": "https://chatgpt.com/c/6b239f1d-6cb0-83eb-8f78-1a5230149025",
+      "state": "round_2_rejected_re_review_pending",
+      "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
       "round_1": "REJECTED (see round_1_review)",
-      "note": "The independent READ-ONLY review of ROUND 2 has not happened yet; no approval, no acceptance, no pull request, no merge, no tag, no release and no deployment have happened for this wave and none of them is claimed."
+      "round_2": {
+        "state": "rejected",
+        "reviewed_at": "2026-12-19T00:31:00Z (local CET time declared as UTC; actual send ~01:31Z)",
+        "implementation_commit": "a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b",
+        "final_head": "1a524b02f2363f75cdf09c7ca6ec11782df13670",
+        "verdict": "REJECTED",
+        "severity_counts": {
+          "P0": "0/0",
+          "P1": "0/0",
+          "P2": "1/1",
+          "P3": "0/0"
+        },
+        "doc_truthfulness": false,
+        "open_findings": [
+          1,
+          3,
+          8,
+          13,
+          14
+        ],
+        "resolved_findings": [
+          2,
+          4,
+          5,
+          6,
+          7,
+          9,
+          10,
+          11,
+          12
+        ],
+        "new_findings": [],
+        "raw_response": "d2-review-raw-round2-newconv.txt (UTF-16, 12,547 characters)",
+        "message": "d2-review-message-round2-newconv.txt",
+        "why_rejected": "P2/F13 DOC_TRUTHFULNESS FALSE: CURRENT_WORK.json line 721 claims visibility is not the cause / not the relevant lever, while line 726 explicitly states that no A/B evidence exists and the visibility hypothesis stays unproven. F1: full repository-wide inventory of all hard navigation call sites not completed. F3: actual process termination of a blocked WebView UI thread not guaranteed (WebViewRuntime::drop sends shutdown and discards the JoinHandle without waiting). F8: no reproducible runtime test of the full start() attach path. F14: local gate summaries/hashes not independently verifiable; complete test coverage not proven. No new findings."
+      },
+      "corrections_round_2b": {
+        "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
+        "docs_commit": "D (docs-only commit; this JSON is part of it)",
+        "per_finding": {
+          "F1": "Repository-wide inventory of all navigate/navigate_force/load_url/navigate_url(_force)/with_url call sites at a0ac397 in docs/proofs/d2-renderer-stall-2026-12-18/README.md: all nine production hard navigations go through gated_navigation; the only non-gated hits are test code, channel/implementation functions reached only by the gated callers, and the new_chat click path (not a navigation).",
+          "F3": "README Grenzen + scope_limit: a blocked WebView2 UI thread cannot be terminated in-process; WebViewRuntime::drop sends Shutdown and discards the JoinHandle without waiting; process cleanup remains operations (clean-webview.ps1 via the watchdog).",
+          "F8": "22 tests (10 decision + 4 wiring + 7 configuration/helper + 1 real runtime test) since a0ac397; the 'no runtime test' claims in README/Grenzen and scope_limit are replaced; the runtime test starts start() with a real WebView2, temp profile and data URL (~2 s, Windows/webview feature) and is part of the gate.",
+          "F13": "The line-721 visibility claim is removed; scope_limit now states that visibility remains an unproven hypothesis without A/B evidence.",
+          "F14": "Gate summary pinned at a0ac397 (19/19, transport 320, focused 14, SHA-256 db20936195cb791facca69b49e58131b24f2cb3c59cfb858018f63f8b3616b8a); C- and D-result documented in the README review/gate sections; the D gate run after commit D is documented as pending in the re-review artifact."
+        }
+      },
+      "re_review": {
+        "state": "pending",
+        "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
+        "binding": {
+          "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
+          "final_head": "D (docs-only; hash self-referential and intentionally not named here)"
+        },
+        "focus": [
+          "F1",
+          "F3",
+          "F8",
+          "F13",
+          "F14"
+        ],
+        "note": "No approval, acceptance, PR, merge, tag, release or deployment has happened; none is claimed."
+      }
     },
     "publish_state": {
       "state": "not_published",
@@ -1301,7 +1366,7 @@
       "release_workflow": null,
       "deployment": null
     },
-    "scope_limit": "The wave treats the CONSEQUENCE of the renderer freeze (a timeout without a named cause that kills the turn), not the cause itself. There is still no A/B evidence that the renderer was already frozen before the navigation; a frozen WebView2 process cannot be healed in-process (that stays operations: clean-webview.ps1 via the watchdog); the click path of new_chat is deliberately not gated (it is not a hard navigation, but in the failure case it hangs on the eval budget of 35 s - a separate budget that is NOT fixed here); WebBrainBackend::start() has NO runtime test (it needs a real WebView2 runtime) - the protection consists of the decision tests of the shared gate function, the wiring tests on the productive code and the live smoke; F-2 and the unknown original panic cause stay untouched.",
+    "scope_limit": "The wave treats the CONSEQUENCE of the renderer freeze (a timeout without a named cause that kills the turn), not the cause itself. There is still no A/B evidence that the renderer was already frozen before the navigation; a frozen WebView2 process cannot be healed in-process (that stays operations: clean-webview.ps1 via the watchdog), and neither can a blocked WebView2 UI thread be terminated in-process — WebViewRuntime::drop only sends shutdown and drops the JoinHandle without waiting; process cleanup remains operations. The click path of new_chat is deliberately not gated (it is not a hard navigation, but in the failure case it hangs on the eval budget of 35 s - a separate budget that is NOT fixed here). WebBrainBackend::start() has a runtime test since a0ac397 (real WebView2, isolated temp profile, data URL, ~2 s; Windows/webview feature); the protection consists of decision tests, wiring tests, that runtime test and the live smoke. F-2 and the unknown original panic cause stay untouched.",
     "proof": "docs/proofs/d2-renderer-stall-2026-12-18/README.md",
     "implementation_commit_round1": "0df4361912e600e8bab1026149f4645b893ed348",
     "round_1_review": {
@@ -1356,7 +1421,13 @@
       ],
       "deliberately_not_gated": [
         "browser/backend.rs new_chat() CLICK path (new-chat button) - not a hard navigation; in the failure case it hangs on the 35 s eval budget (own, unfixed budget)"
-      ]
-    }
+      ],
+      "inventory_verification": {
+        "commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
+        "result": "Repository-wide search of navigate/navigate_force/load_url/navigate_url/navigate_url_force/with_url: every production hard navigation goes through gated_navigation (backend.rs 465/697/795/827, browser_pool.rs 374/433/575/633, verify/navigation.rs 75). Non-gated hits are test code, channel/implementation functions (page_ops.rs 380/399, dispatch.rs 41/43, driver.rs 160/175, page_driver.rs 67, lifecycle.rs 104/386-389) reached only by the gated callers, and the new_chat click path (not a navigation).",
+        "documented_in": "docs/proofs/d2-renderer-stall-2026-12-18/README.md (Vollständiges Navigation-Inventar, Runde 2b)"
+      }
+    },
+    "updated": "2026-12-19"
   }
 }

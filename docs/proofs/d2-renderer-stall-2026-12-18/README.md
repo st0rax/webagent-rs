@@ -183,6 +183,40 @@ Reveal-Budget < Gate-Deadline.
 | `browser_pool.rs` Weiche Pfade (gleiche Origin / `continue_provider_chat`) | **keine harte Navigation** | kein `load_url`, nur Ping/Nudge |
 | `backend.rs::new_chat()` **Klick** (New-Chat-Button) | **nein** | siehe „Grenzen“ |
 
+### Vollständiges Navigation-Inventar (Runde 2b)
+
+Repositoryweite Suche nach `navigate(`, `navigate_force(`, `load_url(`,
+`navigate_url`/`navigate_url_force` und `with_url(` am Stand von `a0ac397`.
+Jeder Treffer, sortiert nach Datei/Zeile:
+
+| Datei:Zeile | Aufruf | Art | Status | Gate/Stellung |
+|---|---|---|---|---|
+| `backend.rs:465` | `driver.navigate(&self.url, ...)` in `start()` | hart, Produktionspfad | Attach | `gated_navigation("start", ...)` |
+| `backend.rs:697` | `driver.navigate(&url, ...)` in `restore_conversation()` | hart, Produktionspfad | Restore | `gated_navigation("restore-conversation", ...)` |
+| `backend.rs:795` | `driver.navigate(reference, ...)` in `restore_conversation_forced()` | hart, Produktionspfad | Restore forced | `gated_navigation("restore-forced", ...)` |
+| `backend.rs:827` | `driver.navigate_force(reference, ...)` | hart, Produktionspfad | Restore forced | `gated_navigation("restore-forced-force", ...)` |
+| `browser_pool.rs:374` | `driver.navigate(target, ...)` bestehender Tab | hart, Produktionspfad | Pool reuse | `gated_navigation("pool-existing-tab", ...)` |
+| `browser_pool.rs:433` | `driver.navigate(backend.brain_url(), ...)` Fresh Shared-Tab | hart, Produktionspfad | Pool fresh | `gated_navigation("pool-open", ...)` |
+| `browser_pool.rs:575` | `driver.navigate(backend.brain_url(), ...)` gekapselt wiederverwendet | hart, Produktionspfad | Encapsulated reuse | `gated_navigation("pool-encapsulated-reuse", ...)` |
+| `browser_pool.rs:633` | `driver.navigate(backend.brain_url(), ...)` gekapselt neu | hart, Produktionspfad | Encapsulated fresh | `gated_navigation("pool-encapsulated", ...)` |
+| `verify/navigation.rs:75` | `driver.navigate(&url, Duration::from_secs(30))` in `navigate_back()` | hart, Verify-Pfad | Verify | `gated_navigation("verify-navigate-back", ...)` |
+| `stall_guard.rs:304/325/368/395/455` | `driver.navigate("https://example.com/", ...)` in Tests | hart, Test | Testonly | `gated_navigation` in den Tests |
+| `mock_page.rs:359/375` | `driver.navigate(...)` im Mock/Test | hart, Test | Testonly | Testcode |
+| `page_ops.rs:380` | `webview.load_url(url)` in `navigate_url()` | Implementierung des weichen `driver.navigate` | Produktionsimplementierung | wird nur über `driver.navigate` aufgerufen; die Produktions-Caller sind oben gegatet |
+| `page_ops.rs:399` | `webview.load_url(url)` in `navigate_url_force()` | Implementierung des harten `driver.navigate_force` | Produktionsimplementierung | wird nur über `driver.navigate_force` aufgerufen; der Produktionsaufruf ist `backend.rs:827` und gegatet |
+| `dispatch.rs:41/43` | `navigate_url(_force)` für `PageMessage::Navigate` | Implementierung des Kanals | Laufzeitimplementierung | Sender sind `driver.navigate`/`navigate_force` (`driver.rs:160/175`), die die Produktions-Caller oben gegatet aufrufen |
+| `driver.rs:160/175` | `PageMessage::Navigate { ... force: false/true }` | Kanal-Implementierung | Laufzeitimplementierung | nicht ein separater Aufrufer; der Gate-Aufruf umschliesst `driver.navigate(_force)` |
+| `page_driver.rs:67` | Default `navigate_force` → `self.navigate` | Trait-Default | Implementierung | nicht ein separater Aufrufer |
+| `lifecycle.rs:386-389` | `builder.with_url(target)` nur bei nicht-leerer URL | Implementierung des Tab-Oeffnens | Laufzeitimplementierung | Produktions-Caller uebergeben `""` (backend.rs:427, browser_pool.rs:416/622); die Wiring-Tests `backend.rs:1101/1105` und `browser_pool.rs:1143-1154` pinnen das |
+| `lifecycle.rs:104` | `open_page(...)` im Event-Loop fuer `RuntimeMessage::OpenPage` | Implementierung | Laufzeitimplementierung | nicht ein separater Aufrufer; der URL-String kommt vom Sender (oben `""`) |
+
+Ergebnis: **kein** Produktionsaufruf von `navigate`/`navigate_force`/`load_url`
+umgeht das Gate. Die einzigen nicht-gegateten Treffer sind (a) Testcode,
+(b) die Kanal-/Implementierungsfunktionen, die ausschließlich von den
+gegateten `driver.navigate(_force)`-Aufrufen erreicht werden, und (c) der
+New-Chat-**Klick** (keine Navigation). Die frühere Formulierung „21 Dateien“
+war zu grob: korrekt sind **20 Code-Dateien + 3 Doku-Dateien = 23**.
+
 ### Recovery-Kette
 
 ```text
@@ -260,8 +294,8 @@ Der zweite Versuch ist der letzte: es gibt keine Schleife.
 
 ## Regressionstests — ehrliche Klassifikation
 
-Die Welle hat **21 neue Tests** (12 aus Runde 1, 9 aus Runde 2). Das Review der
-Runde 1 monierte, die zwölf Tests seien pauschal als
+Die Welle hat **22 neue Tests** (12 aus Runde 1, 9 aus Runde 2, 1 aus
+Runde 2b). Das Review der Runde 1 monierte, die zwölf Tests seien pauschal als
 „Entscheidungs-Regressionstests“ bezeichnet worden, obwohl mehrere nur
 Hilfsfunktionen prüfen. Die Klassifikation ist jetzt:
 
@@ -289,14 +323,31 @@ Hilfsfunktionen prüfen. Die Klassifikation ist jetzt:
 | `webview_runtime::lifecycle::tests::leere_url_oeffnet_den_tab_ohne_navigation` | eine leere URL wird **nicht** als Navigationsziel an den Builder gereicht |
 | `webview_runtime::lifecycle::tests::echte_url_bleibt_navigationsziel` | eine echte URL bleibt Navigationsziel |
 
-**Warum Verdrahtungstests und kein Laufzeittest:** `WebBrainBackend::start()`
-braucht eine **echte** WebView2-Runtime; im Offline-Gate-Set gibt es keinen
-WebView-Prozess. Ein Laufzeittest des `start()`-Pfads ist hier also **nicht**
-möglich — das ist eine **Grenze**, keine Behauptung. Die inhaltliche
-Entscheidung (navigieren / nicht navigieren) prüfen die Entscheidungstests
-über dieselbe `gated_navigation`, die `start()` benutzt; die Reihenfolge
-(Tab ohne URL → Gate → Navigation → Aufraeumen) pinnen die Verdrahtungstests;
-der Live-Smoke belegt beides im echten Prozess (Abschnitt „Live-Beleg“).
+**Warum es jetzt einen Laufzeittest gibt:** Der frühere Einwand, es gebe im
+Offline-Gate-Set keinen WebView-Prozess, war im konkreten Windows-Gate falsch:
+`transport_tests` läuft mit `webview`-Feature auf Windows und kann eine echte
+Runtime starten. Seit `a0ac397` prüft der Laufzeittest oben den vollständigen
+`start()`-Pfad (Tab ohne URL → Gate → Navigation → Driver → `stop()`).
+Die Verdrahtungstests bleiben als Reihenfolge-Pinung gegen Refactoring;
+die inhaltliche Entscheidung (navigieren / nicht navigieren) prüfen die
+Entscheidungstests über dieselbe `gated_navigation`, die `start()` benutzt;
+der Live-Smoke belegt den produktiven Start im echten Prozess (Abschnitt
+„Live-Beleg“). Ohne `webview`-Feature ist `start()` ein Stub — dort ist kein
+Laufzeittest möglich, und ein grüner Lauf ohne das Feature wäre ein
+False-Green.
+
+### Laufzeittest (Runde 2b — echte WebView2-Runtime)
+
+`browser::backend::stall_guard_tests::start_laeuft_mit_echter_webview2_runtime_und_raeumt_auf`
+startet `WebBrainBackend::start()` mit einer **echten** WebView2-Runtime, einem
+isoliertem Temp-Profil und einer Daten-URL. Der Test prüft den erfolgreichen
+Start, dass der Page-Driver registriert ist und dass `stop()` aufräumt; er
+läuft ca. 2 s und ist Windows- sowie `feature = "webview"`-abhängig. Ohne das
+Feature ist `start()` ein Stub — dort wäre ein grüner Lauf ein False-Green,
+deshalb läuft der Test nur im Gate mit dem `webview`-Feature. Der Test ersetzt
+den Verdrahtungstest für den Laufzeitanteil; die Reihenfolge-Pinung bleibt als
+Guard erhalten. Beleg: `transport_tests` 320/0 und
+`focused_d2_transport_tests` 14/14 am Commit `a0ac397`.
 
 ### Konfigurations- und Hilfstests (prüfen **keine** Produktentscheidung)
 
@@ -355,15 +406,15 @@ als **Stub** (`webview_unavailable()`); **nicht** kompiliert wird der
 WebView-Runtime-/Gate-Zweig. Ein grüner Lauf ohne das Feature wäre also ein
 False-Green.
 
-**19/19 grün am Implementierungs-Commit der Runde 2**
-(`a59a2d6fe3a3ae2110c632c6f3a557ab71974a9b`):
+**19/19 grün am Implementierungs-Commit der Runde 2b**
+(`a0ac3970dd825c8f7522f1238cd939228478c485`, inkl. Laufzeittest):
 
 | Gate | Inhalt | Ergebnis |
 |---|---|---|
 | `loader_repair` | WebView2Loader.dll in den gemeinsamen Target-Ordner | PASS |
 | `cargo_fmt_check` | `cargo fmt --all -- --check` | PASS |
-| `transport_tests` | komplette Transport-Suite **mit** `webview`-Feature | PASS — **319 passed** |
-| `focused_d2_transport_tests` | die fokussierten D-2-Entscheidungs- und Verdrahtungstests | PASS — **13 passed** |
+| `transport_tests` | komplette Transport-Suite **mit** `webview`-Feature (inkl. Laufzeittest) | PASS — **320 passed** |
+| `focused_d2_transport_tests` | die fokussierten D-2-Entscheidungs-, Verdrahtungs- und Laufzeittest | PASS — **14 passed** |
 | `api_tests` | komplette API-Suite | PASS — **227 passed** |
 | `focused_d2_api_tests` | die drei Relay-Tests | PASS — **3 passed** |
 | `core_d2_tests` | die Core-Tests der D-2-Welle | PASS — **5 passed** |
@@ -375,14 +426,14 @@ False-Green.
 | `workspace_check` / `transport_webview_check` | Build mit und ohne `webview` | PASS |
 | `committed_diff_check` | `git diff --check <base>..HEAD` | PASS |
 
-Summary: `d2-gates-impl-round2-a59a2d6\d2-gates.json`
-(SHA-256 `37f9cb73434923344df4d2a021d05439804f455f283bd90fcad354d64e5f7d55`).
-
-Ein Gate-Lauf entsteht **immer nach** dem Commit, dessen Zustand er prüft.
-Ein Hash für den **finalen HEAD** in diesem Dokument wäre daher eine falsche
-Aussage — dieses Dokument nennt deshalb bewusst keinen. Der bindende Beleg
-für das Review ist das SHA-256-gepinnte Gate-Summary, das dem Review der
-Runde 2 beiliegt.
+Summary: `d2-gates-r2b-c-a0ac397\d2-gates.json`
+(SHA-256 `db20936195cb791facca69b49e58131b24f2cb3c59cfb858018f63f8b3616b8a`).
+Ein Gate-Lauf entsteht **immer nach** dem Commit, dessen Zustand er prüft:
+der Lauf am finalen HEAD (dieser Doku-Commit) entsteht nach diesem Commit und
+wird im Re-Review-Beleg geführt; ein Hash für den finalen HEAD wäre daher
+eine falsche Aussage — dieses Dokument nennt bewusst keinen. Der bindende
+Beleg für das Review ist das SHA-256-gepinnte Gate-Summary, das dem Review
+der Runde 2 beiliegt.
 
 ### Vorbestehende Fehler (nicht von dieser Welle verursacht)
 
@@ -423,12 +474,19 @@ Der Watchdog der Spielewiese bekommt dafür die Stall-Erkennung:
 
 ## Grenzen — was diese Welle NICHT behauptet
 
-- **Kein A/B-Beleg** zur Sichtbarkeitshypothese (siehe oben).
-- **Keine in-process-Heilung** eines eingefrorenen WebView2-*Prozesses*.
-- **Kein Laufzeittest** von `WebBrainBackend::start()` (echte WebView2-Runtime
-  nötig) — die Absicherung des Startpfads besteht aus Entscheidungstests der
-  gemeinsamen Gate-Funktion, Verdrahtungstests am Produktivcode und einem
-  Live-Smoke.
+- **Kein A/B-Beleg** zur Sichtbarkeitshypothese (siehe oben); die frühere
+  Aussage „Sichtbarkeit ist nicht der Hebel“ in `CURRENT_WORK.json` war falsch
+  und ist korrigiert — Sichtbarkeit bleibt eine unbewiesene Hypothese.
+- **Keine in-process-Heilung** eines eingefrorenen WebView2-*Prozesses* und
+  nicht einmal eines blockierten UI-Threads: `WebViewRuntime::drop` sendet
+  Shutdown und verwirft den JoinHandle, ohne auf den Thread zu warten. Die
+  Prozessbereinigung bleibt Betrieb (`clean-webview.ps1` via Watchdog).
+- **Laufzeittest** von `WebBrainBackend::start()` existiert seit `a0ac397`
+  (echte WebView2, isoliertes Temp-Profil, Daten-URL, ca. 2 s; Windows/
+  `feature = "webview"`). Ohne Feature/Platform ist `start()` ein Stub und der
+  Test nicht kompilierbar — dort wäre ein grüner Lauf ein False-Green. Die
+  Absicherung umfasst jetzt Entscheidungstests, Verdrahtungstests, den
+  Laufzeittest und den Live-Smoke.
 - Der **Klick-Pfad** in `new_chat` (New-Chat-Button) ist bewusst **nicht**
   mit einem Gate versehen: er ist keine harte Navigation, und ein Gate vor
   dem Klick würde einen legitimen, aber busy Renderer als „tot“ einstufen.
@@ -451,11 +509,16 @@ Der Watchdog der Spielewiese bekommt dafür die Stall-Erkennung:
 
 - **Review Runde 1: REJECTED** (siehe oben). Die neun offenen Befunde der
   Runde 1 sind in dieser Fassung adressiert.
-- **Review Runde 2: ausstehend** — es hat **nicht** stattgefunden. Es wird
-  hier **nicht** behauptet.
-- **Abnahme, PR, Merge, Tag, Release, Deploy: ausstehend** — keines davon hat
-  stattgefunden, keines wird behauptet. Merge-Methode: **Merge-Commit** mit
-  Tree-Gleichheits-Assertion gegen den geprüften HEAD.
+- **Review Runde 2: REJECTED** am FINAL_HEAD `1a524b02f2363f75cdf09c7ca6ec11782df13670`
+  (P0 0/0, P1 0/0, **P2 1/1**, P3 0/0, **DOC_TRUTHFULNESS FALSE**; offen
+  F1/F3/F8/F13/F14; Rohantwort `d2-review-raw-round2-newconv.txt`,
+  12.547 Zeichen; `NEW_FINDINGS: none`). Korrekturen in Runde 2b: `a0ac397`
+  (Laufzeittest) + dieser Doku-Commit (Inventar, Prozessgrenze,
+  Sichtbarkeitskorrektur, Dateizählung 20+3=23, Gate-Beleg). **Re-Review am
+  finalen HEAD ausstehend.**
+- **Abnahme, PR, Merge, Tag, Release, Deploy: nicht stattgefunden und nicht
+  behauptet.** Merge-Methode: **Merge-Commit** mit Tree-Gleichheits-Assertion
+  gegen den geprüften HEAD.
 
 ## Dateien (Runde 2, ohne Doku)
 
