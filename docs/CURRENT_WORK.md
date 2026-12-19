@@ -1,5 +1,7 @@
 ﻿## Jetzt (Kurzfassung - Maschine: docs/CURRENT_WORK.json)
 
+- T-1062 Live-Smoke Pipeline-Erfolg (2026-12-19): Coder, Review REVIEW_OK, Merge per Fast-Forward, Tag v0.12.33, Merge-SHA e6face40ceeeefdf5da7cdd965c087573b17d485. Hinweis: Release-Workflow-Run https://github.com/st0rax/webagent-rs/actions/runs/50431298166 endete mit failure, Release-Asset webagent-windows-x86_64.exe daher vermutlich nicht erzeugt (offen).
+
 ### Agent-Loop-Budget 12 -> 50 (2026-12-19, T-1062-Live-Smoke-Enablement)
 
 - Änderung: `webagent_api::agent_tools::DEFAULT_MAX_ROUNDS` und `webagent_tui::chat_agent::DEFAULT_MAX_ROUNDS` von 12 auf 50 angehoben; `ORCHESTRATOR_MAX_ROUNDS` bleibt 24.
