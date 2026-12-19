@@ -26,6 +26,7 @@ This is **not** the same as connecting directly to a model provider with an API 
 | Which tasks are available, claimed, or complete? | [TASKBOARD.json](TASKBOARD.json) | **Source of truth** for task status and claims |
 | What is the current handover state? | [CURRENT_WORK.md](CURRENT_WORK.md) | Concise operational state and next safe action |
 | How does the system work? | [OVERVIEW.md](OVERVIEW.md) | Current conceptual overview; live capabilities need separate evidence |
+| How do I build or run this on Windows, Linux, or Android? | [BUILD_AND_PLATFORMS.md](BUILD_AND_PLATFORMS.md) | Per-platform build matrix, release-artifact path, host prerequisites (linkers, WebKitGTK, NDK), and acceptance checks |
 | How do modules relate? | [ARCHITECTURE.md](ARCHITECTURE.md) | A snapshot of the module map; verify it against current code |
 | Which agent rules apply? | [AGENTS.md](../AGENTS.md) | Binding rules; read the entire file before work |
 | How are changes checked and submitted? | [CONTRIBUTING.md](../CONTRIBUTING.md), [COLLABORATION.md](COLLABORATION.md) | Gates, branches, pull requests, and handover |
@@ -62,7 +63,7 @@ The implementation may evolve. Before introducing abstractions, inspect existing
 - **Harness:** The surrounding code that provides sessions, tools, context, events, and execution boundaries.
 - **API bridge:** A local OpenAI-compatible HTTP interface to the Brain/inference function. Claim compatibility for a particular endpoint or parameter only when code or tests support it.
 - **Capability proof:** A measurement for a specific capability. A selector, configuration entry, or successful build alone does not prove working live behavior.
-- **Bazaar / taskboard:** The coordinated development workflow: one task per contributor, defined scope, a dedicated branch, reproducible checks, and a pull request. When the board has `free` tasks (e.g. Phase 21 UI-crate extraction in `docs/arch/STRUCTURE_BAZAAR.md`), claim exactly one with unmet `depends_on` cleared; do not open a parallel mega-refactor.
+- **Bazaar / taskboard:** The coordinated development workflow: one task per contributor, defined scope, a dedicated branch, reproducible checks, and a pull request. When the board has `free` tasks, claim exactly one with unmet `depends_on` cleared; do not open a parallel mega-refactor.
 
 ## Safe onboarding for developers and agents
 

@@ -22,7 +22,7 @@ This README is the door. You already have an Auftrag. Do not wait for a chat, an
 6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
 
-Free cells for new contributors: **T-1063**, **T-1064**, **T-1065**. Each is independent; multiple contributors can claim different cells and work in parallel on separate branches. If all are claimed, the standing rule above applies: next free id in the board. Shipped platforms are in [Platforms and release binaries](#platforms-and-release-binaries). Do not treat `ANDROID_POC.md`, a musl binary, or a guessed Issue as the product path.
+Free cells are whatever [`docs/TASKBOARD.json`](docs/TASKBOARD.json) shows as `"status": "free"` **right now** — there is no fixed ID list in prose (lists like this go stale within days; this very paragraph used to name three cells that are all done). Multiple contributors can claim different cells and work in parallel on separate branches. If none is free, the standing rule in step 5 applies. Shipped platforms and their honest status are in [Platforms and release binaries](#platforms-and-release-binaries); build/host requirements per OS are in [docs/BUILD_AND_PLATFORMS.md](docs/BUILD_AND_PLATFORMS.md). Do not treat `ANDROID_POC.md`, a musl binary, or a guessed Issue as the product path.
 
 ## New here?
 
@@ -80,7 +80,9 @@ The chat plans; your computer executes. To check whether the interface is usable
 
 ## Release status and provider evidence
 
-**Released version:** [v0.12.0](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.0) (FINISH 2026-12-02, commit `e95de46`). Earlier tags (`v0.11.10`…`v0.11.12`) remain history; the previous Cargo/`v0.11.12` drift is closed. T-961 narrow acceptance remains recorded in [`GOALS.md`](GOALS.md), [`docs/proofs/T-961/semantic-denial-retry/README.md`](docs/proofs/T-961/semantic-denial-retry/README.md) and [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md). The local web UI is the primary interface and is connected to the real `/api/*` endpoints. See `docs/CURRENT_WORK.md` for the current handover.
+**Current release:** the tag list and [GitHub Releases](https://github.com/st0rax/webagent-rs/releases/latest) are the source of truth. Prose version claims in this README go stale — this section said "v0.12.0" while v0.12.33 was already current; check the release page, not this sentence.
+
+**Historical note (2026-12-02):** v0.12.0 (FINISH, commit `e95de46`). Earlier tags (`v0.11.10`…`v0.11.12`) remain history; the previous Cargo/`v0.11.12` drift is closed. T-961 narrow acceptance remains recorded in [`GOALS.md`](GOALS.md), [`docs/proofs/T-961/semantic-denial-retry/README.md`](docs/proofs/T-961/semantic-denial-retry/README.md) and [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md). The local web UI is the primary interface and is connected to the real `/api/*` endpoints. See `docs/CURRENT_WORK.md` for the current handover.
 
 **Project close-out:** T-1028 (CLI groups slice 1) merged via PR #126 (`1ee128c`, CI + Android green). Spielewiese runs `webagent 0.12.0 (e95de4670)` (SHA-256 `402C2DE9…530FB6F0`); doctor + test-bridge 9/9. Rollback: `Desktop\spielewiese\backups\deploy-20261202-022048\`. Default brain remains `chatgpt`; ops bridge uses `--brain auto`. No remote production deployment. Known limits: see GOALS „Was wahr ist“.
 
@@ -114,7 +116,16 @@ Provider selectors live in [`selectors/`](selectors/); porting rules are in [`CO
 
 ## Build and test
 
-A Rust toolchain is required for development. Common checks include:
+A Rust toolchain is required for development. **Read the host prerequisites first** — the most common first-build failures are missing linkers, not missing code:
+
+- **Windows:** Visual Studio Build Tools (MSVC `link.exe`) **or** the GNU toolchain **plus** `gcc`/`dlltool` on PATH. Missing either produces `link.exe not found` or `error calling dlltool`.
+- **Linux (glibc):** `libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev pkg-config build-essential` for the WebView build.
+- **Android:** cross-build from glibc Linux with the NDK (r26d, API 24); Termux/Alpine cannot host the Android target.
+- **Weak hosts (Alpine, no WebView):** core/REPL/CLI with `--no-default-features --features tui`.
+
+The full per-platform matrix, exact commands, and acceptance checks are in [docs/BUILD_AND_PLATFORMS.md](docs/BUILD_AND_PLATFORMS.md).
+
+Common checks include:
 
 ```
 cargo fmt --all -- --check
@@ -234,11 +245,11 @@ Never commit credentials, tokens, cookies, private transcripts, `.env` files, or
 
 ## Platforms and release binaries
 
-| Platform | Artifact | Notes |
-|---|---|---|
-| Windows x86_64 | `webagent-windows-x86_64.exe` + `WebView2Loader.dll` | Web UI by default, REPL, CLI, embedded WebView2 |
-| Linux x86_64 | `webagent-linux-x86_64` | Web UI by default, REPL, CLI, embedded WebView via WebKitGTK; requires `libwebkit2gtk-4.1-0` |
-| Android aarch64 | `webagent-aarch64-linux-android` | Core, REPL, and CLI for Termux; no Play Store APK or embedded WebView |
+| Platform | Artifact | Notes | Status |
+|---|---|---|---|
+| Windows x86_64 | `webagent-windows-x86_64.exe` + `WebView2Loader.dll` | Web UI by default, REPL, CLI, embedded WebView2 | Used regularly |
+| Linux x86_64 | `webagent-linux-x86_64` | Web UI by default, REPL, CLI, embedded WebView via WebKitGTK; requires `libwebkit2gtk-4.1-0` | CI build green; not yet exercised on a real Linux desktop |
+| Android aarch64 | `webagent-aarch64-linux-android` | Core, REPL, and CLI for Termux; no Play Store APK or embedded WebView | Binary ships; no embedded browser by design |
 
 GitHub Releases are created from `v*` tags by [the release workflow](.github/workflows/release.yml). Embedded-WebView brains run on Windows (WebView2) and Linux (WebKitGTK). Android/Termux uses the same core without an embedded browser.
 

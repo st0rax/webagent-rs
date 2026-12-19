@@ -45,7 +45,7 @@ Gegenprobe mit einem Symbol, das vorher schon existierte, gehört dazu.
 
 ## 0b. Neuer Agent/Contributor?
 
-Die Tür ist die README, Abschnitt „Sent here to contribute?“. Diese Datei ist Schritt 2 der dort genannten Lesereihenfolge. Nicht in `docs/ONBOARDING.md` oder `docs/AGENTS_QUICK.md` anfangen; die verweisen zurück auf die README. `docs/ROLES.md` erst lesen, wenn die Aufgabe eine Rolle nennt.
+Die Tür ist die README, Abschnitt „Sent here to contribute?“. Diese Datei ist Schritt 2 der dort genannten Lesereihenfolge. Nicht in `docs/ONBOARDING.md` oder `docs/AGENTS_QUICK.md` anfangen; die verweisen zurück auf die README. `docs/ROLES.md` erst lesen, wenn die Aufgabe eine Rolle nennt. Build- und Plattformfragen (Windows/Linux/Android, Cross-Build, schwache Hosts, erste Build-Fehler wie `link.exe not found`) beantwortet `docs/BUILD_AND_PLATFORMS.md`.
 
 ## 1. Was ist dieses Repo?
 
@@ -80,10 +80,12 @@ Ein Task, ein Branch, ein Scope. Nichts davon ist optional.
 Der Auftrag kommt aus `docs/TASKBOARD.json`, nicht aus einem Chat und nicht
 aus einer Issue-Nummer. Mehrere Contributors können gleichzeitig arbeiten:
 jeder claimt eine eigene `free`-Zelle und arbeitet auf einem eigenen,
-isolierten Branch. Die ersten freien Zellen sind **T-1063, T-1064, T-1065**;
-sie sind unabhängig voneinander. Claimst du eine, ist sie dein Auftrag;
-claimst du nie eine, die bereits einen `owner` trägt. G-003
-ist die Produktdefinition, das Board ist die Claim-Quelle.
+isolierten Branch. Freie Zellen sind, was `docs/TASKBOARD.json` im Moment als
+`"status": "free"` zeigt — es gibt keine feste ID-Liste in Prosa (sie veraltet
+binnen Tagen; frühere Fassungen dieser Datei nannten Zellen, die längst done
+waren). Claimst du eine, ist sie dein Auftrag; claimst du nie eine, die bereits
+einen `owner` trägt. G-003 ist die Produktdefinition, das Board ist die
+Claim-Quelle.
 
 1. Freien Task (`"status": "free"`) in `docs/TASKBOARD.json` wählen.
    Ist keiner frei: nicht den Maintainer fragen. Nächste ID anlegen, G-003
@@ -155,6 +157,6 @@ mit Datum.
 - Keine Force-Pushes, keine History-Rewrites. Rücknahmen sind neue Commits.
 - Keine Secrets oder Tokens lesen, kopieren oder committen.
 - `data/` und `profiles/` enthalten Cookies und Sitzungen — niemals committen.
-- `C:\Users\storax\.zcode\v2\config.json` nicht anfassen.
+- Machine-spezifische Eigentums-Pfade (z. B. eine `.zcode`-Config unter `C:\Users\…`) nicht anfassen.
 - Live-Tests gegen Anbieter nur im Rahmen deren Nutzungsbedingungen und nur
   nach ausdrücklicher Freigabe.

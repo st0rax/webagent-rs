@@ -4762,6 +4762,326 @@
         "webagent_linux_dev.md",
         "webagent-rs-xcomp.txt"
       ]
+    },
+    {
+      "id": "T-1066",
+      "title": "G-003: Prove the Linux desktop smoke (webagent-linux-x86_64 on a real Linux desktop)",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "On a real glibc Linux desktop (not Alpine/musl/proot): obtain or build webagent-linux-x86_64, install libwebkit2gtk-4.1-0, run oobe/login/run as in docs/BUILD_AND_PLATFORMS.md, and document every command with exit codes. If login needs a graphical session, document that boundary.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1066; proof under docs/proofs/T-1066/ (host, commands, exit codes, what works and what does not); PR to master. Do not claim G-003 done.",
+      "non_goals": [
+        "musl or proot substitute for the gnu artifact",
+        "Android PoC builds",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "docs/proofs/T-1066/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1066/README.md",
+      "context_files": [
+        "docs/BUILD_AND_PLATFORMS.md",
+        "webagent_linux_dev.md",
+        "GOALS.md"
+      ]
+    },
+    {
+      "id": "T-1067",
+      "title": "G-003: Prove the Android/Termux smoke (aarch64 binary, REPL/CLI, no WebView)",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "On a real Android aarch64 device with Termux: copy webagent-aarch64-linux-android, make it executable, verify file(1) says Android aarch64 ELF, run REPL/CLI and document commands with exit codes. An embedded browser does not run there by design; do not chase it.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1067; proof under docs/proofs/T-1067/ (device, commands, exit codes); PR to master. Do not claim G-003 done.",
+      "non_goals": [
+        "APK/Play-Store build",
+        "wry/webview on Android",
+        "cargo-ndk or zigbuild experiments",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "docs/proofs/T-1067/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1067/README.md",
+      "context_files": [
+        "docs/BUILD_AND_PLATFORMS.md",
+        "GOALS.md"
+      ]
+    },
+    {
+      "id": "T-1068",
+      "title": "Onboarding dry-run: a fresh contributor follows README + BUILD_AND_PLATFORMS without chat briefing",
+      "type": "docs",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "Independently verify that README.md ('Sent here to contribute?'), START_HERE.md, docs/NEWCOMER_GUIDE.md and docs/BUILD_AND_PLATFORMS.md alone let a newcomer understand the product (G-003), claim a task, and pick the right build/host for their OS. Deliver a short verification report with confirmations or gaps.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1068; report under docs/proofs/T-1068/ (host, steps, result); PR to master. Gaps are described as findings, not silently fixed.",
+      "non_goals": [
+        "rewriting entry texts in place",
+        "full SDLC run",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "docs/proofs/T-1068/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1068/README.md",
+      "context_files": [
+        "README.md",
+        "START_HERE.md",
+        "docs/NEWCOMER_GUIDE.md",
+        "docs/BUILD_AND_PLATFORMS.md",
+        "GOALS.md"
+      ]
+    },
+    {
+      "id": "T-1069",
+      "title": "Fix selector file resolution in the release build",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "The release binary logs `selectors gemini.json nicht lesbar (Das Gerät ist nicht bereit (os error 21)); Datei wird als nicht vorhanden behandelt` with an absolute build-machine path (D:\\a\\webagent-rs\\webagent-rs\\crates\\webagent-core\\selectors\\...). Selectors must be embedded or resolved relative to the executable so a release build never probes CI paths on a clean machine.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1069; proof under docs/proofs/T-1069/ (reproduction with a release binary, the fix, verification that the build-machine path no longer appears); PR to master; unit test for the resolution logic.",
+      "non_goals": [
+        "live provider tests",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "crates/webagent-core/src/",
+        "docs/proofs/T-1069/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1069/README.md",
+      "context_files": [
+        "GOALS.md",
+        "docs/BUILD_AND_PLATFORMS.md",
+        "crates/webagent-core/src/"
+      ]
+    },
+    {
+      "id": "T-1070",
+      "title": "Windows first-build host prerequisites (link.exe / gcc / dlltool)",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "The most common Windows first-build failures are missing linkers: MSVC `link.exe not found`, GNU `error calling dlltool 'dlltool.exe'`. Provide a verified setup path: document the exact Visual Studio Build Tools workload or GNU C tool install, add a small setup/verification script if useful, and prove a negative reproduction plus a positive `cargo build` on a documented host.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1070; proof under docs/proofs/T-1070/ (host, commands, exit codes, before/after); update docs/BUILD_AND_PLATFORMS.md if needed; PR to master.",
+      "non_goals": [
+        "live provider tests",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "docs/BUILD_AND_PLATFORMS.md",
+        "docs/proofs/T-1070/",
+        "scripts/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1070/README.md",
+      "context_files": [
+        "docs/BUILD_AND_PLATFORMS.md",
+        "GOALS.md"
+      ]
+    },
+    {
+      "id": "T-1072",
+      "title": "Taskboard invariant test: local vs CI discrepancy and the T-1059 branch prefix",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "`taskboard::tests::taskboard_invarianten_halten` fails locally on current master (T-1059 branch `feat/T-1059-launcher-grok-bot` vs allowed prefixes) while CI is green. Diagnose why local and CI diverge, then resolve the T-1059 prefix issue deliberately: correct the historical branch field or extend PREFIXES - with rationale, not silently.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1072; proof under docs/proofs/T-1072/ (local reproduction, CI comparison, decision rationale); the test green locally or the discrepancy documented as an accepted divergence; PR to master.",
+      "non_goals": [
+        "weakening a gate without rationale",
+        "history rewrites",
+        "tag, release or deploy"
+      ],
+      "scope": [
+        "crates/webagent-core/src/taskboard.rs",
+        "docs/TASKBOARD.json",
+        "docs/proofs/T-1072/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1072/README.md",
+      "context_files": [
+        "crates/webagent-core/src/taskboard.rs",
+        "docs/GIT_GLOSSAR.md"
+      ]
+    },
+    {
+      "id": "T-1073",
+      "title": "Triage the p500 rescue branches",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "Review `backup/p500-20261219/*` (master-sdlc dogfooding docs, refactor/t-1077-chat-tui-module, refactor/T-1080-commands-ui-modules, refactor/T-1081-repl-modules, refactor/T-1089-test-organisation, T-1089-wip-snapshot) and produce a per-branch decision: integrate (rebase onto current master, PR), superseded (document why), or archive. Do not merge without review.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1073; decision table under docs/proofs/T-1073/; for every 'integrate' decision a follow-up cell or PR; PR to master.",
+      "non_goals": [
+        "force-pushes",
+        "deleting backup branches without a recorded decision",
+        "tag, release or deploy"
+      ],
+      "scope": [
+        "docs/proofs/T-1073/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1073/README.md",
+      "context_files": [
+        "docs/CURRENT_WORK.md",
+        "GOALS.md"
+      ]
+    },
+    {
+      "id": "T-1074",
+      "title": "D-2 WebView2 renderer stall: reproduce and narrow down",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "D-2 (WebView2 renderer stall of the NOACTIVATE tiles) is a documented open problem. Reproduce it, add diagnostics or a minimal repro, and narrow the root cause (transport/relay vs webview runtime); propose a fix direction. The fix itself may be a follow-up task.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1074; proof under docs/proofs/T-1074/ (repro steps, observations, hypothesis, next step); PR to master.",
+      "non_goals": [
+        "shipping a fix without evidence",
+        "live provider tests",
+        "tag, release or deploy"
+      ],
+      "scope": [
+        "crates/webagent-transport/src/webview_runtime/",
+        "crates/webagent-api/src/relay.rs",
+        "docs/proofs/T-1074/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1074/README.md",
+      "context_files": [
+        "crates/webagent-api/src/relay.rs",
+        "docs/CURRENT_WORK.md"
+      ]
+    },
+    {
+      "id": "T-1075",
+      "title": "Prose staleness gate for the taskboard",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "README/START_HERE previously hardcoded free-cell IDs (T-1063/64/65) that went stale. Add a lightweight check (test or CI script) that fails when maintained prose hardcodes task IDs whose board status contradicts the claim (e.g. names a done cell as free), so the drift cannot recur silently.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1075; the check implemented and green; proof under docs/proofs/T-1075/; PR to master.",
+      "non_goals": [
+        "heavy linting infrastructure",
+        "touching board data",
+        "tag, release or deploy"
+      ],
+      "scope": [
+        "crates/webagent-core/src/startup.rs",
+        "scripts/",
+        "tests/",
+        "docs/proofs/T-1075/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1075/README.md",
+      "context_files": [
+        "crates/webagent-core/src/startup.rs",
+        "README.md",
+        "START_HERE.md"
+      ]
+    },
+    {
+      "id": "T-1076",
+      "title": "CHANGELOG and release-notes hygiene through v0.12.33",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "CHANGELOG.md and GitHub release notes have drifted (the README even claimed v0.12.0 while v0.12.33 was current). Define what goes where (CHANGELOG vs release notes vs CURRENT_WORK), bring CHANGELOG.md up to date through v0.12.33, and add a pointer so future releases stay current.",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1076; CHANGELOG.md updated; the rule documented (CONTRIBUTING or docs); PR to master.",
+      "non_goals": [
+        "tag, release or deploy",
+        "rewriting historical release notes",
+        "live provider tests"
+      ],
+      "scope": [
+        "CHANGELOG.md",
+        "CONTRIBUTING.md",
+        "docs/proofs/T-1076/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1076/README.md",
+      "context_files": [
+        "CHANGELOG.md",
+        "CONTRIBUTING.md"
+      ]
+    },
+    {
+      "id": "T-1078",
+      "title": "Linux weak-host (Alpine/musl): core+REPL+CLI build and smoke",
+      "type": "task",
+      "phase": "g-003",
+      "status": "free",
+      "depends_on": [],
+      "objective": "On an Alpine (musl) host: build the browser-free core (cargo build --locked --no-default-features --features tui), smoke-test --version/REPL/CLI, and document commands with exit codes. Also diagnose and fix a sibling host where the build previously failed. The gnu/WebKitGTK artifact stays out of scope (needs a glibc desktop; see docs/BUILD_AND_PLATFORMS.md).",
+      "dod": "Claim (owner, branch, claimed_at) in this JSON; branch named with T-1078; proof under docs/proofs/T-1078/ (hosts, commands, exit codes, what works, the documented boundary); PR to master. Do not claim G-003 done.",
+      "non_goals": [
+        "WebKitGTK/gnu artifact on musl",
+        "proot-Debian hacks",
+        "tag, release or deploy",
+        "touching foreign uncommitted files"
+      ],
+      "scope": [
+        "docs/proofs/T-1078/",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md"
+      ],
+      "proof_path": "docs/proofs/T-1078/README.md",
+      "context_files": [
+        "docs/BUILD_AND_PLATFORMS.md",
+        "GOALS.md"
+      ]
     }
   ]
 }
