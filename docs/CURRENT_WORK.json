@@ -1542,7 +1542,7 @@
       "T-1090/#254",
       "T-1091/#255"
     ],
-    "purpose": "Pack docs/order and generic SDLC guide to master; fix CURRENT_WORK.md UTF-8 so the startup test passes.",
+    "purpose": "Pack docs/order and generic SDLC guide to master; fix CURRENT_WORK.md UTF-8 and the arch-layers fixture (provider_sessions) so the startup/architecture CI tests pass.",
     "boundaries": [
       "no code/release/tag/deploy changes",
       "no merge of T-1089 WIP into master",

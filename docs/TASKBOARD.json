@@ -4890,7 +4890,8 @@
         "docs/proofs/T-1090/README.md",
         "docs/proofs/T-1091/README.md",
         "docs/proofs/T-1092/README.md",
-        "src/startup.rs"
+        "src/startup.rs",
+        "docs/arch/layers.toml"
       ],
       "proof_path": "docs/proofs/T-1092/README.md",
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; git diff --check; UTF-8-Prüfung; Simulation des Startup-Markdown-Tests; kein cargo-gate (kein rustc/cargo in PATH)",

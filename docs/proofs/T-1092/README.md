@@ -31,7 +31,9 @@
    fünf bestehende Proof-Dateien, die keine Archiv-/Referenz-Banner im Kopf hatten.
 4. `docs/proofs/T-1090/README.md` und `docs/proofs/T-1091/README.md` erhalten
    `**Referenz:**`-Banner für den Startup-Test.
-5. T-1092 auf dem Taskboard als `in_progress` eingetragen; T-1090/T-1091 bleiben
+5. `docs/arch/layers.toml` um `provider_sessions` in L4 erweitert; der Architecture-Ratchet
+   meldete sonst „layer config covers 100 modules, src/lib.rs declares 101 / module without layer: provider_sessions“.
+6. T-1092 auf dem Taskboard als `in_progress` eingetragen; T-1090/T-1091 bleiben
    `in_progress`, bis T-1092 gemerged ist.
 
 ## Verifikation (tatsächlich gelaufen)
@@ -39,6 +41,8 @@
 - `python3 -m json.tool docs/TASKBOARD.json` → Exit `0`.
 - `python3 -m json.tool docs/CURRENT_WORK.json` → Exit `0`.
 - `git diff --check` → sauber.
+- Architecture-Ratchet: `provider_sessions` ist jetzt in `docs/arch/layers.toml` L4;
+  die Python-Prüfung bestätigt den Eintrag. Die vollständige Rust-Prüfung läuft in CI.
 - Simulation von `startup::tests::betriebs_markdown_hat_eine_wahrheit`: alle 25 living-
   Docs als UTF-8 lesbar, kein „**Archiv“-Banner in den ersten 8 Zeilen; alle anderen
   `.md`-Dateien haben `**Archiv` oder `**Referenz` in den ersten 8 Zeilen.
