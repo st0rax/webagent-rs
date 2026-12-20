@@ -1,3 +1,12 @@
+## Board-Invariante / T-1103..T-1106 (2026-12-20)
+
+- **T-1103** (`feat`-Prefix), **T-1104** (legacy `master` für done) und **T-1105** (Prefix/ID nur für active Claims) sind gemerged und `done`.
+- **T-1106** ergänzt `in_progress` im Status-Match; T-1062 ist legitim `in_progress` (owner grok-agent, branch master, claimed_at 2026-12-12) und löste sonst „unbekannter Status“ aus. T-1106 ist `in_progress` (PR #266 offen, nicht gemerged).
+- **Grund:** Der Test kennt `in_progress` nicht; der Status ist kein Invalidwert, sondern ein aktiver, nicht abgeschlossener Task. Die Feature-Branch-Konvention bleibt an `claimed` gebunden.
+- **Verifikation:** PR-#266-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-/Board-Invariante only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
+- **Nächste Aktion:** PR #266 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+
 ## Board-Invariante / T-1103..T-1105 (2026-12-20)
 
 - **T-1103** (`feat`-Prefix) und **T-1104** (legacy `master` für done) sind via PR #263/`c23cf54` bzw. PR #264/`9eca864` gemerged und `done`.

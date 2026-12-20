@@ -674,7 +674,7 @@ mod tests {
                     "{id}: 'free' darf keine Claim-Reste tragen"
                 ),
                 "deferred" => {}
-                "claimed" | "done" => {
+                "claimed" | "done" | "in_progress" => {
                     if status == "done" {
                         assert!(field("done_at").is_some(), "{id}: 'done' ohne done_at");
                     }
