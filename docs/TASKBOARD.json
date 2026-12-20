@@ -5218,7 +5218,7 @@
       "title": "Doctor-Modultrennung: doctor.rs -> doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs",
       "type": "refactor",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "refactor/T-1097-doctor-module",
       "claimed_at": "2026-12-21T00:20:00+01:00",
@@ -5245,7 +5245,11 @@
       "verification": "PR-#270-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
       "pr": 270,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/270",
-      "merged": false
+      "merged": true,
+      "merged_at": "2026-12-21T00:40:00+01:00",
+      "merge_commit": "e4f2cea",
+      "closed_via_pr": 271,
+      "done_at": "2026-12-21T00:40:00+01:00"
     }
   ]
 }

@@ -1,8 +1,8 @@
 **Referenz:** T-1097 — Doctor-Modultrennung: `doctor.rs` -> `doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs`.
 
-**Status:** `in_progress`; PR #270 open, nicht gemerged; `done` erst nach Merge (Closure-PR #271).
+**Status:** `done` auf `master` via PR #270 (Merge-Commit `e4f2cea`); PR #271 schließt T-1097.
 
-**Commit:** `7417988c366c7b33f869cab989a1260d852ffb5e` (T-1097-Commit; PR #270 open).
+**Commit:** `82760a7` (T-1097/PR #270 head; Clippy-Fix `7417988`). PR #270 merged as `e4f2cea`; PR #271 schließt T-1097.
 
 **WIP-Basis:** `9ab017c` + `5a2a00c` + `59c66d0` + `79449bb` aus dem T-1089-WIP (`0314fa4`). Diff gegen `master` `9606110`: 9 Dateien, 1.638 Zeilen neu, 1.579 gelöscht. `doctor.rs` (1.579 Zeilen) wird gelöscht; `doctor/mod.rs` (28), `check.rs` (92), `infer.rs` (101), `locks.rs` (62), `recovery.rs` (64), `run_all.rs` (168), `runs.rs` (184) und `tests.rs` (939) werden neu. Öffentliche Pfade (`crate::doctor::*`, `webagent::doctor::*`, `webagent_core::doctor::*`) bleiben unverändert; die Unit-Tests aus `doctor/tests.rs` sind wieder da.
 
@@ -14,4 +14,4 @@
 
 **Grenzen:** Doctor-Modultrennung only; kein Full-WIP-Merge, kein Cargo.toml-/config-Modifikation, kein Android-/Chat-/Docs-Umfang, kein Feature-/Release-/Deploy.
 
-**Nächste Aktion:** PR #270 reviewen/mergen; danach T-1097 `done` per Closure-PR #271; T-1098 (Android-PoC) oder T-1102 (T-1082) als nächste Komponente.
+**Abschluss:** PR #270 merged as `e4f2cea`; PR #271 schließt T-1097 `done`. Der Clippy `type_complexity` war über den Shared `RunMetaLoader`-Alias behoben; der Windows-Lauf aus PR #270 war nach Re-Run grün (unabhängiger worker_pool-Flake). Nächste Aktion: PR #271 reviewen/mergen; danach T-1098 (Android-PoC) oder T-1102 (T-1082) als nächste Komponente.
