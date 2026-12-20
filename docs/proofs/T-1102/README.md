@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #272 open, nicht gemerged; `done` erst nach Merge (Closure-PR #273).
 
-**Commit:** `__T1102_SHA__` (T-1102-Commit; PR #272 open).
+**Commit:** `e5f236de2c6364bc516d39afdb940c8512317f44` (T-1102-Commit; PR #272 open).
 
 **WIP-Basis:** `dee1c0d` (`refactor/T-1082-browser-surface-modules`). Gefilterter Diff gegen `master` `f010920` für die T-1102-Dateien: 3 Dateien, 94 Zeilen neu, 2 gelöscht. `crates/webagent-api/src/session/events.rs` (15/+-2) addiert `Greeting { text }` und einen Unit-Test; `docs/DOGFOODING.md` (2/1) aktualisiert die Brücken-Zeile; `sdlc-dogfooding-goal.md` (79 neu) ist der neue SDLC-Dogfooding-Plan für `teamleiter`.
 
