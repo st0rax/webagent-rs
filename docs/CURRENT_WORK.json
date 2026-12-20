@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "docs/T-1097-closure",
-  "sha": "PENDING_T1097_CLOSE_COMMIT",
+  "sha": "f733f4671228eea628fcd2d15025c43badd249f6",
   "base_sha": "e4f2cea",
   "branch_base_sha": "e4f2cea",
   "status": "T-1097 closure (2026-12-21): PR #270 merged the Doctor module split as e4f2cea; T-1097 is done via closure PR #271. The full 98-file WIP is not merged. T-1089/T-1108 are done/closed via PR #268; T-1062 remains in_progress. No feature-code/release/tag/deploy; no WIP merge. ",
