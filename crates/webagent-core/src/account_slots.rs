@@ -1196,7 +1196,7 @@ mod tests {
             std::process::id(),
             TEST_NS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
         ));
-        crate::config::paths::with_test_data_dir(base, || {
+        crate::config::with_test_data_dir(base, || {
             let _email_order_guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             save_email_order_unlocked(&[
                 "alice@gmail.com".into(),
