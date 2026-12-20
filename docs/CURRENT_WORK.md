@@ -1,3 +1,12 @@
+## Board-Data-Hygiene / T-1106..T-1107 (2026-12-20)
+
+- **T-1106** (`in_progress`-Statusarm) ist gemerged und `done` (PR #266 `7dd27ef`).
+- **T-1107** setzt `done_at`/`done_at_source` für T-1063/T-1064/T-1065 (T-1090-Rekoniliation, PR #256 `e21488e`), damit die Invariante nicht an „done ohne done_at“ scheitert. T-1107 ist `in_progress` (PR #267 offen, nicht gemerged).
+- **Grund:** Die T-1063..T-1065-Proofs sind historisch/legacy und nicht identisch mit den Board-Tasks; die Board-Rekoniliation ist die maßgebliche Statusquelle. Der Test verlangt aber ein `done_at`.
+- **Verifikation:** PR-#267-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Board-Data-Hygiene only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
+- **Nächste Aktion:** PR #267 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+
 ## Board-Invariante / T-1103..T-1106 (2026-12-20)
 
 - **T-1103** (`feat`-Prefix), **T-1104** (legacy `master` für done) und **T-1105** (Prefix/ID nur für active Claims) sind gemerged und `done`.
