@@ -1,8 +1,8 @@
 **Referenz:** T-1095 — Repository-Ordnung: CURRENT_WORK UTF-16/NUL-Rest entfernen und gemergte Doku-Worktrees/Branches aufräumen.
 
-**Status:** `in_progress`; PR #259 open, nicht gemerged; `done` erst nach Merge in `master`.
+**Status:** `done` auf `master` via PR #259 (Merge-Commit `b3c4b1d`); PR #260 schließt nur den Board/CURRENT_WORK-Status.
 
-**Commit:** `46045bcf739ab009163c35c61542bffcb5cbc8de` (T-1095-Commit; PR #259 open; dieser Pinning-Commit ist der letzte PR-Commit).
+**Commit:** `46045bcf739ab009163c35c61542bffcb5cbc8de` (T-1095-Commit); PR #259 merged as `b3c4b1d`; PR #260 closes T-1095.
 
 **Scope:** `docs/CURRENT_WORK.md`, `docs/CURRENT_WORK.json`, `docs/TASKBOARD.json`, `docs/TASKBOARD.md`, dieses Beleg. Keine Feature-/Release-/Deploy-Änderungen.
 
@@ -15,7 +15,7 @@
 **Nachher:**
 - `docs/CURRENT_WORK.md`: 246 lines (237 saubere Content-Lines + 9-line T-1095-Section), 0 NUL-Bytes, valid UTF-8; der letzte saubere Line 237 bleibt erhalten.
 - `docs/CURRENT_WORK.json`: valid JSON, `t1095`-Objekt, aktualisierter `status`/`next_action`/`taskboard`.
-- `docs/TASKBOARD.json`/`.md`: T-1095 `in_progress` mit PR #259.
+- `docs/TASKBOARD.json`/`.md`: T-1095 `done` via PR #259/#260; `merge_commit` `b3c4b1d`.
 - Lokal entfernt: die fünf gemergten Doku-Worktrees und lokalen Branches T-1090..T-1094. Neu: `/root/webagent-rs-master` auf `master` (042405a). Behalten: `/root/webagent-rs` (T-1089-WIP), `/root/webagent-rs-t1082` (T-1082-WIP), `/root/webagent-rs-sdlc` (alter Clone), `backup/p500-20261219/*`.
 - Startup-Markdown-Simulation: OK (25 living docs, 275 md files); JSON valid; `git diff --check` clean.
 
@@ -26,4 +26,4 @@
 - T-1062 bleibt `in_progress`.
 - Kein cargo-gate (kein `rustc`/`cargo` in `PATH`); CI läuft per PR #259.
 
-**Nächste Aktion:** PR #259 reviewen/mergen; danach T-1095 `done` setzen und D-2 Runde 2c/Re-Review.
+**Abschluss:** PR #259 merged as `b3c4b1d`; PR #260 schließt T-1095 `done`. Nächste Aktion: D-2 Runde 2c/Re-Review.

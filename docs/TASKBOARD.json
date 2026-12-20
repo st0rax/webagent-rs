@@ -4916,7 +4916,7 @@
       "title": "Repository-Ordnung: CURRENT_WORK UTF-16/NUL-Rest entfernen und gemergte Doku-Worktrees/Branches aufräumen",
       "type": "docs",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1095-currentwork-cleanup",
       "claimed_at": "2026-12-19T11:10:00+01:00",
@@ -4941,7 +4941,11 @@
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; Python-UTF-8-/NUL-Prüfung von docs/CURRENT_WORK.md; Startup-Markdown-Simulation; git diff --check; git status --short --branch; PR #259-CI; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 259,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/259",
-      "merged": false
+      "merged": true,
+      "done_at": "2026-12-19T12:30:00+01:00",
+      "merged_at": "2026-12-19T12:30:00+01:00",
+      "merge_commit": "b3c4b1d",
+      "closed_via_pr": 260
     }
   ]
 }
