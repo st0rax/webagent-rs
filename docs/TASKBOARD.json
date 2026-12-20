@@ -5212,6 +5212,40 @@
       "merge_commit": "1d1d22d",
       "closed_via_pr": 268,
       "done_at": "2026-12-20T23:20:00+01:00"
+    },
+    {
+      "id": "T-1097",
+      "title": "Doctor-Modultrennung: doctor.rs -> doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs",
+      "type": "refactor",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "refactor/T-1097-doctor-module",
+      "claimed_at": "2026-12-21T00:20:00+01:00",
+      "depends_on": [],
+      "objective": "Extract the Doctor module split from T-1089 WIP commits 9ab017c + 5a2a00c + 59c66d0 + 79449bb onto master 9606110: delete doctor.rs (1579 lines) and add doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs (1638 insertions), preserving public paths and unit tests. Exclude Cargo.toml (old 0.12.30/platform defaults), unrelated config/mod.rs removals, Android/scripts/docs and the rest of the WIP.",
+      "dod": "doctor.rs deleted, doctor/ modules added, public paths and unit tests intact, no Cargo.toml/config/mod.rs/unrelated WIP files; PR #270 CI green (Linux/Windows Full Features, aarch64, dependency audit); T-1097 in_progress; done after merge (closure PR #271). Clippy-clean via shared `RunMetaLoader` alias (keeps `runs`/`infer`/`run_all` signatures type-complexity-clean).",
+      "non_goals": [
+        "No full T-1089 WIP merge",
+        "No Cargo.toml 0.12.30/platform-default changes",
+        "No unrelated config/mod.rs removals",
+        "No Android/scripts/docs/WIP files",
+        "No feature-code/release/tag/deploy"
+      ],
+      "scope": [
+        "crates/webagent-core/src/doctor.rs",
+        "crates/webagent-core/src/doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1097/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1097/README.md",
+      "verification": "PR-#270-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
+      "pr": 270,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/270",
+      "merged": false
     }
   ]
 }

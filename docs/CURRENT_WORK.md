@@ -1,3 +1,12 @@
+## Modultrennung / T-1097 (2026-12-21)
+
+- **T-1097** zieht den Doctor-Split aus dem T-1089-WIP (`9ab017c` + `5a2a00c` + `59c66d0` + `79449bb`) auf `master` `9606110`: `doctor.rs` (1.579 Zeilen) wird gelöscht, `doctor/{mod,check,infer,locks,recovery,run_all,runs,tests}.rs` (1.638 Zeilen) wird neu. Öffentliche Pfade und Unit-Tests bleiben unverändert.
+- **Bewusst ausgeschlossen:** `Cargo.toml` (alt 0.12.30/platform defaults), die unrelated `config/mod.rs`-Änderung (entfernt `generation_trace_enabled`/`with_test_data_dir`), Android-PoC, Chat-Skripte, Docs und der Rest des 98-Dateien-WIP. T-1097 ist nur die Modultrennung.
+- **Clippy:** `doctor/mod.rs` definiert `pub(crate) type RunMetaLoader<'a>`; `runs.rs`/`infer.rs`/`run_all.rs` nutzen den gemeinsamen Alias. Das behebt den Clippy `type_complexity` aus dem Modulwechsel; Signatur/Verhalten bleiben gleich.
+- **T-1097 ist `in_progress`** (PR #270 offen, nicht gemerged). Die Closure erfolgt per PR #271.
+- **Verifikation:** PR-#270-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Doctor-Modultrennung only; kein Full-WIP-Merge, kein Cargo.toml-/config-Modifikation, kein Android-/Chat-/Docs-Umfang, kein Feature-/Release-/Deploy. Nächste Aktion: PR #270 reviewen/mergen; danach T-1097 `done` per #271; T-1098/T-1102 als nächste Komponente.
+
 ## Closure / T-1089 + T-1108 (2026-12-20)
 
 - **T-1089** (`Test-Organisation`) ist via PR #262 gemerged (`7636f53`) und per Closure-PR #268 auf `done` gesetzt. Der Kandidat verschiebt die Integrationstests nach `tests/` (api/controller/webui), passt die CI an und enthält keinen T-1082-Greeting-Test/Variant.
