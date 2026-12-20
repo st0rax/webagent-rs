@@ -2,7 +2,7 @@
 
 # Beleg T-1089 — Test-Organisation: Integration-Tests in tests/ verschieben
 
-**Triage-Status (2026-12-20):** Functional candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser PR enthält die Test-Verschiebung, die CI-Anpassung und den Proof; ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. Der Branch merged zudem T-1103 (#263, `c23cf54`), T-1104 (#264, `9eca864`), T-1105 (#265, `344aad3`) und T-1106 (#266, `7dd27ef`), damit die Prefix-Fixes, die claimed-only-Invariante und der `in_progress`-Statusarm für den Taskboard-Test enthalten sind. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
+**Triage-Status (2026-12-20):** Functional candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser PR enthält die Test-Verschiebung, die CI-Anpassung und den Proof; ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. Der Branch merged zudem T-1103 (#263, `c23cf54`), T-1104 (#264, `9eca864`), T-1105 (#265, `344aad3`), T-1106 (#266, `7dd27ef`) und T-1107 (#267, `4618d5c`), damit die Prefix-Fixes, die claimed-only-Invariante, der `in_progress`-Statusarm und die `done_at`-Rekoniliation für den Taskboard-Test enthalten sind. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
 
 ## Aufgabe
 Alle Integrationstests aus den Crates (`api_bridge/tests.rs`, `controller/tests.rs`,
@@ -59,6 +59,6 @@ Integrationstests in der CI ausgeführt werden.
 
 ## Branch / PR
 
-Branch: `triage/T-1089-test` (Candidate `424600f`, auf `1df0469` rebased, merges mit T-1103 `#263`/`c23cf54`, T-1104 `#264`/`9eca864`, T-1105 `#265`/`344aad3` und T-1106 `#266`/`7dd27ef`).
+Branch: `triage/T-1089-test` (Candidate `424600f`, auf `1df0469` rebased, merges mit T-1103 `#263`/`c23cf54`, T-1104 `#264`/`9eca864`, T-1105 `#265`/`344aad3`, T-1106 `#266`/`7dd27ef` und T-1107 `#267`/`4618d5c`).
 Taskboard: `docs/TASKBOARD.json`, Zeile `T-1089` auf `in_progress` / `triage/T-1089-test` / PR #262; T-1103 `done` via PR #263.
 PR: #262 — https://github.com/st0rax/webagent-rs/pull/262 (open, nicht gemerged).

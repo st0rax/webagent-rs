@@ -5127,9 +5127,44 @@
       "pr": 266,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/266",
       "merged": true,
-      "done_at": "2026-12-20T19:00:00+01:00",
-      "merged_at": "2026-12-20T19:00:00+01:00",
+      "done_at": "2026-12-20T19:30:00+01:00",
+      "merged_at": "2026-12-20T19:30:00+01:00",
       "merge_commit": "7dd27ef",
+      "closed_via_pr": 262
+    },
+    {
+      "id": "T-1107",
+      "title": "Board-Data-Hygiene: done_at für T-1063..T-1065 (T-1090-Rekoniliation)",
+      "type": "docs",
+      "phase": "24",
+      "status": "done",
+      "owner": "local/opencode",
+      "branch": "docs/T-1107-board-done-at",
+      "claimed_at": "2026-12-20T19:30:00+01:00",
+      "depends_on": [],
+      "objective": "Die taskboard-Invariante verlangt für done-Tasks ein done_at. T-1063/T-1064/T-1065 sind done (T-1090-Rekoniliation via PR #256/e21488e), haben aber kein done_at. done_at = 2026-12-19T10:05+01:00 setzen und done_at_source dokumentieren; T-1106 done. T-1107 in_progress.",
+      "dod": "T-1063/T-1064/T-1065 haben done_at und done_at_source; T-1106 done; T-1107 in_progress; taskboard_invarianten_halten grün in Linux/Windows Full Features; PR #267 CI grün; done erst nach Merge.",
+      "non_goals": [
+        "Keine Änderung an T-1063..T-1065-Inhalten/Proofs",
+        "Kein Feature-/Release-/Deploy-Umfeld",
+        "Keine done-Setzung vor dem Merge",
+        "Kein Löschen von Board-Einträgen"
+      ],
+      "scope": [
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1107/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1107/README.md",
+      "verification": "PR-#267-CI (Linux/Windows Full Features) für taskboard_invarianten_halten; JSON/diff/Startup-Simulation; kein lokales cargo",
+      "pr": 267,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/267",
+      "merged": true,
+      "done_at": "2026-12-20T19:30:00+01:00",
+      "merged_at": "2026-12-20T19:30:00+01:00",
+      "merge_commit": "4618d5c",
       "closed_via_pr": 262
     }
   ]
