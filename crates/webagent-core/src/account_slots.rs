@@ -1198,44 +1198,44 @@ mod tests {
         ));
         crate::config::paths::with_test_data_dir(base, || {
             let _email_order_guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        save_email_order_unlocked(&[
-            "alice@gmail.com".into(),
-            "bob@gmail.com".into(),
-            "carol@gmail.com".into(),
-        ])
-        .unwrap();
-        let brain = test_brain();
-        let mut reg = load_or_migrate(&brain);
-        reg.slots.clear();
-        for n in 1..=3 {
-            let mut s = make_slot(&brain, n);
-            s.logged_in = Some(true);
-            if n == 2 {
-                s.email = Some("gduser1@workspacesamples.dev".into());
+            save_email_order_unlocked(&[
+                "alice@gmail.com".into(),
+                "bob@gmail.com".into(),
+                "carol@gmail.com".into(),
+            ])
+            .unwrap();
+            let brain = test_brain();
+            let mut reg = load_or_migrate(&brain);
+            reg.slots.clear();
+            for n in 1..=3 {
+                let mut s = make_slot(&brain, n);
+                s.logged_in = Some(true);
+                if n == 2 {
+                    s.email = Some("gduser1@workspacesamples.dev".into());
+                }
+                reg.slots.push(s);
             }
-            reg.slots.push(s);
-        }
-        // acct-3 logged out → keine Inventur-Mail.
-        reg.slots[2].logged_in = Some(false);
-        save(&brain, &reg).unwrap();
+            // acct-3 logged out → keine Inventur-Mail.
+            reg.slots[2].logged_in = Some(false);
+            save(&brain, &reg).unwrap();
 
-        let n = fill_missing_emails_from_order_unlocked(&brain).unwrap();
-        assert!(n >= 2, "junk clear + fill");
-        let reg = load_or_migrate(&brain);
-        assert_eq!(
-            reg.slot("acct-1").unwrap().email.as_deref(),
-            Some("alice@gmail.com")
-        );
-        assert_eq!(
-            reg.slot("acct-2").unwrap().email.as_deref(),
-            Some("bob@gmail.com"),
-            "junk ersetzt"
-        );
-        assert!(
-            reg.slot("acct-3").unwrap().email.is_none(),
-            "logged_out bleibt leer"
-        );
-        let _ = fs::remove_file(email_order_path());
+            let n = fill_missing_emails_from_order_unlocked(&brain).unwrap();
+            assert!(n >= 2, "junk clear + fill");
+            let reg = load_or_migrate(&brain);
+            assert_eq!(
+                reg.slot("acct-1").unwrap().email.as_deref(),
+                Some("alice@gmail.com")
+            );
+            assert_eq!(
+                reg.slot("acct-2").unwrap().email.as_deref(),
+                Some("bob@gmail.com"),
+                "junk ersetzt"
+            );
+            assert!(
+                reg.slot("acct-3").unwrap().email.is_none(),
+                "logged_out bleibt leer"
+            );
+            let _ = fs::remove_file(email_order_path());
         })
     }
 
