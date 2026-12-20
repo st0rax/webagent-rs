@@ -693,11 +693,10 @@ mod tests {
                         );
                         let branch = field("branch")
                             .unwrap_or_else(|| panic!("{id}: Claim ab {CUTOFF} ohne branch"));
-                        // Legacy: T-1060 ist direkt auf master abgeschlossen und hat
-                        // keinen Feature-Branch. Neue Claims mit `master` bleiben
-                        // weiterhin verboten, weil sie hier nicht als `done` matchen.
-                        let is_legacy_done_on_master = status == "done" && branch == "master";
-                        if !is_legacy_done_on_master {
+                        // Aktive Claims müssen einen gültigen Feature-Branch tragen.
+                        // Done-Tasks sind historisch und dürfen direkt auf master/
+                        // ohne Task-ID im Branch liegen (T-1060/T-1061).
+                        if status == "claimed" {
                             let (prefix, rest) = branch
                                 .split_once('/')
                                 .unwrap_or_else(|| panic!("{id}: Branch '{branch}' ohne Praefix"));

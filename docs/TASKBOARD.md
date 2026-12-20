@@ -462,6 +462,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1095 | done (local/opencode, docs/T-1095-currentwork-cleanup, PR #259 merged b3c4b1d; PR #260 closes status; CURRENT_WORK UTF-16/NUL-Rest entfernt, gemergte Doku-Worktrees/Branches entfernt) |
 | T-1096 | in_progress (local/opencode, triage/T-1089-wip, PR #261 open, not merged; T-1089-WIP-Triage: Map, T-1089-Test-Kandidat a965357, weitere Spuren folgen) |
 | T-1103 | done (local/opencode, fix/T-1103-taskboard-prefix-feat, PR #263 merged c23cf54; PR #264 closes status; feat Prefix ergänzt, T-1059-Branch-Prefix) |
-| T-1104 | in_progress (local/opencode, fix/T-1104-taskboard-legacy-master, PR #264 open, not merged; done/master exception for T-1060) |
+| T-1104 | done (local/opencode, fix/T-1104-taskboard-legacy-master, PR #264 merged 9eca864; PR #265 closes status; done/master exception for T-1060) |
+| T-1105 | in_progress (local/opencode, fix/T-1105-taskboard-claimed-only, PR #265 open, not merged; Prefix/ID only for active claims; T-1061 historical done) |
 <!-- TASKBOARD-MIRROR-END -->
 
