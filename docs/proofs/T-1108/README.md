@@ -1,6 +1,6 @@
 **Referenz:** T-1108 — Test-Isolation: globale email_order serialisieren (Flaky account_slots-Test).
 
-**Status:** `in_progress`; PR #269 open, nicht gemerged; `done` erst nach Merge (Closure in T-1089-Closure-PR #268).
+**Status:** `done` auf `master` via PR #269 (Merge-Commit `1d1d22d`); PR #268 schließt T-1108. Der T-1089-Kandidat ist per PR #262 (`7636f53`) gemerged.
 
 **Commit:** `7babd5438b6048aa2df361449fd6f0f6b30cbc68` (T-1108-Commit; PR #269 open).
 
@@ -12,4 +12,4 @@
 
 **Grenzen:** Test-Isolation only; kein Feature-/Release-/Deploy, kein WIP-Merge. T-1089 bleibt per PR #262 merged (done per #268); T-1108 ist in_progress.
 
-**Nächste Aktion:** PR #269 reviewen/mergen; danach T-1089-Closure-PR #268 mit T-1108 mergen und Re-Run; danach T-1108 done/closed_via_pr 268.
+**Abschluss:** PR #269 merged as `1d1d22d`; PR #268 schließt T-1108 `done`. Der Windows-Lauf aus PR #268 panicte an account_slots.rs:1187; PR #269 behebt das per EMAIL_ORDER_LOCK + pro-Test-Datenordner (`with_test_data_dir`) und ist nach Re-Run grün. Der WebView2-Browser-Test in PR #269 war ein unabhängiger, flaky Environment-Fehler (`page-timeout`), der nach Re-Run grün wurde. Nächste Aktion: PR #268 reviewen/mergen; danach T-1097/T-1098 als nächste Komponente.

@@ -4773,7 +4773,7 @@
       "title": "Test-Organisation: Integration-Tests in tests/ verschieben (Top-Level)",
       "type": "refactor",
       "phase": 24,
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "triage/T-1089-test",
       "claimed_at": "2026-12-17T00:00:00+01:00",
@@ -4798,9 +4798,13 @@
       "verification": "cargo test --workspace; git diff --check",
       "pr": 262,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/262",
-      "merged": false,
+      "merged": true,
       "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f",
-      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
+      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test.",
+      "merged_at": "2026-12-20T23:10:00+01:00",
+      "merge_commit": "7636f53",
+      "closed_via_pr": 268,
+      "done_at": "2026-12-20T23:10:00+01:00"
     },
     {
       "id": "T-1090",
@@ -5178,7 +5182,7 @@
       "title": "Test-Isolation: globale email_order serialisieren (Flaky account_slots-Test)",
       "type": "test",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "fix/T-1108-account-slots-email-order-lock",
       "claimed_at": "2026-12-20T23:30:00+01:00",
@@ -5203,7 +5207,11 @@
       "verification": "PR-#269-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
       "pr": 269,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/269",
-      "merged": false
+      "merged": true,
+      "merged_at": "2026-12-20T23:20:00+01:00",
+      "merge_commit": "1d1d22d",
+      "closed_via_pr": 268,
+      "done_at": "2026-12-20T23:20:00+01:00"
     }
   ]
 }

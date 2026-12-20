@@ -1,12 +1,12 @@
 {
   "updated": "2026-12-20",
-  "branch": "fix/T-1108-account-slots-email-order-lock",
-  "sha": "7babd5438b6048aa2df361449fd6f0f6b30cbc68",
-  "base_sha": "7636f53",
-  "branch_base_sha": "7636f53",
-  "status": "T-1108 (2026-12-20): Windows Full Features CI failed the account_slots email-order test because the global email_order/registry is shared by parallel tests. Added EMAIL_ORDER_LOCK, unlocked helpers, and a per-test data dir via with_test_data_dir; the test runs isolated. T-1108 is in_progress (PR #269). T-1089 is merged via PR #262/7636f53 and is being closed by PR #268 after T-1108. No feature-code/release/tag/deploy; no WIP merge. ",
-  "next_action": "T-1108: PR #269 reviewen/mergen; danach T-1089-Closure-PR #268 mit T-1108 mergen/Re-Run und T-1108 done/closed_via_pr 268. T-1089: PR #262 Re-Run after T-1107; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1106; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1105; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1104; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1103; if green, merge and mark T-1089 done. T-1089: PR #262 reviewen/mergen; danach T-1089 done und die nächste Komponente (T-1097 Doctor oder T-1098 Android) starten. T-1096: PR #261 (Triage-Map) reviewen/mergen; danach T-1096 done und die nächste Komponente (Doctor oder Android) als eigenen Task/Branch starten. T-1095 done via PR #260; next: D-2 Runde 2c/Re-Review. T-1095 cleanup: PR #259 ist der Docs-/Cleanup-PR; danach T-1095 done setzen und D-2 Runde 2c/Re-Review. T-1093 closure: PR #257 is open; after merge, T-1090/T-1091/T-1092 are done and master carries the bundled docs plus the UTF-8/arch-layers fixes. Then D-2 Runde 2c/Re-Review. T-1092 bündelt T-1090 (#254) und T-1091 (#255). PR #256 ist offen; T-1090/T-1091 bleiben in_progress, bis der Merge in master vorliegt. Danach T-1090/T-1091 done und D-2 Runde 2c/Re-Review. T-1090 ist implementiert, aber PR #254 ist noch offen und nicht gemerged (per Repo-Regel nicht done). Nächste Schritt: Review/Merge von PR #254; danach T-1089-WIP triagen und in eigene Tasks/Branches aufteilen; danach D-2 Runde 2c/Re-Review und Publish gemäß dem D-2-Abschnitt. D-2-Welle `fix/d2-renderer-stall`: **Runde 2b ist abgelehnt** (F13/F14 offen, F1 PARTIAL, DOC_TRUTHFULNESS FALSE) — Korrekturen in **Runde 2c** (dieser Doku-only-Commit D2); als naechstes der **fokussierte Re-Review der offenen Befunde F1/F13/F14** in derselben NEUEN Reviewer-Konversation `https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568` (Bindung: `IMPLEMENTATION_COMMIT=a0ac3970dd825c8f7522f1238cd939228478c485`, `FINAL_HEAD=D2`, Doku-only; der vollstaendige SHA von D2 wird nach dem Commit im Re-Review-Beleg gepinnt (Selbstreferenz hier vermieden)). Danach Abnahme, PR, Merge-Commit **mit Tree-Gleichheits-Assertion** gegen `D2`, Tag `v0.12.33`, Release, Evidence-Upload und Deploy **aus dem Release-Asset** in die Spielewiese — jede dieser Stationen wird **erst behauptet, wenn sie stattgefunden hat**. Die Publish-Fakten sind erst **nach** dem Deploy bekannt und werden deshalb in einem **Doku-only-Commit auf `master`** nachgetragen — das ist ein **Policy-Gap** der Ship-Welle-Regel („Doku wird nicht nachgereicht“) und wird hier als **Gap** gefuehrt. Danach: ein **neuer Controller** (neuer `ATTEMPT_DIR`, neuer Base-Head/Plan/Manifest), ein neues unabhaengiges Controller-Review und eine **neue ausdrueckliche** Freigabe des Eigentuemers — erst dann **genau ein** Attempt-6-Continuation-Lauf. B2-Welle: **abgeschlossen** (veroeffentlicht). Feature-Welle: **abgeschlossen** (veroeffentlicht). Offen bleiben die D-2-A/B-Evidenz, F-2 und die unbekannte urspruengliche Panic-Ursache; Versuch 6: das Kontingent „genau ein Attempt“ ist **verbraucht**, ein weiterer Lauf startet **nur** nach ausdruecklicher Freigabe **und** setzt einen neuen Controller, ein neues Controller-Review und eine neue Freigabe voraus.",
-  "taskboard": "T-1090, T-1091 and T-1092 are done on master via PR #256 (merge e21488e); T-1090/T-1091 were bundled/superseded by T-1092/#256. T-1062 remains in_progress upstream. T-1089 remains claimed with its WIP snapshot preserved. T-1095 ist in_progress (PR #259 offen, nicht gemerged); danach done. T-1095 is done via PR #259/#260. T-1096 ist in_progress (PR #261 offen, nicht gemerged). T-1089 is in_progress (PR #262 open); T-1096 is done (map via PR #261). T-1103 is done via PR #263/c23cf54; T-1089 is in_progress (PR #262). T-1104 is done via PR #264/9eca864; T-1089 is in_progress (PR #262). T-1105 is done via PR #265/344aad3; T-1089 is in_progress (PR #262). T-1106 is done via PR #266/7dd27ef; T-1089 is in_progress (PR #262). T-1106 is done via PR #266/7dd27ef; T-1107 is done via PR #267/4618d5c; T-1089 is in_progress (PR #262). T-1108 is in_progress (PR #269 open, not merged); T-1089 is merged via PR #262/7636f53 and is being closed by PR #268.",
+  "branch": "docs/T-1089-closure",
+  "sha": "5e00d473a05fc852d2c9f5a0f4be8e4ccec3a9e5",
+  "base_sha": "1d1d22d",
+  "branch_base_sha": "1d1d22d",
+  "status": "T-1108/T-1089 closure (2026-12-20): T-1108 is done via PR #269 (merge 1d1d22d); T-1089 is done via PR #262 (merge 7636f53) and closed by PR #268. The full 98-file WIP is not merged. T-1096/T-1103/T-1104/T-1105/T-1106/T-1107 are done/closed via PR #262; T-1062 remains in_progress. No feature-code/release/tag/deploy; no WIP merge. ",
+  "next_action": "T-1108/T-1089: PR #268 reviewen/mergen; danach T-1097/T-1098 als nächste Komponente. T-1108: PR #269 reviewen/mergen; danach T-1089-Closure-PR #268 mit T-1108 mergen/Re-Run und T-1108 done/closed_via_pr 268. T-1089: PR #262 Re-Run after T-1107; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1106; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1105; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1104; if green, merge and mark T-1089 done. T-1089: PR #262 Re-Run after T-1103; if green, merge and mark T-1089 done. T-1089: PR #262 reviewen/mergen; danach T-1089 done und die nächste Komponente (T-1097 Doctor oder T-1098 Android) starten. T-1096: PR #261 (Triage-Map) reviewen/mergen; danach T-1096 done und die nächste Komponente (Doctor oder Android) als eigenen Task/Branch starten. T-1095 done via PR #260; next: D-2 Runde 2c/Re-Review. T-1095 cleanup: PR #259 ist der Docs-/Cleanup-PR; danach T-1095 done setzen und D-2 Runde 2c/Re-Review. T-1093 closure: PR #257 is open; after merge, T-1090/T-1091/T-1092 are done and master carries the bundled docs plus the UTF-8/arch-layers fixes. Then D-2 Runde 2c/Re-Review. T-1092 bündelt T-1090 (#254) und T-1091 (#255). PR #256 ist offen; T-1090/T-1091 bleiben in_progress, bis der Merge in master vorliegt. Danach T-1090/T-1091 done und D-2 Runde 2c/Re-Review. T-1090 ist implementiert, aber PR #254 ist noch offen und nicht gemerged (per Repo-Regel nicht done). Nächste Schritt: Review/Merge von PR #254; danach T-1089-WIP triagen und in eigene Tasks/Branches aufteilen; danach D-2 Runde 2c/Re-Review und Publish gemäß dem D-2-Abschnitt. D-2-Welle `fix/d2-renderer-stall`: **Runde 2b ist abgelehnt** (F13/F14 offen, F1 PARTIAL, DOC_TRUTHFULNESS FALSE) — Korrekturen in **Runde 2c** (dieser Doku-only-Commit D2); als naechstes der **fokussierte Re-Review der offenen Befunde F1/F13/F14** in derselben NEUEN Reviewer-Konversation `https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568` (Bindung: `IMPLEMENTATION_COMMIT=a0ac3970dd825c8f7522f1238cd939228478c485`, `FINAL_HEAD=D2`, Doku-only; der vollstaendige SHA von D2 wird nach dem Commit im Re-Review-Beleg gepinnt (Selbstreferenz hier vermieden)). Danach Abnahme, PR, Merge-Commit **mit Tree-Gleichheits-Assertion** gegen `D2`, Tag `v0.12.33`, Release, Evidence-Upload und Deploy **aus dem Release-Asset** in die Spielewiese — jede dieser Stationen wird **erst behauptet, wenn sie stattgefunden hat**. Die Publish-Fakten sind erst **nach** dem Deploy bekannt und werden deshalb in einem **Doku-only-Commit auf `master`** nachgetragen — das ist ein **Policy-Gap** der Ship-Welle-Regel („Doku wird nicht nachgereicht“) und wird hier als **Gap** gefuehrt. Danach: ein **neuer Controller** (neuer `ATTEMPT_DIR`, neuer Base-Head/Plan/Manifest), ein neues unabhaengiges Controller-Review und eine **neue ausdrueckliche** Freigabe des Eigentuemers — erst dann **genau ein** Attempt-6-Continuation-Lauf. B2-Welle: **abgeschlossen** (veroeffentlicht). Feature-Welle: **abgeschlossen** (veroeffentlicht). Offen bleiben die D-2-A/B-Evidenz, F-2 und die unbekannte urspruengliche Panic-Ursache; Versuch 6: das Kontingent „genau ein Attempt“ ist **verbraucht**, ein weiterer Lauf startet **nur** nach ausdruecklicher Freigabe **und** setzt einen neuen Controller, ein neues Controller-Review und eine neue Freigabe voraus.",
+  "taskboard": "T-1108 is done via PR #269/1d1d22d, closed by PR #268; T-1089 is done via PR #262/7636f53, closed by PR #268; T-1062 remains in_progress. ",
   "gates": {
     "diff_check": "passed",
     "fmt": "passed",
@@ -1634,14 +1634,14 @@
     "done_at": "2026-12-20T14:00:00+01:00"
   },
   "t1089": {
-    "status": "in_progress",
+    "status": "done",
     "owner": "local/opencode",
     "branch": "triage/T-1089-test",
     "base_sha": "1df046968661802d0a604de80fa8b39e154fa6bd",
     "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f",
     "pr": 262,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/262",
-    "merged": false,
+    "merged": true,
     "proof_path": "docs/proofs/T-1089/README.md",
     "boundaries": [
       "no T-1089 WIP merge into master",
@@ -1649,7 +1649,11 @@
       "no feature-code/release/tag/deploy changes",
       "T-1062 remains in_progress"
     ],
-    "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
+    "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test.",
+    "merged_at": "2026-12-20T23:10:00+01:00",
+    "merge_commit": "7636f53",
+    "closed_via_pr": 268,
+    "done_at": "2026-12-20T23:10:00+01:00"
   },
   "t1103": {
     "status": "done",
@@ -1752,20 +1756,24 @@
     "done_at": "2026-12-20T19:30:00+01:00"
   },
   "t1108": {
-    "status": "in_progress",
+    "status": "done",
     "owner": "local/opencode",
     "branch": "fix/T-1108-account-slots-email-order-lock",
     "base_sha": "7636f53",
     "commit_sha": "7babd5438b6048aa2df361449fd6f0f6b30cbc68",
     "pr": 269,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/269",
-    "merged": false,
+    "merged": true,
     "proof_path": "docs/proofs/T-1108/README.md",
     "boundaries": [
       "no production behavior change beyond serializing email_order access and test data-dir isolation",
       "no full-WIP merge",
       "no release/tag/deploy",
       "T-1108 remains in_progress; closure in T-1089 closure PR #268"
-    ]
+    ],
+    "merged_at": "2026-12-20T23:20:00+01:00",
+    "merge_commit": "1d1d22d",
+    "closed_via_pr": 268,
+    "done_at": "2026-12-20T23:20:00+01:00"
   }
 }
