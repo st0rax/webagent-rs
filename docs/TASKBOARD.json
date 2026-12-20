@@ -5250,6 +5250,40 @@
       "merge_commit": "e4f2cea",
       "closed_via_pr": 271,
       "done_at": "2026-12-21T00:40:00+01:00"
+    },
+    {
+      "id": "T-1102",
+      "title": "T-1082 Greeting/Docs: SessionEvent::Greeting + DOGFOODING/SDLC-Dogfooding-Goal",
+      "type": "refactor",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "refactor/T-1102-t1082-greeting-docs",
+      "claimed_at": "2026-12-21T01:00:00+01:00",
+      "depends_on": [],
+      "objective": "Extract the T-1082 Greeting/docs subset from branch dee1c0d onto master f010920: add SessionEvent::Greeting { text } and its unit test in crates/webagent-api/src/session/events.rs, update the DOGFOODING.md bridge quote, and add sdlc-dogfooding-goal.md (79 lines). Exclude the rest of the 86-file T-1082 WIP diff (provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/docs/proofs).",
+      "dod": "The three T-1102 files are present/changed, the Greeting variant/test compiles, no other T-1082 WIP files; PR #272 CI green (Linux/Windows Full Features, aarch64, dependency audit); T-1102 in_progress; done after merge (closure PR #273).",
+      "non_goals": [
+        "No full T-1082 WIP merge (86 files / 2.877 insertions / 12.202 deletions)",
+        "No provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/docs/proofs from T-1082",
+        "No Cargo.toml/version/platform-default changes",
+        "No feature-code/release/tag/deploy"
+      ],
+      "scope": [
+        "crates/webagent-api/src/session/events.rs",
+        "docs/DOGFOODING.md",
+        "sdlc-dogfooding-goal.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1102/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1102/README.md",
+      "verification": "PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
+      "pr": 272,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/272",
+      "merged": false
     }
   ]
 }

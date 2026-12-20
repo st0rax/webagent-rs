@@ -1,0 +1,15 @@
+**Referenz:** T-1102 — T-1082 Greeting/Docs: `SessionEvent::Greeting` + `DOGFOODING.md`/`sdlc-dogfooding-goal.md`.
+
+**Status:** `in_progress`; PR #272 open, nicht gemerged; `done` erst nach Merge (Closure-PR #273).
+
+**Commit:** `__T1102_SHA__` (T-1102-Commit; PR #272 open).
+
+**WIP-Basis:** `dee1c0d` (`refactor/T-1082-browser-surface-modules`). Gefilterter Diff gegen `master` `f010920` für die T-1102-Dateien: 3 Dateien, 94 Zeilen neu, 2 gelöscht. `crates/webagent-api/src/session/events.rs` (15/+-2) addiert `Greeting { text }` und einen Unit-Test; `docs/DOGFOODING.md` (2/1) aktualisiert die Brücken-Zeile; `sdlc-dogfooding-goal.md` (79 neu) ist der neue SDLC-Dogfooding-Plan für `teamleiter`.
+
+**Bewusst NICHT übernommen:** Der Rest des 86-Dateien-T-1082-WIP-Diffs (2.877 Insertionen / 12.202 Deletionen) — `provider_sessions.rs`, `shell_policy.rs`, `taskboard.rs`, `timeouts.rs`, Browser/WebView-Runtime, `web_ui.rs`/`web_ui_api.rs`, CLI/OPS, `src/main.rs`, `src/startup.rs`, die alten Docs/Proofs. Der T-1082-WIP-Branch `dee1c0d` bleibt unmergegt; T-1102 ist nur die kleine Greeting-/Docs-Spur. Kein `Cargo.toml`/Version/Platform-Change, kein Full-WIP-Merge.
+
+**Verifikation:** PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain. Der Nachweis ist der CI-Lauf; die Änderungen sind klein und enthalten einen neuen Unit-Test.
+
+**Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Android-/Chat-/B2-/Relay-/OPS-Umfang, kein Feature-/Release-/Deploy.
+
+**Nächste Aktion:** PR #272 reviewen/mergen; danach T-1102 `done` per Closure-PR #273; T-1098 (Android-PoC), T-1099 (Chat-Skripte), T-1100+ (B2/Relay/Provider-Sessions/CLI/OPS) und T-1101 (Doku-Rest) als weitere Komponenten.

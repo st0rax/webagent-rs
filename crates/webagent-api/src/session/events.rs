@@ -25,6 +25,8 @@ pub enum SessionEvent {
         brain: String,
         task: String,
     },
+    /// Lockerer Session-Gruess am Beginn eines Laufs.
+    Greeting { text: String },
     /// Teilstueck einer Modellantwort (Streaming).
     TextDelta { text: String },
     /// Text-Phase eines Turns abgeschlossen.
@@ -300,7 +302,10 @@ mod tests {
             ok: true,
             summary: "ok".to_string(),
         };
-        for event in [start, delta("x"), tool] {
+        let greeting = SessionEvent::Greeting {
+            text: "Hey".to_string(),
+        };
+        for event in [start, delta("x"), tool, greeting] {
             let text = serde_json::to_string(&event).unwrap();
             let back: SessionEvent = serde_json::from_str(&text).unwrap();
             assert_eq!(back, event);
@@ -314,5 +319,13 @@ mod tests {
             serde_json::from_str::<StampedEvent>(&text).unwrap(),
             stamped
         );
+    }
+
+    #[test]
+    fn gruessung_ist_locker() {
+        let event = SessionEvent::Greeting {
+            text: "Hey".to_string(),
+        };
+        assert_eq!(event.text, "Hey");
     }
 }
