@@ -1,5 +1,25 @@
+use std::cell::RefCell;
 use std::env;
 use std::path::{Path, PathBuf};
+
+thread_local! {
+    /// Pro-Thread-Override fuer Tests; nur `with_test_data_dir` setzt sie.
+    static TEST_DATA_DIR_OVERRIDE: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+}
+
+/// Führt `f` mit einem pro-Thread-Datenordner aus und stellt den alten Wert wieder her.
+///
+/// Damit kann ein Test sein Registry/email_order vollständig isolieren, ohne
+/// den globalen `webagent_test_data` mit parallelen Tests zu teilen.
+#[allow(dead_code)] // test-only Helper; im Lib-Target ohne `--test` nicht erreichbar
+pub fn with_test_data_dir<R>(dir: PathBuf, f: impl FnOnce() -> R) -> R {
+    TEST_DATA_DIR_OVERRIDE.with(|cell| {
+        let prev = cell.replace(Some(dir));
+        let out = f();
+        cell.replace(prev);
+        out
+    })
+}
 
 /// Root-Verzeichnis der WebAgent-Installation (Elternverzeichnis von src/).
 /// Compile-Zeit-Pfad — nur als Legacy-Quelle der Migration und für
@@ -188,6 +208,9 @@ pub fn src_dir() -> PathBuf {
 /// verfälschten das Leaderboard. Ein Test, der Produktivdaten verändert, ist
 /// kein Test mehr, sondern ein Nebeneffekt.
 pub fn data_dir() -> PathBuf {
+    if let Some(dir) = TEST_DATA_DIR_OVERRIDE.with(|cell| cell.borrow().clone()) {
+        return dir;
+    }
     if is_test_run() {
         return env::temp_dir().join("webagent_test_data");
     }

@@ -34,7 +34,7 @@ pub use limits::{
 };
 pub use paths::{
     data_dir, is_test_run_public, logs_dir, memory_dir, profiles_dir, root_dir, runs_dir,
-    sessions_dir, shared_profile_dir, src_dir, webagent_root_stable,
+    sessions_dir, shared_profile_dir, src_dir, webagent_root_stable, with_test_data_dir,
 };
 pub use profiles::{
     acquire_swarm_profile, acquire_swarm_profile_in, cleanup_swarm_profiles,
