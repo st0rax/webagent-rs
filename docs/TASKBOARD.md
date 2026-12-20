@@ -455,7 +455,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1063 | done (local/opencode, docs/T-1063-g003-entry-proof, PR #242 merged) |
 | T-1064 | done (local/opencode, docs/T-1064-host-proof, PR #245 merged) |
 | T-1065 | done (local/opencode, docs/T-1065-readme-verification, PR #247 merged) |
-| T-1089 | in_progress (local/opencode, triage/T-1089-test, PR #262 open, not merged; Test-Organisation candidate 424600f) |
+| T-1089 | in_progress (local/opencode, triage/T-1089-test, PR #262 open, not merged; Test-Organisation candidate 424600f + fixup removing T-1082 Greeting test) |
 | T-1090 | done (local/opencode, chore/T-1090-repo-order, PR #254 merged via T-1092/#256, merge e21488e; WIP isoliert, sauberer Start, Board/README konsistent) |
 | T-1091 | done (local/opencode, docs/T-1091-sdlc-dogfooding-guide, PR #255 merged via T-1092/#256, merge e21488e; SDLC-Dogfooding-Anleitung) |
 | T-1092 | done (local/opencode, docs/T-1092-master-docs, PR #256 merged e21488e; Bündel T-1090/T-1091, UTF-8-Fix, Startup-/Layering-Fixture) |

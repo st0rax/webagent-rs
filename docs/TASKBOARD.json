@@ -4793,7 +4793,8 @@
       "pr": 262,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/262",
       "merged": false,
-      "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f"
+      "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f",
+      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
     },
     {
       "id": "T-1090",

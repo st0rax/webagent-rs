@@ -315,14 +315,4 @@ mod tests {
             stamped
         );
     }
-
-    #[test]
-    fn gruessung_ist_locker() {
-        let event = SessionEvent::Greeting {
-            text: "Hey".to_string(),
-        };
-        if let SessionEvent::Greeting { text } = &event {
-            assert_eq!(text, "Hey");
-        }
-    }
 }

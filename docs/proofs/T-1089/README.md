@@ -2,7 +2,7 @@
 
 # Beleg T-1089 — Test-Organisation: Integration-Tests in tests/ verschieben
 
-**Triage-Status (2026-12-20):** Candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser Kandidat enthält nur die Test-Verschiebung, die CI-Anpassung, den minimalen `events.rs`-Compile-Fix und den Proof. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
+**Triage-Status (2026-12-20):** Functional candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser PR enthält die Test-Verschiebung, die CI-Anpassung und den Proof; ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
 
 ## Aufgabe
 Alle Integrationstests aus den Crates (`api_bridge/tests.rs`, `controller/tests.rs`,
@@ -42,12 +42,12 @@ in den Crates.
 
 - `cargo test --jobs 1 -p webagent-controller --locked`: **62 passed, 0 failed** (Controller-Tests aus `tests/controller/controller.rs`)
 - `cargo test --jobs 1 -p webagent-webui --locked`: **84 passed, 0 failed** (Web-UI-Tests aus `tests/webui/web_ui.rs` + `tests/webui/web_ui_api.rs`)
-- `cargo test --jobs 1 -p webagent-api --locked`: **218 passed, 0 failed** (API-Bridge-Tests aus `tests/api/api_bridge.rs`; das Paket enthielt einen vorbestehenden Compilefehler im `#[cfg(test)]`-Code von `crates/webagent-api/src/session/events.rs:329` (direkter Feldzugriff auf eine Enum-Variante, nicht kompilierbar), der `cargo test --workspace` blockierte; mit T-1089 als Zero-Logic-Änderung korrigiert (`if let SessionEvent::Greeting { text } = &event`), damit der Workspace-Testtarget compiliert)
+- Kein `events.rs`-Fix in diesem Kandidaten: Der Greeting-Test/Variant gehört zu T-1082 und wurde bewusst nicht übernommen. Der API-Bridge-Test läuft nach dem Move aus `tests/api/api_bridge.rs`.
 - `cargo fmt --all -- --check`: grün
 - `git diff --check`: sauber (keine Leerzeichen-Fehler)
 - `cargo test --workspace`: schlägt am vorbestehenden, nicht zu T-1089 gehörenden Build-Bruch fehl:
   1. `webagent-tui` — parallele `chat_tui/`-Aufspaltung eines anderen Mesh-Arbeiters (`chat_tui.rs` entfernt, `chat_tui/` unvollständig, nicht compilierend); ausserhalb des T-1089-Scope, nicht angerührt.
-  2. `webagent-api` — der oben genannte vorbestehende `events.rs`-Fehler in `#[cfg(test)]`-Code (wird von CI mit `--lib` nicht kompiliert).
+  2. `webagent-api` — in der alten WIP-Historie ein `events.rs`-Testfehler; der Greeting-Test/Variant ist T-1082 und nicht Teil dieses Kandidaten.
   Beide waren vor dieser Änderung bereits so und sind in `docs/CURRENT_WORK.md` notiert.
 
 ## CI

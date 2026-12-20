@@ -1648,6 +1648,7 @@
       "test reorganisation only; no Android/doctor/chat/B2/relay/provider-session changes",
       "no feature-code/release/tag/deploy changes",
       "T-1062 remains in_progress"
-    ]
+    ],
+    "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
   }
 }
