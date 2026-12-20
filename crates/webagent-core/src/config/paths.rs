@@ -11,6 +11,7 @@ thread_local! {
 ///
 /// Damit kann ein Test sein Registry/email_order vollständig isolieren, ohne
 /// den globalen `webagent_test_data` mit parallelen Tests zu teilen.
+#[allow(dead_code)] // test-only Helper; im Lib-Target ohne `--test` nicht erreichbar
 pub fn with_test_data_dir<R>(dir: PathBuf, f: impl FnOnce() -> R) -> R {
     TEST_DATA_DIR_OVERRIDE.with(|cell| {
         let prev = cell.replace(Some(dir));
