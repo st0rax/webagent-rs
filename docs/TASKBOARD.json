@@ -4978,6 +4978,38 @@
       "pr": 261,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/261",
       "merged": false
+    },
+    {
+      "id": "T-1103",
+      "title": "Taskboard-Invariante: Branch-Prefix feat erlauben (T-1059)",
+      "type": "test",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "fix/T-1103-taskboard-prefix-feat",
+      "claimed_at": "2026-12-20T15:00:00+01:00",
+      "depends_on": [],
+      "objective": "Die taskboard-Invariante erlaubt aktuell nur feature/fix/docs/chore/refactor/test. Der historische Task T-1059 trägt den legitimen Prefix `feat/T-1059-launcher-grok-bot` und löst dadurch den Windows-/Linux-Full-Test `taskboard_invarianten_halten` aus. `feat` zum erlaubten Prefix-Set addieren und den Test/Kommentar aktualisieren.",
+      "dod": "`PREFIXES` enthält `feat`; `taskboard_invarianten_halten` grün in Linux- und Windows-Full-Features; TASKBOARD/CURRENT_WORK/Proof aktualisiert; PR #263 CI grün; done erst nach Merge.",
+      "non_goals": [
+        "Keine Änderung an T-1059-Inhalt oder historischem Branch",
+        "Kein Feature-/Release-/Deploy-Umfeld",
+        "Keine done-Setzung vor dem Merge",
+        "Kein Löschen von Board-Einträgen"
+      ],
+      "scope": [
+        "crates/webagent-core/src/taskboard.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1103/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1103/README.md",
+      "verification": "cargo test -p webagent-core taskboard::tests::taskboard_invarianten_halten (falls Toolchain vorhanden); sonst PR-#263-CI; JSON/diff/Startup-Simulation; kein lokales cargo (kein Toolchain)",
+      "pr": 263,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/263",
+      "merged": false
     }
   ]
 }
