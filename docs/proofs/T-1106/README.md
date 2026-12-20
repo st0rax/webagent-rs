@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #266 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `__T1106_SHA__` (T-1106-Commit; PR #266 open).
+**Commit:** `b86e6dbe6f5a10fa01fef476f61bfbc903a4eb40` (T-1106-Commit; PR #266 open).
 
 **Fund:** Die Status-Match-Armen der Invariante kennen nur `free`, `deferred`, `claimed` und `done`. T-1062 ist legitim `in_progress` (owner grok-agent, branch master, claimed_at 2026-12-12) und löst „unbekannter Status 'in_progress'“ aus. Der Status ist kein Invalidwert; er ist ein aktiver, nicht abgeschlossener Task.
 
