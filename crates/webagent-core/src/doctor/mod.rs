@@ -20,6 +20,14 @@ mod runs;
 #[cfg(test)]
 mod tests;
 
+use crate::run_store::RunMeta;
+
+/// Shared function-pointer type for loading run metadata.
+///
+/// The alias keeps the public function signatures Clippy-clean (`type_complexity`)
+/// across `runs`/`infer` after the `doctor.rs` -> module split.
+pub(crate) type RunMetaLoader<'a> = dyn Fn(&str) -> Option<RunMeta> + 'a;
+
 pub use check::{BrainCheck, DoctorReport};
 pub use infer::infer_login_state;
 pub use locks::find_lock_files;

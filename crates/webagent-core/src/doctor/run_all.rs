@@ -7,12 +7,11 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use crate::run_store::RunMeta;
 
 use super::check::{BrainCheck, DoctorReport};
+use super::RunMetaLoader;
 use super::infer::infer_login_state;
 use super::locks::{find_lock_files, stat_mtime};
 use super::recovery::build_recovery_hint;
 use super::runs::find_last_done_run;
-
-type RunMetaLoader<'a> = dyn Fn(&str) -> Option<RunMeta> + 'a;
 
 /// Führt alle read-only Checks für ein einzelnes Gehirn durch.
 pub fn check_brain(

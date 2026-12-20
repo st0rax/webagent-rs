@@ -55,7 +55,7 @@ pub fn find_last_done_run(
     runs_dir: &str,
     brain_id: &str,
     list_runs_fn: Option<&dyn Fn() -> Vec<String>>,
-    load_fn: Option<&dyn Fn(&str) -> Option<RunMeta>>,
+    load_fn: Option<&super::RunMetaLoader<'_>>,
 ) -> (String, f64) {
     let all_runs = if let Some(list_fn) = list_runs_fn {
         list_fn()
@@ -123,7 +123,7 @@ pub fn find_recent_run_meta(
     runs_dir: &str,
     brain_id: &str,
     list_runs_fn: Option<&dyn Fn() -> Vec<String>>,
-    load_fn: Option<&dyn Fn(&str) -> Option<RunMeta>>,
+    load_fn: Option<&super::RunMetaLoader<'_>>,
 ) -> (String, Option<HashMap<String, Value>>, f64) {
     let all_runs = if let Some(list_fn) = list_runs_fn {
         list_fn()

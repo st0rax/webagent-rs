@@ -1,7 +1,6 @@
 //! Login-Zustand aus dem jüngsten Lauf, dessen Meta und Transkript-Zeilen ableiten.
 
 use super::runs::find_recent_run_meta;
-use crate::run_store::RunMeta;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
@@ -28,7 +27,7 @@ pub fn infer_login_state(
     runs_dir: &str,
     brain_id: &str,
     list_runs_fn: Option<&dyn Fn() -> Vec<String>>,
-    load_fn: Option<&dyn Fn(&str) -> Option<RunMeta>>,
+    load_fn: Option<&super::RunMetaLoader<'_>>,
 ) -> String {
     // Der jüngste beobachtete Lauf ist maßgeblich: Ein frischer `login_required`
     // darf niemals hinter einem älteren erfolgreichen Lauf verborgen bleiben.
