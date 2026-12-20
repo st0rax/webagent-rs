@@ -5183,8 +5183,8 @@
       "branch": "fix/T-1108-account-slots-email-order-lock",
       "claimed_at": "2026-12-20T23:30:00+01:00",
       "depends_on": [],
-      "objective": "Windows Full Features CI failed `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots` at account_slots.rs:1187 (`n < 2`, 'junk clear + fill'), because the global `data_dir()/accounts/email_order.json` is shared by parallel tests. Add a process-local `EMAIL_ORDER_LOCK`, serialize the public order functions, and have the test hold the lock around its sequence using unlocked helpers.",
-      "dod": "account_slots.rs has EMAIL_ORDER_LOCK and locked wrappers/unlocked helpers; the test holds the lock and uses the unlocked helpers; PR #269 CI green (all jobs); T-1108 in_progress; done after merge (closure in T-1089 closure PR #268).",
+      "objective": "Windows Full Features CI failed `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots` at account_slots.rs:1187 (`n < 2`, \"junk clear + fill\"), because the global `data_dir()/accounts/email_order.json` is shared by parallel tests. Add a process-local `EMAIL_ORDER_LOCK`, serialize the public order functions, and run the test in a per-test data dir (`with_test_data_dir`) with unlocked helpers.",
+      "dod": "account_slots.rs has EMAIL_ORDER_LOCK and locked wrappers/unlocked helpers; paths.rs has with_test_data_dir; the test runs in a per-test data dir and holds the lock; PR #269 CI green (all jobs); T-1108 in_progress; done after merge (closure in T-1089 closure PR #268).",
       "non_goals": [
         "No production behavior change beyond serializing email_order access",
         "No full-WIP merge",

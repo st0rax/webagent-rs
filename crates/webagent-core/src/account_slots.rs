@@ -1188,10 +1188,16 @@ mod tests {
 
     #[test]
     fn fill_missing_emails_from_order_labels_logged_in_slots() {
-        // Die globale email_order ist pro Testprozess geteilt; andere Tests
-        // koennen die Datei parallel schreiben. Die Sequenz muss unter demselben
-        // Lock laufen, sonst kann n < 2 werden (Flaky auf Windows/Parallelbetrieb).
-        let _email_order_guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        // Pro-Test-Datenordner: die globale email_order/Registry ist pro
+        // Testprozess geteilt; der eigene Ordner isoliert die Sequenz von
+        // parallelen Tests. Der Lock bleibt fuer Serialisierung.
+        let base = std::env::temp_dir().join(format!(
+            "webagent_t1108_{}_{}",
+            std::process::id(),
+            TEST_NS.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+        ));
+        crate::config::paths::with_test_data_dir(base, || {
+            let _email_order_guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         save_email_order_unlocked(&[
             "alice@gmail.com".into(),
             "bob@gmail.com".into(),
@@ -1230,6 +1236,7 @@ mod tests {
             "logged_out bleibt leer"
         );
         let _ = fs::remove_file(email_order_path());
+        })
     }
 
     #[test]
