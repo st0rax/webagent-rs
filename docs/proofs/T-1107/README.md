@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #267 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `__T1107_SHA__` (T-1107-Commit; PR #267 open).
+**Commit:** `5ac63c25123203dd8d232118ed095cdd4bc438ce` (T-1107-Commit; PR #267 open).
 
 **Fund:** `taskboard_invarianten_halten` verlangt für `done`-Tasks ein `done_at`. T-1063/T-1064/T-1065 sind via T-1090-Rekoniliation (PR #256, Merge `e21488e`) als done im Board, haben aber kein `done_at`; der Test panicte zunächst an T-1063: „'done' ohne done_at“. Die Proof-Pfade dieser Tasks sind historisch/legacy (T-1063 proof = Silent Test, nicht der G-003-Onboarding-Task); die Board-Rekoniliation ist die maßgebliche Quelle für den Status.
 
