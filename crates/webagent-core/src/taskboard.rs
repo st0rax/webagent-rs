@@ -620,13 +620,7 @@ mod tests {
     fn taskboard_invarianten_halten() {
         const CUTOFF: &str = "2026-09-14";
         const PREFIXES: &[&str] = &[
-            "feature",
-            "feat",
-            "fix",
-            "docs",
-            "chore",
-            "refactor",
-            "test",
+            "feature", "feat", "fix", "docs", "chore", "refactor", "test",
         ];
         // T-966: Ein 1-Task-Stub hatte die vollstaendige Tafel ersetzt, ohne
         // dass eine bestehende Invariante ihn erkannt hat. Mindestumfang und
