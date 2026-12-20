@@ -1,3 +1,12 @@
+## Board-Invariante / T-1103..T-1105 (2026-12-20)
+
+- **T-1103** (`feat`-Prefix) und **T-1104** (legacy `master` für done) sind via PR #263/`c23cf54` bzw. PR #264/`9eca864` gemerged und `done`.
+- **T-1105** begrenzt den Prefix/ID-Check auf active Claims (`status == "claimed"`); historical done-Tracks wie T-1060 (`master`) und T-1061 (`feat/launcher-agent-mesh-tools`) dürfen ohne Feature-Branch/Task-ID liegen. T-1105 ist `done` (PR #265 `344aad3`; PR #262 schließt den Status).
+- **Grund:** Der alte Check wendete die Feature-Branch-Konvention auch auf historical done-Tasks an; T-1059/T-1060/T-1061 waren damit dauerhaft rot, obwohl sie abgeschlossen sind.
+- **Verifikation:** PR-#265-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-/Board-Invariante only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
+- **Abschluss:** T-1105 ist `done` (PR #265 `344aad3`). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
+
 ## Triage / T-1096 (2026-12-20)
 
 - **WIP:** `0314fa4` (`refactor/T-1089-test-organisation`) ist ein 98-Dateien-Snapshot (ca. 12.524 Zeilen neu, 2.569 gelöscht) mit Test-Organisation, Doctor-Split, Android-PoC, Chat-Skripten, B2/Relay/Provider-Sessions, Web-UI-Testverschiebung und veralteten Docs. Er wird **nicht** gemerged. Die vollständige Komponenten-Map liegt in `docs/proofs/T-1096/README.md`.
@@ -5,7 +14,7 @@
 - **Weitere Spuren (Vorschläge):** T-1097 Doctor, T-1098 Android-PoC, T-1099 Chat-Skripte, T-1100+ B2/Relay/Provider-Sessions/CLI/OPS, T-1101 Doku-Rest, T-1102 T-1082. Noch keine dieser Spuren ist als Branch/PR angelegt; sie folgen nach Map-Freigabe.
 - **Grenzen:** Kein WIP-Merge, kein Feature-/Release-/Deploy. T-1062 bleibt `in_progress`, T-1089 `in_progress` (PR #262 offen), T-1096 `done` (Map via PR #261 `1df0469`). Backups und `/root/webagent-rs-sdlc` bleiben unangetastet.
 - **Verifikation:** JSON valid, `git diff --check` clean, Startup-Simulation OK; T-1096-Map ist via PR #261 gemerged, T-1089-CI läuft per PR #262. Kein Cargo-Gate lokal (kein Toolchain).
-- **Abschluss:** T-1096 ist `done` (Map via PR #261 `1df0469`); T-1103 ist `done` (feat-Prefix via PR #263 `c23cf54`); T-1104 ist `done` (legacy `master`-Exception via PR #264 `9eca864`). PR #262 enthält die T-1103/T-1104-Merges und den T-1089-Kandidaten. Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
+- **Abschluss:** T-1096 ist `done` (Map via PR #261 `1df0469`); T-1103 ist `done` (feat-Prefix via PR #263 `c23cf54`); T-1104 ist `done` (legacy `master`-Exception via PR #264 `9eca864`); T-1105 ist `done` (claimed-only-Invariante via PR #265 `344aad3`). PR #262 enthält die T-1103/T-1104/T-1105-Merges und den T-1089-Kandidaten. Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Cleanup / T-1095 (2026-12-19)
 
