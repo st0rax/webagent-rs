@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-20",
   "branch": "docs/T-1089-closure",
-  "sha": "PENDING_T1089_T1108_CLOSE_COMMIT",
+  "sha": "5e00d473a05fc852d2c9f5a0f4be8e4ccec3a9e5",
   "base_sha": "1d1d22d",
   "branch_base_sha": "1d1d22d",
   "status": "T-1108/T-1089 closure (2026-12-20): T-1108 is done via PR #269 (merge 1d1d22d); T-1089 is done via PR #262 (merge 7636f53) and closed by PR #268. The full 98-file WIP is not merged. T-1096/T-1103/T-1104/T-1105/T-1106/T-1107 are done/closed via PR #262; T-1062 remains in_progress. No feature-code/release/tag/deploy; no WIP merge. ",
