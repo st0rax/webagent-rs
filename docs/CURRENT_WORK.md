@@ -1,11 +1,11 @@
 ## Triage / T-1096 (2026-12-20)
 
 - **WIP:** `0314fa4` (`refactor/T-1089-test-organisation`) ist ein 98-Dateien-Snapshot (ca. 12.524 Zeilen neu, 2.569 gelöscht) mit Test-Organisation, Doctor-Split, Android-PoC, Chat-Skripten, B2/Relay/Provider-Sessions, Web-UI-Testverschiebung und veralteten Docs. Er wird **nicht** gemerged. Die vollständige Komponenten-Map liegt in `docs/proofs/T-1096/README.md`.
-- **T-1089-Test-Kandidat:** Branch `triage/T-1089-test` @ `a965357`, auf `79f5cce` (aktueller master) gepickt; enthält die Test-Verschiebung, CI-Anpassung, `events.rs`-Fix und Proof. Docs-Konflikte wurden mit current master aufgelöst; Branch ist **nicht** gemerged.
+- **T-1089-Test-Kandidat:** Branch `triage/T-1089-test` @ `424600f`, auf `1df0469` (master nach PR #261) rebased; enthält die Test-Verschiebung, CI-Anpassung, `events.rs`-Fix und Proof. Docs-Konflikte wurden mit current master aufgelöst; PR #262 ist offen, Branch **nicht** gemerged.
 - **Weitere Spuren (Vorschläge):** T-1097 Doctor, T-1098 Android-PoC, T-1099 Chat-Skripte, T-1100+ B2/Relay/Provider-Sessions/CLI/OPS, T-1101 Doku-Rest, T-1102 T-1082. Noch keine dieser Spuren ist als Branch/PR angelegt; sie folgen nach Map-Freigabe.
-- **Grenzen:** Kein WIP-Merge, kein Feature-/Release-/Deploy. T-1062 bleibt `in_progress`, T-1089 `claimed`. Backups und `/root/webagent-rs-sdlc` bleiben unangetastet.
-- **Verifikation:** JSON valid, `git diff --check` clean, Startup-Simulation OK; CI läuft per PR #261. Kein Cargo-Gate lokal (kein Toolchain).
-- **Nächste Aktion:** PR #261 (Map) reviewen/mergen; danach T-1096 `done` und die nächste Komponente als eigenen Task/Branch starten.
+- **Grenzen:** Kein WIP-Merge, kein Feature-/Release-/Deploy. T-1062 bleibt `in_progress`, T-1089 `in_progress` (PR #262 offen), T-1096 `done` (Map via PR #261 `1df0469`). Backups und `/root/webagent-rs-sdlc` bleiben unangetastet.
+- **Verifikation:** JSON valid, `git diff --check` clean, Startup-Simulation OK; T-1096-Map ist via PR #261 gemerged, T-1089-CI läuft per PR #262. Kein Cargo-Gate lokal (kein Toolchain).
+- **Abschluss:** T-1096 ist `done` (Map via PR #261 `1df0469`); PR #262 schließt nur den T-1096-Status und startet den T-1089-Kandidaten. Nächste Aktion: PR #262 reviewen/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Cleanup / T-1095 (2026-12-19)
 

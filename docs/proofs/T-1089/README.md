@@ -1,4 +1,8 @@
+**Referenz:** T-1089 — Test-Organisation; nicht der Projekteinstieg.
+
 # Beleg T-1089 — Test-Organisation: Integration-Tests in tests/ verschieben
+
+**Triage-Status (2026-12-20):** Candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser Kandidat enthält nur die Test-Verschiebung, die CI-Anpassung, den minimalen `events.rs`-Compile-Fix und den Proof. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
 
 ## Aufgabe
 Alle Integrationstests aus den Crates (`api_bridge/tests.rs`, `controller/tests.rs`,
@@ -34,7 +38,7 @@ prüfen (z. B. `brain_probe`, `browser/send`, `browser/verify`, `webview_runtime
 `run_store`, `memory`, `session/service`, `capability`, `shell_policy` usw.), bleiben
 in den Crates.
 
-## Verifikation
+## Verifikation (WIP-Historie, nicht Candidate-Nachweis)
 
 - `cargo test --jobs 1 -p webagent-controller --locked`: **62 passed, 0 failed** (Controller-Tests aus `tests/controller/controller.rs`)
 - `cargo test --jobs 1 -p webagent-webui --locked`: **84 passed, 0 failed** (Web-UI-Tests aus `tests/webui/web_ui.rs` + `tests/webui/web_ui_api.rs`)
@@ -55,6 +59,6 @@ Integrationstests in der CI ausgeführt werden.
 
 ## Branch / PR
 
-Branch: `refactor/T-1089-test-organisation` (aus `master`).
-Taskboard: `docs/TASKBOARD.json`, Zeile `T-1089` auf `claimed` / `refactor/T-1089-test-organisation`.
-PR: nach Merge des Branches in `master` durch den Integrator.
+Branch: `triage/T-1089-test` (Candidate `424600f`, auf `1df0469` rebased).
+Taskboard: `docs/TASKBOARD.json`, Zeile `T-1089` auf `in_progress` / `triage/T-1089-test` / PR #262.
+PR: #262 — https://github.com/st0rax/webagent-rs/pull/262 (open, nicht gemerged).
