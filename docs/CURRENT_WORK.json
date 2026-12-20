@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-20",
   "branch": "fix/T-1108-account-slots-email-order-lock",
-  "sha": "b41c094c96200c7c611e3e23223b26790e403e31",
+  "sha": "7babd5438b6048aa2df361449fd6f0f6b30cbc68",
   "base_sha": "7636f53",
   "branch_base_sha": "7636f53",
   "status": "T-1108 (2026-12-20): Windows Full Features CI failed the account_slots email-order test because the global email_order/registry is shared by parallel tests. Added EMAIL_ORDER_LOCK, unlocked helpers, and a per-test data dir via with_test_data_dir; the test runs isolated. T-1108 is in_progress (PR #269). T-1089 is merged via PR #262/7636f53 and is being closed by PR #268 after T-1108. No feature-code/release/tag/deploy; no WIP merge. ",
@@ -1756,7 +1756,7 @@
     "owner": "local/opencode",
     "branch": "fix/T-1108-account-slots-email-order-lock",
     "base_sha": "7636f53",
-    "commit_sha": "b41c094c96200c7c611e3e23223b26790e403e31",
+    "commit_sha": "7babd5438b6048aa2df361449fd6f0f6b30cbc68",
     "pr": 269,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/269",
     "merged": false,

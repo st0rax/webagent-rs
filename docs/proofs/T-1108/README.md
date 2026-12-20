@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #269 open, nicht gemerged; `done` erst nach Merge (Closure in T-1089-Closure-PR #268).
 
-**Commit:** `b41c094c96200c7c611e3e23223b26790e403e31` (T-1108-Commit; PR #269 open).
+**Commit:** `7babd5438b6048aa2df361449fd6f0f6b30cbc68` (T-1108-Commit; PR #269 open).
 
 **Fund:** Windows Full Features CI (PR #268, run 50689177492, job 156412177421) panicte in `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots` bei `crates/webagent-core/src/account_slots.rs:1187:9` mit `assert!(n >= 2, "junk clear + fill")`. Der Test schreibt die globale `data_dir()/accounts/email_order.json` und liest sie später; andere parallele Tests koennen die Datei zwischen beiden Schritten ersetzen. Der Linux-/aarch64-Lauf war grün, der Windows-Lauf nicht; das ist ein Test-Isolation-/Race-Problem, kein T-1089-Code-Fehler. Der T-1089-Kandidat selbst ist per PR #262 (`7636f53`) gemerged und CI-grün.
 
