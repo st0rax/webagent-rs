@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #265 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `__T1105_SHA__` (T-1105-Commit; PR #265 open).
+**Commit:** `fe1497a3840feab885985abebfcf1103a4764894` (T-1105-Commit; PR #265 open).
 
 **Fund:** Nach T-1103/T-1104 schlägt `taskboard_invarianten_halten` jetzt an T-1061 fehl: T-1061 ist `done` mit Branch `feat/launcher-agent-mesh-tools`; der Check verlangt nach dem Prefix eine Task-ID (`T-...`), die der historische Branch nicht enthält. Der Prinzipienfehler ist, den Branch-Prefix/ID-Check auch für `done` anzuwenden. Historical done-Tracks dürfen direkt auf master oder ohne Task-ID im Branch liegen.
 
