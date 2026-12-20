@@ -1,11 +1,11 @@
 ## Cleanup / T-1095 (2026-12-19)
 
 - **Befund:** `docs/CURRENT_WORK.md` hatte 156 NUL-Bytes und einen UTF-16LE-/Mojibake-Rest in Lines 238-246; die Datei war zwar valid UTF-8, aber unclean. `docs/CURRENT_WORK.json` war sauber (0 NULs, valid JSON).
-- **Aktion:** Lines 238-246 entfernt; die Datei endet jetzt mit dem letzten sauberen Line 237. T-1095 ist im Board `in_progress` (PR #259 offen, nicht gemerged); `docs/CURRENT_WORK.json` enthält ein `t1095`-Objekt und aktualisierte Status/Next-Action.
+- **Aktion:** Lines 238-246 entfernt; die Datei endet jetzt mit dem letzten sauberen Line 237. T-1095 ist via PR #259 (Merge-Commit `b3c4b1d`) gemerged und per PR #260 auf `done`; `docs/CURRENT_WORK.json` enthält ein `t1095`-Objekt mit `done`/`merged`.
 - **Worktree-/Branch-Ordnung:** Die gemergten Doku-Branches T-1090..T-1094 und ihre Worktrees wurden lokal entfernt. Neu ist `/root/webagent-rs-master` auf `master`. Behalten werden `/root/webagent-rs` (T-1089-WIP, nicht gemergt), `/root/webagent-rs-t1082` (T-1082-WIP, nicht gemergt), `/root/webagent-rs-sdlc` (alter Clone, unverändert) und die `backup/p500-20261219/*`-Backups.
-- **Verifikation:** 0 NULs, 237 lines, valid UTF-8; JSON valid; Startup-Simulation OK; `git diff --check` clean. CI läuft per PR #259.
+- **Verifikation:** 0 NULs, 246 lines (237 saubere Content-Lines + 9-line T-1095-Section), valid UTF-8; JSON valid; Startup-Simulation OK; `git diff --check` clean. PR #259-CI grün; PR #260 schließt nur den T-1095-Status.
 - **Grenzen:** Kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge, keine Löschung von WIPs/Backups/alter Clone. T-1062 bleibt `in_progress`, T-1089 `claimed`.
-- **Nächste Aktion:** PR #259 reviewen/mergen; danach T-1095 `done` setzen und D-2 Runde 2c/Re-Review.
+- **Abschluss:** PR #259 merged as `b3c4b1d`; PR #260 schließt T-1095 `done`. Nächste Aktion: D-2 Runde 2c/Re-Review.
 
 ## Repo-Doku-Bündel / T-1092 (2026-12-19)
 
