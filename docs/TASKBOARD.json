@@ -4769,7 +4769,7 @@
       "phase": 24,
       "status": "claimed",
       "owner": "local/opencode",
-      "branch": "refactor/T-1089-test-organisation",
+      "branch": "triage/T-1089-test",
       "claimed_at": "2026-12-17T00:00:00+01:00",
       "depends_on": [],
       "objective": "Alle Integrationstests aus den Crates (api_bridge/tests.rs, controller/tests.rs, webui_tests.rs, etc.) in das workspace-weite tests/-Verzeichnis verschieben, nach Feature gruppiert (api/, browser/, tui/, benchmark/). Cargo workspace test-target nutzen. Intended branch on claim: refactor/T-1089-test-organisation.",
@@ -4946,6 +4946,38 @@
       "merged_at": "2026-12-19T12:30:00+01:00",
       "merge_commit": "b3c4b1d",
       "closed_via_pr": 260
+    },
+    {
+      "id": "T-1096",
+      "title": "T-1089-WIP-Triage: gemischten Snapshot in Tasks/Branches zerlegen",
+      "type": "chore",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "docs/T-1096-triage",
+      "claimed_at": "2026-12-20T13:00:00+01:00",
+      "depends_on": [],
+      "objective": "Den gemischten T-1089-WIP-Snapshot 0314fa4 (98 Dateien) in logische Komponenten zerlegen, eine Triage-Map erstellen und die erste Spur (T-1089-Test-Organisation) auf aktuellem master als Kandidatenbranch bereitstellen. Kein WIP-Merge, keine PR-Merge ohne Review.",
+      "dod": "docs/proofs/T-1096/README.md enthält die Komponenten-Map mit Commits/Dateien/Vorschlägen für T-1097+; TASKBOARD.json/md enthalten T-1096 in_progress; CURRENT_WORK.md/json dokumentieren die Map; T-1089-Test-Branch `triage/T-1089-test` exists und ist auf aktuellem master basiert; Startup/JSON/diff-Prüfungen grün; PR #261 CI grün; done erst nach Merge.",
+      "non_goals": [
+        "Kein Merge des T-1089-WIPs in master",
+        "Keine Feature-/Release-/Deploy-Änderungen",
+        "Keine Löschung von WIPs/Backups",
+        "Keine done-Setzung vor dem Merge",
+        "Keine Cargo-Gates als grün gemeldet, ohne tatsächlichen Lauf"
+      ],
+      "scope": [
+        "docs/proofs/T-1096/README.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json"
+      ],
+      "proof_path": "docs/proofs/T-1096/README.md",
+      "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; Startup-Markdown-Simulation; git diff --check; PR #261-CI; kein cargo-gate (kein rustc/cargo in PATH)",
+      "pr": 261,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/261",
+      "merged": false
     }
   ]
 }
