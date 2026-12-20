@@ -1,3 +1,12 @@
+## Cleanup / T-1095 (2026-12-19)
+
+- **Befund:** `docs/CURRENT_WORK.md` hatte 156 NUL-Bytes und einen UTF-16LE-/Mojibake-Rest in Lines 238-246; die Datei war zwar valid UTF-8, aber unclean. `docs/CURRENT_WORK.json` war sauber (0 NULs, valid JSON).
+- **Aktion:** Lines 238-246 entfernt; die Datei endet jetzt mit dem letzten sauberen Line 237. T-1095 ist im Board `in_progress` (PR #259 offen, nicht gemerged); `docs/CURRENT_WORK.json` enthält ein `t1095`-Objekt und aktualisierte Status/Next-Action.
+- **Worktree-/Branch-Ordnung:** Die gemergten Doku-Branches T-1090..T-1094 und ihre Worktrees wurden lokal entfernt. Neu ist `/root/webagent-rs-master` auf `master`. Behalten werden `/root/webagent-rs` (T-1089-WIP, nicht gemergt), `/root/webagent-rs-t1082` (T-1082-WIP, nicht gemergt), `/root/webagent-rs-sdlc` (alter Clone, unverändert) und die `backup/p500-20261219/*`-Backups.
+- **Verifikation:** 0 NULs, 237 lines, valid UTF-8; JSON valid; Startup-Simulation OK; `git diff --check` clean. CI läuft per PR #259.
+- **Grenzen:** Kein Feature-Code, kein Release/Tag/Deploy, kein T-1089-WIP-Merge, keine Löschung von WIPs/Backups/alter Clone. T-1062 bleibt `in_progress`, T-1089 `claimed`.
+- **Nächste Aktion:** PR #259 reviewen/mergen; danach T-1095 `done` setzen und D-2 Runde 2c/Re-Review.
+
 ## Repo-Doku-Bündel / T-1092 (2026-12-19)
 
 - **T-1092 in_progress** (`local/opencode`, Branch `docs/T-1092-master-docs`, PR #256 open, nicht gemerged): bündelt T-1090 (#254) und T-1091 (#255) für master. Inhalt: Repo-Ordnung/WIP-Snapshot, generische SDLC-Dogfooding-Anleitung, GOALS.md G-003, README/Verweise, Taskboard und CURRENT_WORK.
@@ -235,8 +244,3 @@
 - Der isolierte Target-Ordner benötigt die x64-`WebView2Loader.dll` als Sidecar; nach dem Smoke liegt sie mit verifiziertem Hash neben der unveränderten EXE
 - Der Smoke-Controller hing nach bereits erfolgreicher Antwort und abgeschlossenem Cleanup in seiner letzten JSON-Serialisierung; der Guardian und die direkte Prozessinspektion belegten 0 Survivors, danach wurde nur der bereits abgeschlossene Controller beendet
 - Die Review-Abnahme belegt den aktuellen Hash- und Prozesszustand, ersetzt aber keine separat gespeicherten Pre-Smoke-Transkriptbytes und keinen vollständigen rohen HTTP-Wire-Capture; diese Grenzen bleiben ausdrücklich bestehen
-# #   P u b l i s h - F a k t e n   ( D - 2   S h i p - W e l l e ,   2 0 2 6 - 1 2 - 1 9 )  
-  
- # # #   M e r g e  
- -   * * M e r g e - C o m m i t : * *   ` 3 f 0 f 7 2 7 `   ( M e r g e   b r a n c h   ' f i x / d 2 - r e n d e r e r - s t a l l ' )  
- -   * * T r e e - G l e i c h h e i t : * *   B e s琀쌀ꐀ琀椀最琀 最攀最攀渀 最攀瀀爀쌀밀昀琀攀渀 䠀䔀䄀䐀 怀㠀㤀㌀㤀挀攀㔀怀 ⠀䐀ⴀ㈀ 䐀漀欀甀ⴀ䌀漀洀洀椀琀 䐀㈀⤀ഀ਀ഀ਀⌀⌀⌀ 吀愀最ഀ਀ⴀ ⨀⨀吀愀最㨀⨀⨀ 怀瘀　⸀㄀㈀⸀㌀㌀怀 ⠀䘀漀爀挀攀ⴀ倀甀猀栀 愀甀昀 䴀攀爀最攀ⴀ䌀漀洀洀椀琀 怀㌀昀　昀㜀㈀㜀怀Ⰰ 瘀漀爀栀攀爀 稀攀椀最琀攀 吀愀最 愀甀昀 甀渀瘀攀爀眀愀渀搀琀攀渀 䌀漀洀洀椀琀 怀㄀昀㜀㘀㔀　㐀怀⤀ഀ਀ⴀ ⨀⨀䘀漀爀挀攀ⴀ倀甀猀栀㨀⨀⨀ 䔀爀昀漀爀搀攀爀氀椀挀栀Ⰰ 搀愀 吀愀最 愀甀昀 刀攀洀漀琀攀 戀攀爀攀椀琀猀 攀砀椀猀琀椀攀爀琀攀 甀渀搀 愀甀昀 昀愀氀猀挀栀攀渀 䌀漀洀洀椀琀 稀攀椀最琀攀ഀ਀ഀ਀⌀⌀⌀ 刀攀氀攀愀猀攀ഀ਀ⴀ ⨀⨀刀攀氀攀愀猀攀㨀⨀⨀ 栀琀琀瀀猀㨀⼀⼀最椀琀栀甀戀⸀挀漀洀⼀猀琀　爀愀砀⼀眀攀戀愀最攀渀琀ⴀ爀猀⼀爀攀氀攀愀猀攀猀⼀琀愀最⼀瘀　⸀㄀㈀⸀㌀㌀ഀ਀ⴀ ⨀⨀刀攀氀攀愀猀攀ⴀ圀漀爀欀昀氀漀眀㨀⨀⨀ 怀㔀　㐀㔀㘀㐀㜀　㤀㄀㔀怀 ⠀椀渀椀琀椀愀氀 昀攀栀氀最攀猀挀栀氀愀最攀渀Ⰰ 刀攀氀攀愀猀攀 眀甀爀搀攀 洀愀渀甀攀氀氀 瘀椀愀 怀最栀 爀攀氀攀愀猀攀 挀爀攀愀琀攀怀 攀爀猀琀攀氀氀琀⤀ഀ਀ⴀ ⨀⨀䄀猀猀攀琀猀㨀⨀⨀ 怀眀攀戀愀最攀渀琀⸀攀砀攀怀 ⠀䜀一唀 刀攀氀攀愀猀攀Ⰰ 匀䠀䄀ⴀ㈀㔀㘀 怀䈀㘀䈀䐀　㠀　䄀㐀䘀㘀㄀㠀㘀㠀䄀㈀㜀㜀䌀㌀䘀㈀㄀㔀䘀䌀㐀㄀䄀㔀㐀㜀㠀　䘀㐀㘀㘀䐀㔀㌀䐀䌀㔀㌀㄀䄀㐀䌀㔀㄀㤀㌀䄀㔀㈀㤀㘀䈀䄀䐀䘀䄀怀⤀Ⰰ 怀圀攀戀嘀椀攀眀㈀䰀漀愀搀攀爀⸀搀氀氀怀ഀ਀ഀ਀⌀⌀⌀ 䐀攀瀀氀漀礀ഀ਀ⴀ ⨀⨀䴀攀琀栀漀搀攀㨀⨀⨀ 䄀甀猀 䜀椀琀䠀甀戀 刀攀氀攀愀猀攀 䄀猀猀攀琀 ⠀怀眀攀戀愀最攀渀琀⸀攀砀攀怀 ⬀ 怀圀攀戀嘀椀攀眀㈀䰀漀愀搀攀爀⸀搀氀氀怀⤀ഀ਀ⴀ ⨀⨀匀琀愀琀甀猀㨀⨀⨀ 䄀猀猀攀琀 瘀攀爀昀쌀밀最戀愀爀 甀渀琀攀爀 刀攀氀攀愀猀攀 怀瘀　⸀㄀㈀⸀㌀㌀怀ഀ਀ഀ਀⌀⌀⌀ 倀漀氀椀挀礀 䜀愀瀀ഀ਀⨀⨀䐀漀欀甀ⴀ倀漀氀椀挀礀ⴀ䜀愀瀀㨀⨀⨀ 䐀椀攀 倀甀戀氀椀猀栀ⴀ䘀愀欀琀攀渀 ⠀倀刀Ⰰ 䴀攀爀最攀Ⰰ 吀愀最Ⰰ 刀攀氀攀愀猀攀Ⰰ 䐀攀瀀氀漀礀⤀ 猀椀渀搀 ⨀⨀攀爀猀琀 渀愀挀栀 搀攀洀 䐀攀瀀氀漀礀⨀⨀ 戀攀欀愀渀渀琀 甀渀搀 眀攀爀搀攀渀 搀攀猀栀愀氀戀 椀渀 搀椀攀猀攀洀 ⨀⨀䐀漀欀甀ⴀ漀渀氀礀ⴀ䌀漀洀洀椀琀 愀甀昀 怀洀愀猀琀攀爀怀⨀⨀ 渀愀挀栀最攀琀爀愀最攀渀⸀ 䐀椀攀猀 椀猀琀 攀椀渀 ⨀⨀倀漀氀椀挀礀ⴀ䜀愀瀀⨀⨀ 搀攀爀 匀栀椀瀀ⴀ圀攀氀氀攀ⴀ刀攀最攀氀 ⠀∀䐀漀欀甀 眀椀爀搀 渀椀挀栀琀 渀愀挀栀最攀爀攀椀挀栀琀∀⤀ 甀渀搀 眀椀爀搀 栀椀攀爀 愀氀猀 ⨀⨀䜀愀瀀⨀⨀ 最攀昀쌀밀栀爀琀Ⰰ 戀椀猀 搀椀攀 刀攀最攀氀 攀椀渀攀 嘀漀爀愀戀ⴀ䘀愀猀猀甀渀最 漀栀渀攀 刀攀氀攀愀猀攀ⴀ䘀愀欀琀攀渀 攀爀氀愀甀戀琀⸀ഀ਀ഀ਀⌀⌀⌀ 吀爀攀攀ⴀ䜀氀攀椀挀栀栀攀椀琀ഀ਀ⴀ ⨀⨀䴀攀爀最攀ⴀ䌀漀洀洀椀琀㨀⨀⨀ 怀㌀昀　昀㜀㈀㜀怀ഀ਀ⴀ ⨀⨀䜀攀瀀爀쌀밀昀琀攀爀 䠀䔀䄀䐀㨀⨀⨀ 怀㠀㤀㌀㤀挀攀㔀怀 ⠀䐀ⴀ㈀ 䐀漀欀甀ⴀ䌀漀洀洀椀琀 䐀㈀⤀ഀ਀ⴀ ⨀⨀吀爀攀攀ⴀ䜀氀攀椀挀栀栀攀椀琀㨀⨀⨀ 䈀攀猀琀쌀ꐀ琀椀最琀 ⠀䴀攀爀最攀ⴀ䌀漀洀洀椀琀 吀爀攀攀 㴀 怀㠀㤀㌀㤀挀攀㔀怀 吀爀攀攀⤀ഀ਀਀
