@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #263 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `PENDING_T1103_COMMIT` (T-1103-Commit; PR #263 open).
+**Commit:** `$SHA` (T-1103-Commit; PR #263 open).
 
 **Fund:** `crates/webagent-core/src/taskboard.rs` erlaubt in `PREFIXES` nur `feature`, `fix`, `docs`, `chore`, `refactor`, `test`. Der historische Task T-1059 trägt `feat/T-1059-launcher-grok-bot`; der Full-Test `taskboard_invarianten_halten` schlägt daher mit „unbekannter Branch-Praefix in 'feat/T-1059-launcher-grok-bot'" fehl. Der Fehler ist pre-existiert und nicht durch T-1089 verursacht.
 
