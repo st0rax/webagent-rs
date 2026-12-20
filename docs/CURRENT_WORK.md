@@ -1,10 +1,20 @@
-## Closure / T-1089 (2026-12-20)
+## Closure / T-1089 + T-1108 (2026-12-20)
 
-- **T-1089** (`Test-Organisation`) ist via PR #262 gemerged (`7636f53`) und wird per Closure-PR #268 auf `done` gesetzt. Der Kandidat verschiebt die Integrationstests nach `tests/` (api/controller/webui), passt die CI an und enthält keinen T-1082-Greeting-Test/Variant.
+- **T-1089** (`Test-Organisation`) ist via PR #262 gemerged (`7636f53`) und per Closure-PR #268 auf `done` gesetzt. Der Kandidat verschiebt die Integrationstests nach `tests/` (api/controller/webui), passt die CI an und enthält keinen T-1082-Greeting-Test/Variant.
+- **T-1108** (`Test-Isolation`) ist via PR #269 gemerged (`1d1d22d`) und per Closure-PR #268 auf `done` gesetzt. Es serialisiert die globale `email_order` (`EMAIL_ORDER_LOCK`) und führt den Flaky-Test `fill_missing_emails_from_order_labels_logged_in_slots` in einem pro-Test-Datenordner (`with_test_data_dir`) mit den `*_unlocked`-Helpfern unter dem Lock aus. Der Windows-Full-Features-Lauf aus PR #268 panicte an `account_slots.rs:1187` (`n < 2`, „junk clear + fill“); PR #269 behebt das und ist nach Re-Run grün. Der WebView2-Browser-Test in PR #269 war ein unabhängiger, flaky Environment-Fehler (`page-timeout`), der nach Re-Run grün wurde.
 - **WIP-Grenze:** Der restliche 98-Dateien-WIP (`0314fa4` / `chore/T-1089-wip-ordnung-20261219`) ist **nicht** enthalten. Die weiteren Spuren werden als T-1097 (Doctor), T-1098 (Android-PoC), T-1099 (Chat-Skripte), T-1100+ (B2/Relay/Provider-Sessions/CLI/OPS) und T-1101/T-1102 (Doku/T-1082) vorgeschlagen; keine dieser Spuren ist gemerged.
-- **Board:** T-1096/T-1103/T-1104/T-1105/T-1106/T-1107 sind `done` und per PR #262 geschlossen; T-1062 bleibt `in_progress` (owner grok-agent, Branch master).
-- **Verifikation:** PR #262-CI grün (aarch64, build & test, Windows Full Features, Linux WebView, dependency audit) nach Mirror-Rekonstruktion; PR #268 schließt nur den T-1089-Status. Lokal kein `cargo`-Toolchain.
-- **Grenzen:** Test-Organisation only; kein Feature-/Release-/Deploy, kein WIP-Merge. Nächste Aktion: PR #268 reviewen/mergen; danach T-1097/T-1098 als nächste Komponente.
+- **Board:** T-1096/T-1103/T-1104/T-1105/T-1106/T-1107/T-1108 sind `done`; T-1089 ist `done` per PR #262/7636f53 und per #268 geschlossen; T-1062 bleibt `in_progress` (owner grok-agent, Branch master).
+- **Verifikation:** PR #262/#269-CI grün (aarch64, build & test, Windows Full Features, Linux WebView, dependency audit) nach Re-Run; PR #268 schließt die T-1089/T-1108-Status. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-Organisation/Test-Isolation only; kein Feature-/Release-/Deploy, kein WIP-Merge. Nächste Aktion: PR #268 reviewen/mergen; danach T-1097/T-1098 als nächste Komponente.
+
+## Test-Isolation / T-1108 (2026-12-20)
+
+- **T-1108** serialisiert die globale `email_order` in `account_slots.rs` (`EMAIL_ORDER_LOCK`) und führt den Flaky-Test `fill_missing_emails_from_order_labels_logged_in_slots` in einem pro-Test-Datenordner (`with_test_data_dir` in `config/paths.rs`, `#[allow(dead_code)]` fuer den Lib-Target-Clippy) mit den `*_unlocked`-Helpfern unter dem Lock aus. Der Windows-Full-Features-Lauf aus PR #268 panicte an `account_slots.rs:1187` (`n < 2`, „junk clear + fill“); PR #269 behebt das und ist nach Re-Run grün.
+- **T-1108 ist `done`** (PR #269 `1d1d22d`; PR #268 schließt den Status). Der T-1089-Kandidat ist per PR #262 (`7636f53`) gemerged und per PR #268 geschlossen.
+- **Verifikation:** PR-#269-CI (Linux/Windows Full Features, aarch64, dependency audit) grün nach Re-Run; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain. Der WebView2-Browser-Test in PR #269 war ein unabhängiger Flake (`page-timeout`), der nach Re-Run grün wurde.
+- **Grenzen:** Test-Isolation only; kein Feature-/Release-/Deploy, kein WIP-Merge. T-1089 ist `done`; die Closure-PR #268 schließt T-1089/T-1108.
+
+
 
 ## Board-Data-Hygiene / T-1106..T-1107 (2026-12-20)
 
