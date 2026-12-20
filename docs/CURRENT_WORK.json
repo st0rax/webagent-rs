@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "refactor/T-1102-t1082-greeting-docs",
-  "sha": "78133643ee526bb350b60903542acfc8b4db0f70",
+  "sha": "76fcee8744d8562105974a49131521ec4f72ea1d",
   "base_sha": "f010920",
   "branch_base_sha": "f010920",
   "status": "T-1102 (2026-12-21): T-1082 Greeting/Docs subset from dee1c0d onto master f010920. SessionEvent::Greeting + test, DOGFOODING.md line, sdlc-dogfooding-goal.md; filtered diff 3 files / 94 insertions / 2 deletions. The rest of the 86-file T-1082 WIP is not merged; the T-1082 WIP branch remains. Cargo.toml/version/platform and full-WIP merges are excluded. T-1102 is in_progress (PR #272). No feature-code/release/tag/deploy. T-1097 closure (2026-12-21): PR #270 merged the Doctor module split as e4f2cea; T-1097 is done via closure PR #271. The full 98-file WIP is not merged. T-1089/T-1108 are done/closed via PR #268; T-1062 remains in_progress. No feature-code/release/tag/deploy; no WIP merge. Greeting unit test compiles via match on the variant field. sdlc-dogfooding-goal.md has its Referenz banner (80 lines).",
@@ -1805,7 +1805,7 @@
     "owner": "local/opencode",
     "branch": "refactor/T-1102-t1082-greeting-docs",
     "base_sha": "f010920",
-    "commit_sha": "78133643ee526bb350b60903542acfc8b4db0f70",
+    "commit_sha": "76fcee8744d8562105974a49131521ec4f72ea1d",
     "pr": 272,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/272",
     "merged": false,
