@@ -5056,7 +5056,7 @@
       "title": "Taskboard-Invariante: Prefix/ID nur für active Claims, nicht für historical done",
       "type": "test",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "fix/T-1105-taskboard-claimed-only",
       "claimed_at": "2026-12-20T17:30:00+01:00",
@@ -5081,6 +5081,42 @@
       "verification": "PR-#265-CI (Linux/Windows Full Features) für taskboard_invarianten_halten; JSON/diff/Startup-Simulation; kein lokales cargo",
       "pr": 265,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/265",
+      "merged": true,
+      "done_at": "2026-12-20T18:30:00+01:00",
+      "merged_at": "2026-12-20T18:30:00+01:00",
+      "merge_commit": "344aad3",
+      "closed_via_pr": 266
+    },
+    {
+      "id": "T-1106",
+      "title": "Taskboard-Invariante: in_progress-Status unterstützen (T-1062)",
+      "type": "test",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "fix/T-1106-taskboard-in-progress-status",
+      "claimed_at": "2026-12-20T18:30:00+01:00",
+      "depends_on": [],
+      "objective": "Die Invariante kennt nur free/deferred/claimed/done; T-1062 hat den legitimen Status in_progress (owner grok-agent, branch master, claimed_at 2026-12-12) und löst „unbekannter Status“ aus. in_progress zur Status-Menge addieren; die Feature-Branch-Konvention bleibt an claimed gebunden (T-1105), in_progress/done werden nicht daran gemessen.",
+      "dod": "`in_progress` ist im Status-Match gültig; T-1062 besteht die Invariante; `taskboard_invarianten_halten` grün in Linux/Windows Full Features; T-1105 done; T-1106 in_progress; PR #266 CI grün; done erst nach Merge.",
+      "non_goals": [
+        "Keine Änderung an T-1062-Inhalt oder Master-Branch",
+        "Kein Feature-/Release-/Deploy-Umfeld",
+        "Keine done-Setzung vor dem Merge",
+        "Kein Löschen von Board-Einträgen"
+      ],
+      "scope": [
+        "crates/webagent-core/src/taskboard.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1106/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1106/README.md",
+      "verification": "PR-#266-CI (Linux/Windows Full Features) für taskboard_invarianten_halten; JSON/diff/Startup-Simulation; kein lokales cargo",
+      "pr": 266,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/266",
       "merged": false
     }
   ]
