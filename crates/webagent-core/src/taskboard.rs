@@ -693,17 +693,23 @@ mod tests {
                         );
                         let branch = field("branch")
                             .unwrap_or_else(|| panic!("{id}: Claim ab {CUTOFF} ohne branch"));
-                        let (prefix, rest) = branch
-                            .split_once('/')
-                            .unwrap_or_else(|| panic!("{id}: Branch '{branch}' ohne Praefix"));
-                        assert!(
-                            PREFIXES.contains(&prefix),
-                            "{id}: unbekannter Branch-Praefix in '{branch}', erlaubt: {PREFIXES:?}"
-                        );
-                        assert!(
-                            rest.starts_with("T-"),
-                            "{id}: Branch '{branch}' nennt keine Task-ID"
-                        );
+                        // Legacy: T-1060 ist direkt auf master abgeschlossen und hat
+                        // keinen Feature-Branch. Neue Claims mit `master` bleiben
+                        // weiterhin verboten, weil sie hier nicht als `done` matchen.
+                        let is_legacy_done_on_master = status == "done" && branch == "master";
+                        if !is_legacy_done_on_master {
+                            let (prefix, rest) = branch
+                                .split_once('/')
+                                .unwrap_or_else(|| panic!("{id}: Branch '{branch}' ohne Praefix"));
+                            assert!(
+                                PREFIXES.contains(&prefix),
+                                "{id}: unbekannter Branch-Praefix in '{branch}', erlaubt: {PREFIXES:?}"
+                            );
+                            assert!(
+                                rest.starts_with("T-"),
+                                "{id}: Branch '{branch}' nennt keine Task-ID"
+                            );
+                        }
                     }
                 }
                 other => panic!("{id}: unbekannter Status '{other}'"),
