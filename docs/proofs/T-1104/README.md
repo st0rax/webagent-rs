@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #264 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `PENDING_T1104_COMMIT` (T-1104-Commit; PR #264 open).
+**Commit:** `$SHA` (T-1104-Commit; PR #264 open).
 
 **Fund:** Nach T-1103 (`feat`) schlägt `taskboard_invarianten_halten` jetzt an T-1060 fehl: T-1060 ist `done` mit Branch `master` (direkt auf master abgeschlossen, kein Feature-Branch). Der Check verlangt für alle claimed/done mit claimed_at ab CUTOFF einen Prefix; `master` hat keinen.
 
