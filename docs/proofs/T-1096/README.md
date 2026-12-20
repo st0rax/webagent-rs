@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #261 open, nicht gemerged; `done` erst nach Merge.
 
-**Commit:** `PENDING_T1096_COMMIT` (T-1096-Commit; PR #261 open).
+**Commit:** `$SHA` (T-1096-Commit; PR #261 open).
 
 **WIP-Basis:** `0314fa4` (`refactor/T-1089-test-organisation`, Snapshot, **nicht für master**). Diff gegen `master`: 98 Dateien, ca. 12.524 Zeilen neuen Code, 2.569 Gelöschte. Der WIP ist eine Sammelstellung, kein einziges Feature.
 
