@@ -326,6 +326,9 @@ mod tests {
         let event = SessionEvent::Greeting {
             text: "Hey".to_string(),
         };
-        assert_eq!(event.text, "Hey");
+        match event {
+            SessionEvent::Greeting { text } => assert_eq!(text, "Hey"),
+            _ => panic!("expected SessionEvent::Greeting"),
+        }
     }
 }
