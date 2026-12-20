@@ -1,3 +1,12 @@
+## Board-Invariante / T-1103..T-1105 (2026-12-20)
+
+- **T-1103** (`feat`-Prefix) und **T-1104** (legacy `master` für done) sind via PR #263/`c23cf54` bzw. PR #264/`9eca864` gemerged und `done`.
+- **T-1105** begrenzt den Prefix/ID-Check auf active Claims (`status == "claimed"`); historical done-Tracks wie T-1060 (`master`) und T-1061 (`feat/launcher-agent-mesh-tools`) dürfen ohne Feature-Branch/Task-ID liegen. T-1105 ist `in_progress` (PR #265 offen, nicht gemerged).
+- **Grund:** Der alte Check wendete die Feature-Branch-Konvention auch auf historical done-Tasks an; T-1059/T-1060/T-1061 waren damit dauerhaft rot, obwohl sie abgeschlossen sind.
+- **Verifikation:** PR-#265-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-/Board-Invariante only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
+- **Nächste Aktion:** PR #265 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+
 ## Triage / T-1096 (2026-12-20)
 
 - **WIP:** `0314fa4` (`refactor/T-1089-test-organisation`) ist ein 98-Dateien-Snapshot (ca. 12.524 Zeilen neu, 2.569 gelöscht) mit Test-Organisation, Doctor-Split, Android-PoC, Chat-Skripten, B2/Relay/Provider-Sessions, Web-UI-Testverschiebung und veralteten Docs. Er wird **nicht** gemerged. Die vollständige Komponenten-Map liegt in `docs/proofs/T-1096/README.md`.
