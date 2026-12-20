@@ -2,7 +2,7 @@
 
 # Beleg T-1089 — Test-Organisation: Integration-Tests in tests/ verschieben
 
-**Triage-Status (2026-12-20):** Functional candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser PR enthält die Test-Verschiebung, die CI-Anpassung und den Proof; ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
+**Triage-Status (2026-12-20):** Functional candidate `424600f` auf `1df0469` (master nach PR #261), Branch `triage/T-1089-test`; PR #262 open, nicht gemerged. Dieser PR enthält die Test-Verschiebung, die CI-Anpassung und den Proof; ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. Der Branch merged zudem T-1103 (#263, `c23cf54`), damit der `feat`-Prefix-Fix für den Taskboard-Test enthalten ist. Der restliche 98-Dateien-WIP ist **nicht** enthalten. Lokal kein `cargo`-Toolchain; der Nachweis läuft via PR #262/CI. Die Verifikationszahlen unten sind WIP-Historie aus dem alten Snapshot und **kein** grüner Nachweis für diesen Candidate.
 
 ## Aufgabe
 Alle Integrationstests aus den Crates (`api_bridge/tests.rs`, `controller/tests.rs`,
@@ -59,6 +59,6 @@ Integrationstests in der CI ausgeführt werden.
 
 ## Branch / PR
 
-Branch: `triage/T-1089-test` (Candidate `424600f`, auf `1df0469` rebased).
-Taskboard: `docs/TASKBOARD.json`, Zeile `T-1089` auf `in_progress` / `triage/T-1089-test` / PR #262.
+Branch: `triage/T-1089-test` (Candidate `424600f`, auf `1df0469` rebased, merge mit T-1103 `#263`/`c23cf54`).
+Taskboard: `docs/TASKBOARD.json`, Zeile `T-1089` auf `in_progress` / `triage/T-1089-test` / PR #262; T-1103 `done` via PR #263.
 PR: #262 — https://github.com/st0rax/webagent-rs/pull/262 (open, nicht gemerged).
