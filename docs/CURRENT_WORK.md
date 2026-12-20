@@ -5,7 +5,7 @@
 - **Grund:** Die T-1063..T-1065-Proofs sind historisch/legacy und nicht identisch mit den Board-Tasks; die Board-Rekoniliation ist die maßgebliche Statusquelle. Der Test verlangt aber ein `done_at`.
 - **Verifikation:** PR-#267-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
 - **Grenzen:** Board-Data-Hygiene only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
-- **Abschluss:** T-1107 ist `done` (PR #267 `4618d5c`). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
+- **Abschluss:** T-1107 ist `done` (PR #267 `4618d5c`). Im T-1089-Kandidaten sind die `TASKBOARD.md`-Mirrorzeilen auf reine Statuswerte reduziert (JSON/MD-Synchronität; Detailtabelle außerhalb des Mirrors bleibt). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Board-Invariante / T-1103..T-1106 (2026-12-20)
 

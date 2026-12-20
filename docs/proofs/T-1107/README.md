@@ -12,4 +12,4 @@
 
 **Grenzen:** Board-Data-Hygiene only; kein Feature-/Release-/Deploy; T-1089 bleibt in_progress; T-1106 done.
 
-**Abschluss:** PR #267 merged as `4618d5c`; PR #262 schließt T-1107 `done`. Die `done_at`-Feldwerte wurden zusätzlich in den T-1089-Kandidaten übernommen (Commit `a6d9dac60906426a7fd8981b122f6338df395c8c`), damit PR #262 die Invariante besteht. Nächste Aktion: PR #262 Re-Run (T-1089) und danach T-1089-Done.
+**Abschluss:** PR #267 merged as `4618d5c`; PR #262 schließt T-1107 `done`. Die `TASKBOARD.md`-Mirrorzeilen wurden im T-1089-Kandidaten auf reine Statuswerte reduziert (JSON/MD-Synchronität; Detailtabelle außerhalb des Mirrors bleibt). Die `done_at`-Feldwerte wurden zusätzlich in den T-1089-Kandidaten übernommen (Commit `a6d9dac60906426a7fd8981b122f6338df395c8c`), damit PR #262 die Invariante besteht. Nächste Aktion: PR #262 Re-Run (T-1089) und danach T-1089-Done.
