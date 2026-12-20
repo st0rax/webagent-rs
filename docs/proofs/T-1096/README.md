@@ -1,8 +1,8 @@
 **Referenz:** T-1096 — T-1089-WIP-Triage: gemischten Snapshot in Tasks/Branches zerlegen.
 
-**Status:** `in_progress`; PR #261 open, nicht gemerged; `done` erst nach Merge.
+**Status:** `done` auf `master` via PR #261 (Merge-Commit `1df046968661802d0a604de80fa8b39e154fa6bd`); PR #262 schließt nur den T-1096-Status.
 
-**Commit:** `$SHA` (T-1096-Commit; PR #261 open).
+**Commit:** `60a1c3e` (T-1096-Commit); PR #261 merged as `1df0469`; PR #262 closes T-1096.
 
 **WIP-Basis:** `0314fa4` (`refactor/T-1089-test-organisation`, Snapshot, **nicht für master**). Diff gegen `master`: 98 Dateien, ca. 12.524 Zeilen neuen Code, 2.569 Gelöschte. Der WIP ist eine Sammelstellung, kein einziges Feature.
 
@@ -24,4 +24,4 @@
 - Der T-1089-Test-Kandidat ist der erste, der reviewbar ist; die übrigen erst nach Map-Freigabe/Unterteilung.
 - Backups/`/root/webagent-rs-sdlc` bleiben unangetastet.
 
-**Nächste Aktion:** PR #261 (Diese Map) reviewen/mergen; danach T-1096 done und die nächste Komponente starten.
+**Abschluss:** PR #261 merged as `1df0469`; PR #262 schließt T-1096 `done`. Nächste Aktion: PR #262 (T-1089-Kandidat) reviewen/mergen; danach T-1089 `done` und die nächste Komponente starten.

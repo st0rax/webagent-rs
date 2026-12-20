@@ -451,20 +451,21 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | done |
 | T-1060 | done |
 | T-1061 | done |
-| T-1062 | in_progress (grok-agent, master; Live-Smoke-Kern belegt, volle Team-Pipeline als Host-Blocker offen) |
-| T-1063 | done (local/opencode, docs/T-1063-g003-entry-proof, PR #242 merged) |
-| T-1064 | done (local/opencode, docs/T-1064-host-proof, PR #245 merged) |
-| T-1065 | done (local/opencode, docs/T-1065-readme-verification, PR #247 merged) |
-| T-1089 | claimed (local/opencode, triage/T-1089-test candidate a965357; WIP-Snapshot chore/T-1089-wip-ordnung-20261219) |
-| T-1090 | done (local/opencode, chore/T-1090-repo-order, PR #254 merged via T-1092/#256, merge e21488e; WIP isoliert, sauberer Start, Board/README konsistent) |
-| T-1091 | done (local/opencode, docs/T-1091-sdlc-dogfooding-guide, PR #255 merged via T-1092/#256, merge e21488e; SDLC-Dogfooding-Anleitung) |
-| T-1092 | done (local/opencode, docs/T-1092-master-docs, PR #256 merged e21488e; Bündel T-1090/T-1091, UTF-8-Fix, Startup-/Layering-Fixture) |
-| T-1095 | done (local/opencode, docs/T-1095-currentwork-cleanup, PR #259 merged b3c4b1d; PR #260 closes status; CURRENT_WORK UTF-16/NUL-Rest entfernt, gemergte Doku-Worktrees/Branches entfernt) |
-| T-1096 | in_progress (local/opencode, triage/T-1089-wip, PR #261 open, not merged; T-1089-WIP-Triage: Map, T-1089-Test-Kandidat a965357, weitere Spuren folgen) |
-| T-1103 | done (local/opencode, fix/T-1103-taskboard-prefix-feat, PR #263 merged c23cf54; PR #264 closes status; feat Prefix ergänzt, T-1059-Branch-Prefix) |
-| T-1104 | done (local/opencode, fix/T-1104-taskboard-legacy-master, PR #264 merged 9eca864; PR #265 closes status; done/master exception for T-1060) |
-| T-1105 | done (local/opencode, fix/T-1105-taskboard-claimed-only, PR #265 merged 344aad3; PR #266 closes status; Prefix/ID only for active claims; T-1061 historical done) |
-| T-1106 | done (local/opencode, fix/T-1106-taskboard-in-progress-status, PR #266 merged 7dd27ef; PR #267 closes status; in_progress status arm for T-1062) |
-| T-1107 | in_progress (local/opencode, docs/T-1107-board-done-at, PR #267 open, not merged; done_at für T-1063..T-1065 per T-1090) |
+| T-1062 | in_progress |
+| T-1063 | done |
+| T-1064 | done |
+| T-1065 | done |
+| T-1089 | in_progress |
+| T-1090 | done |
+| T-1091 | done |
+| T-1092 | done |
+| T-1095 | done |
+| T-1096 | done |
+| T-1103 | done |
+| T-1104 | done |
+| T-1105 | done |
+| T-1106 | done |
+| T-1107 | done |
+  - **T-1063/T-1064/T-1065:** `done_at` wird im T-1089-Kandidaten mitgeführt (`2026-12-19T10:05:00+01:00`, Quelle T-1090/Rekoniliation).
 <!-- TASKBOARD-MIRROR-END -->
 

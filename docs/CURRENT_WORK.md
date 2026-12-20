@@ -1,38 +1,38 @@
 ## Board-Data-Hygiene / T-1106..T-1107 (2026-12-20)
 
 - **T-1106** (`in_progress`-Statusarm) ist gemerged und `done` (PR #266 `7dd27ef`).
-- **T-1107** setzt `done_at`/`done_at_source` für T-1063/T-1064/T-1065 (T-1090-Rekoniliation, PR #256 `e21488e`), damit die Invariante nicht an „done ohne done_at“ scheitert. T-1107 ist `in_progress` (PR #267 offen, nicht gemerged).
+- **T-1107** setzt `done_at`/`done_at_source` für T-1063/T-1064/T-1065 (T-1090-Rekoniliation, PR #256 `e21488e`), damit die Invariante nicht an „done ohne done_at“ scheitert. T-1107 ist `done` (PR #267 `4618d5c`; PR #262 schließt den Status).
 - **Grund:** Die T-1063..T-1065-Proofs sind historisch/legacy und nicht identisch mit den Board-Tasks; die Board-Rekoniliation ist die maßgebliche Statusquelle. Der Test verlangt aber ein `done_at`.
 - **Verifikation:** PR-#267-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
 - **Grenzen:** Board-Data-Hygiene only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
-- **Nächste Aktion:** PR #267 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+- **Abschluss:** T-1107 ist `done` (PR #267 `4618d5c`). Im T-1089-Kandidaten sind die `TASKBOARD.md`-Mirrorzeilen auf reine Statuswerte reduziert (JSON/MD-Synchronität; Detailtabelle außerhalb des Mirrors bleibt). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Board-Invariante / T-1103..T-1106 (2026-12-20)
 
 - **T-1103** (`feat`-Prefix), **T-1104** (legacy `master` für done) und **T-1105** (Prefix/ID nur für active Claims) sind gemerged und `done`.
-- **T-1106** ergänzt `in_progress` im Status-Match; T-1062 ist legitim `in_progress` (owner grok-agent, branch master, claimed_at 2026-12-12) und löste sonst „unbekannter Status“ aus. T-1106 ist `in_progress` (PR #266 offen, nicht gemerged).
+- **T-1106** ergänzt `in_progress` im Status-Match; T-1062 ist legitim `in_progress` (owner grok-agent, branch master, claimed_at 2026-12-12) und löste sonst „unbekannter Status“ aus. T-1106 ist `done` (PR #266 `7dd27ef`; PR #262 schließt den Status).
 - **Grund:** Der Test kennt `in_progress` nicht; der Status ist kein Invalidwert, sondern ein aktiver, nicht abgeschlossener Task. Die Feature-Branch-Konvention bleibt an `claimed` gebunden.
 - **Verifikation:** PR-#266-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
 - **Grenzen:** Test-/Board-Invariante only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
-- **Nächste Aktion:** PR #266 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+- **Abschluss:** T-1106 ist `done` (PR #266 `7dd27ef`). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Board-Invariante / T-1103..T-1105 (2026-12-20)
 
 - **T-1103** (`feat`-Prefix) und **T-1104** (legacy `master` für done) sind via PR #263/`c23cf54` bzw. PR #264/`9eca864` gemerged und `done`.
-- **T-1105** begrenzt den Prefix/ID-Check auf active Claims (`status == "claimed"`); historical done-Tracks wie T-1060 (`master`) und T-1061 (`feat/launcher-agent-mesh-tools`) dürfen ohne Feature-Branch/Task-ID liegen. T-1105 ist `in_progress` (PR #265 offen, nicht gemerged).
+- **T-1105** begrenzt den Prefix/ID-Check auf active Claims (`status == "claimed"`); historical done-Tracks wie T-1060 (`master`) und T-1061 (`feat/launcher-agent-mesh-tools`) dürfen ohne Feature-Branch/Task-ID liegen. T-1105 ist `done` (PR #265 `344aad3`; PR #262 schließt den Status).
 - **Grund:** Der alte Check wendete die Feature-Branch-Konvention auch auf historical done-Tasks an; T-1059/T-1060/T-1061 waren damit dauerhaft rot, obwohl sie abgeschlossen sind.
 - **Verifikation:** PR-#265-CI für `taskboard_invarianten_halten`; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
 - **Grenzen:** Test-/Board-Invariante only; kein Feature-/Release-/Deploy; T-1089 bleibt `in_progress` (PR #262).
-- **Nächste Aktion:** PR #265 reviewen/mergen; danach T-1089/PR #262 Re-Run und T-1089 `done`.
+- **Abschluss:** T-1105 ist `done` (PR #265 `344aad3`). Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Triage / T-1096 (2026-12-20)
 
 - **WIP:** `0314fa4` (`refactor/T-1089-test-organisation`) ist ein 98-Dateien-Snapshot (ca. 12.524 Zeilen neu, 2.569 gelöscht) mit Test-Organisation, Doctor-Split, Android-PoC, Chat-Skripten, B2/Relay/Provider-Sessions, Web-UI-Testverschiebung und veralteten Docs. Er wird **nicht** gemerged. Die vollständige Komponenten-Map liegt in `docs/proofs/T-1096/README.md`.
-- **T-1089-Test-Kandidat:** Branch `triage/T-1089-test` @ `a965357`, auf `79f5cce` (aktueller master) gepickt; enthält die Test-Verschiebung, CI-Anpassung, `events.rs`-Fix und Proof. Docs-Konflikte wurden mit current master aufgelöst; Branch ist **nicht** gemerged.
+- **T-1089-Test-Kandidat:** Branch `triage/T-1089-test` @ `424600f`, auf `1df0469` (master nach PR #261) rebased; enthält die Test-Verschiebung und CI-Anpassung. Ein Fixup-Commit entfernt den T-1082-abhängigen Greeting-Test/Variant, damit T-1089 unabhängig bleibt. PR #262 ist offen, Branch **nicht** gemerged.
 - **Weitere Spuren (Vorschläge):** T-1097 Doctor, T-1098 Android-PoC, T-1099 Chat-Skripte, T-1100+ B2/Relay/Provider-Sessions/CLI/OPS, T-1101 Doku-Rest, T-1102 T-1082. Noch keine dieser Spuren ist als Branch/PR angelegt; sie folgen nach Map-Freigabe.
-- **Grenzen:** Kein WIP-Merge, kein Feature-/Release-/Deploy. T-1062 bleibt `in_progress`, T-1089 `claimed`. Backups und `/root/webagent-rs-sdlc` bleiben unangetastet.
-- **Verifikation:** JSON valid, `git diff --check` clean, Startup-Simulation OK; CI läuft per PR #261. Kein Cargo-Gate lokal (kein Toolchain).
-- **Nächste Aktion:** PR #261 (Map) reviewen/mergen; danach T-1096 `done` und die nächste Komponente als eigenen Task/Branch starten.
+- **Grenzen:** Kein WIP-Merge, kein Feature-/Release-/Deploy. T-1062 bleibt `in_progress`, T-1089 `in_progress` (PR #262 offen), T-1096 `done` (Map via PR #261 `1df0469`). Backups und `/root/webagent-rs-sdlc` bleiben unangetastet.
+- **Verifikation:** JSON valid, `git diff --check` clean, Startup-Simulation OK; T-1096-Map ist via PR #261 gemerged, T-1089-CI läuft per PR #262. Kein Cargo-Gate lokal (kein Toolchain).
+- **Abschluss:** T-1096 ist `done` (Map via PR #261 `1df0469`); T-1103 ist `done` (feat-Prefix via PR #263 `c23cf54`); T-1104 ist `done` (legacy `master`-Exception via PR #264 `9eca864`); T-1105 ist `done` (claimed-only-Invariante via PR #265 `344aad3`); T-1106 ist `done` (`in_progress`-Statusarm via PR #266 `7dd27ef`); T-1107 ist `done` (`done_at`-Rekoniliation via PR #267 `4618d5c`). PR #262 enthält die T-1103/T-1104/T-1105/T-1106/T-1107-Merges und den T-1089-Kandidaten. Nächste Aktion: PR #262 Re-Run/mergen; danach T-1089 `done` und T-1097/T-1098 als nächste Komponente.
 
 ## Cleanup / T-1095 (2026-12-19)
 

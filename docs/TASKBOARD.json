@@ -4773,7 +4773,7 @@
       "title": "Test-Organisation: Integration-Tests in tests/ verschieben (Top-Level)",
       "type": "refactor",
       "phase": 24,
-      "status": "claimed",
+      "status": "in_progress",
       "owner": "local/opencode",
       "branch": "triage/T-1089-test",
       "claimed_at": "2026-12-17T00:00:00+01:00",
@@ -4795,7 +4795,12 @@
         "docs/TASKBOARD.md"
       ],
       "proof_path": "docs/proofs/T-1089/README.md",
-      "verification": "cargo test --workspace; git diff --check"
+      "verification": "cargo test --workspace; git diff --check",
+      "pr": 262,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/262",
+      "merged": false,
+      "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f",
+      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
     },
     {
       "id": "T-1090",
@@ -4958,7 +4963,7 @@
       "title": "T-1089-WIP-Triage: gemischten Snapshot in Tasks/Branches zerlegen",
       "type": "chore",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1096-triage",
       "claimed_at": "2026-12-20T13:00:00+01:00",
@@ -4983,7 +4988,11 @@
       "verification": "python3 -m json.tool docs/TASKBOARD.json; python3 -m json.tool docs/CURRENT_WORK.json; Startup-Markdown-Simulation; git diff --check; PR #261-CI; kein cargo-gate (kein rustc/cargo in PATH)",
       "pr": 261,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/261",
-      "merged": false
+      "merged": true,
+      "done_at": "2026-12-20T14:00:00+01:00",
+      "merged_at": "2026-12-20T14:00:00+01:00",
+      "merge_commit": "1df046968661802d0a604de80fa8b39e154fa6bd",
+      "closed_via_pr": 262
     },
     {
       "id": "T-1103",
@@ -5016,10 +5025,10 @@
       "pr": 263,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/263",
       "merged": true,
-      "done_at": "2026-12-20T16:30:00+01:00",
-      "merged_at": "2026-12-20T16:30:00+01:00",
+      "done_at": "2026-12-20T16:00:00+01:00",
+      "merged_at": "2026-12-20T16:00:00+01:00",
       "merge_commit": "c23cf54",
-      "closed_via_pr": 264
+      "closed_via_pr": 262
     },
     {
       "id": "T-1104",
@@ -5052,10 +5061,10 @@
       "pr": 264,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/264",
       "merged": true,
-      "done_at": "2026-12-20T17:30:00+01:00",
-      "merged_at": "2026-12-20T17:30:00+01:00",
+      "done_at": "2026-12-20T17:00:00+01:00",
+      "merged_at": "2026-12-20T17:00:00+01:00",
       "merge_commit": "9eca864",
-      "closed_via_pr": 265
+      "closed_via_pr": 262
     },
     {
       "id": "T-1105",
@@ -5088,10 +5097,10 @@
       "pr": 265,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/265",
       "merged": true,
-      "done_at": "2026-12-20T18:30:00+01:00",
-      "merged_at": "2026-12-20T18:30:00+01:00",
+      "done_at": "2026-12-20T18:00:00+01:00",
+      "merged_at": "2026-12-20T18:00:00+01:00",
       "merge_commit": "344aad3",
-      "closed_via_pr": 266
+      "closed_via_pr": 262
     },
     {
       "id": "T-1106",
@@ -5127,14 +5136,14 @@
       "done_at": "2026-12-20T19:30:00+01:00",
       "merged_at": "2026-12-20T19:30:00+01:00",
       "merge_commit": "7dd27ef",
-      "closed_via_pr": 267
+      "closed_via_pr": 262
     },
     {
       "id": "T-1107",
       "title": "Board-Data-Hygiene: done_at für T-1063..T-1065 (T-1090-Rekoniliation)",
       "type": "docs",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "docs/T-1107-board-done-at",
       "claimed_at": "2026-12-20T19:30:00+01:00",
@@ -5158,7 +5167,11 @@
       "verification": "PR-#267-CI (Linux/Windows Full Features) für taskboard_invarianten_halten; JSON/diff/Startup-Simulation; kein lokales cargo",
       "pr": 267,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/267",
-      "merged": false
+      "merged": true,
+      "done_at": "2026-12-20T19:30:00+01:00",
+      "merged_at": "2026-12-20T19:30:00+01:00",
+      "merge_commit": "4618d5c",
+      "closed_via_pr": 262
     }
   ]
 }
