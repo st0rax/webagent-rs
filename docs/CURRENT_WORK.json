@@ -1,7 +1,7 @@
 {
   "updated": "2026-12-21",
   "branch": "refactor/T-1097-doctor-module",
-  "sha": "3c79ddf3dac7eea1150e7bbb635c8a9ef608fc6f",
+  "sha": "7417988c366c7b33f869cab989a1260d852ffb5e",
   "base_sha": "9606110",
   "branch_base_sha": "9606110",
   "status": "T-1097 (2026-12-21): Doctor-Modultrennung aus dem T-1089-WIP auf master 9606110. doctor.rs (1579 Zeilen) wird gelöscht, doctor/ Module (1638 Zeilen) werden neu; öffentliche Pfade und Unit-Tests bleiben. Cargo.toml 0.12.30, unrelated config/mod.rs, Android/Chat/Docs und der Rest des WIP sind bewusst ausgeschlossen. T-1097 ist in_progress (PR #270). Kein Full-WIP-Merge, kein Feature-/Release-/Deploy. T-1108/T-1089 closure (2026-12-20): T-1108 is done via PR #269 (merge 1d1d22d); T-1089 is done via PR #262 (merge 7636f53) and closed by PR #268. The full 98-file WIP is not merged. T-1096/T-1103/T-1104/T-1105/T-1106/T-1107 are done/closed via PR #262; T-1062 remains in_progress. No feature-code/release/tag/deploy; no WIP merge. Clippy-clean via shared RunMetaLoader alias.",
@@ -1781,7 +1781,7 @@
     "owner": "local/opencode",
     "branch": "refactor/T-1097-doctor-module",
     "base_sha": "9606110",
-    "commit_sha": "3c79ddf3dac7eea1150e7bbb635c8a9ef608fc6f",
+    "commit_sha": "7417988c366c7b33f869cab989a1260d852ffb5e",
     "pr": 270,
     "pr_url": "https://github.com/st0rax/webagent-rs/pull/270",
     "merged": false,
