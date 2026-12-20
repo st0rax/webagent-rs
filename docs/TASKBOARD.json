@@ -4984,7 +4984,7 @@
       "title": "Taskboard-Invariante: Branch-Prefix feat erlauben (T-1059)",
       "type": "test",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "fix/T-1103-taskboard-prefix-feat",
       "claimed_at": "2026-12-20T15:00:00+01:00",
@@ -5009,6 +5009,42 @@
       "verification": "cargo test -p webagent-core taskboard::tests::taskboard_invarianten_halten (falls Toolchain vorhanden); sonst PR-#263-CI; JSON/diff/Startup-Simulation; kein lokales cargo (kein Toolchain)",
       "pr": 263,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/263",
+      "merged": true,
+      "done_at": "2026-12-20T16:30:00+01:00",
+      "merged_at": "2026-12-20T16:30:00+01:00",
+      "merge_commit": "c23cf54",
+      "closed_via_pr": 264
+    },
+    {
+      "id": "T-1104",
+      "title": "Taskboard-Invariante: legacy done/master-Branch erlauben (T-1060)",
+      "type": "test",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "fix/T-1104-taskboard-legacy-master",
+      "claimed_at": "2026-12-20T16:30:00+01:00",
+      "depends_on": [],
+      "objective": "Die Invariante prüft für claimed/done mit claimed_at ab CUTOFF immer den Branch-Prefix. T-1060 ist done auf `master` (kein Feature-Branch) und löst jetzt „Branch 'master' ohne Praefix“ aus. Für done-Tasks mit Branch `master` den Prefix-Check überspringen (historischer Master-Abschluss), neue Claims mit `master` weiter ablehnen.",
+      "dod": "Der Prefix-Check wird für done+`master` übersprungen, für claimed+`master` weiterhin geprüft; `taskboard_invarianten_halten` grün in Linux/Windows Full Features; T-1103 done; T-1104 in_progress; PR #264 CI grün; done erst nach Merge.",
+      "non_goals": [
+        "Keine Änderung an T-1060-Inhalt oder Master-Branch",
+        "Kein Feature-/Release-/Deploy-Umfeld",
+        "Keine done-Setzung vor dem Merge",
+        "Kein Löschen von Board-Einträgen"
+      ],
+      "scope": [
+        "crates/webagent-core/src/taskboard.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1104/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1104/README.md",
+      "verification": "PR-#264-CI (Linux/Windows Full Features) für taskboard_invarianten_halten; JSON/diff/Startup-Simulation; kein lokales cargo",
+      "pr": 264,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/264",
       "merged": false
     }
   ]
