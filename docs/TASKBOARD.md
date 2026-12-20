@@ -466,5 +466,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1105 | done (local/opencode, fix/T-1105-taskboard-claimed-only, PR #265 merged 344aad3; PR #262 closes status; Prefix/ID only for active claims; T-1061 historical done) |
 | T-1106 | done (local/opencode, fix/T-1106-taskboard-in-progress-status, PR #266 merged 7dd27ef; PR #262 closes status; in_progress status arm for T-1062) |
 | T-1107 | done (local/opencode, docs/T-1107-board-done-at, PR #267 merged 4618d5c; PR #262 closes status; done_at für T-1063..T-1065 per T-1090) |
+  - **T-1063/T-1064/T-1065:** `done_at` wird im T-1089-Kandidaten mitgeführt (`2026-12-19T10:05:00+01:00`, Quelle T-1090/Rekoniliation).
 <!-- TASKBOARD-MIRROR-END -->
 

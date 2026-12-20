@@ -4692,7 +4692,9 @@
         "README.md",
         "START_HERE.md",
         "docs/CURRENT_WORK.md"
-      ]
+      ],
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "done_at_source": "T-1090 reconciliation (PR #256 / merge e21488e)"
     },
     {
       "id": "T-1064",
@@ -4725,7 +4727,9 @@
         "README.md",
         "START_HERE.md",
         "docs/CURRENT_WORK.md"
-      ]
+      ],
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "done_at_source": "T-1090 reconciliation (PR #256 / merge e21488e)"
     },
     {
       "id": "T-1065",
@@ -4760,7 +4764,9 @@
         "CONTRIBUTING.md",
         "webagent_linux_dev.md",
         "webagent-rs-xcomp.txt"
-      ]
+      ],
+      "done_at": "2026-12-19T10:05:00+01:00",
+      "done_at_source": "T-1090 reconciliation (PR #256 / merge e21488e)"
     },
     {
       "id": "T-1089",
