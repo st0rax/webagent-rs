@@ -4773,7 +4773,7 @@
       "title": "Test-Organisation: Integration-Tests in tests/ verschieben (Top-Level)",
       "type": "refactor",
       "phase": 24,
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "triage/T-1089-test",
       "claimed_at": "2026-12-17T00:00:00+01:00",
@@ -4798,9 +4798,13 @@
       "verification": "cargo test --workspace; git diff --check",
       "pr": 262,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/262",
-      "merged": false,
+      "merged": true,
       "commit_sha": "424600fd9a143ecf2f6ea95ec3250a812298941f",
-      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test."
+      "note": "Functional candidate 424600f; PR #262 adds a fixup removing the T-1082-dependent Greeting test.",
+      "merged_at": "2026-12-20T23:10:00+01:00",
+      "merge_commit": "7636f53",
+      "closed_via_pr": 268,
+      "done_at": "2026-12-20T23:10:00+01:00"
     },
     {
       "id": "T-1090",

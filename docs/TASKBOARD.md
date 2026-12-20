@@ -455,7 +455,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1063 | done |
 | T-1064 | done |
 | T-1065 | done |
-| T-1089 | in_progress |
+| T-1089 | done |
 | T-1090 | done |
 | T-1091 | done |
 | T-1092 | done |

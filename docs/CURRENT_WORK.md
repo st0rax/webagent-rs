@@ -1,3 +1,11 @@
+## Closure / T-1089 (2026-12-20)
+
+- **T-1089** (`Test-Organisation`) ist via PR #262 gemerged (`7636f53`) und wird per Closure-PR #268 auf `done` gesetzt. Der Kandidat verschiebt die Integrationstests nach `tests/` (api/controller/webui), passt die CI an und enthält keinen T-1082-Greeting-Test/Variant.
+- **WIP-Grenze:** Der restliche 98-Dateien-WIP (`0314fa4` / `chore/T-1089-wip-ordnung-20261219`) ist **nicht** enthalten. Die weiteren Spuren werden als T-1097 (Doctor), T-1098 (Android-PoC), T-1099 (Chat-Skripte), T-1100+ (B2/Relay/Provider-Sessions/CLI/OPS) und T-1101/T-1102 (Doku/T-1082) vorgeschlagen; keine dieser Spuren ist gemerged.
+- **Board:** T-1096/T-1103/T-1104/T-1105/T-1106/T-1107 sind `done` und per PR #262 geschlossen; T-1062 bleibt `in_progress` (owner grok-agent, Branch master).
+- **Verifikation:** PR #262-CI grün (aarch64, build & test, Windows Full Features, Linux WebView, dependency audit) nach Mirror-Rekonstruktion; PR #268 schließt nur den T-1089-Status. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-Organisation only; kein Feature-/Release-/Deploy, kein WIP-Merge. Nächste Aktion: PR #268 reviewen/mergen; danach T-1097/T-1098 als nächste Komponente.
+
 ## Board-Data-Hygiene / T-1106..T-1107 (2026-12-20)
 
 - **T-1106** (`in_progress`-Statusarm) ist gemerged und `done` (PR #266 `7dd27ef`).
