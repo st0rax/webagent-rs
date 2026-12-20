@@ -33,6 +33,13 @@ pub fn thread_profile_override() -> Option<PathBuf> {
     THREAD_PROFILE_OVERRIDE.with(|cell| cell.borrow().clone())
 }
 
+/// Serialisiert Zugriffe auf die globale `email_order`.
+///
+/// Die Order-Datei ist pro Testprozess geteilt (`data_dir()/accounts` in Test
+/// mode). Ohne Lock koennen parallele Tests die Datei zwischen Schreiben und
+/// Lesen ersetzen; ein Test dann eine andere Mailanzahl sehen (Flaky).
+static EMAIL_ORDER_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 pub const PRIMARY_SLOT_ID: &str = "acct-1";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -609,6 +616,11 @@ fn normalize_email_list(emails: Vec<String>) -> Vec<String> {
 }
 
 pub fn save_email_order(emails: &[String]) -> Result<(), String> {
+    let _guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    save_email_order_unlocked(emails)
+}
+
+fn save_email_order_unlocked(emails: &[String]) -> Result<(), String> {
     let emails = normalize_email_list(emails.to_vec());
     let dir = accounts_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("accounts dir: {e}"))?;
@@ -620,6 +632,14 @@ pub fn save_email_order(emails: &[String]) -> Result<(), String> {
 
 /// Bekannte Mails in die globale Ordnung aufnehmen (bestehende Positionen bleiben).
 pub fn upsert_email_order<'a, I>(emails: I) -> Result<Vec<String>, String>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    let _guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    upsert_email_order_unlocked(emails)
+}
+
+fn upsert_email_order_unlocked<'a, I>(emails: I) -> Result<Vec<String>, String>
 where
     I: IntoIterator<Item = &'a str>,
 {
@@ -638,7 +658,7 @@ where
             order.push(e);
         }
     }
-    save_email_order(&order)?;
+    save_email_order_unlocked(&order)?;
     Ok(order)
 }
 
@@ -688,6 +708,7 @@ pub fn list_account_brains() -> Vec<String> {
 
 /// 1-basierter Anzeige-Index für eine Mail in der globalen Ordnung.
 pub fn email_order_index(email: &str) -> Option<u32> {
+    let _guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let want = plausible_account_email(email)?.to_ascii_lowercase();
     load_email_order()
         .into_iter()
@@ -700,6 +721,11 @@ pub fn email_order_index(email: &str) -> Option<u32> {
 /// `acct-N` ↔ `email_order[N-1]` — gleiche Nummer, gleiche Mail über alle Brains.
 /// Nur eingeloggte Slots ohne plausible Mail (DOM oft leer: deepseek/kimi/…).
 pub fn fill_missing_emails_from_order(brain: &str) -> Result<usize, String> {
+    let _guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    fill_missing_emails_from_order_unlocked(brain)
+}
+
+fn fill_missing_emails_from_order_unlocked(brain: &str) -> Result<usize, String> {
     let order = load_email_order();
     let mut reg = load_or_migrate(brain);
     let mut changed = 0usize;
@@ -1162,7 +1188,11 @@ mod tests {
 
     #[test]
     fn fill_missing_emails_from_order_labels_logged_in_slots() {
-        save_email_order(&[
+        // Die globale email_order ist pro Testprozess geteilt; andere Tests
+        // koennen die Datei parallel schreiben. Die Sequenz muss unter demselben
+        // Lock laufen, sonst kann n < 2 werden (Flaky auf Windows/Parallelbetrieb).
+        let _email_order_guard = EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        save_email_order_unlocked(&[
             "alice@gmail.com".into(),
             "bob@gmail.com".into(),
             "carol@gmail.com".into(),
@@ -1183,7 +1213,7 @@ mod tests {
         reg.slots[2].logged_in = Some(false);
         save(&brain, &reg).unwrap();
 
-        let n = fill_missing_emails_from_order(&brain).unwrap();
+        let n = fill_missing_emails_from_order_unlocked(&brain).unwrap();
         assert!(n >= 2, "junk clear + fill");
         let reg = load_or_migrate(&brain);
         assert_eq!(

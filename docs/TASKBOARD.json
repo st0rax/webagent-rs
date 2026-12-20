@@ -5172,6 +5172,38 @@
       "merged_at": "2026-12-20T19:30:00+01:00",
       "merge_commit": "4618d5c",
       "closed_via_pr": 262
+    },
+    {
+      "id": "T-1108",
+      "title": "Test-Isolation: globale email_order serialisieren (Flaky account_slots-Test)",
+      "type": "test",
+      "phase": "24",
+      "status": "in_progress",
+      "owner": "local/opencode",
+      "branch": "fix/T-1108-account-slots-email-order-lock",
+      "claimed_at": "2026-12-20T23:30:00+01:00",
+      "depends_on": [],
+      "objective": "Windows Full Features CI failed `account_slots::tests::fill_missing_emails_from_order_labels_logged_in_slots` at account_slots.rs:1187 (`n < 2`, 'junk clear + fill'), because the global `data_dir()/accounts/email_order.json` is shared by parallel tests. Add a process-local `EMAIL_ORDER_LOCK`, serialize the public order functions, and have the test hold the lock around its sequence using unlocked helpers.",
+      "dod": "account_slots.rs has EMAIL_ORDER_LOCK and locked wrappers/unlocked helpers; the test holds the lock and uses the unlocked helpers; PR #269 CI green (all jobs); T-1108 in_progress; done after merge (closure in T-1089 closure PR #268).",
+      "non_goals": [
+        "No production behavior change beyond serializing email_order access",
+        "No full-WIP merge",
+        "No release/tag/deploy",
+        "No deletion of the flaky test or weakening of its assertions"
+      ],
+      "scope": [
+        "crates/webagent-core/src/account_slots.rs",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "docs/proofs/T-1108/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1108/README.md",
+      "verification": "PR-#269-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
+      "pr": 269,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/269",
+      "merged": false
     }
   ]
 }

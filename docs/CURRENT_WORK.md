@@ -1,3 +1,10 @@
+## Test-Isolation / T-1108 (2026-12-20)
+
+- **T-1108** serialisiert die globale `email_order` in `account_slots.rs` (`EMAIL_ORDER_LOCK`) und hat der Flaky-Test `fill_missing_emails_from_order_labels_logged_in_slots` die Sequenz unter dem Lock mit den `*_unlocked`-Helpfern laufen. Der Windows-Full-Features-Lauf aus PR #268 panicte an `account_slots.rs:1187` (`n < 2`, „junk clear + fill“); der T-1089-Kandidat selbst ist per PR #262 (`7636f53`) gemerged und CI-grün.
+- **T-1108 ist `in_progress`** (PR #269 offen, nicht gemerged). Die Closure von T-1108 erfolgt im T-1089-Closure-PR #268 nach Merge.
+- **Verifikation:** PR-#269-CI (Linux/Windows Full Features, aarch64, dependency audit); JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Grenzen:** Test-Isolation only; kein Feature-/Release-/Deploy, kein WIP-Merge. T-1089 bleibt merged per PR #262; die Closure-PR #268 wartet auf T-1108/Re-Run.
+
 ## Board-Data-Hygiene / T-1106..T-1107 (2026-12-20)
 
 - **T-1106** (`in_progress`-Statusarm) ist gemerged und `done` (PR #266 `7dd27ef`).
