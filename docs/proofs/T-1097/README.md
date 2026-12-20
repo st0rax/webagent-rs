@@ -2,7 +2,7 @@
 
 **Status:** `in_progress`; PR #270 open, nicht gemerged; `done` erst nach Merge (Closure-PR #271).
 
-**Commit:** `__T1097_SHA__` (T-1097-Commit; PR #270 open).
+**Commit:** `3c79ddf3dac7eea1150e7bbb635c8a9ef608fc6f` (T-1097-Commit; PR #270 open).
 
 **WIP-Basis:** `9ab017c` + `5a2a00c` + `59c66d0` + `79449bb` aus dem T-1089-WIP (`0314fa4`). Diff gegen `master` `9606110`: 9 Dateien, 1.638 Zeilen neu, 1.579 gelöscht. `doctor.rs` (1.579 Zeilen) wird gelöscht; `doctor/mod.rs` (28), `check.rs` (92), `infer.rs` (101), `locks.rs` (62), `recovery.rs` (64), `run_all.rs` (168), `runs.rs` (184) und `tests.rs` (939) werden neu. Öffentliche Pfade (`crate::doctor::*`, `webagent::doctor::*`, `webagent_core::doctor::*`) bleiben unverändert; die Unit-Tests aus `doctor/tests.rs` sind wieder da.
 
