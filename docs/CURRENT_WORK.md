@@ -1,8 +1,9 @@
 ## Greeting/Docs / T-1102 (2026-12-21)
 
-- **T-1102** zieht die kleine T-1082-Greeting-/Docs-Spur aus `dee1c0d` auf `master` `f010920`: `SessionEvent::Greeting { text }` + Unit-Test in `crates/webagent-api/src/session/events.rs`, die Brücken-Zeile in `docs/DOGFOODING.md`, und `sdlc-dogfooding-goal.md` (79 Zeilen). Gefilterter Diff: 3 Dateien, 94 Zeilen neu, 2 gelöscht.
+- **T-1102** zieht die kleine T-1082-Greeting-/Docs-Spur aus `dee1c0d` auf `master` `f010920`: `SessionEvent::Greeting { text }` + Unit-Test in `crates/webagent-api/src/session/events.rs`, die Brücken-Zeile in `docs/DOGFOODING.md`, und `sdlc-dogfooding-goal.md` (80 Zeilen inkl. Referenz-Banner). Gefilterter Diff: 3 Dateien, 95 Zeilen neu, 2 gelöscht.
 - **Bewusst ausgeschlossen:** Der Rest des 86-Dateien-T-1082-WIP-Diffs (provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/alte Docs/Proofs); der T-1082-WIP-Branch `dee1c0d` bleibt unmergegt. Kein Cargo.toml/Version/Platform-Change.
 - **Test-Fix:** Der neue Test `gruessung_ist_locker` hat `event.text` auf dem Enum benutzt (nicht kompilierbar); er matcht jetzt auf `SessionEvent::Greeting { text }` und prüft das Feld. Die Signatur/Verhalten bleiben gleich.
+- **Banner-Fix:** Die Startup-Invariante verlangt für nicht-living-Md-Dateien einen `**Referenz:**`/`**Archiv**`-Banner in den ersten Zeilen. `sdlc-dogfooding-goal.md` wurde mit einem Referenz-Banner oben versehen; die Zeilenzahl ist dadurch 80 (vorher 79) und der Diff 95 Insertionen (vorher 94).
 - **T-1102 ist `in_progress`** (PR #272 offen, nicht gemerged). Die Closure erfolgt per PR #273.
 - **Verifikation:** PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
 - **Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Feature-/Release-/Deploy. Nächste Aktion: PR #272 reviewen/mergen; danach T-1102 `done` per #273; T-1098/T-1099/T-1100+/T-1101 als weitere Komponenten.

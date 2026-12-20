@@ -1,3 +1,5 @@
+**Referenz:** T-1102 — SDLC-Dogfooding-Plan für `teamleiter` (T-1082 Greeting/Docs subset).
+
 # SDLC-Dogfooding-Plan — Arbeitsauftrag für `teamleiter`
 
 ## 1. Ziel
