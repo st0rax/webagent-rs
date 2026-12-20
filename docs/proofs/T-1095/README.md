@@ -2,6 +2,8 @@
 
 **Status:** `in_progress`; PR #259 open, nicht gemerged; `done` erst nach Merge in `master`.
 
+**Commit:** `46045bcf739ab009163c35c61542bffcb5cbc8de` (T-1095-Commit; PR #259 open; dieser Pinning-Commit ist der letzte PR-Commit).
+
 **Scope:** `docs/CURRENT_WORK.md`, `docs/CURRENT_WORK.json`, `docs/TASKBOARD.json`, `docs/TASKBOARD.md`, dieses Beleg. Keine Feature-/Release-/Deploy-Änderungen.
 
 **Vorher:**
