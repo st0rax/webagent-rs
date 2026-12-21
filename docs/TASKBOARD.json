@@ -5280,7 +5280,7 @@
         "docs/proofs/T-1102/README.md"
       ],
       "proof_path": "docs/proofs/T-1102/README.md",
-      "verification": "PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no local cargo toolchain",
+      "verification": "PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no full local cargo gate (relay binary built with toolchain cargo); GitHub CI is the real gate",
       "pr": 272,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/272",
       "merged": false

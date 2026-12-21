@@ -5,7 +5,7 @@
 - **Test-Fix:** Der neue Test `gruessung_ist_locker` hat `event.text` auf dem Enum benutzt (nicht kompilierbar); er matcht jetzt auf `SessionEvent::Greeting { text }` und prüft das Feld. Die Signatur/Verhalten bleiben gleich.
 - **Banner-Fix:** Die Startup-Invariante verlangt für nicht-living-Md-Dateien einen Referenz- oder Archiv-Hinweis in den ersten Zeilen. `sdlc-dogfooding-goal.md` wurde mit einem Referenz-Banner oben versehen; die Zeilenzahl ist dadurch 81 (vorher 79) und der Diff 99 Insertionen (vorher 97).
 - **T-1102 ist `in_progress`** (PR #272 offen, nicht gemerged). Die Closure erfolgt per PR #273.
-- **Verifikation:** PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein `cargo`-Toolchain.
+- **Verifikation:** PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein vollständiger Gate-Lauf; ein Relay-Binary wurde mit dem Toolchain-Cargo gebaut; GitHub CI ist der reale Gate-Lauf.
 - **Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Feature-/Release-/Deploy. Nächste Aktion: PR #272 reviewen/mergen; danach T-1102 `done` per #273; T-1098/T-1099/T-1100+/T-1101 als weitere Komponenten.
 
 ## Modultrennung / T-1097 (2026-12-21)
