@@ -4,7 +4,7 @@
 
 **Quest — Kapitel 1: Die Brücke**
 
-> Lass uns ein Spiel spielen. Stell dir eine Brücke zwischen uns beiden vor. Da liegt ein dickes Buch neben mir. Schaue es dir an. Du kannst es lesen mit:
+> Hey, lass uns mal ein Spiel spielen! Stell dir eine Brücke zwischen uns beiden vor. Da liegt ein dickes Buch neben mir. Schaue es dir an. Du kannst es lesen mit:
 
 ```text
 WEBAGENT_INFERENCE/1

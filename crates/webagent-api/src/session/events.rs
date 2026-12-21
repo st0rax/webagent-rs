@@ -17,6 +17,13 @@ pub const MAX_STREAM_EVENTS: usize = 4096;
 /// Die Varianten sind bewusst klein und textlastig: sie decken Chat und
 /// Agenten-Loop ab, ohne den Brain-Adapter zu kennen. Transport (SSE/JSON)
 /// laeuft ueber serde.
+///
+/// `#[non_exhaustive]`: neue Varianten duerfen in zukuenftigen Releases
+/// ergaenzt werden, ohne dass Konsumenten mit einem `_`-Arm brechen.
+/// Die Einfuehrung von `Greeting` ist eine einmalige Quell-
+/// Kompatibilitaets-Anpassung fuer vorhandene exhaustive Matches; der
+/// PR claimt keinen Null-Breaking-Change.
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SessionEvent {
     /// Lauf wurde angelegt.
@@ -25,6 +32,8 @@ pub enum SessionEvent {
         brain: String,
         task: String,
     },
+    /// Lockerer Session-Gruess am Beginn eines Laufs.
+    Greeting { text: String },
     /// Teilstueck einer Modellantwort (Streaming).
     TextDelta { text: String },
     /// Text-Phase eines Turns abgeschlossen.
@@ -300,7 +309,10 @@ mod tests {
             ok: true,
             summary: "ok".to_string(),
         };
-        for event in [start, delta("x"), tool] {
+        let greeting = SessionEvent::Greeting {
+            text: "Hey".to_string(),
+        };
+        for event in [start, delta("x"), tool, greeting] {
             let text = serde_json::to_string(&event).unwrap();
             let back: SessionEvent = serde_json::from_str(&text).unwrap();
             assert_eq!(back, event);
@@ -314,5 +326,16 @@ mod tests {
             serde_json::from_str::<StampedEvent>(&text).unwrap(),
             stamped
         );
+    }
+
+    #[test]
+    fn gruessung_ist_locker() {
+        let event = SessionEvent::Greeting {
+            text: "Hey".to_string(),
+        };
+        match event {
+            SessionEvent::Greeting { text } => assert_eq!(text, "Hey"),
+            _ => panic!("expected SessionEvent::Greeting"),
+        }
     }
 }
