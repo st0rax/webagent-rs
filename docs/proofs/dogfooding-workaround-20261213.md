@@ -1,3 +1,5 @@
+> **Referenz:** historischer Dogfooding-Beleg aus dem Lauf 2026-12-13 (Archiv/Referenz, kein aktiver Betriebsstaat).
+
 # Workaround-Beleg: Brain `gemini` (Agent `rust_coder`), 2026-12-13
 
 **Status:** Beleg (kein Live-Fähigkeitsnachweis im Sinne der Matrix-Definition).
