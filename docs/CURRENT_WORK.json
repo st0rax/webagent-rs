@@ -1296,7 +1296,7 @@
       "evidence_dir": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351"
     },
     "review": {
-      "state": "round_2b_rejected_round_2c_pending",
+      "state": "round_2b_rejected_round_2c_corrections_committed_merge_published_review_gap",
       "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
       "round_1": "REJECTED (see round_1_review)",
       "round_2": {
@@ -1372,7 +1372,7 @@
         "why_rejected": "F13 DOC_TRUTHFULNESS FALSE: the stale visibility claim remained in CURRENT_WORK.json line 721 ('not a visibility problem ... not the lever') and in the B2 scope_limit ('window visibility is not the cause'), while line 726 explicitly stated that no A/B evidence exists. README and CURRENT_WORK.json still described the final gate run as pending, and the binding used 'D' instead of the full FINAL_HEAD. F14: the same pending/pending-hash and 'D' binding issues; the D run itself (19/19, SHA 56961a...) was already available and is now pinned. F1 remains PARTIAL: the reviewer could not independently reproduce the repository-wide search over all remaining modules (including send/ and operations.rs); the D2 corrections add exact commands, counts and complete hit tables including operations.rs (test-only) and send/ (no hits)."
       },
       "corrections_round_2c": {
-        "docs_commit": "D2 (docs-only commit; this JSON is part of it; SHA self-referential and intentionally not named here, recorded in the round-2c re-review evidence)",
+        "docs_commit": "8939ce5f10aa22aa94c2418074e13e4b5d660242",
         "per_finding": {
           "F1": "Complete, reproducible inventory at a0ac397: `git grep -n -E '\\.navigate(_force)?\\(|\\.load_url\\(' -- crates` -> 19 hits: 9 production hard navigations, all behind gated_navigation (backend.rs 465/697/795/827, browser_pool.rs 374/433/575/633, verify/navigation.rs 75); 5 test hits (stall_guard.rs 304/325/368/395/455); 2 mock_page.rs test hits (359/375); 2 page_ops.rs implementation hits (380/399); 1 page_driver.rs trait default (67). `git grep -n -E 'with_url\\(|open_page\\(|navigate_url(_force)?\\(' -- crates` -> 32 hits, all classified: definitions (mock_page.rs:58, lifecycle.rs:306, page_ops.rs:353/387, runtime.rs:49), production empty-URL opens (backend.rs:427, browser_pool.rs:416/622; lifecycle.rs:387 only for a non-empty target), test-only fixtures inside #[cfg(test)] (operations.rs 1221-1243/1276, stall_guard.rs 282-445, backend.rs 1039/1057/1101/1105, browser_pool.rs 1143-1154, mock_page.rs:354) and the runtime channel implementation (dispatch.rs:41/43). browser/send/* has no hit. No production caller bypasses gated_navigation. The README now contains both complete tables and the exact commands.",
           "F3": "README Grenzen + scope_limit: a blocked WebView2 UI thread cannot be terminated in-process; WebViewRuntime::drop sends Shutdown and discards the JoinHandle without waiting; process cleanup remains operations (clean-webview.ps1 via the watchdog).",
@@ -1382,28 +1382,45 @@
         }
       },
       "re_review": {
-        "state": "pending_round_2c",
+        "state": "pending_round_2c_at_merge_time",
         "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
         "binding": {
           "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
-          "final_head": "D2 (docs-only; full SHA recorded in the round-2c re-review evidence; self-reference intentionally not named inside this JSON)"
+          "final_head": "8939ce5f10aa22aa94c2418074e13e4b5d660242"
         },
         "focus": [
           "F1",
           "F13",
           "F14"
         ],
-        "note": "No approval, acceptance, PR, merge, tag, release or deployment has happened; none is claimed."
+        "note": "The merge 3f0f727 and the publish-facts commit 50b19ad exist; the round-2c re-review was pending at merge time and no APPROVED round-2c evidence is recorded in the repo. The merge/release/deploy therefore preceded the round-2c confirmation: process gap. No APPROVED round-2c verdict is claimed."
       }
     },
     "publish_state": {
-      "state": "not_published",
+      "state": "published_merge_release_deploy",
       "pull_request": null,
-      "merge_commit": null,
-      "merge_tree": null,
-      "tag": null,
+      "merge_commit": "3f0f727736669ea39d08cd223293a0f6b87af8c9",
+      "merge_tree": "D2=8939ce5f10aa22aa94c2418074e13e4b5d660242 is the second parent; the merge tree also contains master changes in crates/webagent-api/src/browser_inference.rs, crates/webagent-transport/src/webview_runtime/runtime.rs and proof docs T-1063/T-1066-v11-f10-blocked/T-1066-v12-summary/dogfooding-v9/redact-secrets; the full merge tree is not equal to D2 alone",
+      "tag": "v0.12.33",
+      "tag_object": "1f76504e5f051750d3f6ab95e50a2ba83d6b5844",
+      "release_target": "3f0f727736669ea39d08cd223293a0f6b87af8c9",
+      "release_published_at": "2026-12-19T06:51:27Z",
+      "assets": [
+        "webagent.exe",
+        "WebView2Loader.dll"
+      ],
+      "deployment": "from release asset, as recorded in publish-facts commit 50b19adc20b82c6c65d442151ce6c4d3951a317e",
+      "publish_facts_commit": "50b19adc20b82c6c65d442151ce6c4d3951a317e",
+      "process_gap": "The round-2c re-review was pending at merge time; no APPROVED round-2c evidence is recorded in the repo. Merge/release/deploy happened before that confirmation; this is a process gap against publishing only a gated and independently reviewed state.",
+      "reviewed_head": "26c59b741f70e922dc43a6f6efee1455e22d7c61",
       "release_workflow": null,
-      "deployment": null
+      "policy_gap": "Publish facts are recorded in a docs-only commit 50b19ad after the merge; the round-2c re-review was pending at merge time, so the merge/release/deploy preceded the round-2c confirmation (process gap).",
+      "round_2c_review": {
+        "state": "pending_at_merge_time",
+        "evidence_in_repo": false,
+        "approved_verdict_claimed": false,
+        "note": "No APPROVED round-2c review evidence is recorded in the repo; the merge/release/deploy occurred before the review confirmation."
+      }
     },
     "scope_limit": "The wave treats the CONSEQUENCE of the renderer freeze (a timeout without a named cause that kills the turn), not the cause itself. There is still no A/B evidence that the renderer was already frozen before the navigation; a frozen WebView2 process cannot be healed in-process (that stays operations: clean-webview.ps1 via the watchdog), and neither can a blocked WebView2 UI thread be terminated in-process — WebViewRuntime::drop only sends shutdown and drops the JoinHandle without waiting; process cleanup remains operations. The click path of new_chat is deliberately not gated (it is not a hard navigation, but in the failure case it hangs on the eval budget of 35 s - a separate budget that is NOT fixed here). WebBrainBackend::start() has a runtime test since a0ac397 (real WebView2, isolated temp profile, data URL, ~2 s; Windows/webview feature); the protection consists of decision tests, wiring tests, that runtime test and the live smoke. F-2 and the unknown original panic cause stay untouched.",
     "proof": "docs/proofs/d2-renderer-stall-2026-12-18/README.md",
@@ -1468,7 +1485,7 @@
         "documented_in": "docs/proofs/d2-renderer-stall-2026-12-18/README.md (Vollständiges Navigation-Inventar, Runde 2c)"
       }
     },
-    "updated": "2026-12-19"
+    "updated": "2026-12-21"
   },
   "t1090": {
     "status": "done",
