@@ -1888,12 +1888,18 @@ pub fn run_command_with_timeout(cmd: &str, args: &[&str], timeout_secs: f64) -> 
     use std::thread;
     use std::time::{Duration, Instant};
 
-    let mut child = match Command::new(cmd)
+    let mut command = Command::new(cmd);
+    command
         .args(args)
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
+        .stderr(Stdio::null());
+    #[cfg(unix)]
     {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+
+    let mut child = match command.spawn() {
         Ok(c) => c,
         Err(_) => return None,
     };
@@ -1905,6 +1911,23 @@ pub fn run_command_with_timeout(cmd: &str, args: &[&str], timeout_secs: f64) -> 
             Ok(Some(status)) => return Some(status.success()),
             Ok(None) => {
                 if start.elapsed() >= limit {
+                    let pid = child.id();
+                    #[cfg(windows)]
+                    {
+                        let _ = Command::new("taskkill")
+                            .args(["/F", "/T", "/PID", &pid.to_string()])
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                    }
+                    #[cfg(unix)]
+                    {
+                        let _ = Command::new("kill")
+                            .args(["-KILL", "--", &format!("-{pid}")])
+                            .stdout(Stdio::null())
+                            .stderr(Stdio::null())
+                            .status();
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                     return None;
@@ -2282,5 +2305,45 @@ mod tests {
         assert_eq!(v["send_probe"], "skipped");
         assert!(v.get("url").is_some());
         assert!(v.get("composer_found").is_some());
+    }
+}
+
+#[cfg(all(test, windows))]
+mod killtree_tests {
+    use super::run_command_with_timeout;
+    use std::fs;
+    use std::process::Command;
+
+    #[test]
+    fn run_command_with_timeout_kills_grandchild_on_windows() {
+        let pid_file =
+            std::env::temp_dir().join(format!("webagent_killtree_{}.pid", std::process::id()));
+        let _ = fs::remove_file(&pid_file);
+        let pid_file_str = pid_file.to_string_lossy().replace('\'', "''");
+        let script = format!(
+            "$p = Start-Process ping -ArgumentList '-n','60','127.0.0.1' -PassThru -WindowStyle Hidden; Set-Content -Path '{pid_file_str}' -Value $p.Id; Start-Sleep 60"
+        );
+
+        let res =
+            run_command_with_timeout("powershell.exe", &["-NoProfile", "-Command", &script], 10.0);
+        assert!(res.is_none(), "expected timeout (None), got {res:?}");
+        assert!(pid_file.exists(), "expected pid file to exist");
+
+        let pid_str = fs::read_to_string(&pid_file)
+            .expect("read pid file")
+            .trim()
+            .to_string();
+        let _ = fs::remove_file(&pid_file);
+        assert!(!pid_str.is_empty(), "expected non-empty grandchild pid");
+
+        let out = Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid_str}"), "/NH"])
+            .output()
+            .expect("run tasklist");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            !stdout.contains(&pid_str),
+            "grandchild pid {pid_str} still running: {stdout}"
+        );
     }
 }
