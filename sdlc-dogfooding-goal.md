@@ -27,7 +27,7 @@ WebAgent führt als autonomes Team einen vollständigen, nachweislich erfolgreic
 ## 4. Phasen (parallel wo möglich)
 
 ### Phase 0 — Bestandsaufnahme (jetzt)
-- `teamleiter` liest `AGENTS.md`, `START_HERE.md`, `sdlc.md`, `docs/CURRENT_WORK.md`, `docs/TASKBOARD.json`.
+- `teamleiter` liest `AGENTS.md`, `START_HERE.md`, `docs/SDLC-DOGFOODING.md`, `docs/CURRENT_WORK.md`, `docs/TASKBOARD.json`.
 - Prüft Git-Branch, Commit, Working Tree, offene Änderungen.
 - Prüft Erreichbarkeit und Delegationsfähigkeit (`message_agent`).
 
