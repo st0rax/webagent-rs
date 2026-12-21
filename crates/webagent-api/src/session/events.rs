@@ -17,6 +17,13 @@ pub const MAX_STREAM_EVENTS: usize = 4096;
 /// Die Varianten sind bewusst klein und textlastig: sie decken Chat und
 /// Agenten-Loop ab, ohne den Brain-Adapter zu kennen. Transport (SSE/JSON)
 /// laeuft ueber serde.
+///
+/// `#[non_exhaustive]`: neue Varianten duerfen in zukuenftigen Releases
+/// ergaenzt werden, ohne dass Konsumenten mit einem `_`-Arm brechen.
+/// Die Einfuehrung von `Greeting` ist eine einmalige Quell-
+/// Kompatibilitaets-Anpassung fuer vorhandene exhaustive Matches; der
+/// PR claimt keinen Null-Breaking-Change.
+#[non_exhaustive]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SessionEvent {
     /// Lauf wurde angelegt.
