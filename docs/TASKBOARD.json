@@ -4627,7 +4627,7 @@
       "title": "Launcher-Agent Provider-Session-URL (Grok-Bot Kontext)",
       "type": "enhancement",
       "phase": "22",
-      "status": "in_progress",
+      "status": "done",
       "owner": "grok-agent",
       "claimed_at": "2026-12-12",
       "branch": "feat/autoresearch-orchestrator-gates",
@@ -4658,7 +4658,34 @@
         "docs/proofs/T-1061/README.md",
         "crates/webagent-api/src/relay.rs",
         "crates/webagent-webui/src/launcher.rs"
-      ]
+      ],
+      "merged_at": "2026-12-21T10:03:38+01:00",
+      "merge_commit": "d2b97494770ef59647ef62b407a937aba8e57bc5",
+      "feature_merge_commit": "dbcda7c6b6539e4c359dee3063a74c9ed5e57975",
+      "done_at": "2026-12-21T16:55:27+01:00",
+      "merged": true,
+      "release": {
+        "version": "0.12.35",
+        "tag": "v0.12.35",
+        "commit": "aae4434effb2e34b0d1d8b49a96bc94cb23e52a1",
+        "workflow_run": 50805765681,
+        "workflow_conclusion": "success",
+        "assets": {
+          "webagent-windows-x86_64.exe": "C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3",
+          "WebView2Loader.dll": "465A7DDFB3A0DA4C3965DAF2AD6AC7548513F42329B58AEBC337311C10EA0A6F"
+        }
+      },
+      "deploy": {
+        "at": "2026-12-21T16:55:27+01:00",
+        "backup": "C:\\Users\\lonov\\Desktop\\spielewiese\\backups\\deploy-20261221-165102",
+        "binary_sha256": "C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3",
+        "binary_version": "webagent 0.12.35 (aae4434ef)",
+        "doctor": "23/23 OK; PASS: Setup konsistent",
+        "test_bridge": "9/9 OK; opencode tool-loop 88.2s; PASS: Bridge vollstaendig gruen",
+        "manual_large_prompt_probe": "25939 chars, EXIT=0, probe.txt created, marker PROBE-798c929d"
+      },
+      "verification": "Master-Merge d2b9749; Release v0.12.35/aae4434 (Run 50805765681 success); Deploy DEPLOY_OK C9F1863F9143... (Doctor 23/23, test-bridge 9/9 inkl. opencode tool-loop 88.2s); manueller 25.939-Zeichen-Prompt-Probe EXIT=0; 0.12.34 nicht deployed (Prompt-Limit 8000 vs 25939 und Tool-Loop 198.1s vs 180s), 0.12.35 behebt den Prompt-Fall. Full-Live-Pipeline autoresearch->ship nicht ausgefuehrt.",
+      "limitations": "Full autoresearch->coder->reviewer->github/doku live pipeline not executed; only live-hub-review-ok (partial, 2026-12-12) and session-context-smoke (v0.12.28). 0.12.34 release exists but is not deployed and is superseded by 0.12.35 for production."
     },
     {
       "id": "T-1063",

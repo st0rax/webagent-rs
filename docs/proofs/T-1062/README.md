@@ -30,8 +30,17 @@ wiederherstellen (`restore_conversation`), analog zum Chat-Pool.
 - [x] PR #233 + CI (merged `72a88c7`)
 - [x] Tag/Release `v0.12.28` + GitHub-Asset (`webagent-windows-x86_64.exe`, 2026-12-12)
 - [x] Live-Smoke Session-Kontext (`session-context-smoke.md`, v0.12.28)
-- [x] Merge-Welle 2026-12-21: Upstream d719b36 + T-1062 integriert, lokale Gates grün (`merge-wave-20261221.md`); Master-Merge/Tag/Release/Deploy folgen
-- [ ] Live-Smoke volle Team-Pipeline (`live-smoke-autoresearch-ship.md`, v0.12.29)
+- [x] Merge-Welle 2026-12-21: Upstream d719b36 + T-1062 integriert, lokale Gates grün (`merge-wave-20261221.md`); Master-Merge `d2b9749`, Release `v0.12.35` (`aae4434`, Run 50805765681 success), Deploy `DEPLOY_OK C9F1863F9143…` mit Doctor 23/23 und test-bridge 9/9. Details: `deploy-v0.12.35-20261221.md`.
+- [ ] Live-Smoke volle Team-Pipeline (`live-smoke-autoresearch-ship.md`) — bewusst nicht ausgeführt; Plan/Bereitschaft existiert, aber es gibt keinen Live-Lauf und keinen `live_review_ok`-Beweis. Die Session-Kontext-Wiederaufnahme ist separat in `session-context-smoke.md` (v0.12.28) belegt.
+
+## Ship/Deploy v0.12.35 (2026-12-21)
+
+- **0.12.34 nicht deployed:** Der volle Deploy lief bis `test-bridge`; `opencode tool-loop` war nach 198,1 s abgebrochen (Bridge-Timeout 180 s), Rollback auf `0.12.33`. Ein manueller Deploy mit `-SkipVerify` zeigte den echten Code-Defekt: direkte API-Prompts wurden mit dem Management-Cap von 8.000 Zeichen abgelehnt (Opencode-Prompt 25.939 Zeichen, `prompt_zu_lang`).
+- **0.12.35-Fix:** Commit `aae4434effb2e34b0d1d8b49a96bc94cb23e52a1` (`fix(api): keep direct API prompts out of managed prompt budget`): neue `max_direct_prompt_chars_for` (nicht-Gemini 300.000, Gemini behält den Composer-Cap) im `relay_single_turn_checked`; der Managed-Loop kuerzt weiter über `max_prompt_chars_for`. Version `0.12.35`, Tag `v0.12.35`, Release-Run `50805765681` success; Assets `webagent-windows-x86_64.exe` SHA-256 `C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3`, `WebView2Loader.dll` SHA-256 `465A7DDFB3A0DA4C3965DAF2AD6AC7548513F42329B58AEBC337311C10EA0A6F`.
+- **Deploy:** `deploy-release.ps1` aus dem Release-Asset, Backup `backups\deploy-20261221-165102`, Exchange 16:51:04, Verifikation bis 16:55:27. Doctor 23/23 OK (`PASS: Setup konsistent`), test-bridge 9/9 OK (`opencode tool-loop` 88,2 s; `PASS: Bridge vollstaendig gruen`), `DEPLOY_OK C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3`. State: `binary_sha256` = C9F1863F9143..., `binary_version` = `webagent 0.12.35 (aae4434ef)`, Bridge health ok, PID unveraendert 35904.
+- **Erster 0.12.35-Attempt fehlte im Doctor:** Der lokale Doctor kannte die Modellmenge nur bis `0.12.34`; bei `0.12.35` blieb `expectedModelIds` null und der Auth-/Modellcheck schlug fail-closed fehl. Automatischer Rollback auf `0.12.33`. Korrektur: `doctor.ps1` ergaenzt `0.12.35` mit demselben 10-Modell-Satz; erneuter vollstaendiger Deploy grün.
+- **Regressionsprobe:** Der vorher abgelehnte 25.939-Zeichen-Prompt lief mit `0.12.35` durch (`opencode run --auto --model webagent/chatgpt`, EXIT=0, `probe.txt` mit Marker `PROBE-798c929d` erstellt, Bridge-PID 35904 unveraendert).
+- **Grenzen:** Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; vorliegen sind nur `live-hub-review-ok.md` (Teilstrecke, 2026-12-12) und `session-context-smoke.md` (v0.12.28). Kein `live_review_ok` für die Pipeline. `0.12.34` existiert als Release, ist aber nicht deployed und durch `0.12.35` ersetzt.
 
 ## Team-Pipeline (Abnahme)
 
