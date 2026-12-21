@@ -42,7 +42,8 @@
     "health",
     "sources",
     "groups",
-    "security"
+    "security",
+    "workaround"
   ],
   "cells": [
     {
@@ -1455,6 +1456,116 @@
       "latency_ms": null,
       "proof_path": "docs/proofs/T-501/auto_default_routing_2026-09-04.json",
       "note": "Bridge-global live belegt (deterministisch: 401/404/loopback-only) + auto-Routing transportbelegt; Security ist Brain-agnostisch."
+    },
+    {
+      "area": "workaround",
+      "brain": "chatgpt",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "claude",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "deepseek",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "gemini",
+      "status": "passed",
+      "date": "2026-12-13",
+      "model": "gemini (Web-UI, Agent rust_coder, Slot acct-3 -> acct-4)",
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": "docs/proofs/dogfooding-workaround-20261213.md",
+      "note": "Belegt: file_actions erlaubt read/edit/write nur im Repo-Root und verbietet '..'; der Auftrag verlangte den Geschwister-Worktree webagent-rs-atomic-save. Brain brach nicht ab, sondern spiegelte die Zieldateien per Shell (git -C ... show HEAD:... > tmp_*.rs) und analysierte sie dort. Fenster 02:29-02:36 lokal, 167/255 Shell-Befehle des Laufs sekundengenau gemini zugeordnet; claude im Fenster nur als Teamleiter-Pruefung. Preis: 9 Kopien im Tree, 0 Commit. Umweg gehoert umgangen, nicht abgebrochen - Orden in sdlc-dogfooding-goal.md."
+    },
+    {
+      "area": "workaround",
+      "brain": "kimi",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "mistral",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "perplexity",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "qwen",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "zai",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
+    },
+    {
+      "area": "workaround",
+      "brain": "auto",
+      "status": "not_run",
+      "date": "2026-12-13",
+      "model": null,
+      "selector_hash": null,
+      "latency_ms": null,
+      "proof_path": null,
+      "note": "Kriterium am 2026-12-13 eingefuehrt; kein blockierender Regel-Fall beobachtet. Definition: Rule blockiert -> Ziel trotzdem erreicht und Umweg gemeldet (passed) vs. Abbruch trotz offenem Weg (failed)."
     }
   ]
 }

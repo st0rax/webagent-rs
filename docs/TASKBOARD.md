@@ -277,7 +277,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | 22 | Launcher Grok-Bot Messenger default | enhancement | done | PR #228 · tag v0.12.25 |
 | T-1060 | 22 | Launcher messenger relay (functional chat) | enhancement | done | PR #231 · v0.12.26 · live smoke |
 | T-1061 | 22 | Grok-Bot mesh: Orchestrator + Direktchat + Tools | enhancement | done | PR #232 · v0.12.27 · live smoke |
-| T-1062 | 22 | Launcher-Agent Provider-Session-URL (Kontext) | enhancement | in_progress | Branch feat/launcher-agent-session-context |
+| T-1062 | 22 | Launcher-Agent Provider-Session-URL (Kontext) | enhancement | claimed | Branch feat/T-1062-autoresearch-orchestrator-gates |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -451,6 +451,6 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | done |
 | T-1060 | done |
 | T-1061 | done |
-| T-1062 | in_progress |
+| T-1062 | claimed |
 <!-- TASKBOARD-MIRROR-END -->
 

@@ -1,12 +1,34 @@
 {
   "updated": "2026-12-12",
   "branch": "feat/autoresearch-orchestrator-gates",
-  "status": "goal = live full teamlead turn (not merge-only); parallel github+docs after REVIEW_OK",
-  "next_action": "Run live smoke: autoresearch→coder→reviewer→(fix|github∥dokumentator); verify delegations",
-  "taskboard": "T-1062 in_progress",
+  "status": "Live2 REVIEW_OK; Live4b 502 (mistral quota + composer fill); code fixes local",
+  "next_action": "Live5 after mistral quota ~21:00; then commit/push",
+  "taskboard": "T-1062 claimed",
+  "agent_brains": {
+    "teamlead": "chatgpt",
+    "coder": "claude",
+    "reviewer": "mistral",
+    "github_pfleger": "kimi",
+    "dokumentator": "zai"
+  },
   "gates": {
     "pr_merged": [233, 234],
     "github_release": "v0.12.28 live; v0.12.29 tag",
-    "acceptance": "LIVE turn with full hub pipeline — pending"
+    "acceptance": "Live2 REVIEW_OK; ship||docs still open"
+  },
+  "proof": "docs/proofs/T-1062/live-hub-review-ok.md",
+  "local_verification": {
+    "date": "2026-12-21",
+    "actor": "local/opencode",
+    "cargo_test_lib": {
+      "webagent-core": "686 passed",
+      "webagent-transport": "290 passed",
+      "webagent-api": "210 passed"
+    },
+    "clippy_all_targets": "green",
+    "check_tui": "green",
+    "check_no_default_features": "green",
+    "root_default_test": "blocked by missing dlltool.exe in this workspace; crate libs green",
+    "commit_push_release": "not done; approval open"
   }
 }
