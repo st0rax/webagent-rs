@@ -594,9 +594,11 @@ Der Watchdog der Spielewiese bekommt dafür die Stall-Erkennung:
   `send/` ohne Treffer, Sichtbarkeitskorrektur an beiden Stellen,
   Gate-Beleg für D mit SHA, vollständige D2-Bindung). **Re-Review Runde 2c
   ausstehend.**
-- **Abnahme, PR, Merge, Tag, Release, Deploy: nicht stattgefunden und nicht
-  behauptet.** Merge-Methode: **Merge-Commit** mit Tree-Gleichheits-Assertion
-  gegen den geprüften HEAD.
+- **Stand zum Zeitpunkt der Runde-2b-Prüfung:** Abnahme, PR, Merge, Tag,
+  Release, Deploy waren noch **nicht stattgefunden und nicht behauptet**. Der
+  aktuelle, nachträgliche Stand ist im Abschnitt „Nachträglicher Stand
+  (2026-12-21)" unten beschrieben. Merge-Methode: **Merge-Commit** mit
+  Tree-Gleichheits-Assertion gegen den geprüften HEAD (D2-Second-Parent-Seite).
 
 ## Dateien (Runde 2, ohne Doku)
 
@@ -625,3 +627,37 @@ crates/webagent-transport/src/webview_runtime/runtime.rs
 
 Der Taskboard des Repos wurde **nicht** angefasst; der Versuch-6-Task bleibt
 `claimed`/`in_progress`.
+
+## Nachträglicher Stand (2026-12-21): Publish-Fakten und Review-Gap
+
+Die vorstehenden Absätze dokumentieren den Stand zum Zeitpunkt der Runde-2b-Prüfung.
+Dieser Abschnitt beschreibt den aktuellen Stand nach Merge/Release und ist keine
+Bestätigung der fehlenden Runde-2c-Prüfung.
+
+- D2 = `8939ce5f10aa22aa94c2418074e13e4b5d660242` (Runde-2c-Doku-only-Commit).
+- Merge `3f0f727736669ea39d08cd223293a0f6b87af8c9` (Parents
+  `e49b4b63f80207960f8cca49fbe148600979998f` + `8939ce5...`) in `master`.
+  Der Merge-Tree ist **nicht** gleich D2 allein: `git diff 8939ce5 3f0f727`
+  zeigt die Master-Änderungen `crates/webagent-api/src/browser_inference.rs`,
+  `crates/webagent-transport/src/webview_runtime/runtime.rs` und die Proof-Docs
+  `T-1063`, `T-1066-v11-f10-blocked`, `T-1066-v12-summary`, `dogfooding-v9`,
+  `redact-secrets`. Die D2-Second-Parent-Seite ist D2; die frühere
+  "Tree-Gleichheit" gilt für die D2-Seite, nicht für den gesamten Merge-Tree.
+- Release `v0.12.33`: `targetCommitish=3f0f727736669ea39d08cd223293a0f6b87af8c9`,
+  published `2026-12-19T06:51:27Z`, Assets `webagent.exe` und
+  `WebView2Loader.dll`. Das Tag-Objekt ist
+  `1f76504e5f051750d3f6ab95e50a2ba83d6b5844`
+  (`chore: sync Cargo.lock to 0.12.33`), **kein** Ancestor von `master`.
+  Die Release-Metadaten (Target `3f0f727`, Tag `1f76504e`) sind daher nicht
+  deckungsgleich; dieser Punkt ist mit dem Eigentümer zu klären.
+- Publish-Fakten-Commit `50b19adc20b82c6c65d442151ce6c4d3951a317e` auf `master`
+  (Doku-only nach dem Merge; dokumentierter Ship-Welle-Gap). Das Deploy aus dem
+  Release-Asset ist dort als verifiziert geführt.
+- Runde-2c-Re-Review: war beim Merge ausstehend. **Kein APPROVED-Runde-2c-Beleg
+  ist im Repo.** Das Merge/Release/Deploy erfolgte ohne diese Bestätigung —
+  **Prozess-Gap** gegen die Regel, nur ein gated und unabhängig geprüfter Stand
+  veroeffentlicht zu lassen. Die Freigabe vom 2026-12-15 gilt für einen
+  geprüften Stand; der Stand bei Merge/Release war nicht mit Runde 2c bestätigt.
+- D2-eigener Gate-Lauf: **nicht im Repo nachgewiesen**; der Gate-Lauf am D
+  `26c59b7` ist mit SHA-256 `56961a...` gepinnt. Ein D2-Lauf war für die
+  Runde-2c-Prüfung geplant, fand vor dem Merge/Release aber nicht statt.
