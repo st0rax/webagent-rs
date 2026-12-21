@@ -7,13 +7,13 @@ WebAgent führt als autonomes Team einen vollständigen, nachweislich erfolgreic
 
 ## 2. Verbindliche Vorgaben
 - `AGENTS.md` (12 Direktiven) und projektspezifische Regeln gelten unverändert.
-- `sdlc.md` ist die maßgebliche Grundlage.
+- `docs/SDLC-DOGFOODING.md` und `GOALS.md` (G-003) sind die maßgebliche Grundlage.
 - `docs/WORK_CONTRACT.md` §4 (Inspektor-Checkliste) gilt für die Abnahme.
 - `done` = Branch ist in `master` gemergt (`git branch --merged master`).
 - Keine Deployments, Releases, Tags oder Pushes ohne ausdrückliche Nutzerfreigabe.
 - Keine Secrets/Tokens in Doku oder Logs.
 
-## 3. Rollen
+## 3. Rollen (Namen aus der Konfiguration; die Tabelle ist generisch)
 | Agent | Verantwortung |
 |---|---|
 | `teamleiter` | Operative Gesamtleitung, Koordination, Abschlussbericht |
