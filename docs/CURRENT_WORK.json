@@ -1296,7 +1296,7 @@
       "evidence_dir": "C:\\Users\\lonov\\AppData\\Local\\Temp\\opencode\\sdlc-dogfooding-run-20261214-211351"
     },
     "review": {
-      "state": "round_2b_rejected_round_2c_corrections_committed_merge_published_review_gap",
+      "state": "round_2b_rejected_round_2c_retrospective_rejected_open_gaps",
       "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
       "round_1": "REJECTED (see round_1_review)",
       "round_2": {
@@ -1382,18 +1382,56 @@
         }
       },
       "re_review": {
-        "state": "pending_round_2c_at_merge_time",
-        "conversation": "https://chatgpt.com/c/6b25d076-5bb8-83ed-b8ab-595c142f6568",
+        "state": "rejected_retrospective",
+        "conversation": "https://chatgpt.com/c/6b28c03b-3524-83eb-b3f5-323754f0fd8b",
         "binding": {
           "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
           "final_head": "8939ce5f10aa22aa94c2418074e13e4b5d660242"
         },
         "focus": [
           "F1",
-          "F13",
-          "F14"
+          "F2",
+          "F3",
+          "F4",
+          "F5",
+          "F6",
+          "F7",
+          "F8",
+          "F9",
+          "F10"
         ],
-        "note": "The merge 3f0f727 and the publish-facts commit 50b19ad exist; the round-2c re-review was pending at merge time and no APPROVED round-2c evidence is recorded in the repo. The merge/release/deploy therefore preceded the round-2c confirmation: process gap. No APPROVED round-2c verdict is claimed."
+        "note": "Retrospective review at D2 8939ce5 returned REJECTED (P2 3/3, DOC_TRUTHFULNESS FALSE). The later master docs correction PR #274/275/276 is outside the reviewed D2 tree; no APPROVED round-2c. Next: D2 gate run at the final head, tag/target reconciliation (owner authorization; no tag move without approval), then a new final-head review.",
+        "verdict": "REJECTED",
+        "reviewed_at": "2026-12-21T05:59:00Z",
+        "severity_counts": {
+          "P0": "0/0",
+          "P1": "0/0",
+          "P2": "3/3",
+          "P3": "0/0"
+        },
+        "doc_truthfulness": false,
+        "approval_valid": false,
+        "findings": {
+          "1": "RESOLVED",
+          "2": "RESOLVED",
+          "3": "RESOLVED",
+          "4": "RESOLVED",
+          "5": "RESOLVED",
+          "6": "RESOLVED",
+          "7": "PARTIAL",
+          "8": "PARTIAL",
+          "9": "UNRESOLVED",
+          "10": "PARTIAL"
+        },
+        "open_findings": [
+          "F7: D2-own gate run missing; submitted D gate does not establish D2 verification.",
+          "F8: Tag object and release target inconsistency remains unreconciled.",
+          "F9: Historical unpublished statements remain presented as current; no post-merge status in FINAL_HEAD (D2 8939ce5).",
+          "F10: Final-state regression verification incomplete."
+        ],
+        "new_findings": [],
+        "raw_sha256": "dbc1619557426f47318e551e2cae41cf16b67019d9242b2f53ef96dc6325a810",
+        "artifact": "docs/proofs/d2-renderer-stall-2026-12-18/review-round2c-retrospective-rejected.json"
       }
     },
     "publish_state": {
@@ -1411,7 +1449,7 @@
       ],
       "deployment": "from release asset, as recorded in publish-facts commit 50b19adc20b82c6c65d442151ce6c4d3951a317e",
       "publish_facts_commit": "50b19adc20b82c6c65d442151ce6c4d3951a317e",
-      "process_gap": "The round-2c re-review was pending at merge time; no APPROVED round-2c evidence is recorded in the repo. Merge/release/deploy happened before that confirmation; this is a process gap against publishing only a gated and independently reviewed state.",
+      "process_gap": "The round-2c re-review was pending at merge time; the retrospective review at D2 8939ce5 returned REJECTED (P2 3/3, DOC_TRUTHFULNESS FALSE, F7/F8/F10 PARTIAL, F9 UNRESOLVED, OPEN F7/F8/F9/F10). Merge/release/deploy happened before that confirmation; this is a process gap against publishing only a gated and independently reviewed state. No APPROVED round-2c verdict is claimed. The later master docs correction PR #274/275/276 is outside the reviewed D2 tree; a new final-head review is required.",
       "reviewed_head": "26c59b741f70e922dc43a6f6efee1455e22d7c61",
       "release_workflow": null,
       "policy_gap": "Publish facts are recorded in a docs-only commit 50b19ad after the merge; the round-2c re-review was pending at merge time, so the merge/release/deploy preceded the round-2c confirmation (process gap).",
@@ -1420,6 +1458,43 @@
         "evidence_in_repo": false,
         "approved_verdict_claimed": false,
         "note": "No APPROVED round-2c review evidence is recorded in the repo; the merge/release/deploy occurred before the review confirmation."
+      },
+      "review_round2c": {
+        "verdict": "REJECTED",
+        "reviewed_at": "2026-12-21T05:59:00Z",
+        "conversation": "https://chatgpt.com/c/6b28c03b-3524-83eb-b3f5-323754f0fd8b",
+        "implementation_commit": "a0ac3970dd825c8f7522f1238cd939228478c485",
+        "final_head": "8939ce5f10aa22aa94c2418074e13e4b5d660242",
+        "approval_valid": false,
+        "doc_truthfulness": false,
+        "severity_counts": {
+          "P0": "0/0",
+          "P1": "0/0",
+          "P2": "3/3",
+          "P3": "0/0"
+        },
+        "findings": {
+          "1": "RESOLVED",
+          "2": "RESOLVED",
+          "3": "RESOLVED",
+          "4": "RESOLVED",
+          "5": "RESOLVED",
+          "6": "RESOLVED",
+          "7": "PARTIAL",
+          "8": "PARTIAL",
+          "9": "UNRESOLVED",
+          "10": "PARTIAL"
+        },
+        "open_findings": [
+          "F7: D2-own gate run missing; submitted D gate does not establish D2 verification.",
+          "F8: Tag object and release target inconsistency remains unreconciled.",
+          "F9: Historical unpublished statements remain presented as current; no post-merge status in FINAL_HEAD (D2 8939ce5).",
+          "F10: Final-state regression verification incomplete."
+        ],
+        "new_findings": [],
+        "raw_sha256": "dbc1619557426f47318e551e2cae41cf16b67019d9242b2f53ef96dc6325a810",
+        "artifact": "docs/proofs/d2-renderer-stall-2026-12-18/review-round2c-retrospective-rejected.json",
+        "note": "Retrospective review bound to D2 8939ce5; the later master docs correction is outside the reviewed D2 tree. No APPROVED round-2c."
       }
     },
     "scope_limit": "The wave treats the CONSEQUENCE of the renderer freeze (a timeout without a named cause that kills the turn), not the cause itself. There is still no A/B evidence that the renderer was already frozen before the navigation; a frozen WebView2 process cannot be healed in-process (that stays operations: clean-webview.ps1 via the watchdog), and neither can a blocked WebView2 UI thread be terminated in-process — WebViewRuntime::drop only sends shutdown and drops the JoinHandle without waiting; process cleanup remains operations. The click path of new_chat is deliberately not gated (it is not a hard navigation, but in the failure case it hangs on the eval budget of 35 s - a separate budget that is NOT fixed here). WebBrainBackend::start() has a runtime test since a0ac397 (real WebView2, isolated temp profile, data URL, ~2 s; Windows/webview feature); the protection consists of decision tests, wiring tests, that runtime test and the live smoke. F-2 and the unknown original panic cause stay untouched.",
