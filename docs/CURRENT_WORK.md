@@ -4,6 +4,11 @@
 - **Closure-PR #273:** ändert nur TASKBOARD/Proof/CURRENT_WORK-Status-Daten; T-1102 `done`/`merged=true`/`closed_via_pr=273`/`done_at=2026-12-21T04:55:00Z`.
 - **Grenzen:** T-1089 Full-WIP `0314fa4` bleibt unmergegt; T-1062 bleibt `in_progress`; T-1098/T-1099/T-1100+/T-1101 bleiben Vorschläge. Kein Feature-/Release-/Tag-/Deploy.
 
+## D-2-Dokumentation / PR #274 (2026-12-21)
+
+- **PR #274 ist merged:** Merge-Commit `a65e60ef03661f63e5f92424f1779f56743dd2e9` (docs-only; Branch-Head `fd48f5f17cc210103763489cc20441971161c4bf`). Es korrigiert den D-2-Abschnitt: tatsächlicher Merge `3f0f727736669ea39d08cd223293a0f6b87af8c9`, Release `v0.12.33` mit Target `3f0f727...` und Tag-Objekt `1f76504e5f051750d3f6ab95e50a2ba83d6b5844` (kein Ancestor von `master`), Publish-Fakten-Commit `50b19adc20b82c6c65d442151ce6c4d3951a317e`. Der Runde-2c-Re-Review war beim Merge ausstehend; **kein APPROVED-Runde-2c-Beleg** ist im Repo. Das ist ein **Prozess-Gap**; der D2-eigene Gate-Lauf ist nicht nachgewiesen (der Gate-Lauf am D `26c59b7` ist mit SHA-256 `56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e` gepinnt).
+- **Grenzen:** Kein Code, keine neuen Release/Tags, kein erneuter D-2-Merge. Der Prozess-Gap wird dokumentiert, nicht behoben. T-1062 bleibt `in_progress`; T-1098/T-1099/T-1100+/T-1101 bleiben Vorschläge. Kein Feature-/Release-/Deploy durch diesen Closure-PR.
+
 ## Greeting/Docs / T-1102 (2026-12-21)
 
 - **T-1102** zieht die kleine T-1082-Greeting-/Docs-Spur aus `dee1c0d` auf `master` `f010920`: `SessionEvent::Greeting { text }` + Unit-Test in `crates/webagent-api/src/session/events.rs`, die Brücken-Zeile in `docs/DOGFOODING.md`, und `sdlc-dogfooding-goal.md` (81 Zeilen inkl. Referenz-Banner). Gefilterter Content-Diff (3 Dateien): 106 Zeilen neu, 2 gelöscht; der vollständige PR-Diff enthält zusätzlich Board/Proof/CURRENT_WORK-Anpassungen (8 Dateien, 197/9).
