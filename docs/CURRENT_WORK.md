@@ -1,5 +1,16 @@
 > **Stand 2026-12-21 nach Ship:** T-1062 ist `done`: Master-Merge `d2b9749`, Release `v0.12.35` (`aae4434`), Deploy `DEPLOY_OK C9F1863F9143…` mit Doctor 23/23 und test-bridge 9/9. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; historische Abschnitte mit „T-1062 bleibt in_progress“ sind zum jeweiligen Zeitpunkt true.
 
+## Live-Smoke Teil-Team-Pipeline (2026-12-21) — Blockiert bei Orchestrator
+
+- **Basis:** `feat/autoresearch-orchestrator-gates` @ `a142648`, v0.12.35, working tree clean.
+- **Brain-Zuteilung (jedes Brain einmal):** teamleiter=claude (acct-1), rust_coder=gemini, reviewer=chatgpt, dokumentator=kimi, github_pfleger=deepseek.
+- **Autoresearch:** ✅ `start_autoresearch-self` + `autoresearch_history` (`--suggestions 3 --top 5 --consensus-rounds 2`). Top-1: `run_command_with_timeout` muss bei Timeout den Prozessbaum beenden (Windows: `taskkill /T /F`, Unix: Prozessgruppe).
+- **Coder:** ✅ `rust_coder`/`gemini`: `src/commands/ops.rs` +66/−3 (Kill-Tree-Logik + Windows-Unit-Test). Beleg: `cargo fmt` Exit 0, `cargo clippy --all-targets -- -D warnings` Exit 0, `git diff --check` Exit 0, `cargo test --bin webagent` 35 passed/0 failed.
+- **Reviewer:** ⚠️ `reviewer`/`chatgpt`: Vollständiger Review-Beleg, Urteil `REVIEW_FINDINGS` (4 nicht-blockierende Findings: Unix-Zweig nicht verifiziert, nur Binary-Target getestet, Laufwerk C <1 GB frei, erster Lauf fehl `dlltool.exe`; kein `REVIEW_OK`).
+- **Orchestrator:** ❌ `teamleiter`/`claude` kein Kontingent mehr bis 23:20 Uhr (OpenRouter Key-Limit $250,05/$250,00, reset 2026-12-22T00:00:00Z). Launcher pendelt zwischen zwei Claude-Session-URLs, kein `github_pfleger`/`dokumentator` über Launcher.
+- **Nachgeholt als OpenCode-Agent (nicht über Launcher):** Commit `84d1521` (`fix(run_command_with_timeout): kill process tree on timeout`) auf `feat/smoke-killtree-run-command`, gepusht nach `origin/feat/smoke-killtree-run-command` (kein Force-Push, kein History-Rewrite, kein Master-Merge, kein Tag, kein Release, kein Deploy). GitHub schlägt PR vor (nicht erstellt).
+- **Ergebnis:** Kein `live_review_ok`, kein Release/Tag/Asset, kein Dokumentator-Update über Launcher. Produktion unverändert `0.12.35` (Bridge PID `35904`). Proof: `docs/proofs/T-1062/live-smoke-autoresearch-ship-20261221.md`.
+
 ## T-1062 Merge-Welle (2026-12-21)
 
 - **Integration:** `origin/master` `d719b367698363a9f64fb8ce3ef485b06bdc7bf1` (PR #278) per Merge-Commit in `feat/autoresearch-orchestrator-gates`. D-2/T-110x-Upstream und die T-1062-Härtungen bleiben beide erhalten. Konflikte in `agent_tools.rs`, `relay.rs`, `account_slots.rs`, `taskboard.rs`, `tool_runner.rs`, `browser/backend.rs`, `webview_runtime/runtime.rs`, `launcher.rs` und den Dokumenten semantisch aufgelöst; es sind keine Konfliktmarker mehr vorhanden.

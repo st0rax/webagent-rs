@@ -31,7 +31,7 @@ wiederherstellen (`restore_conversation`), analog zum Chat-Pool.
 - [x] Tag/Release `v0.12.28` + GitHub-Asset (`webagent-windows-x86_64.exe`, 2026-12-12)
 - [x] Live-Smoke Session-Kontext (`session-context-smoke.md`, v0.12.28)
 - [x] Merge-Welle 2026-12-21: Upstream d719b36 + T-1062 integriert, lokale Gates grün (`merge-wave-20261221.md`); Master-Merge `d2b9749`, Release `v0.12.35` (`aae4434`, Run 50805765681 success), Deploy `DEPLOY_OK C9F1863F9143…` mit Doctor 23/23 und test-bridge 9/9. Details: `deploy-v0.12.35-20261221.md`.
-- [ ] Live-Smoke volle Team-Pipeline (`live-smoke-autoresearch-ship.md`) — bewusst nicht ausgeführt; Plan/Bereitschaft existiert, aber es gibt keinen Live-Lauf und keinen `live_review_ok`-Beweis. Die Session-Kontext-Wiederaufnahme ist separat in `session-context-smoke.md` (v0.12.28) belegt.
+- [~] Live-Smoke volle Team-Pipeline (`live-smoke-autoresearch-ship.md`) — teilweise ausgeführt 2026-12-21: Autoresearch ✅ (Top-1: kill-tree Fix), Coder ✅ (rust_coder/gemini, `src/commands/ops.rs`, Tests grün), Reviewer ⚠️ (`REVIEW_FINDINGS`, 4 nicht-blockierende Findings, kein `REVIEW_OK`), Orchestrator ❌ (claude kein Kontingent bis 23:20 Uhr, `ABSENDEKNOPF_DEAKTIVIERT`), github_pfleger/dokumentator nicht über Launcher. Commit `84d1521` auf `feat/smoke-killtree-run-command` als OpenCode-Agent gepusht (kein Force-Push, kein Master-Merge, kein Tag, kein Release, kein Deploy). Kein `live_review_ok`, kein Release-Asset bestätigt. Details: `live-smoke-autoresearch-ship-20261221.md`.
 
 ## Ship/Deploy v0.12.35 (2026-12-21)
 
