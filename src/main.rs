@@ -63,6 +63,13 @@ fn run() -> i32 {
     let _ = webagent::backend_factory::install::<webagent::WebBackendFactory>();
 
     let cli = Cli::parse();
+    // Local-only ist prozesslokal. Der Start-Guard muss deshalb vor jedem
+    // Dispatch greifen, sonst wuerden `chat`, `repl`, `play` oder `api serve`
+    // einen geerbten Remote-Container-Endpunkt ungeprueft uebernehmen.
+    if let Err(error) = webagent::config::ensure_local_only_environment() {
+        eprintln!("[local-only] {error}");
+        return 2;
+    }
     // Lokale Diagnose-/Registry-Befehle benÃ¶tigen weder persistierte
     // TUI-Einstellungen noch den Browser-Probe-Hook. Der frÃ¼he RÃ¼ckweg
     // hÃ¤lt ihre Zusage "kein Browser, kein Profil, kein Netz" ein.
@@ -274,15 +281,19 @@ fn dispatch(command: Commands) -> i32 {
             session,
             message,
             chat_turn,
-        }) => cmd_relay(
-            &session.brain,
-            &message,
-            chat_turn.message_file.as_deref(),
-            session.headless,
-            chat_turn.timeout,
-            chat_turn.json,
-            chat_turn.model.as_deref(),
-        ),
+            conversation,
+        }) => cmd_relay(RelayOptions {
+            brain: &session.brain,
+            message: &message,
+            message_file: chat_turn.message_file.as_deref(),
+            headless: session.headless,
+            timeout: chat_turn.timeout,
+            json: chat_turn.json,
+            model: chat_turn.model.as_deref(),
+            conversation_url: conversation.conversation_url.as_deref(),
+            resume_last: conversation.resume_last,
+            resume_lax: conversation.resume_lax,
+        }),
 
         Commands::Swarm {
             message,

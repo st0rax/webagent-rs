@@ -140,6 +140,16 @@ impl PageDriver for WebViewPageDriver {
         })
     }
 
+    /// D-2: Liveness-Ping mit dem **kurzen** Kanal-Budget.
+    ///
+    /// Der Standardpfad (`evaluate`) haengt bis zum Eval-Budget (35 s); fuer
+    /// die Entscheidung vor einer Navigation ist das zu lang. `ping` nutzt den
+    /// uebergebenen Kanal-Timeout — der Aufrufer sieht also in Sekunden, ob
+    /// der Renderer noch lebt.
+    fn probe_liveness(&mut self, budget: Duration) -> bool {
+        self.ping(budget)
+    }
+
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()> {
         // Kanal-Wartezeit >= Navigationsbudget (+ kurzer Puffer fuer Antwort).
         // Sonst gewinnt immer der 8s-Recv und der uebergebene Nav-Timeout ist tot.
@@ -150,6 +160,22 @@ impl PageDriver for WebViewPageDriver {
         self.call_with_timeout(channel_wait, |respond| PageMessage::Navigate {
             url: url.to_string(),
             timeout,
+            force: false,
+            respond,
+        })
+    }
+
+    fn navigate_force(&mut self, url: &str, timeout: Duration) -> Result<()> {
+        // Wie `navigate`, aber ohne Soft-Reuse: die Seite wird wirklich neu
+        // geladen. Noetig, um eine konkrete Provider-Konversation zu erreichen.
+        let channel_wait = timeout
+            .checked_add(Duration::from_secs(2))
+            .unwrap_or(timeout)
+            .max(webagent_core::timeouts::webview_recv_timeout());
+        self.call_with_timeout(channel_wait, |respond| PageMessage::Navigate {
+            url: url.to_string(),
+            timeout,
+            force: true,
             respond,
         })
     }
@@ -192,6 +218,17 @@ impl PageDriver for WebViewPageDriver {
 
     fn move_pointer(&mut self, x: f64, y: f64) -> Result<()> {
         self.call(|respond| PageMessage::MovePointer { x, y, respond })
+    }
+
+    /// D-2 (Runde 2): Pointer-Bewegung mit **kurzem** Kanal-Budget.
+    ///
+    /// Der Standardweg (`call`) wartet `webview_recv_timeout()` (8 s). Im
+    /// Liveness-Gate waeren das je Bewegung bis zu 8 s — das Gate waere dann
+    /// langsamer als die Navigation, die es verhindern soll. Hier wartet der
+    /// Kanal hoechstens `budget`; der Nudge wird trotzdem abgesetzt (der
+    /// UI-Thread verarbeitet die Nachricht auch nach dem Timeout).
+    fn move_pointer_bounded(&mut self, x: f64, y: f64, budget: Duration) -> Result<()> {
+        self.call_with_timeout(budget, |respond| PageMessage::MovePointer { x, y, respond })
     }
 
     fn set_file_input_files(&mut self, files: &[(String, Vec<u8>)]) -> Result<()> {

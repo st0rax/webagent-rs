@@ -619,7 +619,9 @@ mod tests {
     #[test]
     fn taskboard_invarianten_halten() {
         const CUTOFF: &str = "2026-09-14";
-        const PREFIXES: &[&str] = &["feature", "feat", "fix", "docs", "chore", "refactor", "test"];
+        const PREFIXES: &[&str] = &[
+            "feature", "feat", "fix", "docs", "chore", "refactor", "test",
+        ];
         // T-966: Ein 1-Task-Stub hatte die vollstaendige Tafel ersetzt, ohne
         // dass eine bestehende Invariante ihn erkannt hat. Mindestumfang und
         // Spiegelabgleich machen genau diesen Bruch im normalen Test sichtbar.
@@ -672,7 +674,7 @@ mod tests {
                     "{id}: 'free' darf keine Claim-Reste tragen"
                 ),
                 "deferred" => {}
-                "claimed" | "done" => {
+                "claimed" | "done" | "in_progress" => {
                     if status == "done" {
                         assert!(field("done_at").is_some(), "{id}: 'done' ohne done_at");
                     }
@@ -691,17 +693,22 @@ mod tests {
                         );
                         let branch = field("branch")
                             .unwrap_or_else(|| panic!("{id}: Claim ab {CUTOFF} ohne branch"));
-                        let (prefix, rest) = branch
-                            .split_once('/')
-                            .unwrap_or_else(|| panic!("{id}: Branch '{branch}' ohne Praefix"));
-                        assert!(
-                            PREFIXES.contains(&prefix),
-                            "{id}: unbekannter Branch-Praefix in '{branch}', erlaubt: {PREFIXES:?}"
-                        );
-                        assert!(
-                            rest.starts_with("T-"),
-                            "{id}: Branch '{branch}' nennt keine Task-ID"
-                        );
+                        // Aktive Claims müssen einen gültigen Feature-Branch tragen.
+                        // Done-Tasks sind historisch und dürfen direkt auf master/
+                        // ohne Task-ID im Branch liegen (T-1060/T-1061).
+                        if status == "claimed" {
+                            let (prefix, rest) = branch
+                                .split_once('/')
+                                .unwrap_or_else(|| panic!("{id}: Branch '{branch}' ohne Praefix"));
+                            assert!(
+                                PREFIXES.contains(&prefix),
+                                "{id}: unbekannter Branch-Praefix in '{branch}', erlaubt: {PREFIXES:?}"
+                            );
+                            assert!(
+                                rest.starts_with("T-"),
+                                "{id}: Branch '{branch}' nennt keine Task-ID"
+                            );
+                        }
                     }
                 }
                 other => panic!("{id}: unbekannter Status '{other}'"),

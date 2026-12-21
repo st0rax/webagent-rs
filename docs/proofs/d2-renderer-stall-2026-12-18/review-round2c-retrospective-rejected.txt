@@ -1,0 +1,38 @@
+VERDICT: REJECTED
+REVIEW_SESSION_ID: unknown
+REVIEWED_AT: 2026-12-21T05:59:00Z
+IMPLEMENTATION_COMMIT: a0ac3970dd825c8f7522f1238cd939228478c485
+FINAL_HEAD: 8939ce5f10aa22aa94c2418074e13e4b5d660242
+FILES_CHANGED_BY_REVIEWER: []
+P0: 0/0
+P1: 0/0
+P2: 3/3
+P3: 0/0
+DOC_TRUTHFULNESS: FALSE - CURRENT_WORK.md, CURRENT_WORK.json and the proof README still present merge/release as not having happened and round-2c review as pending. The D2 documentation does not contain the required post-merge status. Additionally, the README and JSON describe a future D2 gate run as though it will be attached; no such run is recorded.
+FINDING_1: RESOLVED - The D2 README contains both repository-wide inventory tables, exact grep commands, counts (19 and 32), and classifications. It accounts for operations.rs as test-only, browser/send/* as having no hits, and the nine production hard-navigation callers.
+FINDING_2: RESOLVED - The nine production hard-navigation paths are classified as gated through gated_navigation: backend.rs:465/697/795/827, browser_pool.rs:374/433/575/633 and verify/navigation.rs:75. page_ops.rs:380/399 implement driver navigation; dispatch.rs:41/43 are channel implementations. The new_chat click limitation and its separate 35-second eval budget are explicitly documented.
+FINDING_3: RESOLVED - The proof explicitly states that neither a blocked UI thread nor a frozen WebView2 process can be healed in-process. WebViewRuntime::drop sends Shutdown and discards the JoinHandle without waiting. Process cleanup remains operational responsibility.
+FINDING_4: RESOLVED - a0ac397 adds start_laeuft_mit_echter_webview2_runtime_und_raeumt_auf, using a real WebView2 runtime, isolated temporary profile and data URL. Windows and feature="webview" restrictions, including the false-green boundary of the feature-disabled stub, are documented.
+FINDING_5: RESOLVED - The documented 22 regression tests are classified as 10 decision tests, 4 wiring tests, 7 configuration/helper tests and 1 real-runtime test. verify/tests.rs changes the fixture response to 1+1; production verify and stop-control logic remain unchanged.
+FINDING_6: RESOLVED - CURRENT_WORK.json line 721 and the B2 scope_limit replace the absolute visibility claim with an explicit evidence gap. No A/B evidence establishes whether visibility was already a factor before navigation. Visibility remains an unproven hypothesis.
+FINDING_7: PARTIAL - The D gate at 26c59b7 is explicitly pinned as 19/19 with SHA-256 56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e. The a0ac397 gate is also documented as 19/19 with SHA-256 db20936195cb791facca69b49e58131b24f2cb3c59cfb858018f63f8b3616b8a. However, D2's own gate run is absent. The README and JSON describe it as a future run to be attached, not as a completed, independently evidenced run. The missing D2 run is a verification gap.
+FINDING_8: PARTIAL - D2 is documentation-only. The merge comparison confirms seven master-side files, 578 additions and 23 deletions, including browser_inference.rs and webview_runtime/runtime.rs. The merge commit is 3f0f727736669ea39d08cd223293a0f6b87af8c9. The supplied release facts identify v0.12.33 targeting that merge, but tag object 1f76504e5f051750d3f6ab95e50a2ba83d6b5844 is not an ancestor of master. This release-metadata inconsistency remains a documented limitation requiring explicit reconciliation.
+FINDING_9: UNRESOLVED - DOC_TRUTHFULNESS is false. At FINAL_HEAD, CURRENT_WORK.md still states that merge, tag, release and deployment have not happened. The proof README still says round-2c review is pending and that merge/publish have not occurred. CURRENT_WORK.json likewise retains the unpublished status. The later publish-facts commit 50b19adc does not correct the reviewed D2 tree. The required distinction between historical status and actual post-merge status is missing.
+FINDING_10: PARTIAL - D2 itself introduces no code changes. The implementation remains bound to a0ac397. The merge contains master-side code changes and proof documents, without evidence of additional D-2 behavior. The submitted gate evidence is documented, but D2's own gate is missing and the release/tag inconsistency remains. No basis exists to claim complete regression verification of the final documented state.
+REGRESSION_CHECKS: Core D-2 implementation and documented test classifications are consistent; final documentation and verification evidence do not satisfy the fail-closed acceptance criteria.
+- Navigation inventory and gated production callers: HOLDS — backend.rs, browser_pool.rs, verify/navigation.rs, page_ops.rs, page_driver.rs, dispatch.rs.
+- Blocked-thread/process recovery boundary: HOLDS — webview_runtime/runtime.rs.
+- Real WebView2 runtime test and feature boundary: HOLDS — backend.rs.
+- Regression fixture and production verify logic distinction: HOLDS — browser/verify/tests.rs.
+- Visibility evidence-gap corrections: HOLDS — CURRENT_WORK.json and B2 scope_limit.
+- D2 final-head gate evidence: BROKEN — no recorded D2 gate run.
+- Post-merge documentation truthfulness: BROKEN — CURRENT_WORK.md, CURRENT_WORK.json and proof README.
+- Release/tag consistency: BROKEN — tag object versus release target.
+OPEN_FINDINGS:
+- F7: D2-own gate run missing; submitted D gate does not establish D2 verification.
+- F8: Tag object and release target inconsistency remains unreconciled.
+- F9: Historical unpublished statements remain presented as current; no post-merge status in FINAL_HEAD.
+- F10: Final-state regression verification incomplete.
+NEW_FINDINGS:
+- none
+NOTES: READ-ONLY GitHub inspection. Reviewed the full-wave comparison 0e378bb...8939ce5, the merge comparison 8939ce5...3f0f727, the D2 commit and its documentation changes, CURRENT_WORK.md, CURRENT_WORK.json, the D-2 proof README and the a0ac397 runtime-test diff. Verified the merge comparison's seven changed files and their individual statistics. Reviewed the supplied D2, implementation and merge bindings. The gate numbers and SHA-256 summaries are submitted evidence, not independently verified: local gate artifacts are not committed. No builds, tests, provider processes, Git mutations or file modifications were performed. The merge and release are retrospective facts, not review authorization. The missing D2 gate and the contradictory publication documentation prevent approval under the fail-closed rule.

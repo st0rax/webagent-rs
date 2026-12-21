@@ -196,10 +196,29 @@ fn number_arg(args: &Value, keys: &[&str]) -> Option<f64> {
     None
 }
 
-/// Folge-Prompt nach lokal ausgeführten Tools.
-pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
-    format!(
-        "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
+/// Feste Anleitung fuer den Folge-Prompt nach lokal ausgefuehrten Tools.
+fn tool_results_follow_up_intro() -> &'static str {
+    tool_results_follow_up_intro_for(webagent_core::config::local_only_mode())
+}
+
+/// Reine Variantenwahl fuer Tests ohne Prozess-globalen Env-Zustand.
+///
+/// Im Local-only-Fall ist dies die Worker-Variante: Sie verspricht weder
+/// `message_agent` noch einen Orchestrator-Cap.
+fn tool_results_follow_up_intro_for(local_only: bool) -> &'static str {
+    if local_only {
+        return "Die lokalen Werkzeuge read/bash/edit/write wurden ausgefuehrt. Setze die \
+URSPRUENGLICHE Nutzeraufgabe anhand dieser Ergebnisse fort — keine Rueckfragen, was die \
+Aufgabe war. LOCAL-ONLY-MODUS: kein Autoresearch und keine Discovery neu starten; kein \
+Remote-Zugriff, kein Merge, Tag, Release, Deployment, Publish oder PR; lokale Git-/Build-/\
+Test-Aktionen nur im erlaubten Worktree. Netzwerkfaehige Cargo-Kommandos nur mit --offline; \
+cargo fmt ist rein lokal und wird ohne --offline ausgefuehrt. Nutze nur die tatsaechlich \
+angebotenen Werkzeuge; ein fehlgeschlagener Worker ist terminal und wird nicht erneut \
+versucht. Weitere Tools: \
+derselbe Umschlag wie zuvor, aber jede id muss neu und eindeutig sein (nie eine schon \
+genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …).";
+    }
+    "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE Nutzeraufgabe \
 anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
 Die Client-Werkzeuge stehen weiter zur Verfuegung (u. a. autoresearch_history, message_agent, \
 read/bash/edit/write) — behaupte nicht, sie fehlten. \
@@ -210,9 +229,203 @@ github_pfleger und dokumentator parallel. Wenn die Pipeline sauber durch ist: no
 als Zusammenfassung fuer den Nutzer (Top-1, Coder, Review, GitHub-Tag/Asset, Docs) — ohne Tool-Umschlag. \
 Weitere Tools: derselbe Umschlag \
 wie zuvor — aber jede id muss neu und eindeutig sein (nie eine schon genutzte id wie call_1 \
-wiederverwenden; weiterzaehlen: call_2, call_3, …).\n\n{}",
+wiederverwenden; weiterzaehlen: call_2, call_3, …)."
+}
+
+/// Rollen- und Toolset-bewusste Local-only-Anleitung.
+fn tool_results_follow_up_intro_for_tools(local_only: bool, has_message_agent: bool) -> String {
+    if !local_only {
+        return tool_results_follow_up_intro_for(false).to_string();
+    }
+    if has_message_agent {
+        return "Die lokalen Werkzeuge wurden ausgefuehrt. Setze die URSPRUENGLICHE \
+Nutzeraufgabe anhand dieser Ergebnisse fort — keine Rueckfragen, was die Aufgabe war. \
+LOCAL-ONLY-MODUS: kein Autoresearch und keine Discovery neu starten. Delegiere nur mit \
+expliziten message_agent-Aufrufen; der Raw-Call-Cap betraegt hoechstens 8 Aufrufe. Kein \
+Remote-Zugriff, kein Merge, Tag, Release, Deployment, Publish oder PR; lokale Git-/Build-/\
+Test-Aktionen nur im erlaubten Worktree. Netzwerkfaehige Cargo-Kommandos nur mit --offline; \
+cargo fmt ist rein lokal und wird ohne --offline ausgefuehrt. Ein fehlgeschlagener oder \
+abgelehnter Worker ist terminal: nicht erneut delegieren; spaetere Aufrufe werden abgelehnt \
+und getractet. Weitere Tools: derselbe Umschlag wie zuvor, aber jede id muss neu und eindeutig \
+sein (nie eine schon genutzte id wie call_1 wiederverwenden; weiterzaehlen: call_2, call_3, …)."
+            .to_string();
+    }
+    tool_results_follow_up_intro_for(true).to_string()
+}
+
+/// Folge-Prompt nach lokal ausgefuehrten Tools.
+pub fn tool_results_follow_up(result_blocks: &[String]) -> String {
+    format!(
+        "{}\n\n{}",
+        tool_results_follow_up_intro(),
         result_blocks.join("\n\n")
     )
+}
+
+/// Rahmt einen Inhalt so, dass der *gesendete* Prompt (Inhalt plus
+/// Tool-Schema-Framing) die gemessene Composer-Grenze des Brains nicht
+/// ueberschreitet.
+///
+/// Der Relay-Guard zaehlt den kompletten Prompt. Ein nur auf den Inhalt
+/// angewandtes Cap reicht deshalb nicht: Tool-Schemas, Umschlag-Erklaerung
+/// und akkumulierte Worker-Ausgaben gehoeren ebenfalls in das Budget.
+/// Ueberlanger Inhalt wird kopf-/endeschonend gekuerzt, damit Aufgabe und
+/// juengste Ergebnisse erhalten bleiben.
+fn frame_within_budget(
+    brain: &str,
+    content: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<String, String> {
+    let limit = webagent_core::config::max_prompt_chars_for(brain);
+    let framed = frame_prompt_with_tools(content, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+
+    // Das Framing ist ein fester Suffix; der Inhalt muss die Differenz zum
+    // Composer-Limit abgeben.
+    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
+    let allowed = limit.saturating_sub(overhead);
+    if allowed < 200 {
+        return Err(format!(
+            "Werkzeug-Framing allein ist {overhead} Zeichen lang und laesst nur {allowed} \
+             Zeichen fuer den Inhalt (Composer-Grenze {brain}: {limit}) — Tools reduzieren"
+        ));
+    }
+
+    let fitted = truncate_head_tail(content, allowed);
+    let framed = frame_prompt_with_tools(&fitted, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+
+    // Sicherheitsnetz: Die Abschaetzung darf nie einen Prompt oberhalb der
+    // gemessenen Grenze an den Relay-Guard durchreichen. Wenn selbst der
+    // exakte Inhalts-Cap nicht passt, wird fail-closed abgebrochen.
+    Err(format!(
+        "Prompt-Budget konnte nicht eingehalten werden: {}/{} Zeichen fuer {brain}",
+        framed.chars().count(),
+        limit
+    ))
+}
+
+/// Kuerzt `content` auf hoechstens `allowed` Zeichen. Anfang und Ende bleiben
+/// erhalten; die Mitte wird durch einen sichtbaren Marker ersetzt.
+fn truncate_head_tail(content: &str, allowed: usize) -> String {
+    const MARKER: &str = "\n[... gekuerzt ...]\n";
+    let total = content.chars().count();
+    if total <= allowed {
+        return content.to_string();
+    }
+    if allowed == 0 {
+        return String::new();
+    }
+    if allowed <= MARKER.chars().count() {
+        return content.chars().take(allowed).collect();
+    }
+    let available = allowed - MARKER.chars().count();
+    let head_len = available * 2 / 3;
+    let tail_len = available - head_len;
+    let head: String = content.chars().take(head_len).collect();
+    let tail: String = content.chars().skip(total - tail_len).collect();
+    format!("{head}{MARKER}{tail}")
+}
+
+/// Verteilt den dynamischen Prompt-Budget auf Originalaufgabe und
+/// Werkzeugbeobachtungen. Beide erhalten mindestens Platz, sofern beide nicht
+/// leer sind; ungenutzter Platz fliesst zuerst zur juengsten Beobachtung.
+fn allocate_section_budgets(
+    task_len: usize,
+    observations_len: usize,
+    available: usize,
+) -> (usize, usize) {
+    if task_len == 0 {
+        return (0, observations_len.min(available));
+    }
+    if observations_len == 0 {
+        return (task_len.min(available), 0);
+    }
+    if available == 0 {
+        return (0, 0);
+    }
+    if available == 1 {
+        return (1, 0);
+    }
+
+    let half = available / 2;
+    let mut observations_budget = observations_len.min(half);
+    let mut task_budget = task_len.min(available - observations_budget);
+    let mut remaining = available - observations_budget - task_budget;
+
+    let observation_extra = observations_len
+        .saturating_sub(observations_budget)
+        .min(remaining);
+    observations_budget += observation_extra;
+    remaining -= observation_extra;
+
+    let task_extra = task_len.saturating_sub(task_budget).min(remaining);
+    task_budget += task_extra;
+
+    (task_budget, observations_budget)
+}
+
+/// Baut den Folge-Prompt nach Tool-Ergebnissen und rahmt die verfuegbaren
+/// Client-Werkzeuge erneut. Ohne dieses Framing gehen die Tool-Schemata nach
+/// der ersten Runde verloren und der Agent kann keine weiteren Tools nutzen.
+///
+/// Originalaufgabe und Beobachtungen werden getrennt budgetiert: Die Aufgabe
+/// wird nie vorab blind gekuerzt und behält bei Kappung Kopf und Ende. Die
+/// Beobachtungen behalten ebenfalls Kopf und Ende, sodass gerade der
+/// juengste Worker-Output erhalten bleibt.
+fn continued_prompt(
+    brain: &str,
+    result_blocks: &[String],
+    user_prompt: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<String, String> {
+    const OBSERVATIONS_HEADER: &str = "\n\n[AKTUELLE WERKZEUGERGEBNISSE]\n";
+    const TASK_HEADER: &str = "\n\n---\nURSPRUENDLICHE NUTZERAUFGABE:\n";
+
+    let limit = webagent_core::config::max_prompt_chars_for(brain);
+    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
+    let allowed = limit.saturating_sub(overhead);
+    let has_message_agent = tools.iter().any(|tool| tool.name == "message_agent");
+    let follow_up_intro = tool_results_follow_up_intro_for_tools(
+        webagent_core::config::local_only_mode(),
+        has_message_agent,
+    );
+    let prefix = format!("{follow_up_intro}{OBSERVATIONS_HEADER}");
+    let fixed_len = prefix.chars().count() + TASK_HEADER.chars().count();
+    if fixed_len >= allowed {
+        return Err(format!(
+            "Prompt-Budget fuer Folge-Prompt reicht nicht: {fixed_len} feste Zeichen, \
+             {allowed} erlaubt (Composer-Grenze {brain}: {limit})"
+        ));
+    }
+
+    let observations = result_blocks.join("\n\n");
+    let dynamic_available = allowed - fixed_len;
+    let (task_budget, observations_budget) = allocate_section_budgets(
+        user_prompt.chars().count(),
+        observations.chars().count(),
+        dynamic_available,
+    );
+    let continued = format!(
+        "{prefix}{}{TASK_HEADER}{}",
+        truncate_head_tail(&observations, observations_budget),
+        truncate_head_tail(user_prompt, task_budget),
+    );
+    let framed = frame_prompt_with_tools(&continued, tools, choice)?;
+    if framed.chars().count() > limit {
+        return Err(format!(
+            "Prompt-Budget konnte nicht eingehalten werden: {}/{} Zeichen fuer {brain}",
+            framed.chars().count(),
+            limit
+        ));
+    }
+    Ok(framed)
 }
 
 /// Ergebnis eines Managed-Turns (ggf. mit Custom-Tool-Delegationen).
@@ -224,6 +437,22 @@ pub struct ManagedTurnResult {
     pub custom_observations: Vec<String>,
     /// Letzte Provider-Thread-URL (Kontext für den nächsten Nutzerturn).
     pub session_url: Option<String>,
+}
+
+/// Parameter eines Managed-Turns.
+///
+/// Die strukturierte Form vermeidet eine wachsende Argumentliste und ermoeglicht
+/// einen testbaren Relay-Seam, ohne den produktiven Providerpfad zu duplizieren.
+pub struct ManagedTurnRequest<'a, F> {
+    pub brain: &'a str,
+    pub user_prompt: &'a str,
+    pub headless: bool,
+    pub tools: &'a [BrowserTool],
+    pub max_rounds: usize,
+    pub resume_url: Option<&'a str>,
+    pub custom: Option<&'a mut F>,
+    /// Nach dem ersten Custom-Tool-Fehler keine weitere Provider-Runde starten.
+    pub stop_on_custom_error: bool,
 }
 
 /// Managed-Turn ohne Custom-Tools (Worker / Direktchat).
@@ -288,68 +517,6 @@ where
     )
 }
 
-/// Rahmt einen Inhalt so, dass der *gesendete* Prompt (Inhalt + Framing)
-/// die gemessene Composer-Grenze des Brains nie ueberschreitet (T-1065).
-///
-/// Bisher wurde nur der Nutzertext vor dem Framing gekappt — das Framing
-/// (Tool-Schemas + Umschlag-Erklaerung) kam obendrauf, und Folge-Prompts mit
-/// Tool-Ergebnissen sprengten die Grenze erst recht: `acceptance_agent`
-/// (chatgpt, Grenze 8.000) scheiterte mit `prompt_zu_lang` bei 11.989
-/// Zeichen, obwohl der Nutzertext allein unter dem Cap lag. Jetzt wird das
-/// Framing mitgemessen; ueberlanger Inhalt wird kopf-/endeschoenend gekuerzt
-/// (Anfang und Ende bleiben, die Mitte faellt weg), statt den Turn hart
-/// abzubrechen.
-fn frame_within_budget(
-    brain: &str,
-    content: &str,
-    tools: &[BrowserTool],
-    choice: &BrowserToolChoice,
-) -> Result<String, String> {
-    let limit = webagent_core::config::max_prompt_chars_for(brain);
-    let framed = frame_prompt_with_tools(content, tools, choice)?;
-    if framed.chars().count() <= limit {
-        return Ok(framed);
-    }
-    // Das Framing haengt nur einen festen Suffix an; sein Umfang ist exakt
-    // der geframte leere Inhalt. Was darueber hinaus nicht ins Budget passt,
-    // muss der Inhalt hergeben.
-    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
-    let allowed = limit.saturating_sub(overhead);
-    if allowed < 200 {
-        return Err(format!(
-            "Werkzeug-Framing allein ist {overhead} Zeichen lang und laesst nur {allowed} \
-             Zeichen fuer den Inhalt (Composer-Grenze {brain}: {limit}) — Tools reduzieren"
-        ));
-    }
-    let fitted = truncate_head_tail(content, allowed);
-    let framed = frame_prompt_with_tools(&fitted, tools, choice)?;
-    if framed.chars().count() <= limit {
-        return Ok(framed);
-    }
-    // Sicherheitsnetz: sollte die Schaetzung je danebenliegen, hart auf die
-    // Grenze kappen statt einen zu langen Prompt an den Relay-Guard zu geben.
-    let excess = framed.chars().count() - limit;
-    let shorter = truncate_head_tail(&fitted, fitted.chars().count().saturating_sub(excess));
-    frame_prompt_with_tools(&shorter, tools, choice)
-}
-
-/// Kuerzt `content` auf hoechstens `allowed` Zeichen, indem die Mitte faellt:
-/// der Anfang (Aufgabe/Anweisungen) und das Ende (juengste Ergebnisse bzw.
-/// die urspruengliche Aufgabe in Folge-Prompts) bleiben erhalten.
-fn truncate_head_tail(content: &str, allowed: usize) -> String {
-    const MARKER: &str = "\n[... gekuerzt ...]\n";
-    let total = content.chars().count();
-    if total <= allowed {
-        return content.to_string();
-    }
-    let avail = allowed.saturating_sub(MARKER.chars().count());
-    let head = avail * 2 / 3;
-    let tail = avail - head;
-    let head_s: String = content.chars().take(head).collect();
-    let tail_s: String = content.chars().skip(total - tail).collect();
-    format!("{head_s}{MARKER}{tail_s}")
-}
-
 /// Tool-Loop mit Provider-Session-Fortsetzung (Grok-Bot-Kontext).
 pub fn run_managed_tool_turn_with_session<F>(
     brain: &str,
@@ -358,11 +525,86 @@ pub fn run_managed_tool_turn_with_session<F>(
     tools: &[BrowserTool],
     max_rounds: usize,
     resume_url: Option<&str>,
-    mut custom: Option<&mut F>,
+    custom: Option<&mut F>,
 ) -> Result<ManagedTurnResult, String>
 where
     F: FnMut(&BrowserToolCall) -> Result<String, String>,
 {
+    run_managed_tool_turn_with_session_policy(ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        custom,
+        stop_on_custom_error: false,
+    })
+}
+
+/// Wie [`run_managed_tool_turn_with_session`], beendet den Turn aber nach dem
+/// ersten Custom-Tool-Fehler. Alle Calls des aktuellen geparsten Batches
+/// werden zuvor noch ausgefuehrt und dadurch vollstaendig getractet.
+pub fn run_managed_tool_turn_with_session_terminal_on_custom_error<F>(
+    brain: &str,
+    user_prompt: &str,
+    headless: bool,
+    tools: &[BrowserTool],
+    max_rounds: usize,
+    resume_url: Option<&str>,
+    custom: Option<&mut F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    run_managed_tool_turn_with_session_policy(ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        custom,
+        stop_on_custom_error: true,
+    })
+}
+
+fn run_managed_tool_turn_with_session_policy<F>(
+    request: ManagedTurnRequest<'_, F>,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    run_managed_tool_turn_with_request_and_relay(request, |brain, prompt, headless, resume_url| {
+        relay::relay_agent_turn(brain, prompt, headless, resume_url)
+            .map_err(|error| error.to_string())
+    })
+}
+
+/// Managed-Loop mit injizierbarem Relay.
+///
+/// Der Seam ist oeffentlich, damit ein integrativer Test den echten Loop mit
+/// einem deterministischen Provider-Stub pruefen kann. Produktiv wird weiterhin
+/// ausschliesslich [`relay::relay_agent_turn`] verwendet.
+#[doc(hidden)]
+pub fn run_managed_tool_turn_with_request_and_relay<F, R>(
+    request: ManagedTurnRequest<'_, F>,
+    mut relay_turn: R,
+) -> Result<ManagedTurnResult, String>
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+    R: FnMut(&str, &str, bool, Option<&str>) -> Result<relay::AgentRelayOutcome, String>,
+{
+    let ManagedTurnRequest {
+        brain,
+        user_prompt,
+        headless,
+        tools,
+        max_rounds,
+        resume_url,
+        mut custom,
+        stop_on_custom_error,
+    } = request;
     // Orchestrator: Custom-Tools Pflicht. Worker: mindestens ein Managed-Tool
     // (read/bash/…), sonst halluzinieren Web-Chats /home/user statt Windows-Repo.
     let require_tools = custom.is_some();
@@ -376,6 +618,7 @@ where
     // der Browser stillschweigend und der Turn scheitert mit Truncation.
     let safe_limit = webagent_core::config::max_prompt_chars_for(brain).min(6000);
     let user_prompt: String = user_prompt.chars().take(safe_limit).collect();
+    let mut choice = BrowserToolChoice::Auto;
     let mut prompt = frame_within_budget(
         brain,
         &user_prompt,
@@ -383,7 +626,7 @@ where
         if force_tools {
             &BrowserToolChoice::Required
         } else {
-            &BrowserToolChoice::Auto
+            &choice
         },
     )?;
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
@@ -394,13 +637,12 @@ where
 
     for _round in 0..max_rounds {
         let used_managed = tools_used.iter().any(|n| is_managed_tool(n.as_str()));
-        let choice = if require_tools || (worker_needs_managed && !used_managed) {
+        choice = if require_tools || (worker_needs_managed && !used_managed) {
             BrowserToolChoice::Required
         } else {
             BrowserToolChoice::Auto
         };
-        let outcome = relay::relay_agent_turn(brain, &prompt, headless, session_url.as_deref())
-            .map_err(|e| e.to_string())?;
+        let outcome = relay_turn(brain, &prompt, headless, session_url.as_deref())?;
         if let Some(url) = outcome.session_url {
             session_url = Some(url);
         }
@@ -511,61 +753,27 @@ lokalen Windows-Git-Repo aus — nicht /home/user, nicht die nativen Chat-Tools.
             });
         }
 
-        let mut result_blocks = Vec::with_capacity(parsed.tool_calls.len());
-        for call in &parsed.tool_calls {
-            if !tools_used.iter().any(|n| n == &call.name) {
-                tools_used.push(call.name.clone());
-            }
-            if is_managed_tool(&call.name) {
-                let inv = match invocation_from_tool_call(call) {
-                    Ok(inv) => inv,
-                    Err(err) => {
-                        result_blocks.push(format_tool_result_for_prompt(
-                            &call.id,
-                            &format!("tool_error: {err}"),
-                        ));
-                        continue;
-                    }
-                };
-                let ToolRunResult {
-                    id: result_id,
-                    observation,
-                    ..
-                } = runner.run(&inv);
-                result_blocks.push(format_tool_result_for_prompt(&result_id, &observation));
-            } else if let Some(handler) = custom.as_mut() {
-                match handler(call) {
-                    Ok(obs) => {
-                        custom_observations.push(obs.clone());
-                        result_blocks.push(format_tool_result_for_prompt(&call.id, &obs));
-                    }
-                    Err(err) => {
-                        result_blocks.push(format_tool_result_for_prompt(
-                            &call.id,
-                            &format!("tool_error: {err}"),
-                        ));
-                    }
-                }
-            } else {
-                result_blocks.push(format_tool_result_for_prompt(
-                    &call.id,
-                    &format!("tool_error: unbekanntes Tool '{}'", call.name),
-                ));
-            }
+        let batch = execute_tool_call_batch(
+            &parsed.tool_calls,
+            &mut runner,
+            &mut custom,
+            stop_on_custom_error,
+            &mut tools_used,
+            &mut custom_observations,
+        );
+        if let Some(error) = batch.terminal_error {
+            return Err(error);
         }
         // Nutzerauftrag mitschleifen — sonst „weiss ich nicht, was die Aufgabe war“.
         // Tools erneut framen: sonst glaubt das Modell, nur das letzte Ergebnis
         // zu haben und keine weiteren Tools (message_agent / history) mehr.
-        let follow = tool_results_follow_up(&result_blocks);
-        let clipped: String = user_prompt.chars().take(safe_limit).collect();
-        let continued = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
         let used_managed_now = tools_used.iter().any(|n| is_managed_tool(n.as_str()));
         let next_choice = if require_tools || (worker_needs_managed && !used_managed_now) {
             BrowserToolChoice::Required
         } else {
             BrowserToolChoice::Auto
         };
-        prompt = frame_within_budget(brain, &continued, tools, &next_choice)?;
+        prompt = continued_prompt(brain, &batch.blocks, &user_prompt, tools, &next_choice)?;
     }
 
     if require_tools && !custom_observations.is_empty() {
@@ -583,6 +791,81 @@ lokalen Windows-Git-Repo aus — nicht /home/user, nicht die nativen Chat-Tools.
     Err(format!(
         "Agent-Loop: max_rounds={max_rounds} erreicht ohne Textabschluss"
     ))
+}
+
+/// Ergebnis eines komplett ausgefuehrten Tool-Batches.
+struct ToolBatchResult {
+    blocks: Vec<String>,
+    terminal_error: Option<String>,
+}
+
+/// Fuehrt alle Calls eines geparsten Batches sequenziell aus.
+///
+/// Im terminalen Local-only-Modus wird nach dem ersten Custom-Fehler keine
+/// weitere Provider-Runde begonnen. Die uebrigen Calls desselben Batches
+/// werden trotzdem ausgefuehrt, damit etwaige spaetere `message_agent`-Calls
+/// vollstaendig und terminal protokolliert werden.
+fn execute_tool_call_batch<F>(
+    calls: &[BrowserToolCall],
+    runner: &mut ManagedToolRunner,
+    custom: &mut Option<&mut F>,
+    stop_on_custom_error: bool,
+    tools_used: &mut Vec<String>,
+    custom_observations: &mut Vec<String>,
+) -> ToolBatchResult
+where
+    F: FnMut(&BrowserToolCall) -> Result<String, String>,
+{
+    let mut blocks = Vec::with_capacity(calls.len());
+    let mut terminal_error = None;
+    for call in calls {
+        if !tools_used.iter().any(|name| name == &call.name) {
+            tools_used.push(call.name.clone());
+        }
+        if is_managed_tool(&call.name) {
+            let inv = match invocation_from_tool_call(call) {
+                Ok(inv) => inv,
+                Err(err) => {
+                    blocks.push(format_tool_result_for_prompt(
+                        &call.id,
+                        &format!("tool_error: {err}"),
+                    ));
+                    continue;
+                }
+            };
+            let ToolRunResult {
+                id: result_id,
+                observation,
+                ..
+            } = runner.run(&inv);
+            blocks.push(format_tool_result_for_prompt(&result_id, &observation));
+        } else if let Some(handler) = custom.as_mut() {
+            match handler(call) {
+                Ok(obs) => {
+                    custom_observations.push(obs.clone());
+                    blocks.push(format_tool_result_for_prompt(&call.id, &obs));
+                }
+                Err(err) => {
+                    blocks.push(format_tool_result_for_prompt(
+                        &call.id,
+                        &format!("tool_error: {err}"),
+                    ));
+                    if stop_on_custom_error && terminal_error.is_none() {
+                        terminal_error = Some(err);
+                    }
+                }
+            }
+        } else {
+            blocks.push(format_tool_result_for_prompt(
+                &call.id,
+                &format!("tool_error: unbekanntes Tool '{}'", call.name),
+            ));
+        }
+    }
+    ToolBatchResult {
+        blocks,
+        terminal_error,
+    }
 }
 
 fn is_managed_tool(name: &str) -> bool {
@@ -663,6 +946,223 @@ mod tests {
         let t = message_agent_tool();
         assert_eq!(t.name, "message_agent");
         assert!(t.parameters.to_string().contains("agent"));
+    }
+
+    #[test]
+    fn continued_prompt_reframes_tool_schemas() {
+        let tools = vec![message_agent_tool()];
+        let prompt = continued_prompt(
+            "gemini",
+            &["[Client-Werkzeug-Ergebnis] observation".to_string()],
+            "ORIGINAL_AUFTRAG",
+            &tools,
+            &BrowserToolChoice::Auto,
+        )
+        .unwrap();
+
+        assert!(prompt.contains("ORIGINAL_AUFTRAG"));
+        assert!(prompt.contains("observation"));
+        assert!(prompt.contains("[Client-Werkzeuge]"));
+        assert!(prompt.contains("\"name\":\"message_agent\""));
+    }
+
+    fn orchestrator_tools() -> Vec<BrowserTool> {
+        let mut tools = managed_browser_tools();
+        tools.push(message_agent_tool());
+        tools.push(start_autoresearch_self_tool());
+        tools.push(autoresearch_history_tool());
+        tools
+    }
+
+    #[test]
+    fn terminal_custom_error_executes_whole_batch_but_stops_following_rounds() {
+        let workspace = tmp_workspace();
+        let mut runner = ManagedToolRunner::new_in(&workspace);
+        let calls = vec![
+            BrowserToolCall {
+                id: "call-first".into(),
+                name: "message_agent".into(),
+                arguments: serde_json::json!({}),
+            },
+            BrowserToolCall {
+                id: "call-second".into(),
+                name: "message_agent".into(),
+                arguments: serde_json::json!({}),
+            },
+        ];
+        let mut executed = Vec::new();
+        let mut handler = |call: &BrowserToolCall| {
+            executed.push(call.id.clone());
+            if call.id == "call-first" {
+                Err("terminal worker failure".into())
+            } else {
+                Ok("second call traced".into())
+            }
+        };
+        let mut custom = Some(&mut handler);
+        let mut tools_used = Vec::new();
+        let mut custom_observations = Vec::new();
+        let batch = execute_tool_call_batch(
+            &calls,
+            &mut runner,
+            &mut custom,
+            true,
+            &mut tools_used,
+            &mut custom_observations,
+        );
+        assert_eq!(executed, vec!["call-first", "call-second"]);
+        assert_eq!(batch.blocks.len(), 2);
+        assert_eq!(
+            batch.terminal_error.as_deref(),
+            Some("terminal worker failure")
+        );
+        assert_eq!(custom_observations, vec!["second call traced"]);
+        let _ = fs::remove_dir_all(&workspace);
+    }
+
+    #[test]
+    fn local_only_follow_up_removes_discovery_and_ship_instructions() {
+        let local = tool_results_follow_up_intro_for(true);
+        assert!(local.contains("LOCAL-ONLY-MODUS"));
+        assert!(local.contains("kein Autoresearch"));
+        assert!(local.contains("kein Remote-Zugriff"));
+        assert!(local.contains("terminal"));
+        assert!(!local.contains("start_autoresearch_self"));
+        assert!(!local.contains("github_pfleger und dokumentator parallel"));
+        assert!(!local.contains("GitHub-Tag/Asset"));
+
+        let normal = tool_results_follow_up_intro_for(false);
+        assert!(normal.contains("start_autoresearch_self"));
+        assert!(normal.contains("github_pfleger und dokumentator parallel"));
+    }
+
+    #[test]
+    fn local_only_follow_up_is_role_and_toolset_aware() {
+        let worker = tool_results_follow_up_intro_for_tools(true, false);
+        assert!(worker.contains("read/bash/edit/write"));
+        assert!(!worker.contains("message_agent"));
+        assert!(worker.contains("cargo fmt"));
+
+        let orchestrator = tool_results_follow_up_intro_for_tools(true, true);
+        assert!(orchestrator.contains("message_agent"));
+        assert!(orchestrator.contains("hoechstens 8"));
+        assert!(orchestrator.contains("terminal"));
+    }
+
+    #[test]
+    fn continued_prompt_preserves_full_task_and_latest_observation() {
+        let tools = orchestrator_tools();
+        let task = format!("TASK_HEAD_SENTINEL{}TASK_TAIL_SENTINEL", "T".repeat(12_000));
+        let first_observation = format!("OBS_HEAD_SENTINEL{}", "O".repeat(12_000));
+        let latest_observation = format!("{}LATEST_OBSERVATION_SENTINEL", "N".repeat(12_000));
+        let prompt = continued_prompt(
+            "gemini",
+            &[first_observation, latest_observation],
+            &task,
+            &tools,
+            &BrowserToolChoice::Auto,
+        )
+        .unwrap();
+
+        let chars = prompt.chars().count();
+        assert!(
+            chars <= webagent_core::config::max_prompt_chars_for("gemini"),
+            "geframmt {chars} Zeichen > Gemini-Grenze"
+        );
+        assert!(prompt.contains("[... gekuerzt ...]"));
+        assert!(prompt.contains("TASK_HEAD_SENTINEL"));
+        assert!(prompt.contains("TASK_TAIL_SENTINEL"));
+        assert!(prompt.contains("OBS_HEAD_SENTINEL"));
+        assert!(prompt.contains("LATEST_OBSERVATION_SENTINEL"));
+        assert!(prompt.contains("[Client-Werkzeuge]"));
+        for schema in [
+            "\"name\":\"read\"",
+            "\"name\":\"bash\"",
+            "\"name\":\"edit\"",
+            "\"name\":\"write\"",
+            "\"name\":\"message_agent\"",
+            "\"name\":\"start_autoresearch_self\"",
+            "\"name\":\"autoresearch_history\"",
+        ] {
+            assert!(prompt.contains(schema), "Tool-Schema fehlt: {schema}");
+        }
+    }
+
+    #[test]
+    fn orchestrator_tool_framing_fits_gemini_budget() {
+        let tools = orchestrator_tools();
+        let prompt = frame_within_budget(
+            "gemini",
+            "Worker-Ergebnisse und Originalauftrag",
+            &tools,
+            &BrowserToolChoice::Auto,
+        )
+        .unwrap();
+
+        let limit = webagent_core::config::max_prompt_chars_for("gemini");
+        assert!(
+            prompt.chars().count() <= limit,
+            "Produktions-Framing passt nicht in das Gemini-Budget"
+        );
+        let overhead = frame_prompt_with_tools("", &tools, &BrowserToolChoice::Auto)
+            .unwrap()
+            .chars()
+            .count();
+        assert!(
+            overhead + 200 <= limit,
+            "Produktions-Framing laesst weniger als 200 Inhaltszeichen frei: {overhead}"
+        );
+        assert!(prompt.contains("\"name\":\"message_agent\""));
+        assert!(prompt.contains("\"name\":\"start_autoresearch_self\""));
+        assert!(prompt.contains("\"name\":\"autoresearch_history\""));
+    }
+
+    #[test]
+    fn frame_within_budget_respects_exact_boundary() {
+        let limit = webagent_core::config::max_prompt_chars_for("gemini");
+        let at_limit = "x".repeat(limit);
+        let exact =
+            frame_within_budget("gemini", &at_limit, &[], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(exact.chars().count(), limit);
+
+        let over_limit = "x".repeat(limit + 1);
+        let clipped =
+            frame_within_budget("gemini", &over_limit, &[], &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(clipped.chars().count(), limit);
+        assert!(clipped.contains("[... gekuerzt ...]"));
+    }
+
+    #[test]
+    fn non_gemini_prompt_is_clipped_at_budget() {
+        let tools = orchestrator_tools();
+        let content = "N".repeat(100_000);
+        let expected = frame_prompt_with_tools(&content, &tools, &BrowserToolChoice::Auto).unwrap();
+        let limit = webagent_core::config::max_prompt_chars_for("chatgpt");
+        assert!(
+            expected.chars().count() > limit,
+            "Testannahme veraltet: 100k Inhalt passt nicht ins ChatGPT-Budget {limit}"
+        );
+        let actual =
+            frame_within_budget("chatgpt", &content, &tools, &BrowserToolChoice::Auto).unwrap();
+        assert_eq!(actual.chars().count(), limit);
+        assert_ne!(actual, expected);
+        assert!(actual.contains("[... gekuerzt ...]"));
+    }
+
+    #[test]
+    fn truncate_head_tail_never_exceeds_tiny_budget() {
+        let clipped = truncate_head_tail("abcdefghij", 5);
+        assert_eq!(clipped.chars().count(), 5);
+    }
+
+    #[test]
+    fn frame_within_budget_keeps_short_prompt_intact() {
+        let tools = managed_browser_tools();
+        let prompt =
+            frame_within_budget("gemini", "Kurze Aufgabe", &tools, &BrowserToolChoice::Auto)
+                .unwrap();
+        assert!(prompt.starts_with("Kurze Aufgabe"));
+        assert!(!prompt.contains("[... gekuerzt ...]"));
     }
 
     #[test]

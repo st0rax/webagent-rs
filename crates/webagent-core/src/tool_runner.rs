@@ -4,12 +4,10 @@
 //! dieser Runner schreibt Dateien / Shell und liefert einen Text für den
 //! nächsten Brain-Turn (Pi-/Bridge-Semantik).
 
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use crate::executor::{ExecutionResult, PlatformShellExecutor, ShellExecutor};
-use crate::file_actions::{
-    self, apply_edit_in_roots, apply_write_in_roots, read_text_in_roots,
-};
+use crate::file_actions::{self, apply_edit_in_roots, apply_write_in_roots, read_text_in_roots};
 use crate::shell_policy;
 use crate::tools::{ManagedTool, ToolError, ToolInvocation, ToolRegistry};
 
@@ -176,6 +174,7 @@ impl ManagedToolRunner {
                     .path
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("path").to_string())?;
+                ensure_local_only_path_allowed(self.workspace(), path)?;
                 let text = read_text_in_roots(&self.roots, path).map_err(note_file_tool_denial)?;
                 let detail = format!("{} chars", text.chars().count());
                 Ok((text, detail))
@@ -189,8 +188,9 @@ impl ManagedToolRunner {
                     .content
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("content").to_string())?;
-                let msg =
-                    apply_write_in_roots(&self.roots, path, content).map_err(note_file_tool_denial)?;
+                ensure_local_only_path_allowed(self.workspace(), path)?;
+                let msg = apply_write_in_roots(&self.roots, path, content)
+                    .map_err(note_file_tool_denial)?;
                 Ok((msg.clone(), msg))
             }
             ManagedTool::Edit => {
@@ -206,6 +206,7 @@ impl ManagedToolRunner {
                     .new_string
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("new_string").to_string())?;
+                ensure_local_only_path_allowed(self.workspace(), path)?;
                 let msg = apply_edit_in_roots(&self.roots, path, old, new)
                     .map_err(note_file_tool_denial)?;
                 Ok((msg.clone(), msg))
@@ -215,6 +216,18 @@ impl ManagedToolRunner {
                     .command
                     .as_deref()
                     .ok_or_else(|| ToolError::MissingField("command").to_string())?;
+                // Start-Guard auch unmittelbar vor dem ersten Bash-Befehl:
+                // der Prozess kann den Local-only-Modus nach dem Start
+                // erhalten haben (z. B. durch ein Frontend ohne Dispatch-Guard).
+                crate::config::ensure_local_only_environment()
+                    .map_err(|error| format!("local_only_denied: {error}"))?;
+                if crate::config::local_only_mode()
+                    && shell_policy::command_references_git_metadata(command, self.workspace())
+                {
+                    return Err(
+                        "local_only_denied: direkte Manipulation von .git ist gesperrt".into(),
+                    );
+                }
                 match shell_policy::evaluate(command) {
                     shell_policy::Decision::Deny(reason) => {
                         Err(format!("shell_policy_denied: {reason}"))
@@ -238,6 +251,73 @@ fn note_file_tool_denial(err: String) -> String {
         shell_policy::remember_file_tool_denial(&err);
     }
     err
+}
+
+/// Verhindert direkte Manipulation von Git-Metadaten ueber read/edit/write.
+///
+/// `git commit` bleibt erlaubt; der Schreibweg in `.git` wird im Local-only-
+/// Modus gesperrt, damit ein Worker nicht statt des Git-CLI eigene Refs oder
+/// Hooks schreibt. Der Pfad wird vor und nach Symlink-Aufloesung geprueft.
+fn ensure_local_only_path_allowed(workspace: &Path, path: &str) -> Result<(), String> {
+    ensure_local_only_path_allowed_with_mode(workspace, path, crate::config::local_only_mode())
+}
+
+fn ensure_local_only_path_allowed_with_mode(
+    workspace: &Path,
+    path: &str,
+    local_only: bool,
+) -> Result<(), String> {
+    if !local_only {
+        return Ok(());
+    }
+    let supplied = Path::new(path);
+    if path_has_git_component(supplied) {
+        return Err("local_only_denied: direkte Manipulation von .git ist gesperrt".into());
+    }
+    if path
+        .chars()
+        .any(|character| matches!(character, '*' | '?' | '[' | ']'))
+    {
+        return Err(
+            "local_only_denied: Wildcard-Pfade sind fuer direkte Git-Metadaten gesperrt".into(),
+        );
+    }
+    let root = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
+    let candidate = if supplied.is_absolute() {
+        supplied.to_path_buf()
+    } else {
+        root.join(supplied)
+    };
+    if canonical_target_contains_git_metadata(&candidate) {
+        return Err("local_only_denied: direkte Manipulation von .git ist gesperrt".into());
+    }
+    Ok(())
+}
+
+fn path_has_git_component(path: &Path) -> bool {
+    path.components().any(|component| match component {
+        Component::Normal(name) => name.to_string_lossy().eq_ignore_ascii_case(".git"),
+        _ => false,
+    })
+}
+
+fn canonical_target_contains_git_metadata(candidate: &Path) -> bool {
+    let mut existing = candidate;
+    while !existing.exists() {
+        let Some(parent) = existing.parent() else {
+            return false;
+        };
+        if parent == existing {
+            return false;
+        }
+        existing = parent;
+    }
+    existing
+        .canonicalize()
+        .map(|canonical| path_has_git_component(&canonical))
+        .unwrap_or(false)
 }
 
 fn format_shell_observation(command: &str, result: &ExecutionResult) -> (String, String) {
@@ -425,8 +505,7 @@ mod tests {
         let primary = tmp_workspace();
         let worktree = tmp_workspace();
         let foreign = tmp_workspace();
-        let mut runner =
-            ManagedToolRunner::with_roots(vec![primary.clone(), worktree.clone()]);
+        let mut runner = ManagedToolRunner::with_roots(vec![primary.clone(), worktree.clone()]);
 
         let in_worktree = worktree.join("src").join("lib.rs");
         let w = runner.run(&inv_write(
@@ -450,7 +529,11 @@ mod tests {
         fs::write(&foreign_file, "x").unwrap();
         let denied = runner.run(&inv_read("r2", foreign_file.to_str().unwrap()));
         assert!(!denied.ok, "{}", denied.observation);
-        assert!(denied.observation.contains("ausserhalb"), "{}", denied.observation);
+        assert!(
+            denied.observation.contains("ausserhalb"),
+            "{}",
+            denied.observation
+        );
 
         let _ = fs::remove_dir_all(&primary);
         let _ = fs::remove_dir_all(&worktree);
@@ -473,6 +556,74 @@ mod tests {
         assert!(s.contains("[Client-Werkzeug-Ergebnis]"));
         assert!(s.contains("[tool_call_id: call_1]"));
         assert!(s.contains("PI_OK"));
+    }
+
+    #[test]
+    fn local_only_path_gate_blocks_git_metadata_only_when_enabled() {
+        let root = tmp_workspace();
+        assert!(ensure_local_only_path_allowed_with_mode(&root, ".git/config", true).is_err());
+        assert!(ensure_local_only_path_allowed_with_mode(&root, "docs/.gitignore", true).is_ok());
+        assert!(ensure_local_only_path_allowed_with_mode(&root, "crates/example.rs", true).is_ok());
+        assert!(ensure_local_only_path_allowed_with_mode(&root, ".git/config", false).is_ok());
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn local_only_path_gate_blocks_symlink_target_inside_git_metadata() {
+        let root = tmp_workspace();
+        let git_dir = root.join(".git");
+        fs::create_dir_all(&git_dir).unwrap();
+        let alias = root.join("metadata-alias");
+        create_directory_symlink(&git_dir, &alias)
+            .expect("Symlink/Junction-Fixture fuer Git-Metadaten muss erstellbar sein");
+        assert_eq!(
+            alias.canonicalize().unwrap(),
+            git_dir.canonicalize().unwrap(),
+            "Symlink/Junction muss tatsaechlich auf .git zeigen"
+        );
+        assert!(
+            ensure_local_only_path_allowed_with_mode(&root, "metadata-alias/config", true).is_err()
+        );
+        assert!(
+            ensure_local_only_path_allowed_with_mode(&root, "metadata-alias/new-hook", true)
+                .is_err()
+        );
+        assert!(shell_policy::command_references_git_metadata(
+            "Set-Content metadata-alias/new-hook value",
+            &root
+        ));
+        assert!(
+            ensure_local_only_path_allowed_with_mode(&root, "metadata-alias/config", false).is_ok()
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    fn create_directory_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+        #[cfg(windows)]
+        {
+            match std::os::windows::fs::symlink_dir(target, link) {
+                Ok(()) => Ok(()),
+                Err(symlink_error) => {
+                    use std::process::{Command, Stdio};
+                    let status = Command::new("cmd.exe")
+                        .args(["/C", "mklink", "/J"])
+                        .arg(link)
+                        .arg(target)
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .status()?;
+                    if status.success() {
+                        Ok(())
+                    } else {
+                        Err(symlink_error)
+                    }
+                }
+            }
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(target, link)
+        }
     }
 
     #[test]

@@ -6,6 +6,26 @@ webagent is a **local, browser-driven agent harness**. A logged-in web chat (“
 
 This is the Rust port of the original Python project. It provides a session web UI, REPL, and CLI on Windows, Linux, and Android/Termux. Embedded WebView brains use WebView2 on Windows and WebKitGTK on Linux.
 
+## Sent here to contribute?
+
+This README is the door. You already have an Auftrag. Do not wait for a chat, an Issue number, `CLAUDE.md`, or `.ai-collab/`. There is no `sdlc.md`.
+
+**Until further notice, the finished product is [G-003 in GOALS.md](GOALS.md).** A green build, a release download, or an empty-looking board is not that product. G-003 is open. Older goals in that file are history.
+
+### Your Auftrag (do this, do not ask)
+
+**Prerequisite:** a GitHub account with write access to `github.com/st0rax/webagent-rs`. Without it, clone only works anonymously (read) and no push, PR, or merge is possible. Create it first if needed (https://github.com/join).
+
+1. Clone `https://github.com/st0rax/webagent-rs` using a GitHub account with write access. (If you don't have one, create it first at https://github.com/join.)
+2. Read, in this order: [`AGENTS.md`](AGENTS.md) (entire file), [`START_HERE.md`](START_HERE.md), [`GOALS.md`](GOALS.md), [`docs/WORK_CONTRACT.md`](docs/WORK_CONTRACT.md), the `## Jetzt` section of [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md).
+3. Open [`docs/TASKBOARD.json`](docs/TASKBOARD.json). Claim **exactly one** task with `"status": "free"` (`owner`, `branch`, `claimed_at`). The JSON is the source of truth; [`docs/TASKBOARD.md`](docs/TASKBOARD.md) is only a mirror. Multiple contributors can work in parallel — each claims a **different** `free` cell and works on an **isolated branch**. Do not claim a cell that already has an `owner`.
+4. If you find a free task, that cell **is** the Auftrag. Follow its `objective` and `dod`. Do not ask which Issue to take.
+5. If none is free, the standing Auftrag is still G-003: add the next id as `free` then immediately claim it, named from `docs/CURRENT_WORK.md` „Nächste Aktion“, on a branch that contains that id. If that slice needs a host you do not have, deliver a documented blocker plus the smallest G-003 step you *can* run, with commands and exit codes. Asking the maintainer for a task is a process bug.
+6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
+7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
+
+**Board status as of 2026-12-19:** there is no `free` cell (T-1062 is `in_progress`, T-1089 is `claimed`, T-1090 is `in_progress` with PR #254 open and not merged). `docs/TASKBOARD.json` is authoritative; `docs/TASKBOARD.md` is only a mirror. If a new cell is needed, use the standing rule in step 5.
+
 ## New here?
 
 The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requiring previous chat context and links to the right entry point for users, contributors, and agents.
@@ -13,6 +33,7 @@ The [Newcomer Guide](docs/NEWCOMER_GUIDE.md) explains the project without requir
 - **Use the program:** follow the [Quick start](#quick-start-use-not-develop).
 - **Understand the design:** read [the system overview](docs/OVERVIEW.md) and [architecture map](docs/ARCHITECTURE.md).
 - **Contribute:** read [`START_HERE.md`](START_HERE.md), [`AGENTS.md`](AGENTS.md), and [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Run a webagent SDLC dogfooding team:** see [SDLC-Dogfooding](docs/SDLC-DOGFOODING.md) for roles, phases, gates, dispatch and evidence.
 - **Current work and claims:** [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md) and [`docs/TASKBOARD.json`](docs/TASKBOARD.json). The JSON file is the sole source of truth for task status and claims.
 
 ## Quick start (use, not develop)
@@ -92,7 +113,7 @@ For the current conceptual design, see [docs/OVERVIEW.md](docs/OVERVIEW.md) and 
 | `relay`, `oobe` | Single-turn relay and first-run setup wizard |
 | `timeouts`, `loop_guard`, `observer`, `prompts`, `config` | Policies and heuristics |
 
-Provider selectors live in [`selectors/`](selectors/); porting rules are in [`CONVENTIONS.md`](CONVENTIONS.md).
+Provider selectors live in [`crates/webagent-core/selectors/`](crates/webagent-core/selectors/); porting rules are in [`CONVENTIONS.md`](CONVENTIONS.md).
 
 ## Build and test
 

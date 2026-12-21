@@ -1,0 +1,21 @@
+**Referenz:** T-1102 — T-1082 Greeting/Docs: `SessionEvent::Greeting` + `DOGFOODING.md`/`sdlc-dogfooding-goal.md`.
+
+**Status:** `done`; PR #272 merged as `c2668c12c61198e16d9e90ae77caee8721d60f80`; Closure-PR #273 records the closure.
+
+**Commit:** `76fcee8744d8562105974a49131521ec4f72ea1d` (T-1102 implementation commit). **Final Head:** `e97e42ef6907e64f8e7f0ae669648a9a0744b773` (branch head including the metadata-only proof update). **Content Final Head:** `ec0f30df0418f459da1d77169d39a3298f47a1ea` (reviewed content head). **Merge Commit:** `c2668c12c61198e16d9e90ae77caee8721d60f80` (PR #272 merge; tree equal to `e97e42e`). Closure-PR #273 records the closure.
+
+**WIP-Basis:** `dee1c0d` (`refactor/T-1082-browser-surface-modules`). Gefilterter Content-Diff gegen `master` `f010920` für die T-1102-Dateien: 3 Dateien, 106 Zeilen neu, 2 gelöscht; der vollständige PR-Diff enthält zusätzlich die Board/Proof/CURRENT_WORK-Anpassungen (8 Dateien, 197/9). `crates/webagent-api/src/session/events.rs` (24/+-1) addiert `Greeting { text }` und einen Unit-Test; `docs/DOGFOODING.md` (1/1) aktualisiert die Brücken-Zeile; `sdlc-dogfooding-goal.md` (81 neu inkl. Referenz-Banner) ist der neue SDLC-Dogfooding-Plan für `teamleiter`.
+
+**Review-Fix (Runde 1, REJECTED):** FINDING_1 (public enum source compatibility) und FINDING_6/7 (proof count) sind mit `b13dc76`/`ec0f30d` geschlossen: `SessionEvent` ist jetzt `#[non_exhaustive]`; vorhandene exhaustive Matches brauchen eine einmalige `_`-Arm-Anpassung, und der PR claimt keinen Null-Breaking-Change. Der Proof zählt `events.rs` korrigiert als 24/1 und nennt den reviewten Content-Final-Head `ec0f30df0418f459da1d77169d39a3298f47a1ea`.
+
+**Review (Runde 3, APPROVED):** Unabhaengiges READ-ONLY-Review in einer frischen Konversation, gebunden an `IMPLEMENTATION_COMMIT=76fcee8744d8562105974a49131521ec4f72ea1d` und `FINAL_HEAD=e97e42ef6907e64f8e7f0ae669648a9a0744b773`: VERDICT APPROVED, P0/P1/P2/P3 0/0, DOC_TRUTHFULNESS TRUE, FINDING_1..FINDING_10 alle RESOLVED, OPEN_FINDINGS/NEW_FINDINGS none. Artifact: `docs/proofs/T-1102/review-approval-round3.json`; Raw-SHA-256 `d4fcaa3dfb4ef5f9296e3907a66c022c4c9b64ec71c8c0c30c3b8e6b6aeeae99`. Runde 2 (FINDING_6/10 PARTIAL) wurde durch den metadaten-only Proof-Update `e97e42e` geschlossen; der Proof-Update aendert den reviewed Content nicht.
+
+**Closure:** PR #272 ist als Merge-Commit `c2668c12c61198e16d9e90ae77caee8721d60f80` in `master` enthalten (Tree-Gleichheit mit `e97e42e` bestaetigt; `e97e42e` ist Vorfahre). Closure-PR #273 aendert nur TASKBOARD/Proof/CURRENT_WORK-Status-Daten und setzt T-1102 auf `done`/`merged=true`/`closed_via_pr=273`/`done_at=2026-12-21T04:55:00Z`.
+
+**Bewusst NICHT übernommen:** Der Rest des 86-Dateien-T-1082-WIP-Diffs (2.877 Insertionen / 12.202 Deletionen) — `provider_sessions.rs`, `shell_policy.rs`, `taskboard.rs`, `timeouts.rs`, Browser/WebView-Runtime, `web_ui.rs`/`web_ui_api.rs`, CLI/OPS, `src/main.rs`, `src/startup.rs`, die alten Docs/Proofs. Der T-1082-WIP-Branch `dee1c0d` bleibt unmergegt; T-1102 ist nur die kleine Greeting-/Docs-Spur. Kein `Cargo.toml`/Version/Platform-Change, kein Full-WIP-Merge.
+
+**Verifikation:** CI-Run `50729083691` ist gruen (alle fünf Jobs: aarch64, build & test, dependency audit, Linux WebView via WebKitGTK, Windows Full Features); aarch64-Run `50729083704` ist gruen. Fokuslokale `cargo check`/`cargo fmt`/`cargo test gruessung_ist_locker` sind grün; ein vollständiger lokaler Gate-Lauf wurde nicht gemacht. GitHub CI ist der reale Gate-Lauf. Counts: vollständiger PR 8 Dateien/197/9; gefilterter Content 3 Dateien/106/2; `events.rs` 24/1; `DOGFOODING.md` 1/1; Goal-Dokument 81 Zeilen; Proof 21 Zeilen. Der neue Unit-Test `gruessung_ist_locker` matcht auf `SessionEvent::Greeting { text }` und prüft das Feld.
+
+**Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Android-/Chat-/B2-/Relay-/OPS-Umfang, kein Feature-/Release-/Deploy.
+
+**Nächste Aktion:** T-1102 ist `done` (PR #272 `c2668c1`, Closure-PR #273). T-1098 (Android-PoC), T-1099 (Chat-Skripte), T-1100+ (B2/Relay/Provider-Sessions/CLI/OPS) und T-1101 (Doku-Rest) bleiben Vorschläge und sind noch nicht gestartet.

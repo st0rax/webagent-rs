@@ -7,8 +7,8 @@
 //! Sichtbarkeitsaenderung.
 
 use super::{
-    block_phrase_in_text, classify_completion, stable_norm, Completion, SessionState,
-    WebBrainBackend,
+    block_phrase_in_text, classify_completion, next_phase, stable_norm, Completion,
+    GenerationPhase, PhaseObservation, SessionState, WebBrainBackend,
 };
 use webagent_core::brain::{
     BackendFactory, BrainBackend, BrainResponse, ImageGenerationBackend, PageProbe, RelayBackend,
@@ -232,6 +232,12 @@ impl WebBrainBackend {
         let mut target =
             latest_response_target(self.probe_generation(&assistant_js, &stop_js, -1).0);
         let mut response_started = false;
+        // Zustandsautomat des Generierungsverlaufs: Submitted → Waiting →
+        // Streaming → Completed. Er traegt das autoritative Fertigsignal
+        // (Stop-Knopf sichtbar und danach weg) und verhindert, dass eine
+        // bereits vorhandene Antwort nach der DOM-Rehydration als „fertig"
+        // geerntet wird.
+        let mut phase = GenerationPhase::Submitted;
 
         let mut p2_polls = 0u32;
         loop {
@@ -249,6 +255,9 @@ impl WebBrainBackend {
             response_started |=
                 response_has_started(count, baseline_count, &current, &baseline_text);
 
+            // Waechst der Text gerade? Nur echte Token zaehlen — reiner
+            // Whitespace-Churn startet die Stabilitaets-Uhr nicht neu.
+            let mut text_grew = false;
             if current != last_text {
                 // Der Text waechst gerade, also generiert die Oberflaeche
                 // gerade — und trotzdem kennt kein Selektor den Stop-Button.
@@ -284,9 +293,20 @@ impl WebBrainBackend {
                 if norm != last_norm {
                     last_norm = norm;
                     stable_since = Instant::now();
+                    text_grew = true;
                 }
             }
             let stable_secs = stable_since.elapsed().as_secs_f64();
+            // Der Zustandsautomat traegt das autoritative Fertigsignal: nur ein
+            // sichtbarer Stop-Knopf und sein spaeteres Verschwinden zaehlen.
+            phase = next_phase(
+                phase,
+                PhaseObservation {
+                    response_started,
+                    text_grew,
+                    stop_visible,
+                },
+            );
 
             // Auch in Phase 2 frueh auf ein Block-Banner pruefen (~alle 2 s), solange
             // noch kein echter Text steht — sonst kostet ein Limit den vollen Timeout.
@@ -300,6 +320,31 @@ impl WebBrainBackend {
             if p2_polls.is_multiple_of(3) {
                 self.wake_renderer();
                 self.ensure_renderer_responsive()?;
+            }
+            // Diagnose (nur mit WEBAGENT_GENERATION_TRACE=1): Zustand der
+            // Fertig-Erkennung protokollieren. Ein vorzeitiger Abbruch (Text
+            // stabil, Provider arbeitet weiter) ist sonst nicht nachvollziehbar.
+            if std::env::var_os("WEBAGENT_GENERATION_TRACE").is_some()
+                && p2_polls.is_multiple_of(10)
+            {
+                let inventar = self.visible_button_inventory();
+                let dom = self.generation_dom_signature();
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: trace phase={:?} stop_seen={} stop_visible={} stable={:.1}s chars={} baseline_chars={} same_as_baseline={} buttons={}",
+                    self.brain_id,
+                    phase,
+                    stop_seen_ever,
+                    stop_visible,
+                    stable_secs,
+                    current.chars().count(),
+                    baseline_text.chars().count(),
+                    current == baseline_text,
+                    inventar
+                ));
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: dom {}",
+                    self.brain_id, dom
+                ));
             }
             if last_text.trim().is_empty() && p2_polls.is_multiple_of(7) {
                 if let Some(banner) = self.detect_block_banner() {
@@ -315,7 +360,7 @@ impl WebBrainBackend {
                 classify_completion(
                     &current,
                     has_stop,
-                    stop_seen_ever,
+                    phase,
                     stop_visible,
                     stable_secs,
                     !self.sel("rate_limit_banner").is_empty(),
@@ -475,36 +520,81 @@ impl BrainBackend for WebBrainBackend {
                 flush_live_if_any();
             }
             let runtime = WebViewRuntime::launch(&profile, headless).map_err(|e| e.to_string())?;
+            // D-2 (Runde 2): der Tab wird **ohne** URL geoeffnet. `with_url`
+            // wuerde sofort navigieren — die harte Navigation faende damit
+            // **vor** dem Liveness-Gate statt (das war der zentrale Befund des
+            // Reviews in Runde 1). Ohne URL startet der Tab auf about:blank;
+            // die Navigation zur Brain-URL laeuft danach durch das Gate.
             let mut driver = runtime
-                .open_page(&profile, &self.url, headless, &self.brain_id)
+                .open_page(&profile, "", headless, &self.brain_id)
                 .map_err(|e| e.to_string())?;
-            let nav_start = Instant::now();
-            let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
-            driver.navigate(&self.url, nav_timeout).map_err(|e| {
-                let elapsed = nav_start.elapsed();
-                // T-804: bekannter Navigationstimeout wird mit Herkunft im
-                // Lease-Marker des (isolierten) Profils erfasst. Ist dort keine
-                // Lease-Marke (Shared-Master/Legacy), bleibt der Reset bewusst
-                // unbekannt — record_reset_in no-op't dann.
-                if self.profile_override.is_some() {
-                    let _ = webagent_core::config::record_reset_in(
-                        self.effective_profile_dir(),
-                        "navigation_timeout",
-                    );
-                }
-                format!(
-                    "Navigation timeout after {:.2}s to {} (limit {}s): {}",
-                    elapsed.as_secs_f64(),
-                    self.url,
-                    webagent_core::timeouts::browser_nav_timeout().as_secs_f64(),
-                    e
-                )
-            })?;
+            // D-2: Runtime/View **vor** der Navigation registrieren. Das Fenster
+            // existiert ab hier; nur so kann der Renderer bei einem Stall
+            // onscreen geholt werden (ein geparktes WebView bei -32000 ist per
+            // CDP nicht zuverlaessig aufzuwecken).
             let view_id = driver.view_id();
             *self.runtime.borrow_mut() = Some(runtime);
             *self.view_id.borrow_mut() = Some(view_id);
-            *self.driver.borrow_mut() = Some(Box::new(driver));
+            // Der frische Tab ist noch nicht geholt — `reveal_onscreen` setzt das
+            // Flag, wenn der Stall-Pfad das Fenster holen muss.
             self.revealed.set(false);
+            // D-2: Liveness-Gate vor der harten Navigation. Ein eingefrorener
+            // Renderer laesst die Navigation das volle Budget (30 s) verbrauchen
+            // und beendet den Turn (gemessen 2026-12-17: `auto_attach_timeout`
+            // in 1 von 5 SSE-Laeufen). Das Gate benennt die Ursache und spart
+            // das Budget.
+            let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+            let limits = crate::browser::stall_guard::GateLimits::from_config();
+            let nav_start = Instant::now();
+            let outcome = {
+                // Der Reveal (Fenster onscreen) braucht die Runtime — die ist
+                // registriert. Sein Budget ist die Restzeit der Gate-Deadline.
+                let mut reveal = |path: &crate::browser::stall_guard::StallPath| {
+                    let budget = path
+                        .remaining()
+                        .min(webagent_core::timeouts::webview_gate_reveal_budget());
+                    if budget.is_zero() {
+                        return Err("keine Restzeit fuer den Reveal".to_string());
+                    }
+                    self.reveal_onscreen_within(budget)
+                };
+                crate::browser::stall_guard::gated_navigation(
+                    &mut driver,
+                    &limits,
+                    "start",
+                    Some(&mut reveal),
+                    |driver| {
+                        driver.navigate(&self.url, nav_timeout).map_err(|e| {
+                            let elapsed = nav_start.elapsed();
+                            // T-804: bekannter Navigationstimeout wird mit Herkunft im
+                            // Lease-Marker des (isolierten) Profils erfasst. Ist dort keine
+                            // Lease-Marke (Shared-Master/Legacy), bleibt der Reset bewusst
+                            // unbekannt — record_reset_in no-op't dann.
+                            if self.profile_override.is_some() {
+                                let _ = webagent_core::config::record_reset_in(
+                                    self.effective_profile_dir(),
+                                    "navigation_timeout",
+                                );
+                            }
+                            format!(
+                                "Navigation timeout after {:.2}s to {} (limit {}s): {}",
+                                elapsed.as_secs_f64(),
+                                self.url,
+                                webagent_core::timeouts::browser_nav_timeout().as_secs_f64(),
+                                e
+                            )
+                        })
+                    },
+                )
+            };
+            if let Err(error) = outcome {
+                // D-2 (Runde 2): bei **jedem** Fehler (Stall oder Navigation)
+                // wird der Browser sauber beendet. Vorher blieb die Runtime
+                // registriert und der WebView-Prozess lebte weiter.
+                let _ = self.stop();
+                return Err(error);
+            }
+            *self.driver.borrow_mut() = Some(Box::new(driver));
             Ok(())
         }
     }
@@ -721,11 +811,27 @@ impl BrainBackend for WebBrainBackend {
             }
         }
         {
+            // D-2: Liveness-Gate vor der harten Navigation. Ohne dieses Gate
+            // verbraucht ein eingefrorener Renderer das volle
+            // Navigationsbudget (30 s) und der Turn endet mit einem Timeout,
+            // dessen Ursache nicht benannt ist. Gate **und** Navigation liegen
+            // in einem Entscheidungsschritt: bei einem Stall wird nicht
+            // navigiert.
+            let limits = crate::browser::stall_guard::GateLimits::from_config();
+            let nav_timeout = webagent_core::timeouts::browser_navigate_timeout();
             let mut guard = self.driver.borrow_mut();
             let driver = guard.as_mut().ok_or("Backend nicht gestartet")?;
-            driver
-                .navigate(&url, webagent_core::timeouts::browser_navigate_timeout())
-                .map_err(|e| e.to_string())?;
+            crate::browser::stall_guard::gated_navigation(
+                driver.as_mut(),
+                &limits,
+                "new_chat",
+                None,
+                |driver| {
+                    driver
+                        .navigate(&url, nav_timeout)
+                        .map_err(|e| e.to_string())
+                },
+            )?;
         }
         Ok(())
     }
@@ -808,18 +914,27 @@ impl BrainBackend for WebBrainBackend {
         if target.is_empty() {
             return Ok(false);
         }
+        // D-2 (Runde 2): auch das Wiederherstellen einer Konversation ist eine
+        // harte Navigation — sie laeuft durch dasselbe Gate.
+        let limits = crate::browser::stall_guard::GateLimits::from_config();
+        let nav_timeout = webagent_core::timeouts::browser_navigate_timeout();
         {
             let mut guard = self.driver.borrow_mut();
             let driver = match guard.as_mut() {
                 Some(c) => c,
                 None => return Err("Browser-Driver nicht gestartet".into()),
             };
-            driver
-                .navigate(
-                    &target,
-                    webagent_core::timeouts::browser_navigate_timeout(),
-                )
-                .map_err(|e| e.to_string())?;
+            crate::browser::stall_guard::gated_navigation(
+                driver.as_mut(),
+                &limits,
+                "restore_conversation",
+                None,
+                |driver| {
+                    driver
+                        .navigate(&target, nav_timeout)
+                        .map_err(|e| e.to_string())
+                },
+            )?;
         }
         // readyState allein reicht nicht: ChatGPT leitet ohne Session von
         // `/c/<id>` auf `/` um — Navigate war Ok, Profil aber nicht geladen.
@@ -857,6 +972,38 @@ impl BrainBackend for WebBrainBackend {
             }
             std::thread::sleep(Duration::from_millis(200));
         }
+    }
+
+    /// Restore mit erzwungenem Reload.
+    ///
+    /// Der Soft-Reuse im normalen Navigate ueberspringt das Laden, wenn die
+    /// Origin schon offen ist. Dann laedt die SPA die angeforderte Konversation
+    /// nicht nach — der Tab bleibt auf der Landingpage und eine Nachricht
+    /// landet in einem neuen Chat. Fuer das Wiederherstellen einer konkreten
+    /// Konversation muss die Seite deshalb wirklich neu geladen werden.
+    fn restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        if reference.is_empty() {
+            return Ok(false);
+        }
+        let limits = crate::browser::stall_guard::GateLimits::from_config();
+        let nav_timeout = webagent_core::timeouts::browser_navigate_timeout();
+        let mut guard = self.driver.borrow_mut();
+        let driver = match guard.as_mut() {
+            Some(c) => c,
+            None => return Err("Browser-Driver nicht gestartet".into()),
+        };
+        crate::browser::stall_guard::gated_navigation(
+            driver.as_mut(),
+            &limits,
+            "restore_conversation_forced",
+            None,
+            |driver| {
+                driver
+                    .navigate_force(reference, nav_timeout)
+                    .map_err(|e| e.to_string())
+            },
+        )
+        .map(|_| true)
     }
 
     fn disable_toggle(&self, key: &str) -> bool {
@@ -924,6 +1071,10 @@ impl RelayBackend for WebBrainBackend {
 
     fn relay_restore_conversation(&mut self, reference: &str) -> Result<bool, String> {
         WebBrainBackend::restore_conversation(self, reference)
+    }
+
+    fn relay_restore_conversation_forced(&mut self, reference: &str) -> Result<bool, String> {
+        WebBrainBackend::restore_conversation_forced(self, reference)
     }
 
     fn relay_send_with_attachments(
@@ -1042,6 +1193,150 @@ fn response_has_started(
 fn should_emit_stream_update(current: &str, baseline_text: &str) -> bool {
     let current = current.trim();
     !current.is_empty() && current != baseline_text.trim()
+}
+
+#[cfg(test)]
+mod stall_guard_tests {
+    use super::*;
+    use crate::mock_page::{MockPageDriver, MockPageState};
+    use serde_json::json;
+
+    fn backend_with(state: MockPageState) -> WebBrainBackend {
+        let backend = WebBrainBackend::from_config("chatgpt").expect("chatgpt config");
+        backend.attach_page_driver(Box::new(MockPageDriver::new(state)));
+        backend
+    }
+
+    /// D-2 (Entscheidung): ein **lebender** Renderer wird navigiert.
+    #[test]
+    fn new_chat_navigiert_wenn_der_renderer_lebt() {
+        let state = MockPageState::new()
+            .with_url("about:blank")
+            .on_eval("1+1", json!(2));
+        let mut backend = backend_with(state.clone());
+        backend
+            .new_chat()
+            .expect("ein lebender Renderer muss die Navigation erlauben");
+        assert_eq!(
+            state.current_url(),
+            "https://chatgpt.com/",
+            "nach bestandenem Gate muss die Navigation wirklich gelaufen sein"
+        );
+    }
+
+    /// D-2 (Entscheidung): ein **eingefrorener** Renderer wird **vor** der
+    /// Navigation erkannt — die Navigation findet nicht statt, der Fehler nennt
+    /// die Ursache statt eines Timeouts.
+    #[test]
+    fn new_chat_navigiert_nicht_in_einen_eingefrorenen_renderer() {
+        let state = MockPageState::new().with_url("about:blank"); // kein "1+1"-Skript
+        let mut backend = backend_with(state.clone());
+        let err = backend
+            .new_chat()
+            .expect_err("ein eingefrorener Renderer muss die Navigation stoppen");
+        assert!(
+            err.contains(webagent_core::brain::RENDERER_STALL_MARKER),
+            "Fehler muss den Stall-Marker nennen, war: {err}"
+        );
+        assert_eq!(
+            state.current_url(),
+            "about:blank",
+            "der Aufrufer darf bei einem Stall nicht navigieren"
+        );
+    }
+
+    /// D-2 (Runde 2): **Verdrahtungstest** des Startpfads.
+    ///
+    /// `WebBrainBackend::start()` laesst sich ohne echten WebView2-Renderer
+    /// nicht als Laufzeittest ausfuehren (der Start braucht eine reale
+    /// Runtime). Dieser Test pinnt deshalb die Reihenfolge im **Produktivcode**
+    /// von `start()`:
+    ///
+    /// 1. Der Tab wird **ohne** URL geoeffnet — keine Navigation vor dem Gate
+    ///    (Befund 1 des Reviews in Runde 1).
+    /// 2. Die Navigation laeuft durch `gated_navigation` — Gate und Navigation
+    ///    sind ein Entscheidungsschritt.
+    /// 3. Ein Fehler raeumt auf (`self.stop()`) — kein WebView-Prozess bleibt
+    ///    haengen (Befund 3 des Reviews in Runde 1).
+    ///
+    /// Die inhaltliche Entscheidung (navigieren / nicht navigieren) pruefen die
+    /// Tests in `browser::stall_guard::tests` — sie gehen durch dieselbe
+    /// `gated_navigation`, die `start()` benutzt.
+    #[test]
+    fn start_oeffnet_ohne_url_navigiert_durch_das_gate_und_raeumt_auf() {
+        let src = include_str!("backend.rs");
+        let start = src
+            .split("fn start(&mut self, headless: bool)")
+            .nth(1)
+            .expect("start() gefunden")
+            .split("fn stop(&mut self)")
+            .next()
+            .expect("Ende von start() gefunden");
+        assert!(
+            start.contains("open_page(&profile, \"\""),
+            "start() muss den Tab ohne URL oeffnen (keine Navigation vor dem Gate)"
+        );
+        assert!(
+            !start.contains("open_page(&profile, &self.url"),
+            "start() darf die Ziel-URL nicht an open_page durchreichen"
+        );
+        assert!(
+            start.contains("gated_navigation("),
+            "start() muss die Navigation durch das Gate schicken"
+        );
+        assert!(
+            start.contains("self.stop()"),
+            "start() muss bei einem Fehler den Browser beenden"
+        );
+    }
+
+    /// D-2 (Runde 2b): **echter Laufzeittest** des vollstaendigen Startpfads.
+    ///
+    /// Der bisherige `start_oeffnet_ohne_url_...` ist ein Verdrahtungstest
+    /// (`include_str!`) und prueft nur die Reihenfolge im Code. Dieser Test
+    /// startet eine **echte WebView2-Runtime** mit isoliertem Temp-Profil,
+    /// oeffnet den Tab ohne URL, laesst die Navigation durch `gated_navigation`
+    /// zur Ziel-URL laufen, prueft den Erfolg und raeumt per `stop()` auf.
+    ///
+    /// Er ersetzt den Verdrahtungstest fuer den Laufzeitanteil; die
+    /// Reihenfolge-Pinung bleibt als Guard gegen Refactoring erhalten.
+    #[test]
+    #[cfg(all(windows, feature = "webview"))]
+    fn start_laeuft_mit_echter_webview2_runtime_und_raeumt_auf() {
+        let unique = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let profile = std::env::temp_dir().join(format!(
+            "webagent-d2-start-{}-{}",
+            std::process::id(),
+            unique
+        ));
+        let _ = std::fs::remove_dir_all(&profile);
+        std::fs::create_dir_all(&profile).expect("Temp-Profil anlegen");
+
+        let mut backend = WebBrainBackend::from_url(
+            "d2_runtime_start",
+            "data:text/html,<title>d2</title><h1>ok</h1>",
+        )
+        .expect("Backend aus Daten-URL")
+        .with_profile_override(profile.clone());
+
+        let outcome = match backend.start(true) {
+            Ok(()) => {
+                assert!(
+                    backend.driver.borrow().is_some(),
+                    "nach start() muss der Page-Driver registriert sein"
+                );
+                backend.stop().expect("stop() nach start()");
+                Ok(())
+            }
+            Err(error) => Err(error),
+        };
+
+        let _ = std::fs::remove_dir_all(&profile);
+        outcome.expect("Start/Stop mit echter WebView2-Runtime");
+    }
 }
 
 #[cfg(test)]

@@ -264,6 +264,44 @@ env_duration!(
     "WEBAGENT_WEBVIEW_EVAL_TIMEOUT_MS",
     35_000
 );
+// D-2: kurzer Liveness-Ping vor jeder harten Navigation. Ein eingefrorener
+// Renderer darf nicht das volle Navigationsbudget (30 s) verbrauchen, sondern
+// muss in Sekunden erkannt werden — sonst stirbt der Turn an einem Timeout,
+// dessen Ursache (Renderer-Freeze) im Fehlertext nicht auftaucht.
+env_duration!(
+    webview_probe_timeout,
+    "WEBAGENT_WEBVIEW_PROBE_TIMEOUT_MS",
+    3_000
+);
+// D-2 (Runde 2): der gesamte Stall-Pfad — Liveness-Gate, Fenster onscreen und
+// Schnellcheck — haelt sich an EINE Deadline. Ohne diese Deadline waere der
+// Stall-Pfad ungebunden: drei Pointer-Bewegungen mit Standard-Kanal-Timeout
+// (8 s) je Stufe, zwei Stufen, ein Reveal (15 s je Runtime-Kommando) und ein
+// Schnellcheck ergaeben rechnerisch ueber 90 s — das Gate waere dann
+// langsamer als die Navigation (30 s), die es verhindern soll. Mit der
+// Deadline liegt der komplette Stall-Pfad unterhalb des Navigationsbudgets.
+env_duration!(
+    webview_gate_budget,
+    "WEBAGENT_WEBVIEW_GATE_BUDGET_MS",
+    15_000
+);
+// D-2 (Runde 2): Budget fuer EINE Pointer-Bewegung im Gate. Der Nudge ist ein
+// Wake-Hinweis, keine Abfrage: es reicht, den Befehl abzusetzen und nicht auf
+// die Antwort zu warten. 400 ms liegen deutlich unter dem Standard-Recv
+// (8 s) und unter dem etablierten `nudge_wake`-Budget (800 ms).
+env_duration!(
+    webview_gate_pointer_budget,
+    "WEBAGENT_WEBVIEW_GATE_POINTER_MS",
+    400
+);
+// D-2 (Runde 2): Budget fuer das Onscreen-Holen im Stall-Pfad. Das Fenster ist
+// eine Win32-Operation — wenn der UI-Thread haengt, darf das Gate nicht
+// 15 s (Standard-Wake-Timeout) warten, sondern bricht nach 1.5 s ab.
+env_duration!(
+    webview_gate_reveal_budget,
+    "WEBAGENT_WEBVIEW_GATE_REVEAL_MS",
+    1_500
+);
 // Worker: Startup-Grace, bevor ein Heartbeat als stale gilt.
 env_duration!(startup_grace_min, "WEBAGENT_STARTUP_GRACE_MIN_MS", 30_000);
 env_duration!(startup_grace_max, "WEBAGENT_STARTUP_GRACE_MAX_MS", 120_000);
@@ -372,6 +410,106 @@ mod tests {
         assert!(budget >= 30.0, "floor 30s, got {budget}");
         let tighter = resolve_auto_attach_budget("gemini", "hi", Some(45.0));
         assert!(tighter <= 45.0, "override may only shrink, got {tighter}");
+    }
+
+    #[test]
+    fn d2_probe_timeout_ist_kurz_und_fail_closed() {
+        let _g = env_guard();
+        let name = "WEBAGENT_WEBVIEW_PROBE_TIMEOUT_MS";
+        // Default: der Ping muss deutlich unter dem Navigationsbudget (30 s)
+        // liegen, sonst verbraucht die Diagnose den Timeout, den sie spart.
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        assert!(
+            webview_probe_timeout() < browser_nav_timeout(),
+            "Probe-Budget muss kleiner als das Navigationsbudget sein"
+        );
+        std::env::set_var(name, "1200");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(1_200)
+        );
+        // 0 und ungueltig duerfen das Limit nicht aufheben.
+        std::env::set_var(name, "0");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        std::env::set_var(name, "nonsense");
+        assert_eq!(
+            webview_probe_timeout(),
+            std::time::Duration::from_millis(3_000)
+        );
+        std::env::remove_var(name);
+    }
+
+    #[test]
+    fn d2_gate_budget_bleibt_unter_dem_navigationsbudget() {
+        let _g = env_guard();
+        // Der komplette Stall-Pfad (Gate + Reveal + Schnellcheck) teilt sich EINE
+        // Deadline. Sie muss unter dem Navigationsbudget liegen, sonst waere das
+        // Gate langsamer als die Navigation, die es verhindern soll.
+        assert_eq!(
+            webview_gate_budget(),
+            std::time::Duration::from_millis(15_000)
+        );
+        assert!(
+            webview_gate_budget() < browser_nav_timeout(),
+            "Gate-Deadline muss kleiner als das Navigationsbudget sein"
+        );
+        // Der Nudge ist ein Wake-Hinweis, keine Abfrage: das Pointer-Budget
+        // muss unter dem Standard-Kanal-Timeout (8 s) liegen.
+        assert_eq!(
+            webview_gate_pointer_budget(),
+            std::time::Duration::from_millis(400)
+        );
+        assert!(
+            webview_gate_pointer_budget() < webview_recv_timeout(),
+            "Pointer-Budget muss kleiner als der Standard-Kanal-Timeout sein"
+        );
+        // Das Reveal darf den Standard-Wake-Timeout (15 s) nicht erreichen.
+        assert_eq!(
+            webview_gate_reveal_budget(),
+            std::time::Duration::from_millis(1_500)
+        );
+        assert!(
+            webview_gate_reveal_budget() < webview_wake_timeout(),
+            "Reveal-Budget muss kleiner als der Standard-Wake-Timeout sein"
+        );
+        assert!(
+            webview_gate_reveal_budget() < webview_gate_budget(),
+            "Reveal-Budget muss in die Gate-Deadline passen"
+        );
+        // 0 und ungueltig duerfen kein Budget aufheben.
+        for name in [
+            "WEBAGENT_WEBVIEW_GATE_BUDGET_MS",
+            "WEBAGENT_WEBVIEW_GATE_POINTER_MS",
+            "WEBAGENT_WEBVIEW_GATE_REVEAL_MS",
+        ] {
+            std::env::set_var(name, "0");
+            std::env::set_var(name, "nonsense");
+        }
+        assert_eq!(
+            webview_gate_budget(),
+            std::time::Duration::from_millis(15_000)
+        );
+        assert_eq!(
+            webview_gate_pointer_budget(),
+            std::time::Duration::from_millis(400)
+        );
+        assert_eq!(
+            webview_gate_reveal_budget(),
+            std::time::Duration::from_millis(1_500)
+        );
+        for name in [
+            "WEBAGENT_WEBVIEW_GATE_BUDGET_MS",
+            "WEBAGENT_WEBVIEW_GATE_POINTER_MS",
+            "WEBAGENT_WEBVIEW_GATE_REVEAL_MS",
+        ] {
+            std::env::remove_var(name);
+        }
     }
 
     #[test]

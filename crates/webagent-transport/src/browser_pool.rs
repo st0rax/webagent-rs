@@ -358,10 +358,23 @@ impl BrowserPool {
                         }
                     } else {
                         let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
-                        match driver
-                            .navigate(target, nav_timeout)
-                            .map_err(|e| e.to_string())
-                        {
+                        // D-2 (Runde 2): die harte Navigation des bestehenden
+                        // Pool-Tabs laeuft durch dasselbe Gate wie der
+                        // Fresh-Tab-Pfad. Der vorherige Ping war bereits ein
+                        // Liveness-Check; das Gate ersetzt ihn durch Nudge +
+                        // Probe und liefert den Stall-Marker im Fehlerfall.
+                        let limits = crate::browser::stall_guard::GateLimits::from_config();
+                        match crate::browser::stall_guard::gated_navigation(
+                            &mut driver,
+                            &limits,
+                            "pool-existing-tab",
+                            None,
+                            |driver| {
+                                driver
+                                    .navigate(target, nav_timeout)
+                                    .map_err(|e| e.to_string())
+                            },
+                        ) {
                             Ok(()) => {
                                 nudge_pooled_driver(&mut driver);
                                 if let Some(tab) = self.tabs.get_mut(&brain_id) {
@@ -396,25 +409,44 @@ impl BrowserPool {
                 None => runtime_pool_profile_dir()?,
             };
             let mut driver = runtime
-                .open_page(&profile, backend.brain_url(), headless, &brain_id)
+                // D-2 (Runde 2): der Tab wird **ohne** URL geoeffnet. `with_url`
+                // wuerde sofort navigieren — die harte Navigation faende damit
+                // **vor** dem Liveness-Gate statt. Die Navigation zur Brain-URL
+                // laeuft danach durch das Gate.
+                .open_page(&profile, "", headless, &brain_id)
                 .map_err(|e| e.to_string())?;
             // Der Tab ist offen, aber noch nirgends registriert. Scheitert die
             // Navigation, faende ihn kein `stop_brain` je wieder — er bliebe
             // als Waise im Runtime stehen und haielte sein Profil belegt.
             let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
-            if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
+            // D-2: Liveness-Gate vor der harten Navigation. Ein eingefrorener
+            // Renderer verbraucht sonst das volle Navigationsbudget (30 s) —
+            // der Turn endet dann mit einem Timeout ohne genannte Ursache.
+            let limits = crate::browser::stall_guard::GateLimits::from_config();
+            let outcome = crate::browser::stall_guard::gated_navigation(
+                &mut driver,
+                &limits,
+                "pool-open",
+                None,
+                |driver| {
+                    driver
+                        .navigate(backend.brain_url(), nav_timeout)
+                        .map_err(|e| e.to_string())
+                },
+            );
+            if let Err(error) = outcome {
                 // UI steckt oft noch in Navigate — ClosePage wuerde 15s haengen.
                 // Sofort nuken, sonst blockieren POOL_FALLBACK_RETRIES denselben
                 // toten Thread (hands-off Live: 3×15s Close-Timeouts).
                 let close_ok = runtime.close_page(driver.view_id()).is_ok();
                 if should_nuke_shared_runtime_after_close(close_ok) {
                     webagent_core::bench_events::eprint_line(
-                        "[browser_pool] Navigate-Timeout — Shared-Runtime wird verworfen",
+                        "[browser_pool] Renderer-Stall/Navigationsfehler — Shared-Runtime wird verworfen",
                     );
                     let _ = self.runtime.take();
                     self.tabs.clear();
                 }
-                return Err(e.to_string());
+                return Err(error);
             }
             nudge_pooled_driver(&mut driver);
             let view_id = driver.view_id();
@@ -456,13 +488,23 @@ impl BrowserPool {
         }
 
         // 1) Shared-Pool-Pfad (Default), bis zu POOL_FALLBACK_RETRIES Versuche.
+        // D-2 (Runde 2): ein Stall-Fehler wird hier festgehalten. Ohne das
+        // ginge der Marker auf dem Weg zum gekapselten Fallback verloren —
+        // der Relay-Pfad wuerde den Stall dann nicht erkennen und **keinen**
+        // frischen Runtime-Versuch starten.
+        let mut stall_error: Option<String> = None;
         for _ in 0..POOL_FALLBACK_RETRIES {
             match self.start_brain(backend, headless, None) {
                 Ok(()) => return Ok(()),
-                Err(e) => webagent_core::bench_events::eprint_line(&format!(
-                    "[browser_pool] Shared-Versuch fuer Brain '{}' fehlgeschlagen: {}",
-                    brain_id, e
-                )),
+                Err(e) => {
+                    if webagent_core::brain::is_renderer_stall(&e) {
+                        stall_error = Some(e.clone());
+                    }
+                    webagent_core::bench_events::eprint_line(&format!(
+                        "[browser_pool] Shared-Versuch fuer Brain '{}' fehlgeschlagen: {}",
+                        brain_id, e
+                    ))
+                }
             }
         }
 
@@ -471,7 +513,16 @@ impl BrowserPool {
             "[browser_pool] Shared-Browser fuer Brain '{}' nach {} Versuchen fehlgeschlagen -> gekapselte Instanz",
             brain_id, POOL_FALLBACK_RETRIES
         ));
-        self.start_brain_encapsulated(backend, headless, &brain_id)
+        match self.start_brain_encapsulated(backend, headless, &brain_id) {
+            Ok(()) => Ok(()),
+            Err(e) => match stall_error {
+                // Der Stall-Marker bleibt erhalten: der Aufrufer (Relay) erkennt
+                // daran den Renderer-Stall und darf **genau einmal** mit frischer
+                // Runtime neu starten.
+                Some(stall) => Err(stall),
+                None => Err(e),
+            },
+        }
     }
 
     /// Wie `start_brain`, aber ohne Shared-Pool — Fehlerpfad ohne WebView.
@@ -508,12 +559,23 @@ impl BrowserPool {
             let probe_ok = driver.ping(Duration::from_secs(3));
             if probe_ok {
                 let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
+                let limits = crate::browser::stall_guard::GateLimits::from_config();
+                // D-2 (Runde 2): die harte Navigation der wiederverwendeten
+                // Instanz laeuft durch dasselbe Gate wie der Fresh-Tab-Pfad.
                 let navigated = if continue_provider_chat() {
                     Ok(())
                 } else {
-                    driver
-                        .navigate(backend.brain_url(), nav_timeout)
-                        .map_err(|e| e.to_string())
+                    crate::browser::stall_guard::gated_navigation(
+                        &mut driver,
+                        &limits,
+                        "pool-encapsulated-reuse",
+                        None,
+                        |driver| {
+                            driver
+                                .navigate(backend.brain_url(), nav_timeout)
+                                .map_err(|e| e.to_string())
+                        },
+                    )
                 };
                 match navigated {
                     Ok(()) => {
@@ -554,12 +616,27 @@ impl BrowserPool {
         let guard = CloneGuard::new(clone_dir);
         let rt = WebViewRuntime::launch(guard.path(), headless).map_err(|e| e.to_string())?;
         let mut driver = rt
-            .open_page(guard.path(), backend.brain_url(), headless, brain_id)
+            // D-2 (Runde 2): ohne URL oeffnen — `with_url` wuerde sofort
+            // navigieren, also **vor** dem Gate. Die Navigation laeuft danach
+            // durch das Gate.
+            .open_page(guard.path(), "", headless, brain_id)
             .map_err(|e| e.to_string())?;
         let nav_timeout = webagent_core::timeouts::browser_nav_timeout();
-        if let Err(e) = driver.navigate(backend.brain_url(), nav_timeout) {
+        let limits = crate::browser::stall_guard::GateLimits::from_config();
+        let outcome = crate::browser::stall_guard::gated_navigation(
+            &mut driver,
+            &limits,
+            "pool-encapsulated",
+            None,
+            |driver| {
+                driver
+                    .navigate(backend.brain_url(), nav_timeout)
+                    .map_err(|e| e.to_string())
+            },
+        );
+        if let Err(error) = outcome {
             let _ = rt.close_page(driver.view_id());
-            return Err(e.to_string());
+            return Err(error);
         }
         let driver_proto = driver.clone();
         self.encapsulated.insert(
@@ -805,6 +882,53 @@ impl BrowserPool {
         Err(format!("kein offenes Fenster fuer {brain}"))
     }
 
+    /// Holt ein Pool-/gekapseltes Brain-Fenster onscreen — mit **kurzem**
+    /// Budget (D-2 Runde 2).
+    ///
+    /// Im Stall-Pfad darf das Onscreen-Holen nicht den Standard-Wake-Timeout
+    /// (15 s je Runtime-Kommando) blockieren.
+    #[cfg(feature = "webview")]
+    pub fn reveal_brain_within(
+        &mut self,
+        brain: &str,
+        timeout: std::time::Duration,
+    ) -> Result<(), String> {
+        let id = brain.to_lowercase();
+        let rect = crate::webview_reveal::reveal_rect();
+        if let Some(tab) = self.tabs.get(&id) {
+            let view_id = tab.view_id;
+            let live = {
+                let runtime = self
+                    .runtime
+                    .as_ref()
+                    .ok_or_else(|| format!("{id}: kein Shared-Runtime"))?;
+                pooled_tab_is_live(runtime.page_exists(view_id).map_err(|e| e.to_string()))
+            };
+            if !live {
+                forget_pooled_tab(&mut self.tabs, &id);
+                return Err(format!(
+                    "{id}: Tab {view_id} ist geschlossen; Brain neu starten"
+                ));
+            }
+            let runtime = self
+                .runtime
+                .as_ref()
+                .ok_or_else(|| format!("{id}: kein Shared-Runtime"))?;
+            let ctrl = crate::webview_reveal::RuntimeViewControl { runtime, view_id };
+            return crate::webview_reveal::reveal_onscreen_within(&ctrl, rect, timeout)
+                .map_err(|e| format!("{id}: {e}"));
+        }
+        if let Some(inst) = self.encapsulated.get(&id) {
+            let ctrl = crate::webview_reveal::RuntimeViewControl {
+                runtime: &inst.runtime,
+                view_id: inst.driver_proto.view_id(),
+            };
+            return crate::webview_reveal::reveal_onscreen_within(&ctrl, rect, timeout)
+                .map_err(|e| format!("{id}: {e}"));
+        }
+        Err(format!("kein offenes Fenster fuer {brain}"))
+    }
+
     /// Parkt ein Pool-/gekapseltes Brain-Fenster wieder offscreen.
     #[cfg(feature = "webview")]
     pub fn park_brain(&self, brain: &str) -> Result<(), String> {
@@ -1002,6 +1126,44 @@ mod tests {
         assert!(pooled_tab_is_live(Ok(true)));
         assert!(!pooled_tab_is_live(Ok(false)));
         assert!(!pooled_tab_is_live(Err("WebView-Thread beendet".into())));
+    }
+
+    /// D-2 (Runde 2): **Verdrahtungstest** der Pool-Startpfade.
+    ///
+    /// Der Pool-Tab und der gekapselte Fallback-Tab werden **ohne** URL
+    /// geoeffnet (keine Navigation vor dem Gate — Befund 1 und 9 des Reviews
+    /// in Runde 1) und navigieren anschliessend durch `gated_navigation`.
+    /// Ein Pool-Laufzeittest braucht eine reale WebView2-Runtime; die
+    /// Reihenfolge wird deshalb hier am Produktivcode gepinnt. Die inhaltliche
+    /// Entscheidung pruefen die Tests in `browser::stall_guard::tests`.
+    #[test]
+    fn pool_startpfade_oeffnen_ohne_url_und_navigieren_durch_das_gate() {
+        let src = include_str!("browser_pool.rs");
+        assert!(
+            src.contains("open_page(&profile, \"\""),
+            "der Shared-Pool-Tab muss ohne URL geoeffnet werden"
+        );
+        assert!(
+            src.contains("open_page(guard.path(), \"\""),
+            "der gekapselte Tab muss ohne URL geoeffnet werden"
+        );
+        // Die verbotenen Muster werden zur Laufzeit gebaut: sonst stuende
+        // der gesuchte Text selbst in dieser Datei und der Test wuerde sich
+        // selbst erfuellen (und faelschlich scheitern).
+        let shared = format!("open_page(&profile, {}.brain_url()", "backend");
+        let encapsulated = format!("open_page(guard.path(), {}.brain_url()", "backend");
+        assert!(
+            !src.contains(&shared),
+            "der Shared-Pool darf die Ziel-URL nicht an open_page durchreichen"
+        );
+        assert!(
+            !src.contains(&encapsulated),
+            "der gekapselte Pool darf die Ziel-URL nicht an open_page durchreichen"
+        );
+        assert!(
+            src.contains("gated_navigation("),
+            "die Pool-Navigation muss durch das Gate laufen"
+        );
     }
 
     #[cfg(feature = "webview")]

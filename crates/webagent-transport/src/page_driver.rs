@@ -57,6 +57,16 @@ pub trait PageDriver: Send {
     /// kein stilles Ok bei halbfertiger Seite.
     fn navigate(&mut self, url: &str, timeout: Duration) -> Result<()>;
 
+    /// Navigiert zu einer URL und laedt die Seite **wirklich** neu, auch wenn
+    /// die Origin bereits offen und bereit ist.
+    ///
+    /// Der Standardtreiber verhaelt sich wie [`PageDriver::navigate`]; der
+    /// WebView2-Treiber umgeht den Soft-Reuse, damit eine konkrete
+    /// Provider-Konversation wirklich geladen wird.
+    fn navigate_force(&mut self, url: &str, timeout: Duration) -> Result<()> {
+        self.navigate(url, timeout)
+    }
+
     /// Aktuelle URL der Seite.
     fn current_url(&mut self) -> Result<String>;
 
@@ -96,6 +106,38 @@ pub trait PageDriver: Send {
         Err(PageDriverError::NotAvailable(
             "Pointer-Bewegung ist nicht verfuegbar".into(),
         ))
+    }
+
+    /// Pointer-Bewegung mit **kurzem** Kanal-Budget.
+    ///
+    /// D-2 (Runde 2): das Liveness-Gate darf nicht auf den Standard-Recv-
+    /// Timeout (8 s) je Bewegung warten. Drei Bewegungen je Stufe, zwei
+    /// Stufen und ein Schnellcheck ergaeben sonst ueber 60 s — das Gate waere
+    /// dann langsamer als die Navigation (30 s), die es verhindern soll. Der
+    /// Nudge ist ein Wake-Hinweis, keine Abfrage: es reicht, den Befehl
+    /// abzusetzen und die Antwort nicht abzuwarten.
+    ///
+    /// Der Standardtreiber delegiert an [`Self::move_pointer`] (kein eigenes
+    /// Budget); der WebView2-Treiber wartet hoechstens `budget`.
+    fn move_pointer_bounded(&mut self, x: f64, y: f64, _budget: Duration) -> Result<()> {
+        self.move_pointer(x, y)
+    }
+
+    /// Kurzer Liveness-Ping: antwortet der Renderer noch?
+    ///
+    /// D-2: das ist die Entscheidung vor jeder harten Navigation. Ein
+    /// eingefrorener WebView2-Renderer beantwortet kein `Runtime.evaluate` —
+    /// die Navigation wuerde dann das volle Navigationsbudget (30 s)
+    /// verbrauchen und den Turn beenden, ohne die Ursache zu nennen.
+    ///
+    /// Der Standardtreiber wertet `1+1` aus (Budget der Treiber-Implementierung).
+    /// Der WebView2-Treiber nutzt seinen kurzen Kanal-Timeout, damit der Ping
+    /// wirklich in Sekunden endet und nicht im Eval-Budget (35 s) haengt.
+    fn probe_liveness(&mut self, _budget: Duration) -> bool {
+        self.evaluate("1+1")
+            .ok()
+            .and_then(|value| value.as_i64())
+            .is_some_and(|value| value == 2)
     }
 
     /// Setzt lokale Bytes in das aktive `input[type=file]`, sofern der

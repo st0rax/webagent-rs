@@ -5,7 +5,6 @@
 //! (vom `send`-Pfad gerufen), `account_label_js` ebenso
 //! (Regressionstest in `mod.rs`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -13,12 +12,6 @@ use serde_json::Value;
 use webagent_core::brain::{BrainBackend, SessionState};
 
 use super::{operations, LiveDiagnosis, WebBrainBackend};
-
-// Repeating the exact same CDP mouseMoved coordinates can be coalesced by the
-// browser. Alternate between two harmless points so headed NOACTIVATE tiles
-// (onscreen and offscreen) receive a real movement — Chromium otherwise freezes
-// painting/input until the user mouseovers the window.
-static RENDERER_POINTER_PHASE: AtomicBool = AtomicBool::new(false);
 
 /// Ergebnis von [`WebBrainBackend::probe_stop_by_disappearance`]:
 /// `(waehrend der Generierung, danach, Stop-Kandidaten)`.
@@ -184,15 +177,7 @@ impl WebBrainBackend {
     /// send/input step and periodically during long generation polls.
     pub fn wake_renderer(&self) {
         if let Some(driver) = self.driver.borrow_mut().as_mut() {
-            // Mehrere Nudges an unterschiedlichen Punkten: ein einzelner
-            // 1px/2px-Move reicht bei mistral/offscreen oft nicht, Chromium
-            // bleibt eingefroren bis ein groberer Pointer-Pfad ankommt.
-            let phase = RENDERER_POINTER_PHASE.fetch_xor(true, Ordering::Relaxed);
-            let a = if phase { 2.0 } else { 1.0 };
-            let b = if phase { 12.0 } else { 8.0 };
-            let _ = driver.move_pointer(a, a);
-            let _ = driver.move_pointer(b, a);
-            let _ = driver.move_pointer(b, b);
+            super::stall_guard::nudge_renderer(driver.as_mut());
         }
     }
 
@@ -363,6 +348,72 @@ document.querySelectorAll(s).forEach(function(b){
 // Unterste zuerst: der Composer und sein Stop-Knopf sitzen am Fuss der Seite.
 cand.sort(function(a,b){return b.y-a.y;});
 return cand.slice(0,12).map(function(c){return c.s;}).join(' ');})()"#;
+        self.eval_str(js)
+    }
+
+    /// DOM-Signatur der sichtbaren Bedienelemente — als Diagnose fuer die
+    /// Fertig-Erkennung.
+    ///
+    /// Die [`Self::visible_button_inventory`] filtert Sidebar und
+    /// Navigation heraus; fuer die Frage "welches Element zeigt an, dass der
+    /// Provider noch arbeitet?" brauchen wir aber *alles* Sichtbare:
+    /// `data-testid`, `aria-label`, `title` und kurzer Text. Der Befund fuer
+    /// ChatGPT war: die Inventur war leer, obwohl die Oberflaeche waehrend der
+    /// Generierung einen Stop-Knopf zeigt — ohne diese Signatur bleibt die
+    /// Ursache unsichtbar.
+    pub(crate) fn generation_dom_signature(&self) -> String {
+        let js = r#"(function(){
+var out=[];
+function push(el,kind){
+  try{
+    var r=el.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+    var parts=[kind];
+    var dt=el.getAttribute('data-testid');if(dt)parts.push('testid='+dt);
+    var al=el.getAttribute('aria-label');if(al)parts.push('aria='+al);
+    var ti=el.getAttribute('title');if(ti)parts.push('title='+ti);
+    var sv='';try{var st=el.querySelector('svg title,svg desc');if(st)sv=(st.textContent||'').trim();}catch(e){}
+    if(sv)parts.push('svg='+sv);
+    var tx=((el.innerText||el.textContent||'')+'').replace(/\s+/g,' ').trim().slice(0,40);
+    if(tx)parts.push('txt='+tx);
+    var cls=((el.className||'')+'').toString().slice(0,60);
+    if(cls)parts.push('cls='+cls);
+    out.push(parts.join(' '));
+  }catch(e){}
+}
+// (1) Der Composer zuerst: dort sitzt der Stop-Knopf. Die Seitenleiste hat
+// Dutzende Knoepfe und wuerde die Liste sonstFuell der Sichtbarkeit zuschieben.
+var form=document.querySelector('form');
+if(form){
+  var fl=[];
+  form.querySelectorAll('button,[role=button]').forEach(function(e){
+    try{
+      var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+      var parts=['composer-btn'];
+      ['data-testid','aria-label','title','data-state','data-tooltip-content','id'].forEach(function(a){
+        var v=e.getAttribute(a);if(v)parts.push(a+'='+v);
+      });
+      var sv='';try{var st=e.querySelector('svg title,svg desc');if(st)sv=(st.textContent||'').trim();}catch(x){}
+      if(sv)parts.push('svg='+sv);
+      var cls=((e.className||'')+'').toString().slice(0,50);
+      if(cls)parts.push('cls='+cls);
+      fl.push(parts.join(' '));
+    }catch(e){}
+  });
+  if(fl.length)out.push('COMPOSER['+fl.join(' | ')+']');
+}
+// (2) Alle sichtbaren data-testid-Elemente (ChatGPT markiert damit die
+// relevanten Knoepfe) — ohne die Seitenleiste.
+var dts=[];
+document.querySelectorAll('[data-testid]').forEach(function(e){
+  try{
+    var r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)return;
+    var p=(e.tagName||'')+' testid='+e.getAttribute('data-testid');
+    var al=e.getAttribute('aria-label');if(al)p+=' aria='+al;
+    dts.push(p);
+  }catch(e){}
+});
+if(dts.length)out.push('TESTIDS['+dts.slice(0,40).join(' | ')+']');
+return out.join(' || ');})()"#;
         self.eval_str(js)
     }
 

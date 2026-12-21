@@ -1061,8 +1061,7 @@ mod tests {
         // Fremdes Verzeichnis bleibt verboten.
         let outside = base.join("outside.txt");
         fs::write(&outside, "alt").unwrap();
-        let err =
-            apply_edit_in_roots(&roots, outside.to_str().unwrap(), "alt", "neu").unwrap_err();
+        let err = apply_edit_in_roots(&roots, outside.to_str().unwrap(), "alt", "neu").unwrap_err();
         assert!(err.contains("ausserhalb"), "{err}");
         assert_eq!(fs::read_to_string(&outside).unwrap(), "alt");
     }

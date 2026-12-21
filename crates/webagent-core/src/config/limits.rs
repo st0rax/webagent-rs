@@ -192,7 +192,9 @@ pub fn max_prompt_chars_for(brain_id: &str) -> usize {
     };
     // Env-Override erlaubt Feintuning ohne Rebuild.
     let env_key = format!("WEBAGENT_{}_PROMPT_CHARS", brain_id.to_uppercase());
-    resolve_prompt_chars(env::var(env_key).ok().as_deref()).min(base).max(1000)
+    resolve_prompt_chars(env::var(env_key).ok().as_deref())
+        .min(base)
+        .max(1000)
     // Wenn Env gesetzt und groesser als base: base gewinnt (konservativ).
     // Wenn Env 0/ungueltig: base.
 }

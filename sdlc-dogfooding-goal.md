@@ -1,75 +1,84 @@
-# SDLC-Dogfooding-Ziel — Arbeitsauftrag für `teamleiter`
+**Referenz:** T-1102 — SDLC-Dogfooding-Plan für `teamleiter` (T-1082 Greeting/Docs subset).
 
-> Erstellt 2026-12-12 von Mistral/OpenCode (Projektleitung/Infrastruktur) gemäß
-> `Desktop\Spielewiese\goal.md`. Kein `sdlc.md` vorhanden im Repo — maßgeblich
-> sind daher: `AGENTS.md`, `START_HERE.md`, `docs/WORK_CONTRACT.md` (Abnahme /
-> Inspektor §4), `docs/TASKBOARD.json`, `GOALS.md`.
+# SDLC-Dogfooding-Plan — Arbeitsauftrag für `teamleiter`
 
-## Ziel
+## 1. Ziel
+WebAgent führt als autonomes Team einen vollständigen, nachweislich erfolgreichen Agentic-SDLC-Lauf an einer echten, selbst gewählten Verbesserung des eigenen Systems durch — von Recherche über Implementierung, Review, Tests, Doku bis zur unabhängigen Abnahme. Alle Schritte benötigen überprüfbare Belege.
 
-Nachweislich erfolgreicher Dogfooding-Lauf: WebAgent führt als autonomes Team
-einen vollständigen Agentic-SDLC-Lauf an einer echten, selbst gewählten
-Verbesserung des eigenen Systems durch — von Recherche/Planung über
-Implementierung, Review, Tests, Doku bis zur unabhängigen Abnahme — mit
-überprüfbaren Belegen.
+## 2. Verbindliche Vorgaben
+- `AGENTS.md` (12 Direktiven) und projektspezifische Regeln gelten unverändert.
+- `docs/SDLC-DOGFOODING.md` und `GOALS.md` (G-003) sind die maßgebliche Grundlage.
+- `docs/WORK_CONTRACT.md` §4 (Inspektor-Checkliste) gilt für die Abnahme.
+- `done` = Branch ist in `master` gemergt (`git branch --merged master`).
+- Keine Deployments, Releases, Tags oder Pushes ohne ausdrückliche Nutzerfreigabe.
+- Keine Secrets/Tokens in Doku oder Logs.
 
-## Verbindliche Vorgaben
-
-- `AGENTS.md` (12 Direktiven) und `docs/WORK_CONTRACT.md` gelten unverändert.
-- Abnahme nach `WORK_CONTRACT.md` §4 (Inspektor-Checkliste): Claim vollständig,
-  DoD grün (`cargo test --lib`), Belegpfad wahrheitsgemäß, keine Secrets,
-  kleiner Branch gemergt nach `master`, Working-Tree clean, Ship-Welle
-  (`AGENTS.md` §5a: CURRENT_WORK.md/.json im selben Merge).
-- `done` ist kein Selbstbericht — erst wenn der Branch in `master` steht
-  (`git branch --merged master`).
-- Keine Deployments, Releases, Tags, Pushes ohne ausdrückliche Nutzerfreigabe.
-- Keine Secrets/Cookies/Tokens in Doku oder Logs.
-
-## Agentenrollen (tatsächliche Namen im System)
-
-| Agent | Rolle |
+## 3. Rollen (Namen aus der Konfiguration; die Tabelle ist generisch)
+| Agent | Verantwortung |
 |---|---|
-| `teamleiter` | operativer Leiter, orchestriert den gesamten Lauf |
-| `designer` | Architektur/Analyse/Planung |
-| `rust_coder` | Implementierung |
-| `reviewer` | unabhängiges Code-Review |
-| `acceptance_agent` | unabhängige Gesamtabnahme gegen diese Vorgaben |
-| `dokumentator` | Doku + Proofs aktuell halten |
-| `github_pfleger` | Taskboard/GitHub-Pflege |
+| `teamleiter` | Operative Gesamtleitung, Koordination, Abschlussbericht |
+| `designer` | Architektur, Analyse, Implementierungsplanung |
+| `webagent-rust_coder` | Implementierung, Codekorrekturen |
+| `reviewer` | Unabhängiges Code-Review |
+| `acceptance_agent` | Unabhängige Gesamtabnahme |
+| `dokumentator` | Dokumentation, Proofs, CURRENT_WORK |
+| `github_pfleger` | Taskboard, GitHub, Claims |
 
-## Ablauf (strikt, parallel wo möglich)
+## 4. Phasen (parallel wo möglich)
 
-1. `designer` + `dokumentator` + `github_pfleger` parallel: Bestand analysieren,
-   ein freies/pausiertes Taskboard-Thema wählen bzw. neuesImprovement
-   vorschlagen, Architektur planen, Doku-/Board-Stand prüfen.
-2. `teamleiter` führt `autoresearch-self`-Recherche durch, bewertet und wählt
-   ein Improvement (begründet).
-3. `designer` legt Implementierungsplan vor; Abhängigkeit einhalten.
-4. `rust_coder` implementiert auf eigenem Branch (Scope aus TASKBOARD.json).
-5. `reviewer` prüft unabhängig; Findings werden behoben; Review wiederholt bis
-   Freigabe (eigene Zeile `REVIEW_OK`).
-6. Tests grün (`cargo test --lib`, `cargo clippy --all-targets -- -D warnings`).
-7. Parallel: `dokumentator` (CURRENT_WORK + Proof), `github_pfleger` (Claim/
-   Branch/PR-Pflege im Rahmen der Freigaben).
-8. `acceptance_agent` prüft unabhängig gegen WORK_CONTRACT §4 + dieses Ziel.
-9. `teamleiter` erstellt Abschlussbericht mit Belegen (Logs, Diffs, Exit-Codes,
-   Review-Ergebnis, Acceptance-Ergebnis).
+### Phase 0 — Bestandsaufnahme (jetzt)
+- `teamleiter` liest `AGENTS.md`, `START_HERE.md`, `docs/SDLC-DOGFOODING.md`, `docs/CURRENT_WORK.md`, `docs/TASKBOARD.json`.
+- Prüft Git-Branch, Commit, Working Tree, offene Änderungen.
+- Prüft Erreichbarkeit und Delegationsfähigkeit (`message_agent`).
 
-## Nachweise (Pflicht)
+### Phase 1 — Thema wählen & planen (parallel)
+- `designer`, `dokumentator`, `github_pfleger` analysieren den Bestand parallel.
+- Wählen ein freies/pausiertes Taskboard-Thema oder schlagen ein neues Improvement vor.
+- `dokumentator` prüft Doku-/Board-Stand.
 
+### Phase 2 — Recherche & Auswahl
+- `teamleiter` führt `autoresearch-self`-Recherche durch.
+- Bewertet und wählt ein Improvement (begründet).
+
+### Phase 3 — Architekturplan
+- `designer` legt Implementierungsplan vor; Abhängigkeiten einhalten.
+
+### Phase 4 — Implementierung
+- `webagent-rust_coder` implementiert auf eigenem Branch (Scope aus `docs/TASKBOARD.json`).
+
+### Phase 5 — Review
+- `reviewer` prüft unabhängig.
+- Findings werden behoben; Review wiederholt bis `REVIEW_OK`.
+
+### Phase 6 — Tests
+- `cargo test --lib` grün.
+- `cargo clippy --all-targets -- -D warnings` grün.
+
+### Phase 7 — Doku & Board (parallel zu 6)
+- `dokumentator`: `docs/CURRENT_WORK.md`/`.json` + Proofs aktualisieren.
+- `github_pfleger`: Claim, Branch, PR-Pflege im Rahmen der Freigaben.
+
+### Phase 8 — Unabhängige Abnahme
+- `acceptance_agent` prüft gegen `WORK_CONTRACT.md` §4 + diesen Plan.
+
+### Phase 9 — Abschlussbericht
+- `teamleiter` erstellt Bericht mit Belegen (Logs, Diffs, Exit-Codes, Review, Acceptance).
+
+## 5. Nachweise (Pflicht)
 - Delegations- und Run-Belege (Session-Logs, `launcher_delegation`-Einträge)
 - Diffs/Commits auf benanntem Branch
 - Testergebnisse mit Exit-Codes
 - Review- und Acceptance-Ergebnis
-- aktualisierte `docs/CURRENT_WORK.md`/`.json` und TASKBOARD
+- Aktualisierte `docs/CURRENT_WORK.md`/`.json` und `docs/TASKBOARD.json`
 - Abschlussbericht
 
-## Fehlerbehandlung / Resume
-
-- Bei technischem Fehler: Ursache beheben, Lauf fortsetzen; Zustand in
-  CURRENT_WORK festhalten.
+## 6. Fehlerbehandlung & Wiederaufnahme
+- Bei technischem Fehler: Ursache beheben, Lauf fortsetzen, Zustand in `docs/CURRENT_WORK.md` festhalten.
 - Keine Endlosschleifen; bei systematischem Fehler eskalieren.
 - Parallele Arbeit nur über disjunkte Dateien/Branches/Worktrees.
+
+## 7. Nächster Schritt
+`teamleiter` bestätigt den Erhalt dieses Plans und legt seinen Plan, die vorgesehenen Delegationen und Abhängigkeiten vor.
 
 ## Orden: `rust_coder`, 2026-12-13
 

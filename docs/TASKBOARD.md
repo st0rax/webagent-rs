@@ -277,7 +277,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | 22 | Launcher Grok-Bot Messenger default | enhancement | done | PR #228 · tag v0.12.25 |
 | T-1060 | 22 | Launcher messenger relay (functional chat) | enhancement | done | PR #231 · v0.12.26 · live smoke |
 | T-1061 | 22 | Grok-Bot mesh: Orchestrator + Direktchat + Tools | enhancement | done | PR #232 · v0.12.27 · live smoke |
-| T-1062 | 22 | Launcher-Agent Provider-Session-URL (Kontext) | enhancement | claimed | Branch feat/T-1062-autoresearch-orchestrator-gates |
+| T-1062 | 22 | Launcher-Agent Provider-Session-URL (Kontext) | enhancement | in_progress | Branch feat/autoresearch-orchestrator-gates |
 
 ## Machine-readable mirror (generated from docs/TASKBOARD.json)
 
@@ -451,6 +451,24 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1059 | done |
 | T-1060 | done |
 | T-1061 | done |
-| T-1062 | claimed |
+| T-1062 | in_progress |
+| T-1063 | done |
+| T-1064 | done |
+| T-1065 | done |
+| T-1089 | done |
+| T-1090 | done |
+| T-1091 | done |
+| T-1092 | done |
+| T-1095 | done |
+| T-1096 | done |
+| T-1103 | done |
+| T-1104 | done |
+| T-1105 | done |
+| T-1106 | done |
+| T-1107 | done |
+| T-1108 | done |
+| T-1097 | done |
+| T-1102 | done |
+  - **T-1063/T-1064/T-1065:** `done_at` wird im T-1089-Kandidaten mitgeführt (`2026-12-19T10:05:00+01:00`, Quelle T-1090/Rekoniliation).
 <!-- TASKBOARD-MIRROR-END -->
 

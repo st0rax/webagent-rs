@@ -287,6 +287,22 @@ pub(crate) fn attach_network_observation(
     }
 }
 
+/// D-2 (Runde 2): die Navigations-URL fuer den WebView-Builder.
+///
+/// **Leer (oder nur Leerzeichen) bedeutet: keine Navigation.** Der Tab
+/// startet dann auf about:blank. Das ist der Weg der Startpfade: mit
+/// `with_url` wuerde die harte Navigation sofort beginnen und damit **vor**
+/// dem Liveness-Gate stattfinden — genau der Befund, den das Review in
+/// Runde 1 gemeldet hat.
+pub(crate) fn navigation_url(url: &str) -> Option<&str> {
+    let trimmed = url.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed)
+    }
+}
+
 pub(crate) fn open_page(
     rt: &mut SharedRuntime,
     event_loop: &mut EventLoop<()>,
@@ -362,8 +378,15 @@ Object.defineProperty(navigator, 'webdriver', { get: function() { return undefin
 
     let builder = WebViewBuilder::with_web_context(&mut web_context)
         .with_visible(true)
-        .with_initialization_script(init_script)
-        .with_url(url);
+        .with_initialization_script(init_script);
+    // D-2 (Runde 2): eine **leere** URL oeffnet den Tab ohne Navigation
+    // (about:blank). Das ist der Weg der Startpfade: mit `with_url` wuerde die
+    // harte Navigation sofort beginnen und damit **vor** dem Liveness-Gate
+    // stattfinden — genau der Befund, den das Review in Runde 1 gemeldet hat.
+    let builder = match navigation_url(url) {
+        Some(target) => builder.with_url(target),
+        None => builder,
+    };
     // `with_additional_browser_args` gibt es nur fuer WebView2. Unter Linux
     // fuehrt WebKitGTK keine Kommandozeile, die Argumente entfallen ersatzlos.
     #[cfg(windows)]
@@ -424,4 +447,33 @@ Object.defineProperty(navigator, 'webdriver', { get: function() { return undefin
 pub(crate) fn close_page(rt: &mut SharedRuntime, view_id: ViewId) -> Result<()> {
     rt.pages.remove(&view_id);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::navigation_url;
+
+    /// D-2 (Runde 2): der Tab wird ohne Navigationsziel geoeffnet. Ohne diese
+    /// Eigenschaft wuerde die initiale Navigation **vor** dem Liveness-Gate
+    /// beginnen (Befund 1 des Reviews in Runde 1).
+    #[test]
+    fn leere_url_oeffnet_den_tab_ohne_navigation() {
+        assert_eq!(navigation_url(""), None);
+        assert_eq!(navigation_url("   "), None);
+        assert_eq!(navigation_url("\t\n"), None);
+    }
+
+    /// D-2 (Runde 2): eine echte URL wird unveraendert (nur getrimmt) als
+    /// Navigationsziel uebernommen.
+    #[test]
+    fn echte_url_bleibt_navigationsziel() {
+        assert_eq!(
+            navigation_url("https://chatgpt.com/"),
+            Some("https://chatgpt.com/")
+        );
+        assert_eq!(
+            navigation_url("  https://chatgpt.com/  "),
+            Some("https://chatgpt.com/")
+        );
+    }
 }

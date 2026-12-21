@@ -115,6 +115,42 @@ pub struct AskArgs {
     pub chat_turn: ChatTurnArgs,
 }
 
+/// Conversation-Wiederaufnahme — nur auf `relay`.
+///
+/// Ohne diese Flags bleibt das Verhalten unveraendert (neuer Chat je Relay).
+/// Mit `--conversation-url` oder `--resume-last` wird in einer bestehenden
+/// Provider-Konversation gesendet; die URL muss zum Provider passen.
+///
+/// **Strikt vs. lax:** `--conversation-url` und `--resume-last` sind
+/// **strikt** — schlaegt das Wiederherstellen fehl, endet der Lauf mit einem
+/// Fehler, statt still in einen neuen Chat zu wechseln (der Verlauf waere
+/// verloren). `--resume-lax` ist die **ausdrueckliche** Wahl des laxen
+/// Verhaltens: die gespeicherte Konversation wird best-effort verwendet, und
+/// scheitert das Wiederherstellen, faellt der Lauf in einen neuen Chat
+/// zurueck.
+#[derive(Args, Debug, Clone)]
+pub struct ConversationResumeArgs {
+    /// Bestehende Provider-Konversation (URL) verwenden (strikt)
+    #[arg(long, conflicts_with_all = ["resume_last", "resume_lax"])]
+    pub conversation_url: Option<String>,
+
+    /// Zuletzt gespeicherte Conversation-URL des Brains verwenden (strikt)
+    ///
+    /// Schliesst sich mit `--resume-lax` aus: strikt und lax sind
+    /// widerspruechliche Wahlen, keine kombinierbaren Optionen.
+    #[arg(long, conflicts_with = "resume_lax")]
+    pub resume_last: bool,
+
+    /// Laxer Resume: gespeicherte Conversation best-effort verwenden
+    ///
+    /// Nutzt die gespeicherte Conversation-URL des Brains, faellt aber bei
+    /// fehlgeschlagenem Wiederherstellen in einen neuen Chat zurueck (der
+    /// Verlauf kann verloren gehen). Ohne dieses Flag ist ein Resume strikt.
+    /// Ersetzt `--resume-last` (die beiden schliessen sich aus).
+    #[arg(long)]
+    pub resume_lax: bool,
+}
+
 #[derive(Args, Debug, Clone)]
 pub struct RelayArgs {
     #[command(flatten)]
@@ -125,4 +161,7 @@ pub struct RelayArgs {
 
     #[command(flatten)]
     pub chat_turn: ChatTurnArgs,
+
+    #[command(flatten)]
+    pub conversation: ConversationResumeArgs,
 }

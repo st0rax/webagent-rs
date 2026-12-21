@@ -748,6 +748,28 @@ pub fn parse_tool_response(
     parse_response(raw, tools, choice)
 }
 
+/// Maximale Groesse (in Bytes) einer geparsten Brain-JSON-Antwort (8 MiB).
+pub(crate) const MAX_BRAIN_JSON_BYTES: usize = 8 * 1024 * 1024;
+
+/// Prueft, ob eine Fehlermeldung aus [`parse_brain_json_limited`] wegen
+/// Ueberschreitung von [`MAX_BRAIN_JSON_BYTES`] entstanden ist.
+pub(crate) fn is_brain_json_size_limit_error(message: &str) -> bool {
+    message.starts_with("Brain-JSON-Antwort zu gross:")
+}
+
+/// Parst eine Brain-Antwort als JSON-Wert, nachdem die Byte-Laenge vorab
+/// gegen [`MAX_BRAIN_JSON_BYTES`] geprueft wurde. Die Fehlermeldung
+/// enthaelt ausschliesslich Ist- und Max-Groesse, keinen Inhalt.
+pub(crate) fn parse_brain_json_limited(raw: &str) -> Result<Value, String> {
+    let actual_bytes = raw.len();
+    if actual_bytes > MAX_BRAIN_JSON_BYTES {
+        return Err(format!(
+            "Brain-JSON-Antwort zu gross: {actual_bytes} Bytes (Maximum: {MAX_BRAIN_JSON_BYTES} Bytes)"
+        ));
+    }
+    serde_json::from_str(raw).map_err(|err| err.to_string())
+}
+
 fn parse_response(
     raw: &str,
     tools: &[BrowserTool],
@@ -777,23 +799,32 @@ fn parse_response(
     };
 
     let payload = envelope_json_slice(payload.trim());
-    let envelope: ToolEnvelope = match serde_json::from_str(payload) {
-        Ok(envelope) => envelope,
-        Err(strict_error) => {
-            let repaired = repair_json_string_escapes(payload);
-            let envelope = serde_json::from_str(&repaired).map_err(|repaired_error| {
-                model_output_error(format!(
-                    "Ungueltiger Browser-Tool-Call-Umschlag: {strict_error}; nach Reparatur: {repaired_error}; Rohtext ({} Zeichen) beginnt: {}; an der Fehlerstelle: {}",
-                    payload.chars().count(),
-                    truncate_chars(&payload.escape_debug().to_string(), 120),
-                    excerpt_around_error(&repaired, &repaired_error)
-                ))
-            })?;
-            webagent_core::bench_events::eprint_line(&format!(
-                "[inference] Tool-Call-Umschlag repariert (String-Escapes): {strict_error}"
-            ));
-            envelope
+    let repair_envelope = |strict_error: String| -> Result<ToolEnvelope, String> {
+        let repaired = repair_json_string_escapes(payload);
+        let envelope = serde_json::from_str(&repaired).map_err(|repaired_error| {
+            model_output_error(format!(
+                "Ungueltiger Browser-Tool-Call-Umschlag: {strict_error}; nach Reparatur: {repaired_error}; Rohtext ({} Zeichen) beginnt: {}; an der Fehlerstelle: {}",
+                payload.chars().count(),
+                truncate_chars(&payload.escape_debug().to_string(), 120),
+                excerpt_around_error(&repaired, &repaired_error)
+            ))
+        })?;
+        webagent_core::bench_events::eprint_line(&format!(
+            "[inference] Tool-Call-Umschlag repariert (String-Escapes): {strict_error}"
+        ));
+        Ok(envelope)
+    };
+    // Groessencheck vor jedem Parse (Helper, Meldung ohne Antwortinhalte);
+    // ein zu grosser Umschlag geht nicht in den Reparaturweg.
+    let envelope: ToolEnvelope = match parse_brain_json_limited(payload) {
+        Ok(value) => match serde_json::from_value(value) {
+            Ok(envelope) => envelope,
+            Err(strict_error) => repair_envelope(strict_error.to_string())?,
+        },
+        Err(size_error) if is_brain_json_size_limit_error(&size_error) => {
+            return Err(model_output_error(size_error));
         }
+        Err(strict_error) => repair_envelope(strict_error)?,
     };
     if envelope.tool_calls.is_empty() {
         return Err(model_output_error(
@@ -1416,5 +1447,40 @@ mod tests {
         let error = check_browser_prompt_budget(&too_big).unwrap_err();
         assert!(error.contains("Prompt zu gross fuer die Browser-Oberflaeche"));
         assert!(error.contains(&(MAX_BROWSER_PROMPT_CHARS + 1).to_string()));
+    }
+
+    #[test]
+    fn parse_brain_json_limited_under_and_at_limit() {
+        let secret = "SECRET_MARKER_98765";
+        let under = format!("{{\"msg\":\"{secret}\"}}");
+        let parsed_under = parse_brain_json_limited(&under).expect("unter Limit muss ok sein");
+        assert_eq!(parsed_under["msg"], secret);
+
+        let prefix = "{\"pad\":\"";
+        let suffix = "\"}";
+        let exact_len = MAX_BRAIN_JSON_BYTES;
+        let pad_len = exact_len - prefix.len() - suffix.len();
+        let exact = prefix.to_string() + &"a".repeat(pad_len) + suffix;
+        assert_eq!(exact.len(), MAX_BRAIN_JSON_BYTES);
+        let parsed_exact = parse_brain_json_limited(&exact).expect("genau am Limit muss ok sein");
+        assert!(parsed_exact["pad"].as_str().is_some());
+    }
+
+    #[test]
+    fn parse_brain_json_limited_over_limit_rejects_without_leaking_content() {
+        let secret = "SECRET_BRAIN_PAYLOAD_XYZ";
+        let over_len = MAX_BRAIN_JSON_BYTES + 1;
+        let prefix = "{\"pad\":\"";
+        let suffix = "\"}";
+        let pad_len = over_len - prefix.len() - suffix.len();
+        let oversized = prefix.to_string() + secret + &"b".repeat(pad_len - secret.len()) + suffix;
+        assert_eq!(oversized.len(), over_len);
+
+        let err =
+            parse_brain_json_limited(&oversized).expect_err("ueber Limit muss Fehler liefern");
+        assert!(!err.contains(secret));
+        assert!(!err.contains("\"pad\""));
+        assert!(err.contains(&over_len.to_string()));
+        assert!(err.contains(&MAX_BRAIN_JSON_BYTES.to_string()));
     }
 }

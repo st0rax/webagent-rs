@@ -59,11 +59,23 @@ pub(crate) fn verify_navigation(
 
 pub(crate) fn navigate_back(backend: &WebBrainBackend) -> Result<(), String> {
     let url = backend.brain_url().to_string();
+    // D-2 (Runde 2): auch die Ruecknavigation ist eine harte Navigation und
+    // laeuft durch dasselbe Liveness-Gate. Der Gate-Aufruf aendert **nichts**
+    // an der Stop-Control-Logik: er entscheidet nur, ob navigiert wird.
+    let limits = crate::browser::stall_guard::GateLimits::from_config();
     let mut guard = backend.driver.borrow_mut();
     match guard.as_mut() {
-        Some(driver) => driver
-            .navigate(&url, Duration::from_secs(30))
-            .map_err(|e| e.to_string()),
+        Some(driver) => crate::browser::stall_guard::gated_navigation(
+            driver.as_mut(),
+            &limits,
+            "verify-navigate-back",
+            None,
+            |driver| {
+                driver
+                    .navigate(&url, Duration::from_secs(30))
+                    .map_err(|e| e.to_string())
+            },
+        ),
         None => Err("Backend nicht gestartet".to_string()),
     }
 }
