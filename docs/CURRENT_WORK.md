@@ -7,6 +7,7 @@
 ## D-2-Dokumentation / PR #274 (2026-12-21)
 
 - **PR #274 ist merged:** Merge-Commit `a65e60ef03661f63e5f92424f1779f56743dd2e9` (docs-only; Branch-Head `fd48f5f17cc210103763489cc20441971161c4bf`). Es korrigiert den D-2-Abschnitt: tatsächlicher Merge `3f0f727736669ea39d08cd223293a0f6b87af8c9`, Release `v0.12.33` mit Target `3f0f727...` und Tag-Objekt `1f76504e5f051750d3f6ab95e50a2ba83d6b5844` (kein Ancestor von `master`), Publish-Fakten-Commit `50b19adc20b82c6c65d442151ce6c4d3951a317e`. Der Runde-2c-Re-Review war beim Merge ausstehend; **kein APPROVED-Runde-2c-Beleg** ist im Repo. Das ist ein **Prozess-Gap**; der D2-eigene Gate-Lauf ist nicht nachgewiesen (der Gate-Lauf am D `26c59b7` ist mit SHA-256 `56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e` gepinnt).
+- **Closure-PR #275:** merged als `fa869a2d35fcfbd8ecf23a0ad859ea6e1f8ed003`; er aktualisiert den Top-Level-Snapshot (`master`/`a65e60e...` ist der Content-Final-Head) und den `d2_docs_reconciliation`-Block. Der Prozess-Gap bleibt dokumentiert, nicht behoben.
 - **Grenzen:** Kein Code, keine neuen Release/Tags, kein erneuter D-2-Merge. Der Prozess-Gap wird dokumentiert, nicht behoben. T-1062 bleibt `in_progress`; T-1098/T-1099/T-1100+/T-1101 bleiben Vorschläge. Kein Feature-/Release-/Deploy durch diesen Closure-PR.
 
 ## Greeting/Docs / T-1102 (2026-12-21)

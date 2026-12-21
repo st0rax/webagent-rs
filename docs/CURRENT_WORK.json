@@ -1848,7 +1848,10 @@
     "pr": 274,
     "branch_head": "fd48f5f17cc210103763489cc20441971161c4bf",
     "merge_commit": "a65e60ef03661f63e5f92424f1779f56743dd2e9",
-    "closed_at": "2026-12-21T05:40:00Z",
-    "notes": "Docs-only PR #274 records the actual D-2 merge/publish facts (merge 3f0f727, release target 3f0f727, tag object 1f76504e not an ancestor of master, publish-facts commit 50b19ad) and the round-2c review gap. No APPROVED round-2c verdict is claimed; the process gap remains for owner decision. The D2 own gate run is not recorded in the repo; the D gate at 26c59b7 is pinned with SHA-256 56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e. No code, new release/tag or second D-2 merge."
+    "closed_at": "2026-12-21T05:50:00Z",
+    "notes": "Docs-only PR #274 records the actual D-2 merge/publish facts (merge 3f0f727, release target 3f0f727, tag object 1f76504e not an ancestor of master, publish-facts commit 50b19ad) and the round-2c review gap. No APPROVED round-2c verdict is claimed; the process gap remains for owner decision. The D2 own gate run is not recorded in the repo; the D gate at 26c59b7 is pinned with SHA-256 56961a162c973ab7d98f7449d8abe0b88ba7d8cc0e9d204603ba46f2ccc9838e. No code, new release/tag or second D-2 merge.",
+    "content_final_head": "a65e60ef03661f63e5f92424f1779f56743dd2e9",
+    "closed_via_pr": 275,
+    "closure_merge_commit": "fa869a2d35fcfbd8ecf23a0ad859ea6e1f8ed003"
   }
 }
