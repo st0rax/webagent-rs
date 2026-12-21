@@ -653,11 +653,26 @@ Bestätigung der fehlenden Runde-2c-Prüfung.
 - Publish-Fakten-Commit `50b19adc20b82c6c65d442151ce6c4d3951a317e` auf `master`
   (Doku-only nach dem Merge; dokumentierter Ship-Welle-Gap). Das Deploy aus dem
   Release-Asset ist dort als verifiziert geführt.
-- Runde-2c-Re-Review: war beim Merge ausstehend. **Kein APPROVED-Runde-2c-Beleg
-  ist im Repo.** Das Merge/Release/Deploy erfolgte ohne diese Bestätigung —
-  **Prozess-Gap** gegen die Regel, nur ein gated und unabhängig geprüfter Stand
-  veroeffentlicht zu lassen. Die Freigabe vom 2026-12-15 gilt für einen
-  geprüften Stand; der Stand bei Merge/Release war nicht mit Runde 2c bestätigt.
+- **Round-2c retrospective review (REJECTED):** Fresh conversation
+  `6b28c03b-3524-83eb-b3f5-323754f0fd8b`, reviewed `2026-12-21T05:59:00Z`,
+  bound to IMPLEMENTATION_COMMIT `a0ac3970dd825c8f7522f1238cd939228478c485`
+  / FINAL_HEAD `8939ce5f10aa22aa94c2418074e13e4b5d660242`. **VERDICT:
+  REJECTED**, P0 0/0, P1 0/0, **P2 3/3**, P3 0/0, **DOC_TRUTHFULNESS FALSE**;
+  F1–F6 RESOLVED, F7/F8/F10 PARTIAL, F9 UNRESOLVED; OPEN_FINDINGS F7/F8/F9/F10;
+  NEW_FINDINGS none. Reasons: F7 D2-own gate run missing; F8 tag object
+  `1f76504e5f051750d3f6ab95e50a2ba83d6b5844` vs release target `3f0f727...`
+  unreconciled; F9 the reviewed D2 tree still presents the historical "not
+  published" status as current (the later master docs correction is outside the
+  reviewed D2 tree); F10 final-state regression verification incomplete. This
+  is a rejected retrospective review, not an APPROVED round-2c; the merge/
+  publish happened before it. Artifacts:
+  `review-round2c-retrospective-rejected.txt` / `.json`, raw SHA-256
+  `dbc1619557426f47318e551e2cae41cf16b67019d9242b2f53ef96dc6325a810`.
+  The later master docs correction (PR #274 `a65e60e`, closure #275 `fa869a2`,
+  metadata #276 `81cd618`) is after the reviewed D2 tree; the final master has
+  the post-merge status, but a new review at the final head is required.
+  Next: run the D2 gate at the final head, reconcile the tag/target (owner
+  authorization; do not move the tag without approval), then re-review.
 - D2-eigener Gate-Lauf: **nicht im Repo nachgewiesen**; der Gate-Lauf am D
   `26c59b7` ist mit SHA-256 `56961a...` gepinnt. Ein D2-Lauf war für die
   Runde-2c-Prüfung geplant, fand vor dem Merge/Release aber nicht statt.
