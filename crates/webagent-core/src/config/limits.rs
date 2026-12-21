@@ -199,6 +199,21 @@ pub fn max_prompt_chars_for(brain_id: &str) -> usize {
     // Wenn Env 0/ungueltig: base.
 }
 
+/// Limit fuer direkte Single-Turn-Pfade (API-Chat, CLI-Chat).
+///
+/// Der Managed-Loop kuerzt vorab auf `max_prompt_chars_for` und soll den
+/// Browser nicht mit zu langen Prompts beliefern. Direkte API-Cliques
+/// (z. B. Opencode mit 25k-Zeichen-Contexte) sind dagegen vollstaendige
+/// Client-Prompts und werden nicht stillschweigend gekuerzt. Nur Gemini hat
+/// eine harte Composer-Grenze; die anderen Brains sind live bis 300k belegt.
+pub fn max_direct_prompt_chars_for(brain_id: &str) -> usize {
+    if brain_id == "gemini" {
+        max_prompt_chars_for("gemini")
+    } else {
+        300_000
+    }
+}
+
 fn env_model_limits() -> (u64, u64) {
     resolve_model_limits(
         env::var("WEBAGENT_MODEL_CONTEXT_WINDOW").ok().as_deref(),
@@ -287,6 +302,18 @@ mod tests {
         assert_eq!(
             resolve_prompt_chars(Some("nonsense")),
             DEFAULT_GEMINI_PROMPT_CHARS
+        );
+    }
+
+    #[test]
+    fn direct_prompt_limit_ist_fuer_nicht_gemini_gross() {
+        // Opencode sendet 25.939 Zeichen; der direkte API-Pfad darf den
+        // Management-Cap von 8.000 nicht anwenden.
+        assert_eq!(max_direct_prompt_chars_for("chatgpt"), 300_000);
+        assert!(max_direct_prompt_chars_for("chatgpt") > 25_939);
+        assert_eq!(
+            max_direct_prompt_chars_for("gemini"),
+            max_prompt_chars_for("gemini")
         );
     }
 }

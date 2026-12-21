@@ -484,7 +484,10 @@ fn relay_single_turn_checked(
     // leiten kostete 69-356 s und hinterliess pasted_chars=0, sends=0. Ein
     // uebergrosser Prompt ist kein Brain-Fehler: er bekommt seinen eigenen
     // Grund, auch wenn das Brain gerade in einer Cooldown-Zeit liegt.
-    let prompt_limit = webagent_core::config::max_prompt_chars_for(brain_id);
+    // Direkte API-/CLI-Pfade dürfen keinen Management-Cap anwenden:
+    // Opencode schickt bewusst große Prompts (25k+ Zeichen); der Managed-Loop
+    // kuerzt separat in frame_within_budget/safe_limit.
+    let prompt_limit = webagent_core::config::max_direct_prompt_chars_for(brain_id);
     if prompt_chars > prompt_limit {
         let reason = prompt_too_long_message(brain_id, prompt_chars, prompt_limit);
         webagent_core::brain_score::record_event(
