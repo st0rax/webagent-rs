@@ -1933,7 +1933,9 @@
     "date": "2026-12-21",
     "feature_branch": "feat/autoresearch-orchestrator-gates",
     "feature_head_before_merge": "d8f599715e2733e28fec665dab7d529fbf57428b",
+    "feature_merge_commit": "dbcda7c6b6539e4c359dee3063a74c9ed5e57975",
     "upstream_master": "d719b367698363a9f64fb8ce3ef485b06bdc7bf1",
+    "release_version": "0.12.34",
     "strategy": "git merge --no-ff origin/master, no rebase",
     "conflict_resolution": [
       "kept upstream D-2/T-110x APIs and T-1062 hardening together",

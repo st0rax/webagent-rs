@@ -5,7 +5,7 @@
 - **Testfix:** `non_gemini_prompt_is_not_changed` war gegen den neuen ChatGPT-8.000-Cap falsch und wurde zu `non_gemini_prompt_is_clipped_at_budget` ersetzt (Clip, Marker und exakte Grenze geprüft). Das Produktionsverhalten ist unverändert; der alte Test widersprach der eingebauten Prompt-Budget-Logik.
 - **Gates (2026-12-21, lokal):** `webagent-core` 756 passed, `webagent-transport` 308 passed, `webagent-api` 233 passed; `cargo clippy --all-targets -- -D warnings` grün; `cargo check --features tui` grün; `cargo check --no-default-features` grün; `cargo fmt --all -- --check` grün; `git diff --check` grün. Root-`cargo test --lib` bleibt durch fehlendes `dlltool.exe` der Werkbank blockiert (kein Codebefund; alle drei Crate-Libs sind grün).
 - **Lebendbeleg:** nur `docs/proofs/T-1062/live-hub-review-ok.md` für die Teilstrecke (2026-12-12). Der volle Autoresearch→Ship-Lauf ist nicht nachgelegt; für diesen Merge wird kein `live_review_ok` behauptet.
-- **Status:** Feature-Branch vor dem Merge gepusht. Der Merge-Commit folgt; T-1062 bleibt bis zum Master-Merge `in_progress`, danach Board/CURRENT_WORK auf `done` mit Release- und Deploy-Fakten.
+- **Status:** Merge-Commit `dbcda7c6b6539e4c359dee3063a74c9ed5e57975` ist auf dem Feature-Branch gepusht. Version folgt auf `0.12.34` für den Ship. T-1062 bleibt bis zum Master-Merge `in_progress`, danach Board/CURRENT_WORK auf `done` mit Release- und Deploy-Fakten.
 
 ## Closure / T-1102 (2026-12-21)
 

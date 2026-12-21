@@ -8,7 +8,7 @@
 - Vor dem Merge: `d8f599715e2733e28fec665dab7d529fbf57428b`
 - Upstream: `origin/master` `d719b367698363a9f64fb8ce3ef485b06bdc7bf1` (PR #278)
 - Integration: `git merge --no-ff origin/master`, kein Rebase
-- Merge-Commit: dieser Commit (SHA wird nach dem Commit im Working Tree/`CURRENT_WORK` festgehalten)
+- Merge-Commit: `dbcda7c6b6539e4c359dee3063a74c9ed5e57975`
 - Ergebnis: D-2/T-110x-Upstream und T-1062-Härtungen sind integriert; T-1062 ist bis zum Master-Merge `in_progress`.
 
 ## Semantische Konfliktauflösung
