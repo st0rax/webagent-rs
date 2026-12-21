@@ -663,6 +663,11 @@ fn load_visibility_map() -> serde_json::Map<String, serde_json::Value> {
 }
 
 fn webview_visible(brain: &str) -> bool {
+    // Live-Dogfood / KEEP_WINDOWS: sichtbarer WebView, sonst headless-Create nach
+    // Kill → 0xc0000409 (Live4/5/6 2026-12-12).
+    if std::env::var_os("WEBAGENT_KEEP_WINDOWS_VISIBLE").is_some() {
+        return true;
+    }
     load_visibility_map()
         .get(brain)
         .and_then(|v| v.as_bool())
@@ -1091,6 +1096,42 @@ fn build_agent_prompt_base(
     out
 }
 
+/// REVIEW_OK aus dem Orchestrator-Transcript (Closeout-Fortsetzung).
+///
+/// Das Ship-Gate prüft sonst nur `delegations` des *aktuellen* Turns. Nach einem
+/// Abbruch (ABSENDE) ist REVIEW_OK nur noch als Peer-Antwort im Chat — ohne
+/// diesen Scan erzwingt der Hub eine teure Re-Review (Live3 2026-12-12).
+fn transcript_grants_review_ok(orch: &str) -> bool {
+    let Ok(msgs) = load_transcript(orch) else {
+        return false;
+    };
+    // Nur die *neueste* Reviewer-Peer-Antwort zählt — sonst bleibt ein älteres
+    // REVIEW_OK nach späteren Findings freigabewirksam (Closeout-Falle).
+    for m in msgs.iter().rev().take(48) {
+        let role = m.get("role").and_then(|v| v.as_str()).unwrap_or("");
+        let text = m.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        if role != "peer" {
+            continue;
+        }
+        let lower = text.to_ascii_lowercase();
+        if !(lower.contains("antwort von") && lower.contains("review")) {
+            continue;
+        }
+        return reply_grants_review_ok(text);
+    }
+    false
+}
+
+/// Positives Review-Signal: eine eigene Zeile genau `REVIEW_OK`.
+/// `contains("REVIEW_OK")` allein ist falsch — „REVIEW_OK wird verweigert“ matcht sonst.
+fn reply_grants_review_ok(reply: &str) -> bool {
+    reply.lines().any(|line| {
+        line.trim()
+            .trim_matches(|c: char| c == '*' || c == '`' || c == '"' || c == '\'')
+            .eq_ignore_ascii_case("REVIEW_OK")
+    })
+}
+
 fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
     let local_only = webagent_core::config::local_only_mode();
     let effective_task = if local_only { "" } else { task };
@@ -1117,9 +1158,9 @@ fn pipeline_worker_hint(agent_name: &str) -> &'static str {
         "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
 Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
     } else if n.contains("review") {
-        "Rolle Reviewer: pruefe Diff/Risiko/Tests anhand der Coder-Belege (Dateien, \
-`git diff`, Testausgabe). Kein Commit, kein Push. REVIEW_OK nur wenn Auftrag erfuellt \
-und Beleg ausreicht — keine Freigabe ohne Diff/Tests. Bei Maengeln: Findings."
+        "Rolle Reviewer: pruefe Diff/Risiko/Tests mit read/bash im Windows-Workspace \
+(kein erfundenes /home/user). Kein Commit, kein Push. Freigabe: eine eigene Zeile genau \
+REVIEW_OK — sonst Findings. „REVIEW_OK verweigert“ zaehlt nicht als Freigabe."
     } else if n.contains("github") || n.contains("git-") || n.contains("releas") {
         "Rolle GitHub-Pfleger: nur nach REVIEW_OK. Ship-Welle mit bash/gh: Branch committen/pushen, \
 PR nach master mergen (wenn offen), Tag v* passend zu Cargo.toml pushen, GitHub-Release-Workflow \
@@ -1210,20 +1251,24 @@ Nur bei erfülltem DoD die nächste Stufe starten. Sonst denselben Agenten per \
 message_agent mit konkreter Nachbesserung erneut beauftragen (max. ein paar Zyklen). \
 Du bist Qualitätsgate — nicht blind weiterdelegieren.\n\
 \n\
-Standard-Pipeline (seriell):\n\
-1) Autoresearch: Swarm stimmt Ideen ab (Konsens/Rangliste) — start_autoresearch_self, \
-   dann autoresearch_history (wait_seconds). Gate: Top-1 scope klar und umsetzbar?\n\
-2) Coder: Umsetzung + Diff/Test-Beleg (read/bash/edit/write). Gate: Beleg vollständig?\n\
-3) Reviewer: Diff/Risiko/Tests zur Coder-Antwort. Gate: REVIEW_OK oder zurück an Coder.\n\
-4) GitHub-Pfleger: erst nach REVIEW_OK — commit/push/merge/tag/Release-Workflow; \
-   Asset webagent-windows-x86_64.exe mit URL/SHA. Gate: Release belegt?\n\
-5) Dokumentator: erst nach erfolgreichem GitHub-Schritt — CURRENT_WORK (+.json), Proofs, \
-   TASKBOARD. Gate: Docs-Steward zur Tag/SHA passt?\n\
-6) Kurzfassung fuer Nutzer.\n\
-Ohne Review-OK kein Ship. Dokumentator nicht vor GitHub-Pfleger.\n\
+Ablauf (du bist Hub: jeder Worker meldet an dich, du gibst weiter):\n\
+1) Autoresearch: start_autoresearch_self, dann autoresearch_history (wait_seconds). \
+   Gate: Top-1 klar und umsetzbar?\n\
+2) message_agent → Coder (Top-1 umsetzen). Coder antwortet an dich. Gate: Diff/Test-Beleg?\n\
+3) message_agent → Reviewer (mit Coder-Beleg). Reviewer antwortet an dich.\n\
+4) Findings → zurück an Coder (Nachbesserung), dann erneut Reviewer. \
+   REVIEW_OK → weiter.\n\
+5) Nach REVIEW_OK: github_pfleger UND dokumentator — beide beauftragen \
+   (parallel: zwei message_agent-Calls; Dokumentator nicht erst nach GitHub-Ende warten). \
+   GitHub: commit/push/merge/tag/Release-EXE (webagent-windows-x86_64.exe). \
+   Docs: CURRENT_WORK (+.json), Proofs.\n\
+6) Abschluss: wenn die Kette sauber durch ist, antworte dem Nutzer mit einer klaren \
+   Zusammenfassung (ohne Tool-Umschlag): Top-1 aus Autoresearch, Coder-Ergebnis, \
+   Review (REVIEW_OK/Findings), GitHub (Tag/Asset-URL), Docs (welche Dateien), offene Punkte.\n\
+Ohne Review-OK kein Ship. Kein Worker ueberspringen.\n\
 Gib jedem Worker Task-ID, Pfade und DoD im message_agent-Text mit.\n\
-Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig oder \
-blockiert mit klarer Begruendung.\n",
+Nicht nachfragen was die Aufgabe war; ein Nutzerturn mit Tools bis Pipeline fertig, \
+dann die Zusammenfassung — oder blockiert mit klarer Begruendung.\n",
         );
     }
     if !peers.is_empty() {
@@ -1232,6 +1277,71 @@ blockiert mit klarer Begruendung.\n",
         base.push('.');
     }
     base
+}
+
+/// Dieselbe Aufgabe an denselben Worker: ein Wiederholungsversuch ist erlaubt
+/// (Transient-Fehler), danach muss der Orchestrator berichten/eskalieren statt
+/// das Kontingent erneut zu verbrennen. Reales Muster am 2026-12-13: der
+/// Teamleiter schickte Mini-Schritt A immer wieder an denselben blockierten
+/// Coder, waehrend der Fortschritt bei null blieb.
+const MAX_IDENTICAL_DISPATCHES: u32 = 2;
+
+#[derive(Default)]
+struct DispatchRecord {
+    attempts: u32,
+    last_blocked: bool,
+}
+
+static DISPATCHES: std::sync::Mutex<Option<std::collections::HashMap<String, DispatchRecord>>> =
+    std::sync::Mutex::new(None);
+
+fn task_key(worker: &str, text: &str) -> String {
+    // FNV-1a: stabil, keine extra Crate, ausreichend fuer eine Retry-Sperre.
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in text.as_bytes() {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    format!("{}|{hash:016x}", worker.to_ascii_lowercase())
+}
+
+fn reply_looks_blocked(reply: &str) -> bool {
+    let lower = reply.to_lowercase();
+    [
+        "blockiert",
+        "kontingent",
+        "tool-aufrufe verbleibend",
+        "geht über das hinaus",
+        "abgesendet werden",
+        "nicht abgeschlossen",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+fn dispatch_gate(worker: &str, text: &str) -> Result<(), String> {
+    let key = task_key(worker, text);
+    let mut guard = DISPATCHES.lock().unwrap();
+    let map = guard.get_or_insert_with(std::collections::HashMap::new);
+    if let Some(record) = map.get(&key) {
+        if record.attempts >= MAX_IDENTICAL_DISPATCHES && record.last_blocked {
+            return Err(format!(
+                "Gate: identische Aufgabe wurde bereits {}x an {worker} gesendet und die letzte Antwort war eine Blockade. \
+                 Kein weiterer Retry — berichte den Blockierzustand und eskaliere (anderer Brain/Slot oder Aufgabe praezisieren).",
+                record.attempts
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn record_dispatch(worker: &str, text: &str, reply: &str) {
+    let key = task_key(worker, text);
+    let mut guard = DISPATCHES.lock().unwrap();
+    let map = guard.get_or_insert_with(std::collections::HashMap::new);
+    let record = map.entry(key).or_default();
+    record.attempts += 1;
+    record.last_blocked = reply_looks_blocked(reply);
 }
 
 #[derive(Debug, Clone)]
@@ -1536,6 +1646,7 @@ fn run_worker_turn(
             transcript: WorkerTranscriptFlags::default(),
         });
     }
+    dispatch_gate(worker_name, text)?;
     let spec = load_agent(worker_name)?;
     let task = spec
         .get("task")
@@ -1577,6 +1688,7 @@ fn run_worker_turn(
         save_agent_session_url(worker_name, &brain, url);
     }
     let reply = turn.reply.trim().to_string();
+    record_dispatch(worker_name, text, &reply);
     let worker_agent = append_transcript(worker_name, "agent", &reply).is_ok();
     let sender_peer =
         append_transcript(from, "peer", &format!("Antwort von {worker_name}: {reply}")).is_ok();
@@ -1737,6 +1849,29 @@ where
     attempts[attempt_index].canonical_agent = Some(canonical.clone());
     attempts[attempt_index].agent = canonical.clone();
     attempts[attempt_index].task_id = extract_task_id(&text);
+    let normalized = canonical.to_ascii_lowercase();
+    let is_ship = normalized.contains("github")
+        || normalized.contains("dokumen")
+        || normalized.contains("docs");
+    if is_ship {
+        let review_ok = delegations.iter().any(|d| {
+            d.agent.to_ascii_lowercase().contains("review") && reply_grants_review_ok(&d.reply)
+        }) || transcript_grants_review_ok(orchestrator_name);
+        if !review_ok {
+            let error =
+                "Gate: github_pfleger/dokumentator erst nach REVIEW_OK vom Reviewer".to_string();
+            finish_worker_attempt(
+                attempts,
+                attempt_index,
+                "denied",
+                "review_gate",
+                Some(error.clone()),
+                WorkerTranscriptFlags::default(),
+            );
+            budget.record_outcome("denied", Some(&error));
+            return Err(error);
+        }
+    }
     if let Err(error) = budget.admit_worker_start() {
         finish_worker_attempt(
             attempts,
@@ -3411,6 +3546,72 @@ mod tests {
     }
 
     #[test]
+    fn reply_grants_review_ok_requires_own_line() {
+        assert!(reply_grants_review_ok("REVIEW_OK\n"));
+        assert!(reply_grants_review_ok("ok\nREVIEW_OK\nthanks"));
+        assert!(reply_grants_review_ok("**REVIEW_OK**"));
+        assert!(!reply_grants_review_ok(
+            "Findings:\nREVIEW_OK wird verweigert. Keine Ship-Agenten."
+        ));
+        assert!(!reply_grants_review_ok("kein REVIEW_OK ohne Beleg"));
+        assert!(!reply_grants_review_ok(""));
+    }
+
+    #[test]
+    fn transcript_grants_review_ok_from_peer_reply() {
+        let name = format!(
+            "orch_gate_{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let _ = std::fs::remove_file(transcript_path(&name));
+        append_transcript(&name, "peer", "Antwort von reviewer: Diff ok.\n\nREVIEW_OK").unwrap();
+        assert!(transcript_grants_review_ok(&name));
+        append_transcript(&name, "peer", "Antwort von coder: noch nicht fertig").unwrap();
+        // Neueste Reviewer-Zeile bleibt REVIEW_OK (Coder dazwischen zählt nicht).
+        assert!(transcript_grants_review_ok(&name));
+        append_transcript(
+            &name,
+            "peer",
+            "Antwort von reviewer: Findings:\nNoch nicht.\n",
+        )
+        .unwrap();
+        assert!(
+            !transcript_grants_review_ok(&name),
+            "neuere Findings müssen älteres REVIEW_OK ungültig machen"
+        );
+        let _ = std::fs::remove_file(transcript_path(&name));
+    }
+
+    #[test]
+    fn dispatch_gate_stops_third_identical_blocked_task() {
+        let worker = "test_worker_retry_gate";
+        let text = "Mini-Schritt A: nur eine Aenderung";
+        assert!(dispatch_gate(worker, text).is_ok());
+        record_dispatch(worker, text, "BLOCKIERT – Tool-Kontingent erschöpft");
+        assert!(dispatch_gate(worker, text).is_ok(), "ein Retry ist erlaubt");
+        record_dispatch(worker, text, "BLOCKIERT – Tool-Kontingent erschöpft");
+        let err = dispatch_gate(worker, text).unwrap_err();
+        assert!(err.contains("Kein weiterer Retry"), "{err}");
+        // Andere Aufgabe bleibt frei.
+        assert!(dispatch_gate(worker, "Mini-Schritt B").is_ok());
+    }
+
+    #[test]
+    fn dispatch_gate_allows_retry_after_progress() {
+        let worker = "test_worker_retry_ok";
+        let text = "Schritt mit Fortschritt";
+        record_dispatch(worker, text, "BLOCKIERT");
+        record_dispatch(worker, text, "Datei geaendert, cargo test gruen");
+        assert!(
+            dispatch_gate(worker, text).is_ok(),
+            "nach echtem Fortschritt darf erneut gesendet werden"
+        );
+    }
+
+    #[test]
     fn orchestrator_prompt_enforces_review_before_ship() {
         let p = build_orchestrator_prompt(
             "teamlead",
@@ -3418,11 +3619,13 @@ mod tests {
             "T-1062 umsetzen",
             &["coder".into(), "reviewer".into(), "github".into()],
         );
-        assert!(p.contains("Standard-Pipeline"), "{p}");
+        assert!(p.contains("Ablauf"), "{p}");
         assert!(p.contains("REVIEW_OK"), "{p}");
         assert!(p.contains("Ohne Review-OK"), "{p}");
         assert!(p.contains("Freigabe-Gates"), "{p}");
-        assert!(p.contains("Dokumentator nicht vor GitHub"), "{p}");
+        assert!(p.contains("github_pfleger UND dokumentator"), "{p}");
+        assert!(p.contains("parallel"), "{p}");
+        assert!(p.contains("Zusammenfassung"), "{p}");
         assert!(p.contains("coder"), "{p}");
         assert!(p.contains("message_agent"), "{p}");
         assert!(p.contains("start_autoresearch_self"), "{p}");

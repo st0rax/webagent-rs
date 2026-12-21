@@ -1928,5 +1928,50 @@
     "content_final_head": "a65e60ef03661f63e5f92424f1779f56743dd2e9",
     "closed_via_pr": 275,
     "closure_merge_commit": "fa869a2d35fcfbd8ecf23a0ad859ea6e1f8ed003"
+  },
+  "t1062_merge_wave": {
+    "date": "2026-12-21",
+    "feature_branch": "feat/autoresearch-orchestrator-gates",
+    "feature_head_before_merge": "d8f599715e2733e28fec665dab7d529fbf57428b",
+    "feature_merge_commit": "dbcda7c6b6539e4c359dee3063a74c9ed5e57975",
+    "upstream_master": "d719b367698363a9f64fb8ce3ef485b06bdc7bf1",
+    "release_version": "0.12.34",
+    "strategy": "git merge --no-ff origin/master, no rebase",
+    "conflict_resolution": [
+      "kept upstream D-2/T-110x APIs and T-1062 hardening together",
+      "agent_tools: upstream ManagedTurnRequest/run_managed_tool_turn_with_request_and_relay/relay_turn plus T-1062 require_tools/safe_limit/transcript review gate",
+      "relay: upstream resolve_post_send_conversation; removed duplicated pin redirection",
+      "tool_runner: ensure_local_only_path_allowed + note_file_tool_denial plus Multi-Root helpers",
+      "account_slots: EMAIL_ORDER_LOCK and per-test data dir retained",
+      "taskboard: feat-prefix test retained and updated for active claims",
+      "browser backend: T-1062 canonical URL/stability check plus D-2 gated_navigation",
+      "webview runtime: bounded join plus upstream TOCTOU lock helper; added missing PageDriver import",
+      "launcher: upstream handle_message_agent_call/worker budget/caps plus T-1062 review gate and transcript scan"
+    ],
+    "compile_fixes": [
+      "added crate::page_driver::PageDriver import under webview",
+      "removed duplicate clear_stale_webview_locks implementation; kept upstream helper and public wrapper",
+      "cargo fmt --all applied to merged/formatting diffs"
+    ],
+    "test_fix": {
+      "old_test": "non_gemini_prompt_is_not_changed",
+      "new_test": "non_gemini_prompt_is_clipped_at_budget",
+      "reason": "chatgpt has an 8000-character composer cap; the old assertion expected no clipping and contradicted frame_within_budget",
+      "production_behavior_unchanged": true
+    },
+    "gates": {
+      "date": "2026-12-21",
+      "webagent_core_lib": "756 passed, 0 failed",
+      "webagent_transport_lib": "308 passed, 0 failed",
+      "webagent_api_lib": "233 passed, 0 failed",
+      "clippy_all_targets": "passed with -D warnings",
+      "check_features_tui": "passed",
+      "check_no_default_features": "passed",
+      "cargo_fmt_check": "passed",
+      "git_diff_check": "passed",
+      "root_default_test": "blocked by missing dlltool.exe in this workspace; crate libs green, no code finding"
+    },
+    "live_evidence": "Only docs/proofs/T-1062/live-hub-review-ok.md (teilstrecke, 2026-12-12). Full autoresearch->ship live run was not executed; no live_review_ok claimed for this merge.",
+    "publish_state": "pending: merge commit, feature push, master merge/push, version bump 0.12.34, tag v0.12.34, GitHub release, deploy from release asset"
   }
 }

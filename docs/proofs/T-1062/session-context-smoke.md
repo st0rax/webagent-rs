@@ -11,6 +11,6 @@
 1. `Nur merken: Codewort ist STABURL42. Antworte OK.` → HTTP 200
 2. `Welches Codewort? Nur das Wort.` → Antwort **STABURL42**, `same_url=true` in `coder.session.json`
 
-**Log-Belege:** `Session-Drift` + `post-send URL … behalte Pin` in `data/logs/sessions/*-launcher-*.log`.
+**Log-Belege:** `Session-Drift` + entweder `uebernehme post-send als Pin` (durable Fork) oder `behalte Pin (nicht durable)` in `data/logs/sessions/*-launcher-*.log`. Pre-submit muss auf der Pin-URL landen (sonst Fehler statt Landing-Fork).
 
-**DoD:** Folgeturn ohne `new_chat`-Amnesie; persistierte URL stabil nach Pin-keep (Relay).
+**DoD:** Folgeturn ohne `new_chat`-Amnesie; persistierte URL folgt dem Thread mit der frischen Antwort (Relay).

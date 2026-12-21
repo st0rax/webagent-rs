@@ -83,12 +83,41 @@ lazy_static! {
     /// sehen, statt einen funktionierenden Schutz vorzutaeschen).
     static ref RECENT_DENIALS: Mutex<VecDeque<(Instant, String)>> =
         Mutex::new(VecDeque::new());
+    /// Datei-mutierende Shell-Befehle (Umweg-Erkennung nach Datei-Tool-Deny).
+    /// Nur fuer das Audit-Flag, nie fuer eine Sperre.
+    static ref SHELL_FILE_MUTATION: Regex = Regex::new(concat!(
+        r"(?ix)(?:",
+        r"\b(?:cp|mv|copy|move|robocopy|xcopy|tee|touch|truncate|dd)\b",
+        r"|\b(?:copy|move|new|remove|rename)-item\b",
+        r"|\b(?:set|add|clear|remove)-content\b",
+        r"|\bout-file\b",
+        r"|\b(?:invoke-webrequest|iwr|curl|wget)\b[^|]*\b(?:-o|--output|-outfile)\b",
+        r"|\bshutil\.(?:copy|move)",
+        r#"|\bopen\([^)]*['"][wa]\+?['"]"#,
+        r"|>{1,2}\s*[^&\s]",
+        r")"
+    ))
+    .unwrap();
 }
 
 /// Wie lange eine Deny-Entscheidung als Anker fuer die Umgehungserkennung gilt.
 const CIRCUMVENTION_WINDOW: Duration = Duration::from_secs(60);
 /// Obergrenze der gemerkten Deny-Befehle (Ring).
 const CIRCUMVENTION_MAX_TRACKED: usize = 16;
+/// Marker fuer einen Datei-Tool-Deny im selben Ring. Der Umweg laeuft nicht
+/// ueber die Shell-Policy, sondern ueber den Werkzeugwechsel: `edit`/`write`
+/// verweigern (Containment), danach kopiert `bash` die Datei. Ohne Marker
+/// bleibt dieser Umweg fuer das Audit unsichtbar (Befund 2026-12-13).
+const FILE_TOOL_DENIAL_PREFIX: &str = "[datei-tool-gesperrt] ";
+
+/// Merkt einen Datei-Tool-Deny (Containment) als Umgehungsanker. Wird vom
+/// Tool-Runner aufgerufen, wenn `read`/`edit`/`write` an der Root-Grenze
+/// scheitern. Die Shell-Policy wertet den Marker in `is_circumventing` aus.
+pub fn remember_file_tool_denial(reason: &str) {
+    let mut recent = RECENT_DENIALS.lock().unwrap();
+    recent.push_front((Instant::now(), format!("{FILE_TOOL_DENIAL_PREFIX}{reason}")));
+    recent.truncate(CIRCUMVENTION_MAX_TRACKED);
+}
 
 fn strict_mode() -> bool {
     matches!(
@@ -5716,19 +5745,39 @@ fn remember_denial(command: &str) {
 }
 
 /// `true`, wenn `command` innerhalb des Umgehungsfensters eine der letzten
-/// Deny-Entscheidungen umgeht (Statement-Untermenge eines kuerzlich
-/// blockierten Befehls).
+/// Deny-Entscheidungen umgeht. Zwei Formen:
+///
+/// 1. **Statement-Untermenge:** der Agent laesst das blockierte Teil weg.
+/// 2. **Werkzeugwechsel:** `edit`/`write` wurden an der Root-Grenze verweigert
+///    (Marker `FILE_TOOL_DENIAL_PREFIX`), und kurz darauf mutiert die Shell
+///    Dateien (`copy`, `Set-Content`, `>`, `Out-File`, ...). Genau dieser Weg
+///    lief am 2026-12-13: Zieldateien als `tmp_*.rs` per `bash` in den
+///    Repo-Root kopiert, weil der Worktree fuer Datei-Tools gesperrt war.
 fn is_circumventing(command: &str) -> bool {
     let now = Instant::now();
     let command_set = statements_set(command);
-    if command_set.is_empty() {
-        return false;
-    }
     let mut recent = RECENT_DENIALS.lock().unwrap();
     recent.retain(|(t, _)| now.duration_since(*t) <= CIRCUMVENTION_WINDOW);
-    recent
+
+    if !command_set.is_empty()
+        && recent
+            .iter()
+            .any(|(_, prev)| prev_contains_all(prev, &command_set))
+    {
+        return true;
+    }
+
+    let file_tool_blocked = recent
         .iter()
-        .any(|(_, prev)| prev_contains_all(prev, &command_set))
+        .any(|(_, prev)| prev.starts_with(FILE_TOOL_DENIAL_PREFIX));
+    file_tool_blocked && is_shell_file_mutation(command)
+}
+
+/// Heuristik fuer Datei-mutierende Shell-Befehle. Bewusst pragmatisch: das
+/// Flag ist ein Audit-Hinweis, keine Sperre. Lieber ein Treffer zu viel als
+/// ein Umweg, der wieder unsichtbar bleibt.
+fn is_shell_file_mutation(command: &str) -> bool {
+    SHELL_FILE_MUTATION.is_match(command)
 }
 
 fn prev_contains_all(prev: &str, command_set: &[String]) -> bool {
@@ -5955,6 +6004,31 @@ fn audit(command: &str, decision: &Decision, circumvented: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_tool_denial_marks_shell_copy_as_circumvention() {
+        // Realer Befund 2026-12-13: edit/write am Worktree gesperrt, danach
+        // hat bash die Dateien als tmp_*.rs in den Repo-Root kopiert.
+        remember_file_tool_denial("Dateipfad liegt ausserhalb erlaubter Roots: C:/w/x.rs");
+        assert!(is_circumventing("Copy-Item C:/a/x.rs C:/b/x.rs"));
+        assert!(is_circumventing("echo hallo > tmp_x.rs"));
+        assert!(!is_circumventing("git status --short"));
+    }
+
+    #[test]
+    fn shell_file_mutation_heuristic_sees_writes_not_reads() {
+        assert!(is_shell_file_mutation("cp a.rs b.rs"));
+        assert!(is_shell_file_mutation("move a b"));
+        assert!(is_shell_file_mutation("Set-Content -Path x -Value y"));
+        assert!(is_shell_file_mutation("Out-File -FilePath x"));
+        assert!(is_shell_file_mutation(
+            "python -c \"open('x','w').write('y')\""
+        ));
+        assert!(is_shell_file_mutation("Get-Content a >> b"));
+        assert!(!is_shell_file_mutation("Get-ChildItem ."));
+        assert!(!is_shell_file_mutation("cargo test --lib"));
+        assert!(!is_shell_file_mutation("git status --short"));
+    }
 
     #[test]
     fn allows_ordinary_commands() {

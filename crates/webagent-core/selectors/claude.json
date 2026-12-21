@@ -103,6 +103,9 @@
     "projects",
     "stop_generation"
   ],
+  "submit_retry_when_disabled": [
+    "yes"
+  ],
   "projects_button": [
     "text=Projekte",
     "text=Projects",

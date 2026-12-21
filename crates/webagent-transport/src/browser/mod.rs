@@ -627,7 +627,7 @@ impl WebBrainBackend {
         if sels.is_empty() {
             return false;
         }
-        let coord_body = "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){return {x:r.left+r.width/2,y:r.top+r.height/2};}}";
+        let coord_body = "var els=QA(S[i]);for(var k=0;k<els.length;k++){var el=els[k];var b=el.closest('button')||el;if(b.disabled===true||b.getAttribute('aria-disabled')==='true')continue;var r=b.getBoundingClientRect();if(r.width>0&&r.height>0){return {x:r.left+r.width/2,y:r.top+r.height/2};}}";
         let coords = self
             .eval(&Self::js_scan(
                 &Self::js_selectors(&sels),

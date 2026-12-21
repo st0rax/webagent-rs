@@ -933,8 +933,8 @@ impl WebBrainBackend {
         Some((x, y))
     }
 
-    /// Escape ans Dokument — schliesst offene Menues.
-    fn press_key_escape(&self) -> Result<(), String> {
+    /// Escape ans Dokument — schliesst offene Menues / Inline-Panels.
+    pub(crate) fn press_key_escape(&self) -> Result<(), String> {
         let mut guard = self.driver.borrow_mut();
         let driver = guard
             .as_mut()

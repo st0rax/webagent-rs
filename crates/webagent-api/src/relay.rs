@@ -302,6 +302,18 @@ pub fn relay_agent_turn(
     headless: bool,
     resume_url: Option<&str>,
 ) -> Result<AgentRelayOutcome, RelayError> {
+    // T-1062-Harness: derselbe Guard wie relay_single_turn_checked, damit ein
+    // zu langer Prompt (Composer-Truncation) nicht stillschweigend als
+    // Teilerfolg endet, sondern mit klarer Ursache abbricht.
+    let prompt_chars = message.chars().count();
+    let prompt_limit = webagent_core::config::max_prompt_chars_for(brain_id);
+    if prompt_chars > prompt_limit {
+        return Err(RelayError(prompt_too_long_message(
+            brain_id,
+            prompt_chars,
+            prompt_limit,
+        )));
+    }
     let _guard = AgentRelayGuard::enter(resume_url);
     let text = relay_single_turn(brain_id, message, headless, None, None)?;
     Ok(AgentRelayOutcome {

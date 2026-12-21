@@ -55,7 +55,7 @@ Jeder Arbeits-Zweig (kein `main`) wird nach diesem Muster benannt:
 
 | Typ | wann nutzen | Beispiel |
 |---|---|---|
-| `feature/` | neue Fähigkeit | `feature/T-102-tool-registry` |
+| `feature/` (`feat/` als Kurzform) | neue Fähigkeit | `feature/T-102-tool-registry`, `feat/T-1062-autoresearch-orchestrator-gates` |
 | `fix/` | Fehlerbehebung | `fix/rollback-panic` |
 | `docs/` | Doku/Wissensarbeit | `docs/glossar` |
 | `chore/` | Wartung, einrichten, Meta | `chore/ci` |

@@ -43,15 +43,120 @@ pub fn current_workspace_root() -> Result<PathBuf, String> {
     Ok(cwd)
 }
 
+/// Alle Roots, in denen native Datei-Aktionen arbeiten duerfen.
+///
+/// Der erste Eintrag ist immer der Primaer-Root (`current_workspace_root`).
+/// Danach folgen die bei Git registrierten Worktrees desselben Repos und
+/// zuletzt explizite Zusatz-Roots aus `WEBAGENT_EXTRA_ROOTS` (durch `;`
+/// getrennt).
+///
+/// # Warum das eine Liste ist
+///
+/// `AGENTS.md` §0 verlangt fuer parallele Arbeit getrennte Worktrees. Mit nur
+/// EINEM Root schickte der Auftrag den Coder in einen Pfad, den `edit`/`write`
+/// verweigerten - er wich auf `bash` aus, kopierte die Zieldateien als
+/// `tmp_*.rs` in den Repo-Root und hinterliess damit genau den Dreck, den die
+/// Abnahme ("working tree clean") verbietet. Die Sperre kostete Sicherheit,
+/// statt sie zu bringen. Ein Worktree desselben Repos ist kein Fremdgebiet.
+///
+/// Nicht enthalten sind fremde Verzeichnisse: `C:\Windows` bleibt verboten.
+pub fn allowed_workspace_roots() -> Result<Vec<PathBuf>, String> {
+    let primary = canonical_root(&current_workspace_root()?)?;
+    let mut roots = vec![primary.clone()];
+    for worktree in registered_worktrees(&primary) {
+        if worktree.is_dir() && !roots.contains(&worktree) {
+            roots.push(worktree);
+        }
+    }
+    for extra in extra_roots_from_env() {
+        let Ok(canonical) = extra.canonicalize() else {
+            continue;
+        };
+        if canonical.is_dir() && !roots.contains(&canonical) {
+            roots.push(canonical);
+        }
+    }
+    Ok(roots)
+}
+
+/// Verzeichnis mit den gemeinsamen Git-Metadaten (`<repo>/.git`). Funktioniert
+/// auch, wenn `root` selbst ein verlinkter Worktree ist (dort ist `.git` eine
+/// Datei mit `gitdir: ...`).
+fn git_common_dir(root: &Path) -> Option<PathBuf> {
+    let dot_git = root.join(".git");
+    if dot_git.is_dir() {
+        return dot_git.canonicalize().ok();
+    }
+    let content = fs::read_to_string(&dot_git).ok()?;
+    let target = content.trim().strip_prefix("gitdir:")?.trim();
+    let target = PathBuf::from(target.replace('\\', "/"));
+    let target = if target.is_absolute() {
+        target
+    } else {
+        root.join(target)
+    };
+    // Verlinkter Worktree: <common>/.git/worktrees/<name> -> <common>/.git
+    let mut cursor = target.as_path();
+    while let Some(parent) = cursor.parent() {
+        if parent.file_name().map(|n| n == ".git").unwrap_or(false) {
+            return Some(parent.to_path_buf());
+        }
+        cursor = parent;
+    }
+    None
+}
+
+/// Aus `<repo>/.git/worktrees/*/gitdir` die Arbeitsverzeichnisse aller
+/// registrierten Worktrees. Kein Prozessaufruf: reines Dateisystem, damit es
+/// auch im laufenden Browser-Turn billig und offline ist.
+fn registered_worktrees(root: &Path) -> Vec<PathBuf> {
+    let Some(common) = git_common_dir(root) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    // Der Haupt-Worktree gehoert dazu, wenn `root` selbst ein verlinkter ist.
+    if let Some(main) = common.parent().and_then(|p| p.canonicalize().ok()) {
+        out.push(main);
+    }
+    let Ok(entries) = fs::read_dir(common.join("worktrees")) else {
+        return out;
+    };
+    for entry in entries.flatten() {
+        let Ok(content) = fs::read_to_string(entry.path().join("gitdir")) else {
+            continue;
+        };
+        let target = PathBuf::from(content.trim().replace('\\', "/"));
+        // `gitdir` zeigt auf <worktree>/.git; der Worktree ist dessen Elternordner.
+        let dir = target
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| target.clone());
+        if let Ok(canonical) = dir.canonicalize() {
+            if canonical.is_dir() && !out.contains(&canonical) {
+                out.push(canonical);
+            }
+        }
+    }
+    out
+}
+
+fn extra_roots_from_env() -> Vec<PathBuf> {
+    std::env::var("WEBAGENT_EXTRA_ROOTS")
+        .unwrap_or_default()
+        .split(';')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// Prueft die Schreibweise eines Pfads. `..` ist ausdruecklich erlaubt: die
+/// Sicherheitsgrenze ist das aufgeloeste Ziel (`ensure_inside_any`), nicht die
+/// Syntax. Ein Verbot von `..` hat den Coder nur dazu gebracht, per Shell zu
+/// kopieren - also den ungeprueften Weg zu nehmen.
 fn reject_traversal(path: &Path) -> Result<(), String> {
     if path.as_os_str().is_empty() {
         return Err("leerer Dateipfad ist nicht erlaubt".to_string());
-    }
-    if path.components().any(|c| matches!(c, Component::ParentDir)) {
-        return Err(format!(
-            "Pfad-Traversal mit '..' ist nicht erlaubt: {}",
-            path.display()
-        ));
     }
     if path.components().any(|c| matches!(c, Component::Prefix(_))) && !path.is_absolute() {
         return Err(format!(
@@ -95,25 +200,37 @@ fn candidate_path(root: &Path, path: &Path) -> PathBuf {
     }
 }
 
-fn ensure_inside(root: &Path, canonical: &Path, supplied: &Path) -> Result<(), String> {
-    if canonical == root || canonical.starts_with(root) {
-        Ok(())
-    } else {
-        Err(format!(
-            "Dateipfad liegt ausserhalb des Workspace-Roots {}: {} (aufgeloest: {})",
-            root.display(),
-            supplied.display(),
-            canonical.display()
-        ))
+/// Sicherheitsgrenze: das aufgeloeste Ziel muss in EINEM der erlaubten Roots
+/// liegen. Die Meldung nennt alle Roots, damit ein Brain beim naechsten Versuch
+/// den richtigen Pfad waehlt statt zu raten.
+fn ensure_inside_any(roots: &[PathBuf], canonical: &Path, supplied: &Path) -> Result<(), String> {
+    if roots
+        .iter()
+        .any(|root| canonical == root || canonical.starts_with(root))
+    {
+        return Ok(());
     }
+    let liste = roots
+        .iter()
+        .map(|r| r.display().to_string())
+        .collect::<Vec<_>>()
+        .join(" | ");
+    Err(format!(
+        "Dateipfad liegt ausserhalb erlaubter Roots: {} (aufgeloest: {}). Erlaubt: {}",
+        supplied.display(),
+        canonical.display(),
+        liste
+    ))
 }
 
 /// Loest einen vorhandenen Zielpfad inklusive Symlinks auf und stellt sicher,
-/// dass sein tatsaechliches Ziel innerhalb des Workspace-Roots liegt.
-fn resolve_existing(root: &Path, path: &Path) -> Result<PathBuf, String> {
+/// dass sein tatsaechliches Ziel innerhalb eines erlaubten Roots liegt.
+fn resolve_existing_any(roots: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
     reject_traversal(path)?;
-    let root = canonical_root(root)?;
-    let candidate = candidate_path(&root, path);
+    let base = roots
+        .first()
+        .ok_or_else(|| "kein Workspace-Root konfiguriert".to_string())?;
+    let candidate = candidate_path(base, path);
     if fs::symlink_metadata(&candidate).is_err() {
         return Err(format!(
             "Datei nicht gefunden: {}. Fuer neue Dateien die write-Action nutzen.",
@@ -126,8 +243,8 @@ fn resolve_existing(root: &Path, path: &Path) -> Result<PathBuf, String> {
             path.display()
         )
     })?;
-    ensure_inside(&root, &canonical, path)?;
-    if canonical == root {
+    ensure_inside_any(roots, &canonical, path)?;
+    if roots.contains(&canonical) {
         return Err("Workspace-Root selbst ist keine bearbeitbare Datei".to_string());
     }
     Ok(canonical)
@@ -136,10 +253,12 @@ fn resolve_existing(root: &Path, path: &Path) -> Result<PathBuf, String> {
 /// Validiert einen noch nicht vorhandenen Zielpfad ueber seinen naechsten
 /// existierenden Elternpfad. Dadurch werden auch Symlink-Escapes in bereits
 /// vorhandenen Elternverzeichnissen erkannt.
-fn resolve_new(root: &Path, path: &Path) -> Result<PathBuf, String> {
+fn resolve_new_any(roots: &[PathBuf], path: &Path) -> Result<PathBuf, String> {
     reject_traversal(path)?;
-    let root = canonical_root(root)?;
-    let candidate = candidate_path(&root, path);
+    let base = roots
+        .first()
+        .ok_or_else(|| "kein Workspace-Root konfiguriert".to_string())?;
+    let candidate = candidate_path(base, path);
 
     if fs::symlink_metadata(&candidate).is_ok() {
         return Err(format!(
@@ -160,22 +279,33 @@ fn resolve_new(root: &Path, path: &Path) -> Result<PathBuf, String> {
     let canonical_parent = existing
         .canonicalize()
         .map_err(|e| format!("Elternpfad {} nicht kanonisierbar: {e}", existing.display()))?;
-    ensure_inside(&root, &canonical_parent, path)?;
-    if candidate == root {
+    ensure_inside_any(roots, &canonical_parent, path)?;
+    if roots.contains(&candidate) {
         return Err("Workspace-Root selbst ist keine neue Datei".to_string());
     }
     Ok(candidate)
 }
 
+fn resolve_existing(root: &Path, path: &Path) -> Result<PathBuf, String> {
+    let roots = vec![canonical_root(root)?];
+    resolve_existing_any(&roots, path)
+}
+
 /// Liest eine vorhandene UTF-8-Textdatei relativ zum aktuellen Workspace.
 pub fn read_text(path: &str) -> Result<String, String> {
-    let root = current_workspace_root()?;
-    read_text_in(&root, path)
+    read_text_in_roots(&allowed_workspace_roots()?, path)
 }
 
 /// Liest eine vorhandene UTF-8-Textdatei innerhalb von `workspace_root`.
 pub fn read_text_in(workspace_root: &Path, path: &str) -> Result<String, String> {
-    let p = resolve_existing(workspace_root, Path::new(path))
+    let roots = vec![canonical_root(workspace_root)?];
+    read_text_in_roots(&roots, path)
+}
+
+/// Wie [`read_text_in`], aber gegen eine Menge erlaubter Roots (Repo +
+/// Worktrees). Das ist der Pfad, den der laufende Harness benutzt.
+pub fn read_text_in_roots(roots: &[PathBuf], path: &str) -> Result<String, String> {
+    let p = resolve_existing_any(roots, Path::new(path))
         .map_err(|e| format!("read fehlgeschlagen: {e}"))?;
     if !p.is_file() {
         return Err(format!("read fehlgeschlagen: Datei nicht gefunden: {path}"));
@@ -190,8 +320,7 @@ pub fn read_text_in(workspace_root: &Path, path: &str) -> Result<String, String>
 /// kein UTF-8, Anker nicht gefunden (mit Zeilenenden-Toleranz CRLF↔LF),
 /// Anker mehrdeutig (Trefferzahl).
 pub fn apply_edit(path: &str, old: &str, new: &str) -> Result<String, String> {
-    let root = current_workspace_root()?;
-    apply_edit_in(&root, path, old, new)
+    apply_edit_in_roots(&allowed_workspace_roots()?, path, old, new)
 }
 
 /// Variante mit explizitem Workspace-Root, unter anderem fuer isolierte Tests
@@ -202,7 +331,19 @@ pub fn apply_edit_in(
     old: &str,
     new: &str,
 ) -> Result<String, String> {
-    let p = resolve_existing(workspace_root, Path::new(path))
+    let roots = vec![canonical_root(workspace_root)?];
+    apply_edit_in_roots(&roots, path, old, new)
+}
+
+/// Wie [`apply_edit_in`], aber gegen eine Menge erlaubter Roots (Repo +
+/// Worktrees). Das ist der Pfad, den der laufende Harness benutzt.
+pub fn apply_edit_in_roots(
+    roots: &[PathBuf],
+    path: &str,
+    old: &str,
+    new: &str,
+) -> Result<String, String> {
+    let p = resolve_existing_any(roots, Path::new(path))
         .map_err(|e| format!("edit fehlgeschlagen: {e}"))?;
     if !p.is_file() {
         return Err(format!(
@@ -392,14 +533,24 @@ fn anchor_ambiguous(path: &str, count: usize) -> String {
 /// Schreibt eine NEUE Datei. Existiert `path` bereits, schlägt die Aktion fehl
 /// (Änderungen an Bestandsdateien laufen über `edit` — kein stilles Überschreiben).
 pub fn apply_write(path: &str, content: &str) -> Result<String, String> {
-    let root = current_workspace_root()?;
-    apply_write_in(&root, path, content)
+    apply_write_in_roots(&allowed_workspace_roots()?, path, content)
 }
 
 /// Variante mit explizitem Workspace-Root. Neue Elternverzeichnisse werden erst
 /// nach erfolgreicher Escape-/Symlink-Pruefung angelegt.
 pub fn apply_write_in(workspace_root: &Path, path: &str, content: &str) -> Result<String, String> {
-    let p = resolve_new(workspace_root, Path::new(path))
+    let roots = vec![canonical_root(workspace_root)?];
+    apply_write_in_roots(&roots, path, content)
+}
+
+/// Wie [`apply_write_in`], aber gegen eine Menge erlaubter Roots (Repo +
+/// Worktrees). Das ist der Pfad, den der laufende Harness benutzt.
+pub fn apply_write_in_roots(
+    roots: &[PathBuf],
+    path: &str,
+    content: &str,
+) -> Result<String, String> {
+    let p = resolve_new_any(roots, Path::new(path))
         .map_err(|e| format!("write fehlgeschlagen: {e}"))?;
     let safe_target = if let Some(parent) = p.parent() {
         if !parent.as_os_str().is_empty() {
@@ -411,15 +562,13 @@ pub fn apply_write_in(workspace_root: &Path, path: &str, content: &str) -> Resul
             })?;
             // Nach dem Anlegen erneut kanonisieren: ein schon vorhandener
             // Symlink-Elternpfad darf auch in diesem Fenster nicht entkommen.
-            let root =
-                canonical_root(workspace_root).map_err(|e| format!("write fehlgeschlagen: {e}"))?;
             let canonical_parent = parent.canonicalize().map_err(|e| {
                 format!(
                     "write fehlgeschlagen: Elternpfad {} nicht kanonisierbar: {e}",
                     parent.display()
                 )
             })?;
-            ensure_inside(&root, &canonical_parent, Path::new(path))
+            ensure_inside_any(roots, &canonical_parent, Path::new(path))
                 .map_err(|e| format!("write fehlgeschlagen: {e}"))?;
             let file_name = p
                 .file_name()
@@ -758,14 +907,19 @@ mod tests {
     fn edit_batch_verweigert_workspace_escape() {
         let root = test_root().join(format!("batch_escape_{}", std::process::id()));
         fs::create_dir_all(&root).unwrap();
+        // `..` ist erlaubt, solange das aufgeloeste Ziel im Root liegt. Hier
+        // liegt es ausserhalb: Parent-Datei anlegen, damit der Test wirklich die
+        // Containment-Pruefung trifft (und nicht nur "Datei nicht gefunden").
+        let outside = root.parent().unwrap().join("outside.txt");
+        fs::write(&outside, "a").unwrap();
         let edits = vec![EditOperation {
             path: "../outside.txt".into(),
             old_string: "a".into(),
             new_string: "b".into(),
         }];
-        assert!(apply_edit_batch_in(&root, &edits)
-            .unwrap_err()
-            .contains("Traversal"));
+        let err = apply_edit_batch_in(&root, &edits).unwrap_err();
+        assert!(err.contains("ausserhalb"), "{err}");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "a");
     }
 
     #[test]
@@ -848,17 +1002,68 @@ mod tests {
     }
 
     #[test]
-    fn file_actions_reject_parent_traversal() {
-        let root = test_root().join(format!("{}_traversal_root", std::process::id()));
+    fn file_actions_allow_parent_traversal_inside_root() {
+        // Bis 2026-12-13 wurde `..` syntaktisch verboten. Der Coder wich
+        // daraufhin auf `bash` aus (ungeprueft) und hinterliess tmp_*.rs im
+        // Repo. Die Grenze ist das aufgeloeste Ziel, nicht die Schreibweise.
+        let root = unique_test_root("traversal_root");
         fs::create_dir_all(root.join("sub")).unwrap();
         let existing = root.join("target.txt");
         fs::write(&existing, "alt").unwrap();
 
-        let edit = apply_edit_in(&root, "sub/../target.txt", "alt", "neu").unwrap_err();
-        assert!(edit.contains("Pfad-Traversal"), "{edit}");
-        let write = apply_write_in(&root, "sub/../neu.txt", "neu").unwrap_err();
-        assert!(write.contains("Pfad-Traversal"), "{write}");
-        assert_eq!(fs::read_to_string(existing).unwrap(), "alt");
+        apply_edit_in(&root, "sub/../target.txt", "alt", "neu").unwrap();
+        assert_eq!(fs::read_to_string(&existing).unwrap(), "neu");
+
+        apply_write_in(&root, "sub/../neu.txt", "neu").unwrap();
+        assert_eq!(fs::read_to_string(root.join("neu.txt")).unwrap(), "neu");
+    }
+
+    #[test]
+    fn file_actions_reject_parent_traversal_that_escapes_root() {
+        let base = unique_test_root("traversal_escape");
+        let root = base.join("root");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        let outside = base.join("outside.txt");
+        fs::write(&outside, "alt").unwrap();
+
+        let err = apply_edit_in(&root, "sub/../../outside.txt", "alt", "neu").unwrap_err();
+        assert!(err.contains("ausserhalb"), "{err}");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "alt");
+    }
+
+    #[test]
+    fn file_actions_allow_second_root_but_not_foreign_dir() {
+        // Der reale Fall: Haupt-Repo als Root 1, Coder-Worktree als Root 2.
+        let base = unique_test_root("multi_root");
+        let repo = base.join("repo");
+        let worktree = base.join("worktree");
+        fs::create_dir_all(repo.join("crates")).unwrap();
+        fs::create_dir_all(worktree.join("crates")).unwrap();
+        let roots = vec![
+            repo.canonicalize().unwrap(),
+            worktree.canonicalize().unwrap(),
+        ];
+
+        // Relativer Pfad bleibt im Primaer-Root.
+        apply_write_in_roots(&roots, "crates/a.txt", "eins").unwrap();
+        assert!(repo.join("crates/a.txt").is_file());
+
+        // Absoluter Pfad in den Worktree ist erlaubt (write + read + edit).
+        let target = worktree.join("crates").join("b.txt");
+        apply_write_in_roots(&roots, target.to_str().unwrap(), "zwei").unwrap();
+        assert_eq!(
+            read_text_in_roots(&roots, target.to_str().unwrap()).unwrap(),
+            "zwei"
+        );
+        apply_edit_in_roots(&roots, target.to_str().unwrap(), "zwei", "drei").unwrap();
+        assert_eq!(fs::read_to_string(&target).unwrap(), "drei");
+
+        // Fremdes Verzeichnis bleibt verboten.
+        let outside = base.join("outside.txt");
+        fs::write(&outside, "alt").unwrap();
+        let err = apply_edit_in_roots(&roots, outside.to_str().unwrap(), "alt", "neu").unwrap_err();
+        assert!(err.contains("ausserhalb"), "{err}");
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "alt");
     }
 
     #[test]

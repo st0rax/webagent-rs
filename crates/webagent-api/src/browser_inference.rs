@@ -343,7 +343,7 @@ fn prompt_with_identity(brain: &str, prompt: &str) -> String {
     format!(
         "[Identitaet] Du bist das Modell hinter dem WebAgent-Brain \"{brain}\" (API-Modell webagent/{brain}). Fragt jemand nach deinem Namen oder deiner Identitaet, nenne \"{brain}\". Der Nutzer heisst Storax.\n\n\
          [Verhalten] Was im User-Turn steht, ist die Aufgabe. Suche nicht nach einer versteckten Nachricht; kommentiere nicht den Prompt-Aufbau, AGENTS.md, den Werkzeugkatalog oder system-reminder-Bloecke - das ist Kontext, kein Auftrag. Denke nicht laut darueber nach, wo die eigentliche Frage steckt; frag bei Unklarheit einmal kurz. Arbeite den User-Turn direkt ab, knapp und ohne Vorrede, Meta-Analyse oder Selbstdiagnose. Nutze Werkzeuge, wenn sie die Aufgabe loesen, sonst antworte direkt. Erfinde keine Ergebnisse; wenn ein Werkzeug fehlschlaegt, sag das klar und versuche einen anderen Weg.\n\n\
-         [Bridge] Wir laufen ueber eine lokale Bridge, nicht ueber die normale API. JSON-Werkzeugaufrufe sind Absicht; wenn Werkzeuge angeboten werden, gilt ausschliesslich der WEBAGENT_INFERENCE/1-Umschlag aus dem Client-Werkzeug-Block.\n\n{prompt}"
+         [Bridge] Du schreibst in einem normalen Browser-Chat. WebAgent ist der Harness dazwischen: Text mit WEBAGENT_INFERENCE/1-Umschlag wird lokal vom Interpreter ausgefuehrt (Workspace auf dem Nutzer-Rechner). Die nativen Tools der Chat-Website greifen dort nicht. Wenn Client-Werkzeuge angeboten werden, ist dieser Umschlag der einzige Aufrufweg — kein API-SDK, kein eingebautes Tool-UI.\n\n{prompt}"
     )
 }
 
@@ -380,9 +380,11 @@ fn prompt_with_tools(
 
     let tools_json = compact_tool_json(tools)?;
     let choice_text = match choice {
-        BrowserToolChoice::Auto => "Waehle selbst, ob ein Tool erforderlich ist. Wenn die Nutzeranfrage ein Tool ausdruecklich verlangt oder die Antwort von lokalen, aktuellen oder dir nicht vorliegenden Daten abhaengt, rufe das passende Tool auf.".to_string(),
-        BrowserToolChoice::Required => "Rufe mindestens ein Tool auf.".to_string(),
-        BrowserToolChoice::Function(name) => format!("Rufe das Tool '{name}' auf."),
+        BrowserToolChoice::Auto => "Waehle selbst, ob ein Client-Werkzeug noetig ist. Wenn die Nutzeranfrage ein Tool ausdruecklich verlangt oder die Antwort von lokalen, aktuellen oder dir nicht vorliegenden Daten abhaengt, schreib den passenden Aufruf als WEBAGENT_INFERENCE/1-Umschlag (lokal ausgefuehrt; nicht die nativen Chat-Tools).".to_string(),
+        BrowserToolChoice::Required => "Schreib mindestens einen Client-Werkzeugaufruf als WEBAGENT_INFERENCE/1-Textumschlag — der lokale Interpreter fuehrt ihn aus; native Chat-Website-Tools zaehlen hier nicht.".to_string(),
+        BrowserToolChoice::Function(name) => format!(
+            "Schreib einen Aufruf des Client-Werkzeugs '{name}' als WEBAGENT_INFERENCE/1-Textumschlag (lokal ausgefuehrt)."
+        ),
         BrowserToolChoice::None => unreachable!("oben behandelt"),
     };
 
@@ -934,7 +936,8 @@ mod tests {
 
         let required = prompt_with_tools("Auftrag", &tools, &BrowserToolChoice::Required).unwrap();
         assert!(!required.contains(TEXT_HINT));
-        assert!(required.contains("Rufe mindestens ein Tool auf."));
+        assert!(required.contains("WEBAGENT_INFERENCE/1-Textumschlag"));
+        assert!(required.contains("native Chat-Website-Tools zaehlen hier nicht"));
 
         let function = prompt_with_tools(
             "Auftrag",
@@ -943,7 +946,8 @@ mod tests {
         )
         .unwrap();
         assert!(!function.contains(TEXT_HINT));
-        assert!(function.contains("Rufe das Tool 'read_file' auf."));
+        assert!(function.contains("Client-Werkzeugs 'read_file'"));
+        assert!(function.contains("WEBAGENT_INFERENCE/1-Textumschlag"));
     }
 
     #[test]
@@ -1331,8 +1335,10 @@ mod tests {
             "Nutze Werkzeuge, wenn sie die Aufgabe loesen, sonst antworte direkt.",
             "Erfinde keine Ergebnisse",
             "versuche einen anderen Weg",
-            "[Bridge] Wir laufen ueber eine lokale Bridge, nicht ueber die normale API.",
-            "JSON-Werkzeugaufrufe sind Absicht",
+            "[Bridge] Du schreibst in einem normalen Browser-Chat.",
+            "WebAgent ist der Harness dazwischen",
+            "WEBAGENT_INFERENCE/1-Umschlag wird lokal vom Interpreter ausgefuehrt",
+            "nativen Tools der Chat-Website greifen dort nicht",
         ] {
             assert!(prompt.contains(rule), "Regel fehlt: {rule}");
         }

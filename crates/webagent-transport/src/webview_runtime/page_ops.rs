@@ -265,6 +265,7 @@ pub(crate) fn navigation_ready_state(state: Option<&str>) -> bool {
 
 /// Gleiche Origin (Scheme+Host+Port). Liegt bewusst in page_ops (unter
 /// browser_pool), damit Soft-Reuse/Navigate keinen Aufwaerts-Import brauchen.
+#[allow(dead_code)] // soft-reuse nutzt inzwischen same_conversation; Helper bleibt fuer Origin-Checks
 pub(crate) fn same_browser_origin(current: &str, target: &str) -> bool {
     fn origin(url: &str) -> Option<String> {
         let url = url.trim();
@@ -358,11 +359,12 @@ pub(crate) fn navigate_url(
     event_loop: &mut EventLoop<()>,
 ) -> Result<()> {
     nudge_compositor(webview, window, event_loop);
-    // Soft-reuse / open_page: wenn die Origin schon offen UND ready ist,
-    // kein zweites hard load_url (friert mistral). Sonst normal laden —
-    // with_url allein bringt readyState oft nicht zuverlaessig.
-    let already_ready = current_url(webview).ok().is_some_and(|cur| {
-        same_browser_origin(&cur, url)
+    // Soft-reuse nur wenn wir SCHON auf derselben Conversation-URL sitzen.
+    // Frueher: same_origin + readyState → Skip. Das hat Pin-Restore von
+    // `chatgpt.com/` nach `chatgpt.com/c/<id>` stillschweigend verworfen
+    // (Live-Hub: endlose Session-Drift / Pin verworfen).
+    let already_on_target = current_url(webview).ok().is_some_and(|cur| {
+        webagent_core::session_log::same_conversation(&cur, url)
             && eval_js_with_timeout(
                 webview,
                 "document.readyState",
@@ -372,7 +374,7 @@ pub(crate) fn navigate_url(
             .ok()
             .is_some_and(|v| navigation_ready_state(v.as_str()))
     });
-    if already_ready {
+    if already_on_target {
         nudge_compositor(webview, window, event_loop);
         return Ok(());
     }

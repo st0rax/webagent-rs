@@ -58,7 +58,7 @@ $current = git branch --show-current
 $ok = $false
 if ($lastExitCode -eq 0) {
     if ($current -eq 'master') { $ok = $true }
-    elseif ($current -match '^(feature|fix|docs|chore|refactor|test)[/-]') { $ok = $true }
+    elseif ($current -match '^(feature|feat|fix|docs|chore|refactor|test)[/-]') { $ok = $true }
 }
 if (-not $ok) {
     throw "Commit nur auf master oder einem benannten Arbeits-Zweig erlaubt (aktuell: $current). Siehe docs/GIT_GLOSSAR.md."

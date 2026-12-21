@@ -171,12 +171,32 @@ pub fn resolve_prompt_chars(raw: Option<&str>) -> usize {
 /// (live bis 300k Zeichen belegt). Null bedeutet "keine Grenze" und wird
 /// nie als solche fehlinterpretiert: ein ungueltiger Env-Wert faellt auf den
 /// Messwert zurueck.
+/// Gemessene Composer-Grenzen (Zeichen) je Brain. Werte aus echten
+/// Truncation-Fehlern (2026-12-13): deepseek ~4k, zai ~19k, chatgpt ~?.
+/// Konservativ gewaehlt, damit der Prompt nie mehr als der Composer
+/// aufnimmt — sonst sendet der Browser stillschweigend nur einen Teil.
 pub fn max_prompt_chars_for(brain_id: &str) -> usize {
     if brain_id == "gemini" {
-        resolve_prompt_chars(env::var("WEBAGENT_GEMINI_PROMPT_CHARS").ok().as_deref())
-    } else {
-        usize::MAX
+        return resolve_prompt_chars(env::var("WEBAGENT_GEMINI_PROMPT_CHARS").ok().as_deref());
     }
+    // Konservative Schranken aus beobachteten Composer-Truncations.
+    let base = match brain_id {
+        "deepseek" => 12000,
+        "chatgpt" => 8000,
+        "zai" => 15000,
+        "claude" => 15000,
+        "mistral" => 6000,
+        "kimi" => 6000,
+        "qwen" => 6000,
+        _ => 8000,
+    };
+    // Env-Override erlaubt Feintuning ohne Rebuild.
+    let env_key = format!("WEBAGENT_{}_PROMPT_CHARS", brain_id.to_uppercase());
+    resolve_prompt_chars(env::var(env_key).ok().as_deref())
+        .min(base)
+        .max(1000)
+    // Wenn Env gesetzt und groesser als base: base gewinnt (konservativ).
+    // Wenn Env 0/ungueltig: base.
 }
 
 fn env_model_limits() -> (u64, u64) {
@@ -259,7 +279,8 @@ mod tests {
     #[test]
     fn prompt_cap_nur_fuer_gemini_und_mit_fallback() {
         assert_eq!(max_prompt_chars_for("gemini"), DEFAULT_GEMINI_PROMPT_CHARS);
-        assert_eq!(max_prompt_chars_for("chatgpt"), usize::MAX);
+        assert_eq!(max_prompt_chars_for("chatgpt"), 8000);
+        assert_eq!(max_prompt_chars_for("deepseek"), 12000);
         assert_eq!(resolve_prompt_chars(None), 24_000);
         assert_eq!(resolve_prompt_chars(Some(" 1000 ")), 1_000);
         assert_eq!(resolve_prompt_chars(Some("0")), DEFAULT_GEMINI_PROMPT_CHARS);
