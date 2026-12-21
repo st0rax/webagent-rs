@@ -1,3 +1,5 @@
+> **Referenz:** historischer Harness-Beleg aus 2026-12-13 (Archiv/Referenz, kein aktiver Betriebsstaat).
+
 # Harness-Fix: Datei-Roots für Worktrees (2026-12-13)
 
 **Auslöser:** Dogfooding-Lauf 2026-12-12/13. Der Coder sollte in

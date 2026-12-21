@@ -1,3 +1,5 @@
+> **Referenz:** historischer Live-Beleg aus 2026-12-12 (Archiv/Referenz, kein aktiver Betriebsstaat).
+
 # T-1062 Live Hub — REVIEW_OK (Teilstrecke)
 
 **Session:** `20261212-184518-launcher-18264.log`  

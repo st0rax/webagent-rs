@@ -1,3 +1,5 @@
+> **Referenz:** historischer Live-Status aus 2026-12-12 (Archiv/Referenz, kein aktiver Betriebsstaat).
+
 # T-1062 Live Hub — Stand 2026-12-12 Abend
 
 ## Erreicht
