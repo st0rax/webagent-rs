@@ -58,10 +58,14 @@ impl WebBrainBackend {
         // Absendeknopf. `looks_like_length_rejection` sucht in TEXTEN und kann
         // eine Ablehnung, die nur ein grauer Knopf ist, nie sehen.
         if self.send_button_disabled() == Some(true) {
+            let hint = self
+                .blocking_dialog_text()
+                .map(|t| format!(" Dialog/Panel: \"{t}\""))
+                .unwrap_or_default();
             return format!(
                 "send_phase=submit: {SEND_DISABLED_MARKER}: Absendeknopf ist deaktiviert, obwohl der Text \
                  vollstaendig im Composer steht ({attempts} Versuche) — die Oberflaeche \
-                 verweigert das Absenden ohne Meldung"
+                 verweigert das Absenden ohne Meldung.{hint}"
             );
         }
         if let Some(overlay) = self.blocking_dialog_text() {

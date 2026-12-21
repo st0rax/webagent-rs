@@ -206,6 +206,20 @@ impl PoolControl {
 /// Schreibt eine Datei vollständig in eine gleichgeordnete temporäre Datei und
 /// veröffentlicht sie anschließend per atomarem Replace.
 pub fn atomic_write(path: &Path, contents: &[u8]) -> std::io::Result<()> {
+    atomic_write_with(path, contents, |_| Ok(()))
+}
+
+/// Wie [`atomic_write`], ruft aber nach `sync_all` und VOR dem Replace
+/// `before_replace(tmp)` auf. Schlaegt der Hook fehl, bleibt die Zieldatei
+/// unveraendert und die Temp-Datei wird entfernt (Test-Hook fuer Abbrueche).
+pub(crate) fn atomic_write_with<F>(
+    path: &Path,
+    contents: &[u8],
+    before_replace: F,
+) -> std::io::Result<()>
+where
+    F: FnOnce(&Path) -> std::io::Result<()>,
+{
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     fs::create_dir_all(parent)?;
 
@@ -215,7 +229,8 @@ pub fn atomic_write(path: &Path, contents: &[u8]) -> std::io::Result<()> {
         file.write_all(contents)?;
         file.sync_all()?;
         drop(file);
-        atomic_replace(&tmp, path)
+        before_replace(&tmp)?;
+        replace_with_retry(&tmp, path)
     })();
 
     if result.is_err() {
@@ -232,6 +247,32 @@ fn sibling_temp_path(path: &Path, purpose: &str) -> PathBuf {
         .and_then(|name| name.to_str())
         .unwrap_or("pool");
     path.with_file_name(format!(".{name}.{purpose}-{}-{seq}", std::process::id()))
+}
+
+/// Unter Windows scheitert das Replace voruebergehend mit `PermissionDenied`
+/// (os error 5/32/33), solange ein anderer Thread/Prozess das Ziel gerade
+/// liest oder ersetzt. Kurzer Retry mit Backoff statt nicht-atomarem Fallback.
+fn replace_with_retry(from: &Path, to: &Path) -> std::io::Result<()> {
+    let mut attempt = 0u32;
+    loop {
+        match atomic_replace(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e)
+                if cfg!(windows)
+                    && attempt < 40
+                    && matches!(
+                        e.kind(),
+                        std::io::ErrorKind::PermissionDenied | std::io::ErrorKind::WouldBlock
+                    ) =>
+            {
+                attempt += 1;
+                std::thread::sleep(std::time::Duration::from_millis(
+                    5 * u64::from(attempt.min(10)),
+                ));
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -275,6 +316,56 @@ fn atomic_replace(from: &Path, to: &Path) -> std::io::Result<()> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn atomic_test_dir(tag: &str) -> PathBuf {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!("wa_atomic_{tag}_{}_{nanos}", std::process::id()))
+    }
+
+    #[test]
+    fn atomic_write_abbruch_vor_replace_laesst_ziel_intakt() {
+        let dir = atomic_test_dir("abort");
+        fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("state.json");
+        fs::write(&target, b"alt-intakt").unwrap();
+
+        let mut seen_tmp = None;
+        let err = atomic_write_with(&target, b"neu-nicht-sichtbar", |tmp| {
+            seen_tmp = Some(tmp.to_path_buf());
+            // Temp-Datei ist vollstaendig geschrieben, Ziel noch unberuehrt.
+            assert_eq!(fs::read(tmp).unwrap(), b"neu-nicht-sichtbar");
+            assert_eq!(fs::read(&target).unwrap(), b"alt-intakt");
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Other,
+                "simulierter Abbruch",
+            ))
+        })
+        .unwrap_err();
+
+        assert_eq!(err.to_string(), "simulierter Abbruch");
+        assert_eq!(
+            fs::read(&target).unwrap(),
+            b"alt-intakt",
+            "Ziel muss intakt bleiben"
+        );
+        assert!(
+            !seen_tmp.unwrap().exists(),
+            "Temp-Datei muss aufgeraeumt sein"
+        );
+        let names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names.len(), 1, "keine Reste neben dem Ziel: {names:?}");
+
+        // Nach dem Abbruch funktioniert ein regulaerer Schreibvorgang weiterhin.
+        atomic_write(&target, b"neu").unwrap();
+        assert_eq!(fs::read(&target).unwrap(), b"neu");
+        let _ = fs::remove_dir_all(&dir);
+    }
 
     fn tmp_dir() -> PathBuf {
         static N: AtomicU64 = AtomicU64::new(0);

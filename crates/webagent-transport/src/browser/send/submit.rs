@@ -130,15 +130,23 @@ impl WebBrainBackend {
         self.ensure_composer_full(text)?;
         // T-1034 / gemini: ProseMirror laesst den Send-Button grau, wenn insertText
         // nicht griff — zweiter chunk-/char-Versuch statt eigener send_gemini-Pipeline.
-        if self.strat_flag("submit_retry_when_disabled")
-            && self.send_button_disabled() == Some(true)
-        {
-            if char_by_char_fallback_for(text) {
-                let _ = self.type_text_char_by_char(text);
-            } else {
-                let _ = self.fill_composer(&composer_js, text);
+        if self.strat_flag("submit_retry_when_disabled") {
+            // ProseMirror/React braucht oft einen Tick, bis der Button nach
+            // dem Insert enabled wird — erst kurz pollen, dann neu fuellen.
+            for _ in 0..10 {
+                if self.send_button_disabled() != Some(true) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(250));
             }
-            self.ensure_composer_full(text)?;
+            if self.send_button_disabled() == Some(true) {
+                if char_by_char_fallback_for(text) {
+                    let _ = self.type_text_char_by_char(text);
+                } else {
+                    let _ = self.fill_composer(&composer_js, text);
+                }
+                self.ensure_composer_full(text)?;
+            }
         }
         if std::env::var_os("WEBAGENT_VERIFY_TRACE").is_some() {
             eprintln!("[submit] composer fill confirmed; dispatch begins");
@@ -167,11 +175,34 @@ impl WebBrainBackend {
         std::thread::sleep(Duration::from_millis(settle_ms));
         // Nochmal unmittelbar vor dem Klick — ChatGPT forkt oft spaet.
         self.reanchor_pinned_conversation()?;
-        if webagent_core::session_log::pinned_agent_conversation().is_some()
-            && !self.composer_holds_text(&composer_js, text)
-        {
-            let _ = self.fill_composer(&composer_js, text);
-            self.ensure_composer_full(text)?;
+        if let Some(pin) = webagent_core::session_log::pinned_agent_conversation() {
+            let here = self.get_conversation_ref();
+            let on_pin = here
+                .as_deref()
+                .is_some_and(|u| webagent_core::session_log::same_conversation(u, &pin));
+            if !on_pin {
+                // Zweite Chance; wenn SPA trotzdem auf Landing bleibt, Pin
+                // verwerfen und Send erlauben — sonst stirbt der ganze Hub-Turn.
+                let _ = BrainBackend::restore_conversation(self, &pin);
+                let here2 = self.get_conversation_ref();
+                let ok = here2
+                    .as_deref()
+                    .is_some_and(|u| webagent_core::session_log::same_conversation(u, &pin));
+                if ok {
+                    self.dismiss_consent();
+                    let _ = self.fill_composer(&composer_js, text);
+                    self.ensure_composer_full(text)?;
+                } else {
+                    webagent_core::bench_events::eprint_line(&format!(
+                        "[relay] {}: pre-submit nicht auf Pin (haben {:?}, wollen {pin}) — Pin verworfen",
+                        self.brain_id, here2
+                    ));
+                    webagent_core::session_log::pin_agent_conversation(None);
+                }
+            } else if !self.composer_holds_text(&composer_js, text) {
+                let _ = self.fill_composer(&composer_js, text);
+                self.ensure_composer_full(text)?;
+            }
         }
         let url_before = self.get_conversation_ref();
         // zai (und a priori andere Svelte-Oberflaechen) rendern den Send-Button
@@ -238,6 +269,23 @@ impl WebBrainBackend {
                 holds = true;
             }
             if holds {
+                // ChatGPT A/B-Dialog / Consent laesst den Send-Knopf grau —
+                // vorher dismissen, sonst endet der Turn als ABSENDEKNOPF_DEAKTIVIERT.
+                // Escape dazu: Inline-Panels ohne Skip-Button (Live 2026-12-12
+                // nach REVIEW_OK, ABSENDE ohne Dialog-Hint).
+                if self.send_button_disabled() == Some(true) {
+                    self.dismiss_consent();
+                    let _ = self.press_key_escape();
+                    // Bis zu ~5s auf Re-Enable warten (Panel-Close / Stream-Ende).
+                    for _ in 0..10 {
+                        if self.send_button_disabled() != Some(true) {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(500));
+                        self.dismiss_consent();
+                        let _ = self.press_key_escape();
+                    }
+                }
                 if alternate {
                     // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
                     // wechselnde Send-Affordance nach dem ersten Turn).
@@ -260,6 +308,13 @@ impl WebBrainBackend {
                     // zai: pointer-events:none — nur synthetischer Klick trifft.
                     self.click_first("send_button");
                 } else if attempt == 0 || !has_send_button {
+                    // Escape-/Dialog-Schritte oben koennen den Fokus verloren
+                    // haben — Enter muss im Editor landen, sonst verpufft er.
+                    let _ = self.eval_bool(&Self::js_scan(
+                        &composer_js,
+                        "var el=Q(S[i]);if(el){el.focus();return true;}",
+                        "false",
+                    ));
                     self.press_enter().ok();
                 } else if !self.click_visible_real("send_button") {
                     self.click_first("send_button");
@@ -315,16 +370,17 @@ impl WebBrainBackend {
     /// Ist der Absendeknopf deaktiviert? `None` = kein Knopf gefunden.
     ///
     /// Prueft `disabled`, `aria-disabled` und `pointer-events: none` — die drei
-    /// Arten, auf die Weboberflaechen einen Knopf stilllegen.
+    /// Arten, auf die Weboberflaechen einen Knopf stilllegen. Bewertet wird
+    /// nur der erste **sichtbare** Treffer je Selektor: Einzelne Oberflaechen
+    /// (claude) fuehren Duplikate desselben Send-Buttons im DOM (versteckt/
+    /// deaktiviert), deren blosse Existenz sonst jeden Turn als
+    /// ABSENDEKNOPF_DEAKTIVIERT scheitern liesse, obwohl der sichtbare
+    /// Knopf laengst enabled ist.
     pub(crate) fn send_button_disabled(&self) -> Option<bool> {
         let list = Self::js_selectors(&self.sel("send_button"));
         let js = Self::js_scan(
             &list,
-            "var el=Q(S[i]);if(el){var b=el.closest('button')||el;\
-             var st=window.getComputedStyle(b);\
-             var cls=((b.className||'')+'').toLowerCase();\
-             return (b.disabled===true)||b.getAttribute('aria-disabled')==='true'\
-             ||st.pointerEvents==='none'||cls.indexOf('disabled')!==-1;}",
+            "var els=QA(S[i]);for(var k=0;k<els.length;k++){var el=els[k];var b=el.closest('button')||el;var r=b.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;var st=window.getComputedStyle(b);if(st.display==='none'||st.visibility==='hidden')continue;var cls=((b.className||'')+'').toLowerCase();return (b.disabled===true)||b.getAttribute('aria-disabled')==='true'||st.pointerEvents==='none'||cls.indexOf('disabled')!==-1;}",
             "null",
         );
         self.eval(&js).ok().and_then(|v| v.as_bool())

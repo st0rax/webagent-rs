@@ -15,7 +15,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// Ein gemessener Eintrag.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,7 +53,7 @@ pub fn load_at(path: &PathBuf) -> LimitStore {
         .unwrap_or_default()
 }
 
-pub fn save_at(store: &LimitStore, path: &PathBuf) -> std::io::Result<()> {
+pub fn save_at(store: &LimitStore, path: &Path) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }

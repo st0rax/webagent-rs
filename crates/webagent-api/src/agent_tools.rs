@@ -288,6 +288,68 @@ where
     )
 }
 
+/// Rahmt einen Inhalt so, dass der *gesendete* Prompt (Inhalt + Framing)
+/// die gemessene Composer-Grenze des Brains nie ueberschreitet (T-1065).
+///
+/// Bisher wurde nur der Nutzertext vor dem Framing gekappt — das Framing
+/// (Tool-Schemas + Umschlag-Erklaerung) kam obendrauf, und Folge-Prompts mit
+/// Tool-Ergebnissen sprengten die Grenze erst recht: `acceptance_agent`
+/// (chatgpt, Grenze 8.000) scheiterte mit `prompt_zu_lang` bei 11.989
+/// Zeichen, obwohl der Nutzertext allein unter dem Cap lag. Jetzt wird das
+/// Framing mitgemessen; ueberlanger Inhalt wird kopf-/endeschoenend gekuerzt
+/// (Anfang und Ende bleiben, die Mitte faellt weg), statt den Turn hart
+/// abzubrechen.
+fn frame_within_budget(
+    brain: &str,
+    content: &str,
+    tools: &[BrowserTool],
+    choice: &BrowserToolChoice,
+) -> Result<String, String> {
+    let limit = webagent_core::config::max_prompt_chars_for(brain);
+    let framed = frame_prompt_with_tools(content, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+    // Das Framing haengt nur einen festen Suffix an; sein Umfang ist exakt
+    // der geframte leere Inhalt. Was darueber hinaus nicht ins Budget passt,
+    // muss der Inhalt hergeben.
+    let overhead = frame_prompt_with_tools("", tools, choice)?.chars().count();
+    let allowed = limit.saturating_sub(overhead);
+    if allowed < 200 {
+        return Err(format!(
+            "Werkzeug-Framing allein ist {overhead} Zeichen lang und laesst nur {allowed} \
+             Zeichen fuer den Inhalt (Composer-Grenze {brain}: {limit}) — Tools reduzieren"
+        ));
+    }
+    let fitted = truncate_head_tail(content, allowed);
+    let framed = frame_prompt_with_tools(&fitted, tools, choice)?;
+    if framed.chars().count() <= limit {
+        return Ok(framed);
+    }
+    // Sicherheitsnetz: sollte die Schaetzung je danebenliegen, hart auf die
+    // Grenze kappen statt einen zu langen Prompt an den Relay-Guard zu geben.
+    let excess = framed.chars().count() - limit;
+    let shorter = truncate_head_tail(&fitted, fitted.chars().count().saturating_sub(excess));
+    frame_prompt_with_tools(&shorter, tools, choice)
+}
+
+/// Kuerzt `content` auf hoechstens `allowed` Zeichen, indem die Mitte faellt:
+/// der Anfang (Aufgabe/Anweisungen) und das Ende (juengste Ergebnisse bzw.
+/// die urspruengliche Aufgabe in Folge-Prompts) bleiben erhalten.
+fn truncate_head_tail(content: &str, allowed: usize) -> String {
+    const MARKER: &str = "\n[... gekuerzt ...]\n";
+    let total = content.chars().count();
+    if total <= allowed {
+        return content.to_string();
+    }
+    let avail = allowed.saturating_sub(MARKER.chars().count());
+    let head = avail * 2 / 3;
+    let tail = avail - head;
+    let head_s: String = content.chars().take(head).collect();
+    let tail_s: String = content.chars().skip(total - tail).collect();
+    format!("{head_s}{MARKER}{tail_s}")
+}
+
 /// Tool-Loop mit Provider-Session-Fortsetzung (Grok-Bot-Kontext).
 pub fn run_managed_tool_turn_with_session<F>(
     brain: &str,
@@ -301,26 +363,38 @@ pub fn run_managed_tool_turn_with_session<F>(
 where
     F: FnMut(&BrowserToolCall) -> Result<String, String>,
 {
-    // Orchestrator: Tools verpflichtend, bis mindestens ein Custom-Tool lief —
-    // sonst antwortet ChatGPT/Claude oft nur Text („Tools fehlen“) und stoppt.
+    // Orchestrator: Custom-Tools Pflicht. Worker: mindestens ein Managed-Tool
+    // (read/bash/…), sonst halluzinieren Web-Chats /home/user statt Windows-Repo.
     let require_tools = custom.is_some();
-    let mut prompt = frame_prompt_with_tools(
-        user_prompt,
+    let worker_needs_managed = custom.is_none()
+        && tools
+            .iter()
+            .any(|t| matches!(t.name.as_str(), "read" | "bash" | "edit" | "write"));
+    let force_tools = require_tools || worker_needs_managed;
+    // T-1062-Harness: Composer-Grenze je Brain. Der Prompt (inkl. Tool-Ergebnisse
+    // in Folgerunden) darf die Composer-Grenze nie ueberschreiten, sonst kuerzt
+    // der Browser stillschweigend und der Turn scheitert mit Truncation.
+    let safe_limit = webagent_core::config::max_prompt_chars_for(brain).min(6000);
+    let user_prompt: String = user_prompt.chars().take(safe_limit).collect();
+    let mut prompt = frame_within_budget(
+        brain,
+        &user_prompt,
         tools,
-        if require_tools {
+        if force_tools {
             &BrowserToolChoice::Required
         } else {
             &BrowserToolChoice::Auto
         },
     )?;
     let mut runner = ManagedToolRunner::new().map_err(|e| format!("Tool-Runner: {e}"))?;
-    let mut tools_used = Vec::new();
+    let mut tools_used: Vec<String> = Vec::new();
     let mut custom_observations = Vec::new();
     // Erste Runde: gespeicherte Agent-URL; Folge-Runden: dieselbe Thread-URL.
     let mut session_url = resume_url.map(str::to_string);
 
     for _round in 0..max_rounds {
-        let choice = if require_tools {
+        let used_managed = tools_used.iter().any(|n| is_managed_tool(n.as_str()));
+        let choice = if require_tools || (worker_needs_managed && !used_managed) {
             BrowserToolChoice::Required
         } else {
             BrowserToolChoice::Auto
@@ -347,10 +421,12 @@ where
                         session_url,
                     });
                 }
-                prompt = frame_prompt_with_tools(
+                prompt = frame_within_budget(
+                    brain,
                     &format!(
                         "Noch nicht fertig (github_pfleger und dokumentator fehlen oder Text ohne \
-Tools). PFLICHT: weiter message_agent. Fehler: {err}\n\
+Client-Werkzeuge). Bitte weiter per message_agent im WEBAGENT_INFERENCE/1-Umschlag \
+(WebAgent-Harness, lokal ausgefuehrt). Fehler: {err}\n\
 Bisher:\n{}\n---\n{user_prompt}",
                         custom_observations.join("\n\n")
                     ),
@@ -360,12 +436,29 @@ Bisher:\n{}\n---\n{user_prompt}",
                 continue;
             }
             Err(err) if require_tools => {
-                prompt = frame_prompt_with_tools(
+                prompt = frame_within_budget(
+                    brain,
                     &format!(
-                        "PFLICHT: Rufe jetzt ein Client-Werkzeug auf (message_agent oder \
-autoresearch_history). Reiner Text ohne Umschlag ist ungueltig.\n\
+                        "WebAgent-Harness: antworte mit einem WEBAGENT_INFERENCE/1-Umschlag \
+(message_agent oder autoresearch_history). Das ist Text fuer den lokalen Interpreter, \
+kein natives Chat-Tool. Reiner Text ohne Umschlag ist ungueltig.\n\
 Fehler: {err}\n\n---\nUrspruengliche Nutzeraufgabe:\n{}",
-                        user_prompt.chars().take(4000).collect::<String>()
+                        user_prompt.chars().take(safe_limit).collect::<String>()
+                    ),
+                    tools,
+                    &BrowserToolChoice::Required,
+                )?;
+                continue;
+            }
+            Err(err) if worker_needs_managed && !used_managed => {
+                prompt = frame_within_budget(
+                    brain,
+                    &format!(
+                        "WebAgent-Harness: Workspace liegt auf dem Windows-Rechner des Nutzers. \
+Schreib read/bash/edit/write als WEBAGENT_INFERENCE/1-Textumschlag — der Interpreter \
+fuehrt ihn lokal aus. Native Web-Chat-Tools und /home/user greifen dort nicht.\n\
+Fehler: {err}\n\n---\nUrspruengliche Nutzeraufgabe:\n{}",
+                        user_prompt.chars().take(safe_limit).collect::<String>()
                     ),
                     tools,
                     &BrowserToolChoice::Required,
@@ -381,10 +474,12 @@ Fehler: {err}\n\n---\nUrspruengliche Nutzeraufgabe:\n{}",
                 let has_gh = obs.contains("github_pfleger") || obs.contains("agent github");
                 let has_doc = obs.contains("dokumentator");
                 if custom_observations.is_empty() || !(has_gh && has_doc) {
-                    prompt = frame_prompt_with_tools(
+                    prompt = frame_within_budget(
+                        brain,
                         &format!(
-                            "PFLICHT: Pipeline fortsetzen per message_agent (Coder→Reviewer→nach \
-REVIEW_OK parallel github_pfleger und dokumentator). Keine Text-only Antwort vor Abschluss.\n\
+                            "Pipeline fortsetzen: message_agent im WEBAGENT_INFERENCE/1-Umschlag \
+(Coder→Reviewer→nach REVIEW_OK parallel github_pfleger und dokumentator). Harness fuehrt \
+lokal aus — keine Text-only Antwort vor Abschluss.\n\
 Bisherige Beobachtungen:\n{}\n---\n{user_prompt}",
                             custom_observations.join("\n\n")
                         ),
@@ -393,6 +488,20 @@ Bisherige Beobachtungen:\n{}\n---\n{user_prompt}",
                     )?;
                     continue;
                 }
+            } else if worker_needs_managed && !used_managed {
+                prompt = frame_within_budget(
+                    brain,
+                    &format!(
+                        "Bevor du Text schliesst: mindestens ein Managed-Tool \
+(read/bash/edit/write) als WEBAGENT_INFERENCE/1-Umschlag. WebAgent-Harness fuehrt ihn im \
+lokalen Windows-Git-Repo aus — nicht /home/user, nicht die nativen Chat-Tools.\n\n\
+---\nUrspruengliche Nutzeraufgabe:\n{}",
+                        user_prompt.chars().take(safe_limit).collect::<String>()
+                    ),
+                    tools,
+                    &BrowserToolChoice::Required,
+                )?;
+                continue;
             }
             return Ok(ManagedTurnResult {
                 reply: text,
@@ -448,14 +557,15 @@ Bisherige Beobachtungen:\n{}\n---\n{user_prompt}",
         // Tools erneut framen: sonst glaubt das Modell, nur das letzte Ergebnis
         // zu haben und keine weiteren Tools (message_agent / history) mehr.
         let follow = tool_results_follow_up(&result_blocks);
-        let clipped: String = user_prompt.chars().take(4000).collect();
+        let clipped: String = user_prompt.chars().take(safe_limit).collect();
         let continued = format!("{follow}\n\n---\nUrspruengliche Nutzeraufgabe:\n{clipped}");
-        let next_choice = if require_tools {
+        let used_managed_now = tools_used.iter().any(|n| is_managed_tool(n.as_str()));
+        let next_choice = if require_tools || (worker_needs_managed && !used_managed_now) {
             BrowserToolChoice::Required
         } else {
             BrowserToolChoice::Auto
         };
-        prompt = frame_prompt_with_tools(&continued, tools, &next_choice)?;
+        prompt = frame_within_budget(brain, &continued, tools, &next_choice)?;
     }
 
     if require_tools && !custom_observations.is_empty() {
@@ -585,6 +695,52 @@ mod tests {
         let (a, t) = parse_message_agent_args(&call).unwrap();
         assert_eq!(a, "coder-1");
         assert_eq!(t, "fix foo");
+    }
+
+    #[test]
+    fn framed_prompt_fits_chatgpt_budget() {
+        // T-1065: acceptance_agent/chatgpt scheiterte mit prompt_zu_lang
+        // (11.989 > 8.000), weil das Framing nicht mitgezaehlt wurde.
+        let tools = managed_browser_tools();
+        let content = "x".repeat(30_000);
+        let framed =
+            frame_within_budget("chatgpt", &content, &tools, &BrowserToolChoice::Required).unwrap();
+        let chars = framed.chars().count();
+        assert!(
+            chars <= 8_000,
+            "geframmt {chars} Zeichen > chatgpt-Grenze 8000"
+        );
+        assert!(framed.contains("gekuerzt"), "Kuerzungsmarker fehlt");
+        assert!(framed.contains("[Client-Werkzeuge]"), "Framing fehlt");
+    }
+
+    #[test]
+    fn framed_prompt_fits_deepseek_budget() {
+        let tools = managed_browser_tools();
+        let content = "y".repeat(30_000);
+        let framed =
+            frame_within_budget("deepseek", &content, &tools, &BrowserToolChoice::Required)
+                .unwrap();
+        let chars = framed.chars().count();
+        assert!(
+            chars <= 12_000,
+            "geframmt {chars} Zeichen > deepseek-Grenze 12000"
+        );
+    }
+
+    #[test]
+    fn short_prompt_stays_intact() {
+        let tools = managed_browser_tools();
+        let framed =
+            frame_within_budget("chatgpt", "Aufgabe XY", &tools, &BrowserToolChoice::Auto).unwrap();
+        assert!(
+            framed.starts_with("Aufgabe XY"),
+            "Kurzprompt wurde veraendert: {framed}"
+        );
+        assert!(
+            !framed.contains("gekuerzt"),
+            "Kurzprompt darf nicht gekuerzt werden"
+        );
     }
 
     #[test]

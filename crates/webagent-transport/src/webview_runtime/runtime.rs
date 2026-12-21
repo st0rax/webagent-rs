@@ -16,12 +16,42 @@ pub struct WebViewRuntime {
     thread: Option<JoinHandle<()>>,
 }
 
+/// WebView2 haelt SingletonLock auf dem Profil. Nach Crash/schnellem Restart
+/// ohne Join bleiben stale Lock-Dateien → naechster Start bekommt oft ein
+/// leeres Temp-Profil (Login-Wand trotz Cookies auf Disk).
+///
+/// Nur `SingletonLock` anfassen — Cookie/Socket-Dateien mitzuloeschen hat
+/// Live zu Fail-Fast `0xc0000409` beim schnellen Recycle beigetragen.
+pub(crate) fn clear_stale_webview_locks(profile_dir: &Path) {
+    let candidates = [
+        profile_dir.join("EBWebView").join("SingletonLock"),
+        profile_dir.join("SingletonLock"),
+    ];
+    for path in candidates {
+        if !path.exists() {
+            continue;
+        }
+        match std::fs::remove_file(&path) {
+            Ok(()) => webagent_core::bench_events::eprint_line(&format!(
+                "[webview] stale lock entfernt: {}",
+                path.display()
+            )),
+            Err(e) => webagent_core::bench_events::eprint_line(&format!(
+                "[webview] lock noch belegt ({}): {}",
+                path.display(),
+                e
+            )),
+        }
+    }
+}
+
 impl WebViewRuntime {
     /// Startet den UI-Thread.
     pub fn launch(profile_dir: &Path, headless: bool) -> Result<Self> {
         let profile_dir = profile_dir.to_path_buf();
         std::fs::create_dir_all(&profile_dir)
             .map_err(|e| PageDriverError::Launch(format!("Profilverzeichnis: {e}")))?;
+        clear_stale_webview_locks(&profile_dir);
 
         let (cmd_tx, cmd_rx) = mpsc::channel::<RuntimeMessage>();
         let cmd_tx_thread = cmd_tx.clone();
@@ -37,6 +67,26 @@ impl WebViewRuntime {
             tx: cmd_tx_thread,
             thread: Some(handle),
         })
+    }
+
+    /// Shutdown mit begrenztem Join + Cookie-Flush-Pause.
+    ///
+    /// Ohne das: `Drop` verwirft den UI-Thread, WebView2 haelt SingletonLock
+    /// noch Sekunden, der naechste `launch` desselben Profils landet in einem
+    /// leeren Temp-User-Data (sichtbarer Login-Button trotz Cookie-Datei).
+    pub fn shutdown_flush(mut self) {
+        let _ = self.tx.send(RuntimeMessage::Shutdown);
+        if let Some(handle) = self.thread.take() {
+            let (done_tx, done_rx) = mpsc::channel();
+            thread::spawn(move || {
+                let _ = handle.join();
+                let _ = done_tx.send(());
+            });
+            let _ = done_rx.recv_timeout(Duration::from_secs(8));
+        }
+        // Kurz warten: volles 5s-Flush nur bei Login (surface::stop_and_flush).
+        // Tool-Loops recyclen sonst zu aggressiv → WebView2 Fail-Fast.
+        thread::sleep(Duration::from_millis(800));
     }
 
     /// Öffnet einen neuen Tab und liefert einen [`WebViewPageDriver`].
@@ -150,13 +200,17 @@ impl WebViewRuntime {
 impl Drop for WebViewRuntime {
     fn drop(&mut self) {
         let _ = self.tx.send(RuntimeMessage::Shutdown);
-        // Ein eingefrorener WebView2-UI-Thread darf den Controller beim Cleanup
-        // nicht erneut blockieren. `join()` war hier unbounded: der eigentliche
-        // Page-Call lief zwar in sein Timeout, danach hing `brain.start` aber
-        // trotzdem im Drop und erzeugte weder `brain.start end` noch einen
-        // terminalen Transkript-Eintrag. Das JoinHandle wird bewusst verworfen;
-        // der Shutdown wird weiterhin signalisiert, und ein gesunder Thread
-        // beendet sich selbst.
-        let _ = self.thread.take();
+        // Begrenzt joinen: unbegrenztes join() hing bei eingefrorenem UI-Thread
+        // im Cleanup. Komplett verwerfen liess SingletonLock am Profil kleben
+        // → naechster Start mit leerem Temp-Profil / Login-Wand.
+        let Some(handle) = self.thread.take() else {
+            return;
+        };
+        let (done_tx, done_rx) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = handle.join();
+            let _ = done_tx.send(());
+        });
+        let _ = done_rx.recv_timeout(Duration::from_secs(5));
     }
 }

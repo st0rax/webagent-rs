@@ -20,7 +20,62 @@ use webagent_core::inference_types::{BrowserAttachment, WebSearchObservation};
 use crate::page_driver::PageDriver;
 #[cfg(feature = "webview")]
 use crate::webview_runtime::WebViewRuntime;
+#[cfg(feature = "webview")]
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
+
+/// Lebende Dedicated-Runtime zwischen Relay-Turns (Tool-Loop).
+///
+/// Ohne das: jeder `message_agent`-Roundtrip macht launch→stop→flush→launch
+/// und WebView2 stirbt mit `0xc0000409` (Live 2026-12-12).
+#[cfg(feature = "webview")]
+struct DedicatedLive {
+    profile: PathBuf,
+    brain_id: String,
+    runtime: WebViewRuntime,
+    view_id: u64,
+    driver: Box<dyn PageDriver>,
+}
+
+#[cfg(feature = "webview")]
+thread_local! {
+    static DEDICATED_LIVE: std::cell::RefCell<Option<DedicatedLive>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(feature = "webview")]
+fn take_matching_live(profile: &PathBuf, brain_id: &str) -> Option<DedicatedLive> {
+    DEDICATED_LIVE.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        match slot.as_ref() {
+            Some(live) if &live.profile == profile && live.brain_id == brain_id => slot.take(),
+            _ => None,
+        }
+    })
+}
+
+#[cfg(feature = "webview")]
+fn park_live(live: DedicatedLive) {
+    DEDICATED_LIVE.with(|cell| {
+        if let Some(old) = cell.borrow_mut().replace(live) {
+            webagent_core::bench_events::eprint_line(&format!(
+                "[browser] {}: verdrängte Dedicated-Runtime wird geflusht ({})",
+                old.brain_id,
+                old.profile.display()
+            ));
+            old.runtime.shutdown_flush();
+        }
+    });
+}
+
+#[cfg(feature = "webview")]
+fn flush_live_if_any() {
+    DEDICATED_LIVE.with(|cell| {
+        if let Some(old) = cell.borrow_mut().take() {
+            old.runtime.shutdown_flush();
+        }
+    });
+}
 
 fn draft_is_dirty(backend: &WebBrainBackend) -> bool {
     let composers = backend.sel_js(
@@ -51,7 +106,10 @@ impl WebBrainBackend {
             return Ok(());
         };
         let now = self.get_conversation_ref();
-        if now.as_deref() == Some(want.as_str()) {
+        if now
+            .as_deref()
+            .is_some_and(|u| webagent_core::session_log::same_conversation(u, &want))
+        {
             return Ok(());
         }
         webagent_core::bench_events::eprint_line(&format!(
@@ -374,6 +432,48 @@ impl BrainBackend for WebBrainBackend {
                     .start_brain_resilient(self, headless, None);
             }
             let profile = self.effective_profile_dir().clone();
+            {
+                let cookies = profile
+                    .join("EBWebView")
+                    .join("Default")
+                    .join("Network")
+                    .join("Cookies");
+                let cookie_note = match std::fs::metadata(&cookies) {
+                    Ok(m) => format!("{} bytes", m.len()),
+                    Err(_) => "fehlen".to_string(),
+                };
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: Profil {} (Cookies {cookie_note})",
+                    self.brain_id,
+                    profile.display()
+                ));
+            }
+            // Tool-Loop: gleiche Dedicated-Runtime wiederverwenden statt
+            // WebView2 jedes Mal neu zu starten (Crash 0xc0000409).
+            if let Some(live) = take_matching_live(&profile, &self.brain_id) {
+                let alive = live.runtime.page_exists(live.view_id).unwrap_or(false);
+                if alive {
+                    webagent_core::bench_events::eprint_line(&format!(
+                        "[browser] {}: Dedicated-Runtime wiederverwendet ({})",
+                        self.brain_id,
+                        profile.display()
+                    ));
+                    *self.runtime.borrow_mut() = Some(live.runtime);
+                    *self.view_id.borrow_mut() = Some(live.view_id);
+                    *self.driver.borrow_mut() = Some(live.driver);
+                    self.revealed.set(false);
+                    return Ok(());
+                }
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: geparkte Runtime tot — neu ({})",
+                    self.brain_id,
+                    profile.display()
+                ));
+                live.runtime.shutdown_flush();
+            } else {
+                // Anderes Profil/Brain in TLS → vorher flushen.
+                flush_live_if_any();
+            }
             let runtime = WebViewRuntime::launch(&profile, headless).map_err(|e| e.to_string())?;
             let mut driver = runtime
                 .open_page(&profile, &self.url, headless, &self.brain_id)
@@ -429,10 +529,32 @@ impl BrainBackend for WebBrainBackend {
                     .map_err(|_| "BrowserPool-Sperre verloren".to_string())?
                     .stop_brain(&self.brain_id, None);
             }
-            *self.driver.borrow_mut() = None;
-            *self.runtime.borrow_mut() = None;
-            *self.view_id.borrow_mut() = None;
             self.revealed.set(false);
+            let runtime = self.runtime.borrow_mut().take();
+            let driver = self.driver.borrow_mut().take();
+            let view_id = self.view_id.borrow_mut().take();
+            // Sichtbar halten / Tool-Loop: Runtime parken statt killen.
+            match (
+                webagent_core::config::keep_windows_visible(),
+                runtime,
+                driver,
+                view_id,
+            ) {
+                (true, Some(runtime), Some(driver), Some(view_id)) => {
+                    park_live(DedicatedLive {
+                        profile: self.effective_profile_dir().clone(),
+                        brain_id: self.brain_id.clone(),
+                        runtime,
+                        view_id,
+                        driver,
+                    });
+                }
+                (_, Some(rt), _, _) => {
+                    // Join + Cookie-Flush: sonst leeres Temp-Profil / Login-Wand.
+                    rt.shutdown_flush();
+                }
+                _ => {}
+            }
             Ok(())
         }
     }
@@ -486,6 +608,16 @@ impl BrainBackend for WebBrainBackend {
                         );
                     }
                     return Ok(SessionState::Ready);
+                }
+                SessionState::Unbestimmt => {
+                    // Soft-doubt: nicht das volle Ready-Budget (~60–90s) verbrennen.
+                    // Nach Runtime-Reuse pollt der Composer oft kurz Unbestimmt;
+                    // Relay fährt ohnehin weich weiter (Live 2026-12-12: 70s Lücke).
+                    ready_streak = 0;
+                    if start.elapsed().as_secs_f64() >= 8.0 {
+                        return Ok(SessionState::Unbestimmt);
+                    }
+                    std::thread::sleep(Duration::from_millis(1500));
                 }
                 _ => {
                     ready_streak = 0;
@@ -672,18 +804,59 @@ impl BrainBackend for WebBrainBackend {
         if reference.is_empty() {
             return Ok(false);
         }
-        let mut guard = self.driver.borrow_mut();
-        let driver = match guard.as_mut() {
-            Some(c) => c,
-            None => return Err("Browser-Driver nicht gestartet".into()),
-        };
-        driver
-            .navigate(
-                reference,
-                webagent_core::timeouts::browser_navigate_timeout(),
-            )
-            .map(|_| true)
-            .map_err(|e| e.to_string())
+        let target = webagent_core::session_log::canonical_conversation_url(reference);
+        if target.is_empty() {
+            return Ok(false);
+        }
+        {
+            let mut guard = self.driver.borrow_mut();
+            let driver = match guard.as_mut() {
+                Some(c) => c,
+                None => return Err("Browser-Driver nicht gestartet".into()),
+            };
+            driver
+                .navigate(
+                    &target,
+                    webagent_core::timeouts::browser_navigate_timeout(),
+                )
+                .map_err(|e| e.to_string())?;
+        }
+        // readyState allein reicht nicht: ChatGPT leitet ohne Session von
+        // `/c/<id>` auf `/` um — Navigate war Ok, Profil aber nicht geladen.
+        let deadline = Instant::now() + Duration::from_secs(4);
+        loop {
+            let now = {
+                let mut guard = self.driver.borrow_mut();
+                let driver = match guard.as_mut() {
+                    Some(c) => c,
+                    None => return Err("Browser-Driver nicht gestartet".into()),
+                };
+                driver.current_url().unwrap_or_default()
+            };
+            if webagent_core::session_log::same_conversation(&now, &target) {
+                // Kurze Stabilitaet gegen spaete Auth-Redirects.
+                std::thread::sleep(Duration::from_millis(250));
+                let now2 = {
+                    let mut guard = self.driver.borrow_mut();
+                    let driver = match guard.as_mut() {
+                        Some(c) => c,
+                        None => return Err("Browser-Driver nicht gestartet".into()),
+                    };
+                    driver.current_url().unwrap_or_default()
+                };
+                if webagent_core::session_log::same_conversation(&now2, &target) {
+                    return Ok(true);
+                }
+            }
+            if Instant::now() >= deadline {
+                webagent_core::bench_events::eprint_line(&format!(
+                    "[browser] {}: Pin-Restore landete auf {now} (wollte {target}) — Profil/Session nicht greifbar",
+                    self.brain_id
+                ));
+                return Ok(false);
+            }
+            std::thread::sleep(Duration::from_millis(200));
+        }
     }
 
     fn disable_toggle(&self, key: &str) -> bool {

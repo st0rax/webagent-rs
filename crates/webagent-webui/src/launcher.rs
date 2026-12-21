@@ -597,6 +597,11 @@ fn load_visibility_map() -> serde_json::Map<String, serde_json::Value> {
 }
 
 fn webview_visible(brain: &str) -> bool {
+    // Live-Dogfood / KEEP_WINDOWS: sichtbarer WebView, sonst headless-Create nach
+    // Kill → 0xc0000409 (Live4/5/6 2026-12-12).
+    if std::env::var_os("WEBAGENT_KEEP_WINDOWS_VISIBLE").is_some() {
+        return true;
+    }
     load_visibility_map()
         .get(brain)
         .and_then(|v| v.as_bool())
@@ -997,6 +1002,42 @@ fn build_agent_prompt(agent_name: &str, task: &str, user_text: &str) -> String {
     out
 }
 
+/// REVIEW_OK aus dem Orchestrator-Transcript (Closeout-Fortsetzung).
+///
+/// Das Ship-Gate prüft sonst nur `delegations` des *aktuellen* Turns. Nach einem
+/// Abbruch (ABSENDE) ist REVIEW_OK nur noch als Peer-Antwort im Chat — ohne
+/// diesen Scan erzwingt der Hub eine teure Re-Review (Live3 2026-12-12).
+fn transcript_grants_review_ok(orch: &str) -> bool {
+    let Ok(msgs) = load_transcript(orch) else {
+        return false;
+    };
+    // Nur die *neueste* Reviewer-Peer-Antwort zählt — sonst bleibt ein älteres
+    // REVIEW_OK nach späteren Findings freigabewirksam (Closeout-Falle).
+    for m in msgs.iter().rev().take(48) {
+        let role = m.get("role").and_then(|v| v.as_str()).unwrap_or("");
+        let text = m.get("text").and_then(|v| v.as_str()).unwrap_or("");
+        if role != "peer" {
+            continue;
+        }
+        let lower = text.to_ascii_lowercase();
+        if !(lower.contains("antwort von") && lower.contains("review")) {
+            continue;
+        }
+        return reply_grants_review_ok(text);
+    }
+    false
+}
+
+/// Positives Review-Signal: eine eigene Zeile genau `REVIEW_OK`.
+/// `contains("REVIEW_OK")` allein ist falsch — „REVIEW_OK wird verweigert“ matcht sonst.
+fn reply_grants_review_ok(reply: &str) -> bool {
+    reply.lines().any(|line| {
+        line.trim()
+            .trim_matches(|c: char| c == '*' || c == '`' || c == '"' || c == '\'')
+            .eq_ignore_ascii_case("REVIEW_OK")
+    })
+}
+
 /// Rollenhinweise fuer bekannte Pipeline-Spezialisten (Name-basiert).
 fn pipeline_worker_hint(agent_name: &str) -> &'static str {
     let n = agent_name.trim().to_ascii_lowercase();
@@ -1004,9 +1045,9 @@ fn pipeline_worker_hint(agent_name: &str) -> &'static str {
         "Rolle Coder: setze den Auftrag im Repo um (read/bash/edit/write). \
 Antworte mit kurzem Diff-Beleg und was getestet wurde. Kein git push/merge/tag."
     } else if n.contains("review") {
-        "Rolle Reviewer: pruefe Diff/Risiko/Tests anhand der Coder-Belege (Dateien, \
-`git diff`, Testausgabe). Kein Commit, kein Push. REVIEW_OK nur wenn Auftrag erfuellt \
-und Beleg ausreicht — keine Freigabe ohne Diff/Tests. Bei Maengeln: Findings."
+        "Rolle Reviewer: pruefe Diff/Risiko/Tests mit read/bash im Windows-Workspace \
+(kein erfundenes /home/user). Kein Commit, kein Push. Freigabe: eine eigene Zeile genau \
+REVIEW_OK — sonst Findings. „REVIEW_OK verweigert“ zaehlt nicht als Freigabe."
     } else if n.contains("github") || n.contains("git-") || n.contains("releas") {
         "Rolle GitHub-Pfleger: nur nach REVIEW_OK. Ship-Welle mit bash/gh: Branch committen/pushen, \
 PR nach master mergen (wenn offen), Tag v* passend zu Cargo.toml pushen, GitHub-Release-Workflow \
@@ -1296,8 +1337,8 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
                         if is_ship {
                             let review_ok = delegations.iter().any(|d| {
                                 d.agent.to_ascii_lowercase().contains("review")
-                                    && d.reply.to_ascii_uppercase().contains("REVIEW_OK")
-                            });
+                                    && reply_grants_review_ok(&d.reply)
+                            }) || transcript_grants_review_ok(&orch_name);
                             if !review_ok {
                                 return Err(
                                     "Gate: github_pfleger/dokumentator erst nach REVIEW_OK vom Reviewer"
@@ -1312,11 +1353,24 @@ fn agent_message_turn(body: &str) -> Result<AgentMessageResult, String> {
                         }
                         worker_calls += 1;
                         let reply = run_worker_turn(&orch_name, &canonical, &text)?;
+                        let reply_head: String = reply.chars().take(240).collect();
+                        webagent_core::session_log::append_meta(
+                            "launcher_delegation",
+                            json!({
+                                "from": orch_name,
+                                "to": canonical,
+                                "reply_chars": reply.chars().count(),
+                                "reply_head": reply_head,
+                                "review_ok": reply_grants_review_ok(&reply),
+                            }),
+                        );
                         delegations.push(AgentDelegation {
                             agent: canonical.clone(),
                             reply: reply.clone(),
                         });
-                        Ok(format!("Agent {canonical} antwortete:\n{reply}"))
+                        // Beobachtungen kurz halten — sonst ChatGPT ABSENDEKNOPF_DEAKTIVIERT.
+                        let clipped: String = reply.chars().take(2500).collect();
+                        Ok(format!("Agent {canonical} antwortete:\n{clipped}"))
                     }
                     other => Err(format!("Orchestrator-Tool '{other}' unbekannt")),
                 }

@@ -234,13 +234,29 @@ thread_local! {
     static PINNED_AGENT_CONVERSATION: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
+/// Query/Hash abstreifen — Kimi u.a. haengen `?chat_enter_method=…` an.
+pub fn canonical_conversation_url(url: &str) -> String {
+    let url = url.trim();
+    match url.find(['?', '#']) {
+        Some(i) => url[..i].trim_end_matches('/').to_string(),
+        None => url.trim_end_matches('/').to_string(),
+    }
+}
+
+/// True, wenn beide URLs denselben Thread meinen (Query/Hash egal).
+pub fn same_conversation(a: &str, b: &str) -> bool {
+    let ca = canonical_conversation_url(a);
+    let cb = canonical_conversation_url(b);
+    !ca.is_empty() && ca == cb
+}
+
 /// Pin setzen/loeschen (None = kein Pin). Nur durable URLs werden gepinnt.
 pub fn pin_agent_conversation(url: Option<&str>) {
     PINNED_AGENT_CONVERSATION.with(|c| {
         *c.borrow_mut() = url
             .map(str::trim)
             .filter(|u| !u.is_empty() && is_durable_conversation_url(u))
-            .map(str::to_string);
+            .map(canonical_conversation_url);
     });
 }
 
@@ -251,13 +267,12 @@ pub fn pinned_agent_conversation() -> Option<String> {
 
 /// True, wenn die URL schon eine fortsetzbare Thread-ID trägt (nicht `/new` / Landing).
 pub fn is_durable_conversation_url(url: &str) -> bool {
-    let url = url.trim();
+    let url = canonical_conversation_url(url);
     if url.is_empty() || url.eq_ignore_ascii_case("about:blank") {
         return false;
     }
-    let without_scheme = url.split_once("://").map(|(_, rest)| rest).unwrap_or(url);
+    let without_scheme = url.split_once("://").map(|(_, rest)| rest).unwrap_or(&url);
     let path = without_scheme.split_once('/').map(|(_, p)| p).unwrap_or("");
-    let path = path.split(['?', '#']).next().unwrap_or(path);
     let path = path.trim_matches('/');
     if path.is_empty() {
         return false;
@@ -289,6 +304,17 @@ mod pin_tests {
         assert_eq!(pinned_agent_conversation().as_deref(), Some(durable));
         pin_agent_conversation(None);
         assert!(pinned_agent_conversation().is_none());
+    }
+
+    #[test]
+    fn pin_strips_query_and_same_conversation() {
+        let with_q = "https://www.kimi.ai/chat/1a26ab77-44e2-8cde-8000-09bd781b30dd?chat_enter_method=new_chat";
+        let clean = "https://www.kimi.ai/chat/1a26ab77-44e2-8cde-8000-09bd781b30dd";
+        pin_agent_conversation(Some(with_q));
+        assert_eq!(pinned_agent_conversation().as_deref(), Some(clean));
+        assert!(same_conversation(with_q, clean));
+        assert!(!same_conversation(clean, "https://www.kimi.ai/"));
+        pin_agent_conversation(None);
     }
 }
 

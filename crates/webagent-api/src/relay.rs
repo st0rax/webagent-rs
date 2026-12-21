@@ -286,6 +286,18 @@ pub fn relay_agent_turn(
     headless: bool,
     resume_url: Option<&str>,
 ) -> Result<AgentRelayOutcome, RelayError> {
+    // T-1062-Harness: derselbe Guard wie relay_single_turn_checked, damit ein
+    // zu langer Prompt (Composer-Truncation) nicht stillschweigend als
+    // Teilerfolg endet, sondern mit klarer Ursache abbricht.
+    let prompt_chars = message.chars().count();
+    let prompt_limit = webagent_core::config::max_prompt_chars_for(brain_id);
+    if prompt_chars > prompt_limit {
+        return Err(RelayError(prompt_too_long_message(
+            brain_id,
+            prompt_chars,
+            prompt_limit,
+        )));
+    }
     let _guard = AgentRelayGuard::enter(resume_url);
     let text = relay_single_turn(brain_id, message, headless, None, None)?;
     Ok(AgentRelayOutcome {
@@ -1002,18 +1014,29 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
         break;
     }
     // Vor dem Stop: Thread-URL sichern (Gemini `/app/<id>`, ChatGPT `/c/<id>`, …).
-    // Bei Agent-Pin: wenn die SPA nach dem Send trotzdem eine neue ID zeigt,
-    // die Pin-URL behalten — sonst speichern wir den Fork ohne Verlauf.
+    // Wenn die SPA trotz Pin eine neue durable URL erzeugt hat, liegt dort der
+    // frische Send+Reply — Pin darauf umbiegen. Alten Pin behalten wuerde den
+    // Tool-Loop auf einen Thread ohne die neue Antwort zuruecksetzen.
     if answer.is_some() {
         let mut conv = backend.relay_conversation_ref();
         if let Some(pin) = webagent_core::session_log::pinned_agent_conversation() {
             if let Some(ref now) = conv {
-                if now.as_str() != pin.as_str() {
-                    webagent_core::bench_events::eprint_line(&format!(
-                        "[relay] {brain_id}: post-send URL {now} != pin {pin} — behalte Pin"
-                    ));
-                    let _ = backend.relay_restore_conversation(&pin);
-                    conv = Some(pin);
+                if !webagent_core::session_log::same_conversation(now, &pin) {
+                    if webagent_core::session_log::is_durable_conversation_url(now) {
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[relay] {brain_id}: post-send URL {now} != pin {pin} — uebernehme post-send als Pin"
+                        ));
+                        webagent_core::session_log::pin_agent_conversation(Some(now.as_str()));
+                        conv = Some(
+                            webagent_core::session_log::canonical_conversation_url(now),
+                        );
+                    } else {
+                        webagent_core::bench_events::eprint_line(&format!(
+                            "[relay] {brain_id}: post-send URL {now} != pin {pin} — behalte Pin (nicht durable)"
+                        ));
+                        let _ = backend.relay_restore_conversation(&pin);
+                        conv = Some(pin);
+                    }
                 }
             } else {
                 conv = Some(pin);

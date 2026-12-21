@@ -333,7 +333,10 @@ mod tests {
     fn test_env_multiplier() {
         let _g = env_guard();
         std::env::set_var("WEBAGENT_TIMEOUT_MULT", "2");
-        let base = resolve_timeout("ensure_ready", "chatgpt", "", None);
+        // `resolve_timeout` mischt echte p95-Messwerte aus <data>/brain_score ein;
+        // die sind hier bewusst ausgeschaltet, damit der Test die Formel und
+        // nicht den Zustand der Test-Maschine prueft.
+        let base = resolve_from("ensure_ready", "chatgpt", "", None, None);
         assert!(base >= 80.0); // 45.0 * 1.0 * 2.0 = 90.0, clamped by min 30.0
         std::env::remove_var("WEBAGENT_TIMEOUT_MULT");
     }

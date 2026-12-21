@@ -175,10 +175,9 @@ pub(super) fn persist_tenant(tenant: &str, store: &ResponseStore) {
     let Ok(bytes) = serde_json::to_vec_pretty(&disk) else {
         return;
     };
-    let tmp = path.with_extension("json.tmp");
-    if fs::write(&tmp, bytes).is_ok() {
-        let _ = fs::rename(&tmp, &path);
-    }
+    // Atomar: Temp-Datei schreiben, fsync, plattformgerechtes Replace. Bei
+    // Fehlern bleibt der alte Store unveraendert (Best-Effort wie bisher).
+    let _ = webagent_core::pool_state::atomic_write(&path, &bytes);
 }
 
 pub(super) fn with_tenant_store<R>(tenant: &str, f: impl FnOnce(&mut ResponseStore) -> R) -> R {

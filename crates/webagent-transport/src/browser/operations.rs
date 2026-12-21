@@ -478,17 +478,17 @@ mod dismiss_consent_tests {
 /// (`[role=dialog]`, `[data-state=open]`, `*modal*`/`*overlay*`), damit auf der
 /// normalen Seite nichts faelschlich geklickt wird.
 pub(crate) fn dismiss_modal_buttons(driver: &mut dyn PageDriver) -> bool {
-    eval_bool(
+    let generic = eval_bool(
         driver,
         r#"(function(){
               var hit=false;
-              var scopes=document.querySelectorAll('[role=dialog],[data-state="open"],[class*="modal"],[class*="Modal"],[class*="overlay"],[class*="Overlay"]');
-              var words=['später','spater','later','not now','maybe later','skip','got it','no thanks','dismiss','verstanden','vielleicht später','nur notwendige','nur notwendige cookies','notwendige','necessary','essenziell','accept necessary','reject all','ablehnen','erforderlich'];
+              var scopes=document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],[data-state="open"],[class*="modal"],[class*="Modal"],[class*="overlay"],[class*="Overlay"]');
+              var words=['später','spater','later','not now','maybe later','skip','überspringen','uberspringen','got it','no thanks','dismiss','verstanden','vielleicht später','nur notwendige','nur notwendige cookies','notwendige','necessary','essenziell','accept necessary','reject all','ablehnen','erforderlich'];
               for(var s=0;s<scopes.length;s++){
                 var btns=scopes[s].querySelectorAll('button,a,[role=button]');
                 for(var i=0;i<btns.length;i++){
                   var t=(btns[i].innerText||btns[i].textContent||'').trim().toLowerCase();
-                  if(!t||t.length>24)continue;
+                  if(!t||t.length>28)continue;
                   for(var w=0;w<words.length;w++){
                     if(t.indexOf(words[w])>=0){try{btns[i].click();hit=true;}catch(e){}break;}
                   }
@@ -496,6 +496,62 @@ pub(crate) fn dismiss_modal_buttons(driver: &mut dyn PageDriver) -> bool {
               }
               return hit;
             })()"#,
+    );
+    // ChatGPT „Antworten vergleichen / Welche Option bevorzugst du?“ — liegt
+    // oft ueber dem Composer und blockiert Absenden (Live 2026-12-12).
+    let compare = dismiss_compare_answers(driver);
+    generic || compare
+}
+
+/// ChatGPT A/B-Vergleichsdialog: „Überspringen“ / „Skip“ klicken.
+///
+/// Nicht nur `[role=dialog]`: Live 2026-12-12 war der Vergleich oft ein
+/// Inline-Panel ohne Dialog-Rolle — Send blieb grau (`ABSENDEKNOPF_DEAKTIVIERT`).
+fn dismiss_compare_answers(driver: &mut dyn PageDriver) -> bool {
+    eval_bool(
+        driver,
+        r#"(function(){
+function vis(el){if(!el||!el.getBoundingClientRect)return false;var r=el.getBoundingClientRect();
+  if(r.width<8||r.height<8)return false;var st=window.getComputedStyle(el);
+  return st.visibility!=='hidden'&&st.display!=='none'&&st.opacity!=='0';}
+var phrases=['antworten vergleichen','welche option bevorzugst','which option do you prefer','compare responses','improve your experience','option 1','option 2','ich bevorzuge diese option','bevorzugte antwort','preferred response','help us improve','was war besser','which was better','rate this'];
+var skip=['überspringen','uberspringen','skip','not now','maybe later','schließen','schliessen','close','dismiss','weiter','continue'];
+function clickSkip(root){
+  var btns=root.querySelectorAll('button,a,[role=button]');
+  for(var j=0;j<btns.length;j++){
+    var b=btns[j];if(!vis(b))continue;
+    var t=((b.innerText||b.textContent||b.getAttribute('aria-label')||'')+'').trim().toLowerCase();
+    if(!t||t.length>48)continue;
+    for(var s=0;s<skip.length;s++){
+      if(t===skip[s]||t.indexOf(skip[s])!==-1){try{b.click();return true;}catch(err){}}
+    }
+  }
+  return false;
+}
+var nodes=document.querySelectorAll('[role=dialog],[role=alertdialog],[aria-modal=true],dialog[open],[class*="modal" i],[class*="popover" i],[class*="Portal"]');
+for(var i=0;i<nodes.length;i++){
+  var e=nodes[i];if(!vis(e))continue;
+  var body=((e.innerText||'')+'').toLowerCase();
+  var hit=false;for(var p=0;p<phrases.length;p++){if(body.indexOf(phrases[p])!==-1){hit=true;break;}}
+  if(hit&&clickSkip(e))return true;
+}
+// Inline-Panel: Phrase irgendwo auf der Seite → nur Skip/Überspringen seitenweit
+// (nicht Close — das trifft sonst legitime UI).
+var page=((document.body&&document.body.innerText)||'').toLowerCase();
+var pageHit=false;for(var q=0;q<phrases.length;q++){if(page.indexOf(phrases[q])!==-1){pageHit=true;break;}}
+if(!pageHit)return false;
+var onlySkip=['überspringen','uberspringen','skip','not now','maybe later'];
+var btns=document.querySelectorAll('button,a,[role=button]');
+for(var k=0;k<btns.length;k++){
+  var b=btns[k];if(!vis(b))continue;
+  var t=((b.innerText||b.textContent||b.getAttribute('aria-label')||'')+'').trim().toLowerCase();
+  if(!t||t.length>40)continue;
+  for(var s=0;s<onlySkip.length;s++){
+    if(t===onlySkip[s]||t.indexOf(onlySkip[s])!==-1){try{b.click();return true;}catch(err){}}
+  }
+}
+return false;
+})()"#,
     )
 }
 

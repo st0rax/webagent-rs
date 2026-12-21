@@ -245,13 +245,10 @@ pub fn save(brain: &str, reg: &AccountRegistry) -> Result<(), String> {
     fs::create_dir_all(&dir).map_err(|e| format!("accounts dir: {e}"))?;
     let path = registry_path(brain);
     let json = serde_json::to_string_pretty(reg).map_err(|e| e.to_string())?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, &json).map_err(|e| format!("write tmp: {e}"))?;
-    if fs::rename(&tmp, &path).is_err() {
-        fs::write(&path, json).map_err(|e| format!("write registry: {e}"))?;
-        let _ = fs::remove_file(tmp);
-    }
-    Ok(())
+    // Atomar: Temp-Datei schreiben, fsync, dann plattformgerechtes Replace
+    // (kein nicht-atomarer Fallback mehr, der partielle Registry sichtbar macht).
+    crate::pool_state::atomic_write(&path, json.as_bytes())
+        .map_err(|e| format!("write registry: {e}"))
 }
 
 pub fn set_active(brain: &str, slot_id: &str) -> Result<AccountRegistry, String> {
@@ -543,6 +540,9 @@ pub fn apply_failover(brain: &str, from_slot: &str, to_slot: &str, reason: &str)
     crate::circuit_breaker::record_failure(&slot_breaker_key(brain, from_slot), reason);
     // Brain-Breaker nicht hart oeffnen, solange Alternativen existieren.
     crate::circuit_breaker::clear(brain);
+    // Pin gehoert zum alten Slot — auf dem neuen Konto leitet `/c/<fremde-id>`
+    // auf Landing/Login um (wirkt wie kaputtes Profil).
+    crate::session_log::pin_agent_conversation(None);
 
     let log_path = crate::session_log::current_log_path()
         .map(|p| p.display().to_string())
@@ -615,7 +615,8 @@ pub fn save_email_order(emails: &[String]) -> Result<(), String> {
     let path = email_order_path();
     let file = EmailOrderFile { emails };
     let text = serde_json::to_string_pretty(&file).map_err(|e| e.to_string())?;
-    fs::write(&path, text).map_err(|e| format!("email_order schreiben: {e}"))
+    crate::pool_state::atomic_write(&path, text.as_bytes())
+        .map_err(|e| format!("email_order schreiben: {e}"))
 }
 
 /// Bekannte Mails in die globale Ordnung aufnehmen (bestehende Positionen bleiben).
@@ -1006,8 +1007,16 @@ pub fn align_all_brains_to_email_order() -> Result<(Vec<String>, usize), String>
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::sync::Mutex;
 
     static TEST_NS: AtomicU64 = AtomicU64::new(0);
+    // email_order.json ist prozessglobal. Ohne Lock ueberschreiben parallele
+    // Tests die Mail-Reihenfolge gegenseitig (flaky "junk clear + fill").
+    static EMAIL_ORDER_LOCK: Mutex<()> = Mutex::new(());
+
+    fn email_order_guard() -> std::sync::MutexGuard<'static, ()> {
+        EMAIL_ORDER_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
 
     fn test_brain() -> String {
         // Zeitstempel: Temp-Registry ueberlebt Prozessstarts; Counter allein reicht nicht.
@@ -1016,6 +1025,32 @@ mod tests {
         let brain = format!("tbrain{t}_{n}");
         let _ = fs::remove_file(registry_path(&brain));
         brain
+    }
+
+    #[test]
+    fn save_ist_atomar_und_hinterlaesst_keine_temp_dateien() {
+        let brain = test_brain();
+        let mut reg = load_or_migrate(&brain);
+        reg.active = PRIMARY_SLOT_ID.to_string();
+        save(&brain, &reg).unwrap();
+        save(&brain, &reg).unwrap();
+
+        let loaded = load_or_migrate(&brain);
+        assert_eq!(loaded.active, reg.active);
+        assert_eq!(loaded.slots.len(), reg.slots.len());
+        assert!(serde_json::from_str::<serde_json::Value>(
+            &fs::read_to_string(registry_path(&brain)).unwrap()
+        )
+        .is_ok());
+
+        let leftovers: Vec<_> = fs::read_dir(accounts_dir())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.contains(&brain) && n != &format!("{brain}.json"))
+            .collect();
+        assert!(leftovers.is_empty(), "Temp-Reste: {leftovers:?}");
+        let _ = fs::remove_file(registry_path(&brain));
     }
 
     #[test]
@@ -1162,6 +1197,8 @@ mod tests {
 
     #[test]
     fn fill_missing_emails_from_order_labels_logged_in_slots() {
+        let _g = email_order_guard();
+        let _ = fs::remove_file(email_order_path());
         save_email_order(&[
             "alice@gmail.com".into(),
             "bob@gmail.com".into(),
@@ -1276,6 +1313,7 @@ mod tests {
 
     #[test]
     fn upsert_email_order_keeps_existing_positions() {
+        let _g = email_order_guard();
         let _ = fs::remove_file(email_order_path());
         save_email_order(&["alpha@gmail.com".into(), "beta@gmail.com".into()]).unwrap();
         let order = upsert_email_order(["beta@gmail.com", "gamma@gmail.com"]).unwrap();
@@ -1293,6 +1331,8 @@ mod tests {
 
     #[test]
     fn align_orphan_fills_hole_not_extra_slot() {
+        let _g = email_order_guard();
+        let _ = fs::remove_file(email_order_path());
         let brain = test_brain();
         // Ordnung hat 3 Mails; Brain hat nur zwei davon + Orphan.
         save_email_order(&[
@@ -1347,6 +1387,8 @@ mod tests {
 
     #[test]
     fn align_brain_swaps_dirs_to_match_email_order() {
+        let _g = email_order_guard();
+        let _ = fs::remove_file(email_order_path());
         let brain = test_brain();
         save_email_order(&["alice@gmail.com".into(), "bob@gmail.com".into()]).unwrap();
 

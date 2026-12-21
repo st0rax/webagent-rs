@@ -277,7 +277,8 @@ mod tests {
     #[test]
     fn prompt_cap_nur_fuer_gemini_und_mit_fallback() {
         assert_eq!(max_prompt_chars_for("gemini"), DEFAULT_GEMINI_PROMPT_CHARS);
-        assert_eq!(max_prompt_chars_for("chatgpt"), usize::MAX);
+        assert_eq!(max_prompt_chars_for("chatgpt"), 8000);
+        assert_eq!(max_prompt_chars_for("deepseek"), 12000);
         assert_eq!(resolve_prompt_chars(None), 24_000);
         assert_eq!(resolve_prompt_chars(Some(" 1000 ")), 1_000);
         assert_eq!(resolve_prompt_chars(Some("0")), DEFAULT_GEMINI_PROMPT_CHARS);
