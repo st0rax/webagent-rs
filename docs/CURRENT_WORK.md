@@ -1,13 +1,19 @@
+## Closure / T-1102 (2026-12-21)
+
+- **T-1102 ist `done`:** PR #272 merged als Merge-Commit `c2668c12c61198e16d9e90ae77caee8721d60f80` (Tree-Gleichheit mit `e97e42e` bestätigt; `e97e42e` ist Vorfahre). Implementierungs-Commit `76fcee8744d8562105974a49131521ec4f72ea1d`; Content-Final-Head `ec0f30df0418f459da1d77169d39a3298f47a1ea`; metadaten-only Proof-Update `e97e42ef6907e64f8e7f0ae669648a9a0744b773`. Unabhängiges READ-ONLY-Review Runde 3 (frische Konversation) **APPROVED**: P0/P1/P2/P3 0/0, DOC_TRUTHFULNESS TRUE, FINDING_1..FINDING_10 alle RESOLVED, OPEN_FINDINGS/NEW_FINDINGS none. Artifact `docs/proofs/T-1102/review-approval-round3.json`; Raw-SHA-256 `d4fcaa3dfb4ef5f9296e3907a66c022c4c9b64ec71c8c0c30c3b8e6b6aeeae99`.
+- **Closure-PR #273:** ändert nur TASKBOARD/Proof/CURRENT_WORK-Status-Daten; T-1102 `done`/`merged=true`/`closed_via_pr=273`/`done_at=2026-12-21T04:55:00Z`.
+- **Grenzen:** T-1089 Full-WIP `0314fa4` bleibt unmergegt; T-1062 bleibt `in_progress`; T-1098/T-1099/T-1100+/T-1101 bleiben Vorschläge. Kein Feature-/Release-/Tag-/Deploy.
+
 ## Greeting/Docs / T-1102 (2026-12-21)
 
 - **T-1102** zieht die kleine T-1082-Greeting-/Docs-Spur aus `dee1c0d` auf `master` `f010920`: `SessionEvent::Greeting { text }` + Unit-Test in `crates/webagent-api/src/session/events.rs`, die Brücken-Zeile in `docs/DOGFOODING.md`, und `sdlc-dogfooding-goal.md` (81 Zeilen inkl. Referenz-Banner). Gefilterter Content-Diff (3 Dateien): 106 Zeilen neu, 2 gelöscht; der vollständige PR-Diff enthält zusätzlich Board/Proof/CURRENT_WORK-Anpassungen (8 Dateien, 197/9).
-- **Review-Runde 1 (REJECTED):** FINDING_1 (public enum source compatibility) und FINDING_6/7 (proof count) sind mit diesem Commit geschlossen: `SessionEvent` ist `#[non_exhaustive]`; vorhandene exhaustive Matches brauchen eine einmalige `_`-Arm-Anpassung; der PR claimt keinen Null-Breaking-Change. Der Proof zählt `events.rs` als 24/1 (vorher 15/+-2). Re-Review in einer frischen Konversation; kein Merge vor `APPROVED`.
+- **Review-Runde 1 (REJECTED):** FINDING_1 (public enum source compatibility) und FINDING_6/7 (proof count) sind mit diesem Commit geschlossen: `SessionEvent` ist `#[non_exhaustive]`; vorhandene exhaustive Matches brauchen eine einmalige `_`-Arm-Anpassung; der PR claimt keinen Null-Breaking-Change. Der Proof zählt `events.rs` als 24/1 (vorher 15/+-2). Runde 2 (FINDING_6/10 PARTIAL) und Runde 3 (**APPROVED**) folgten; siehe Closure / T-1102 oben. T-1102 ist `done` per Closure-PR #273.
 - **Bewusst ausgeschlossen:** Der Rest des 86-Dateien-T-1082-WIP-Diffs (provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/alte Docs/Proofs); der T-1082-WIP-Branch `dee1c0d` bleibt unmergegt. Kein Cargo.toml/Version/Platform-Change.
 - **Test-Fix:** Der neue Test `gruessung_ist_locker` hat `event.text` auf dem Enum benutzt (nicht kompilierbar); er matcht jetzt auf `SessionEvent::Greeting { text }` und prüft das Feld. Die Signatur/Verhalten bleiben gleich.
 - **Banner-Fix:** Die Startup-Invariante verlangt für nicht-living-Md-Dateien einen Referenz- oder Archiv-Hinweis in den ersten Zeilen. `sdlc-dogfooding-goal.md` wurde mit einem Referenz-Banner oben versehen; die Zeilenzahl ist dadurch 81 (vorher 79); der damalige Diff war 99 Insertionen (vorher 97), der heutige gefilterte Diff ist 106 Insertionen inklusive der Kompatibilitäts-Anpassung.
-- **T-1102 ist `in_progress`** (PR #272 offen, nicht gemerged). Die Closure erfolgt per PR #273.
+- **T-1102 ist `done`:** PR #272 merged als `c2668c12c61198e16d9e90ae77caee8721d60f80`; Closure-PR #273 records the closure.
 - **Verifikation:** PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) für den gesamten Suite-Lauf; JSON/diff/Startup-Simulation. Lokal kein vollständiger Gate-Lauf; ein Relay-Binary wurde mit dem Toolchain-Cargo gebaut; GitHub CI ist der reale Gate-Lauf.
-- **Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Feature-/Release-/Deploy. Nächste Aktion: PR #272 reviewen/mergen; danach T-1102 `done` per #273; T-1098/T-1099/T-1100+/T-1101 als weitere Komponenten.
+- **Grenzen:** T-1102 Greeting/Docs only; kein Full-T-1082-WIP-Merge, kein Cargo.toml-/Version-/Platform-Change, kein Feature-/Release-/Deploy. Nächste Aktion: T-1098/T-1099/T-1100+/T-1101 als weitere Komponenten; T-1102 ist `done`.
 
 ## Modultrennung / T-1097 (2026-12-21)
 

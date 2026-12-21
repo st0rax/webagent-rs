@@ -5256,13 +5256,13 @@
       "title": "T-1082 Greeting/Docs: SessionEvent::Greeting + DOGFOODING/SDLC-Dogfooding-Goal",
       "type": "refactor",
       "phase": "24",
-      "status": "in_progress",
+      "status": "done",
       "owner": "local/opencode",
       "branch": "refactor/T-1102-t1082-greeting-docs",
       "claimed_at": "2026-12-21T01:00:00+01:00",
       "depends_on": [],
       "objective": "Extract the T-1082 Greeting/docs subset from branch dee1c0d onto master f010920: add SessionEvent::Greeting { text } and its unit test in crates/webagent-api/src/session/events.rs, update the DOGFOODING.md bridge quote, and add sdlc-dogfooding-goal.md with a Referenz banner (81 lines). Exclude the rest of the 86-file T-1082 WIP diff (provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/docs/proofs).",
-      "dod": "The three T-1102 files are present/changed (sdlc-dogfooding-goal.md has its Referenz banner), the Greeting variant/test compiles, no other T-1082 WIP files; PR #272 CI green (Linux/Windows Full Features, aarch64, dependency audit); T-1102 in_progress; done after merge (closure PR #273).",
+      "dod": "The three T-1102 files are present/changed (sdlc-dogfooding-goal.md has its Referenz banner), the Greeting variant/test compiles, no other T-1082 WIP files; PR #272 CI green (Linux/Windows Full Features, aarch64, dependency audit); T-1102 done via PR #272 merge c2668c1 and closure PR #273.",
       "non_goals": [
         "No full T-1082 WIP merge (86 files / 2.877 insertions / 12.202 deletions)",
         "No provider_sessions/shell_policy/taskboard/timeouts/browser/webui/CLI/ops/docs/proofs from T-1082",
@@ -5283,7 +5283,14 @@
       "verification": "PR-#272-CI (Linux/Windows Full Features, aarch64, dependency audit) for the full suite; JSON/diff/Startup-Simulation; no full local cargo gate (relay binary built with toolchain cargo); GitHub CI is the real gate",
       "pr": 272,
       "pr_url": "https://github.com/st0rax/webagent-rs/pull/272",
-      "merged": false
+      "commit_sha": "76fcee8744d8562105974a49131521ec4f72ea1d",
+      "implementation_commit": "76fcee8744d8562105974a49131521ec4f72ea1d",
+      "final_head": "e97e42ef6907e64f8e7f0ae669648a9a0744b773",
+      "content_final_head": "ec0f30df0418f459da1d77169d39a3298f47a1ea",
+      "merge_commit": "c2668c12c61198e16d9e90ae77caee8721d60f80",
+      "closed_via_pr": 273,
+      "done_at": "2026-12-21T04:55:00Z",
+      "merged": true
     }
   ]
 }
