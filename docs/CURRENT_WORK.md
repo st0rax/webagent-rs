@@ -6,6 +6,13 @@
 - **Fix:** Die Registry des Runners kennt die Roots. Ein absoluter Pfad ist nur innerhalb eines Roots erlaubt. `..` bleibt verboten. Ohne Roots bleibt `/etc/passwd` verboten. Fremde Verzeichnisse bleiben verboten.
 - **Nicht dieser Branch:** PR 282 bleibt ratchet-only. Kein Merge, kein Release, kein Deploy.
 
+## Launcher Worker-Fehler und Release-Download (2026-12-28)
+
+- **Test:** `normal_mode_worker_error_remains_provider_observable` bleibt am T-1062-Gate. Nach dem sichtbaren `tool_error` folgen Reviewer mit `REVIEW_OK`, dann `github_pfleger` und `dokumentator`. Textabschluss erst danach. `max_rounds` bleibt 3. Das Gate selbst ist unverändert.
+- **Download:** `download_url_to_file` ruft kein PowerShell mehr auf. `https_download_to_file` folgt höchstens 5 HTTPS-Redirects, streamt in die Datei und begrenzt den Download auf 64 MiB. `https_get` bleibt bei 8 MiB und folgt weiter keinen Redirects.
+- **Lokal Windows GNU:** die beiden Launcher-Tests und `download_lehnt_http_und_fremde_redirects_ab` waren grün; `cargo clippy --locked --no-default-features --all-targets -- -D warnings` war grün. Linux-CI steht noch aus.
+- **Nicht dieser Branch:** `file_sha256_hex` nutzt weiter PowerShell. Kein Merge, kein Release, kein Deploy.
+
 ## T-1062 Merge-Welle (2026-12-21)
 
 - **Integration:** `origin/master` `d719b367698363a9f64fb8ce3ef485b06bdc7bf1` (PR #278) per Merge-Commit in `feat/autoresearch-orchestrator-gates`. D-2/T-110x-Upstream und die T-1062-Härtungen bleiben beide erhalten. Konflikte in `agent_tools.rs`, `relay.rs`, `account_slots.rs`, `taskboard.rs`, `tool_runner.rs`, `browser/backend.rs`, `webview_runtime/runtime.rs`, `launcher.rs` und den Dokumenten semantisch aufgelöst; es sind keine Konfliktmarker mehr vorhanden.
