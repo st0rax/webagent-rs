@@ -195,6 +195,9 @@ pub fn plausible_account_email(raw: &str) -> Option<String> {
             | "z.ai"
             | "venice.ai"
             | "perplexity.ai"
+            | "muse.ai"
+            | "meta.com"
+            | "facebook.com"
     );
     if provider_support
         && matches!(
@@ -1202,6 +1205,16 @@ mod tests {
             plausible_account_email("support@anthropic.com"),
             None,
             "claude-Footer"
+        );
+        assert_eq!(
+            plausible_account_email("support@muse.ai"),
+            None,
+            "muse-Footer"
+        );
+        assert_eq!(
+            plausible_account_email("help@meta.com"),
+            None,
+            "meta-Footer"
         );
         assert_eq!(plausible_account_email("user@example.com"), None);
         assert_eq!(plausible_account_email("Kontomenü öffnen"), None);

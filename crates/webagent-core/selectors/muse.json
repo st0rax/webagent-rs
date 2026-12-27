@@ -1,0 +1,81 @@
+{
+  "composer": [
+    "textarea[aria-label='Message']",
+    "textarea[placeholder='Message']",
+    "textarea[aria-label='Nachricht']",
+    "textarea[placeholder='Nachricht']",
+    "[data-hatch-composer-root] textarea",
+    "[data-hatch-composer-prehydration-input='true']",
+    "[data-hatch-composer-root] [data-lexical-editor='true']",
+    "[data-hatch-composer-root] [contenteditable='true']",
+    "[data-lexical-editor='true']"
+  ],
+  "send_button": [
+    "[data-pel-click='chat_send_message']",
+    "button[aria-label^='Send message to']",
+    "button[aria-label^='Nachricht an']",
+    "button[aria-label='Send']",
+    "button[aria-label='Senden']"
+  ],
+  "stop_button": [
+    "[data-pel-click='chat_stop_response']",
+    "[data-testid='hatch-composer-stop-button']",
+    "button[aria-label='Stop']",
+    "button[aria-label='Stoppen']",
+    "button[aria-label='Stop task']",
+    "button[aria-label='Aufgabe beenden']"
+  ],
+  "assistant_message": [
+    "[data-message-item][data-message-role='assistant']",
+    "[data-message-role='assistant']",
+    "[aria-label^='Assistant message:']",
+    "[aria-label^='Nachricht des Assistenten:']"
+  ],
+  "new_chat_button": [
+    "button:has-text('New side chat')",
+    "button:has-text('Neuer Nebenchat')",
+    "a[href='/thread/new']",
+    "[href='/thread/new']"
+  ],
+  "attach_button": [
+    "[data-pel-click='chat_tap_attachment']",
+    "button[aria-label='Attach file']",
+    "button[aria-label='Datei anhängen']"
+  ],
+  "login_button": [
+    "button:has-text('Anmelden')",
+    "button:has-text('Log in')",
+    "button:has-text('Sign in')",
+    "button:has-text('Sign In')",
+    "input[aria-label='Handynummer oder E-Mail-Adresse']",
+    "input[placeholder='Handynummer oder E-Mail-Adresse']",
+    "input[aria-label='Mobile number or email address']",
+    "input[placeholder='Mobile number or email address']"
+  ],
+  "login_indicator": [
+    "[role='log'][aria-label='Chat messages']",
+    "[role='log'][aria-label='Chatnachrichten']",
+    "[data-pel-click='chat_send_message']",
+    "textarea[aria-label='Message']",
+    "textarea[aria-label='Nachricht']",
+    "[data-hatch-composer-root]"
+  ],
+  "dialog_dismiss_button": [
+    "button[aria-label='Schließen']",
+    "button[aria-label='Close']",
+    "div[role='dialog'] button:has-text('Schließen')",
+    "div[role='dialog'] button:has-text('Close')"
+  ],
+  "rate_limit_banner": [
+    "text=You can't send messages at the moment",
+    "text=Du kannst momentan keine Nachrichten senden",
+    "text=Your message is too long",
+    "text=Deine Nachricht ist zu lang"
+  ],
+  "ui_options": [
+    "chat",
+    "new_chat",
+    "file_attach",
+    "stop_generation"
+  ]
+}
