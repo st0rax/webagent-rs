@@ -1,5 +1,9 @@
 # T-1109 — Current-state reconciliation and G-003 preflight manifest
 
+> **Referenz.** Task proof and G-003 preflight manifest for T-1109. The live
+> current state remains `docs/CURRENT_WORK.md`, `docs/CURRENT_WORK.json` and
+> `docs/TASKBOARD.json`.
+
 Stand: 2026-12-27. Dieses Dokument ist ein **Preflight**, kein G-003-Lauf.
 G-003 bleibt offen; der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde
 nicht ausgeführt und es wird kein `live_review_ok` behauptet.
