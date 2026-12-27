@@ -332,21 +332,9 @@ thread_local! {
     static PINNED_AGENT_CONVERSATION: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Query/Hash abstreifen — Kimi u.a. haengen `?chat_enter_method=…` an.
-pub fn canonical_conversation_url(url: &str) -> String {
-    let url = url.trim();
-    match url.find(['?', '#']) {
-        Some(i) => url[..i].trim_end_matches('/').to_string(),
-        None => url.trim_end_matches('/').to_string(),
-    }
-}
-
-/// True, wenn beide URLs denselben Thread meinen (Query/Hash egal).
-pub fn same_conversation(a: &str, b: &str) -> bool {
-    let ca = canonical_conversation_url(a);
-    let cb = canonical_conversation_url(b);
-    !ca.is_empty() && ca == cb
-}
+/// Reine URL-Helfer liegen in `support` (rank 0); Re-Export haelt die
+/// bestehenden `session_log::…`-Aufrufer unveraendert.
+pub use crate::support::{canonical_conversation_url, same_conversation};
 
 /// Pin setzen/loeschen (None = kein Pin). Nur durable URLs werden gepinnt.
 pub fn pin_agent_conversation(url: Option<&str>) {
