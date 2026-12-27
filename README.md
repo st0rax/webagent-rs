@@ -24,7 +24,7 @@ This README is the door. You already have an Auftrag. Do not wait for a chat, an
 6. Work on an isolated branch. Do not touch unrelated or uncommitted files. Follow [`CONTRIBUTING.md`](CONTRIBUTING.md).
 7. Open a PR with diff, the commands you ran, and what remains open. Do not claim G-003 done.
 
-**Board status as of 2026-12-19:** there is no `free` cell (T-1062 is `in_progress`, T-1089 is `claimed`, T-1090 is `in_progress` with PR #254 open and not merged). `docs/TASKBOARD.json` is authoritative; `docs/TASKBOARD.md` is only a mirror. If a new cell is needed, use the standing rule in step 5.
+**Board status:** do not rely on a dated snapshot here. `docs/CURRENT_WORK.md` records T-1062 as `done` as of 2026-12-21, and G-003 remains open. `docs/TASKBOARD.json` is authoritative for current task status and claims; `docs/TASKBOARD.md` is only a mirror. Check the JSON before claiming, and if no cell is `free`, use the standing rule in step 5.
 
 ## New here?
 
@@ -83,9 +83,9 @@ The chat plans; your computer executes. To check whether the interface is usable
 
 ## Release status and provider evidence
 
-**Released version:** [v0.12.0](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.0) (FINISH 2026-12-02, commit `e95de46`). Earlier tags (`v0.11.10`…`v0.11.12`) remain history; the previous Cargo/`v0.11.12` drift is closed. T-961 narrow acceptance remains recorded in [`GOALS.md`](GOALS.md), [`docs/proofs/T-961/semantic-denial-retry/README.md`](docs/proofs/T-961/semantic-denial-retry/README.md) and [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md). The local web UI is the primary interface and is connected to the real `/api/*` endpoints. See `docs/CURRENT_WORK.md` for the current handover.
+**Released version:** [v0.12.35](https://github.com/st0rax/webagent-rs/releases/tag/v0.12.35) (2026-12-21, commit `aae4434`). T-1062 is `done` (master merge `d2b9749`); the release is deployed with doctor 23/23 and test-bridge 9/9. `v0.12.34` exists as a release but was not deployed and is superseded by `v0.12.35`. This does not close G-003: the full live Autoresearch→Ship pipeline run has not been executed, and no `live_review_ok` is claimed for it. T-961 narrow acceptance remains recorded in [`GOALS.md`](GOALS.md), [`docs/proofs/T-961/semantic-denial-retry/README.md`](docs/proofs/T-961/semantic-denial-retry/README.md) and [`docs/CURRENT_WORK.md`](docs/CURRENT_WORK.md). The local web UI is the primary interface and is connected to the real `/api/*` endpoints. See `docs/CURRENT_WORK.md` for the current handover.
 
-**Project close-out:** T-1028 (CLI groups slice 1) merged via PR #126 (`1ee128c`, CI + Android green). Spielewiese runs `webagent 0.12.0 (e95de4670)` (SHA-256 `402C2DE9…530FB6F0`); doctor + test-bridge 9/9. Rollback: `Desktop\spielewiese\backups\deploy-20261202-022048\`. Default brain remains `chatgpt`; ops bridge uses `--brain auto`. No remote production deployment. Known limits: see GOALS „Was wahr ist“.
+**Current deployment:** Spielewiese runs `webagent 0.12.35 (aae4434ef)` (SHA-256 `C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3`); doctor 23/23 and test-bridge 9/9. Deploy backup: `backups\deploy-20261221-165102`. Default brain remains `chatgpt`; ops bridge uses `--brain auto`. No remote production deployment. Known limits: see GOALS „Was wahr ist“.
 
 **Historical provider evidence:** On 2026-07-16, all eight tested Brains returned headless relay responses. This is historical evidence, not a promise of current availability; web UIs, sessions, and quotas change. Measurements and later capability history are in [`docs/PROVIDER_STATUS.md`](docs/PROVIDER_STATUS.md).
 
