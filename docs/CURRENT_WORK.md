@@ -158,7 +158,7 @@
 - **Board:** 186 Tasks, davon 185 `done` und T-1109 `in_progress`; keine `free`-Zelle. `docs/TASKBOARD.json` ist die Claim-Quelle der Wahrheit.
 - **Offene PRs:** #280 (Docs-Drift README/OVERVIEW, unabhängiges Review `REVIEW_OK`; CI zum Stand dieser Reconciliation nicht vollständig grün, daher nicht gemergt) und #277 (Android-WebView-PoC, nicht Teil von T-1109).
 - **G-003:** weiterhin offen. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; es wird kein `live_review_ok` behauptet. Local-only erfüllt G-003 nicht.
-- **Nächste Aktion:** T-1109 reviewen und mergen; danach PR #280 erst bei vollständig grüner CI beziehungsweise mit dokumentierter Ursache des fehlgeschlagenen `build & test`-Jobs mergen. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
+- **Nächste Aktion:** T-1109 reviewen und mergen; danach die Ursache der roten `build & test`-Jobs auf `master` klären. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
 - **Freigabegrenze:** Kein Live-Provider-Lauf, kein Attempt-6-Continuation-Lauf, kein Tag, Release oder Deploy in T-1109.
 
 ## Dogfooding - Versuch 6 (Continuation, 17.12.2026)

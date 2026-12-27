@@ -5,7 +5,7 @@
   "base_sha": "a142648407927fea519838e36a5d782e21750827",
   "branch_base_sha": "a142648407927fea519838e36a5d782e21750827",
   "status": "master a142648, release v0.12.35/aae4434, T-1062 done, doctor 23/23, test-bridge 9/9. T-1109 reconciles the current state and records a G-003 preflight manifest; G-003 remains open, the full live Autoresearch-to-Ship pipeline has not been executed, and no live_review_ok is claimed.",
-  "next_action": "Review and merge T-1109. Then merge PR #280 only after fully green CI or a documented cause for the failed build & test job. Start the actual G-003 run only after explicit owner approval using docs/proofs/T-1109/README.md.",
+  "next_action": "Review and merge T-1109. Then investigate the red build & test jobs on master; PR #280 was merged by owner decision as documentation-only (merge 336c767). Start the actual G-003 run only after explicit owner approval using docs/proofs/T-1109/README.md.",
   "taskboard": "186 tasks: 185 done, T-1109 in_progress, no free cell. docs/TASKBOARD.json is authoritative.",
   "gates": {
     "diff_check": "passed",

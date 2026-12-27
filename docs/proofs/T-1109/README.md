@@ -12,7 +12,7 @@ nicht ausgeführt und es wird kein `live_review_ok` behauptet.
 - Doctor: 23/23; test-bridge: 9/9
 - Taskboard: 186 Tasks, 185 `done`, T-1109 `in_progress`, keine `free`-Zelle
 - PR #280: Docs-Drift README/OVERVIEW, unabhängiges Review `REVIEW_OK`;
-  Merge erst bei vollständig grüner CI oder dokumentierter Fehlerursache
+  per Eigentümerentscheidung trotz roter `build & test`-Jobs gemergt (`336c767`)
 - PR #277: Android-WebView-PoC, nicht Teil dieses Preflights
 
 ## Arbeitsgegenstand des späteren Laufs
