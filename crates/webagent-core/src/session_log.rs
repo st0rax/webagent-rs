@@ -332,9 +332,9 @@ thread_local! {
     static PINNED_AGENT_CONVERSATION: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
-/// Reine URL-Helfer liegen in `support` (rank 0); Re-Export haelt die
+/// Reine URL-Helfer liegen in `conversation_url` (rank 0); Re-Export haelt die
 /// bestehenden `session_log::…`-Aufrufer unveraendert.
-pub use crate::support::{canonical_conversation_url, same_conversation};
+pub use crate::conversation_url::{canonical_conversation_url, same_conversation};
 
 /// Pin setzen/loeschen (None = kein Pin). Nur durable URLs werden gepinnt.
 pub fn pin_agent_conversation(url: Option<&str>) {
