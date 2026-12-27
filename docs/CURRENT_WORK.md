@@ -154,9 +154,9 @@
 
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Stand:** 2026-12-27. `master` steht auf `a142648` mit Release `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
+- **Stand:** 2026-12-27. `master` steht auf `336c767` (PR-#280-Merge; vorher `a142648`) mit Release `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
 - **Board:** 186 Tasks, davon 185 `done` und T-1109 `in_progress`; keine `free`-Zelle. `docs/TASKBOARD.json` ist die Claim-Quelle der Wahrheit.
-- **Offene PRs:** #280 (Docs-Drift README/OVERVIEW, unabhängiges Review `REVIEW_OK`; CI zum Stand dieser Reconciliation nicht vollständig grün, daher nicht gemergt) und #277 (Android-WebView-PoC, nicht Teil von T-1109).
+- **PRs:** #280 (Docs-Drift README/OVERVIEW) ist per Eigentümerentscheidung trotz roter `build & test`-Jobs gemergt (`336c767`); #281 ist dieser T-1109-PR; #277 (Android-WebView-PoC) ist offen und nicht Teil von T-1109.
 - **G-003:** weiterhin offen. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; es wird kein `live_review_ok` behauptet. Local-only erfüllt G-003 nicht.
 - **Nächste Aktion:** T-1109 reviewen und mergen; danach die Ursache der roten `build & test`-Jobs auf `master` klären. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
 - **Freigabegrenze:** Kein Live-Provider-Lauf, kein Attempt-6-Continuation-Lauf, kein Tag, Release oder Deploy in T-1109.

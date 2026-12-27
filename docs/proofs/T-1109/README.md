@@ -6,7 +6,7 @@ nicht ausgeführt und es wird kein `live_review_ok` behauptet.
 
 ## Belegter Ausgangszustand
 
-- `master`: `a142648407927fea519838e36a5d782e21750827`
+- `master`: `336c767811adffb12f4dddc54f4fe098c8eb562c` (PR-#280-Merge; ursprünglicher Branch-Base-Stand `a142648407927fea519838e36a5d782e21750827`)
 - Release: `v0.12.35`, Commit `aae4434effb2e34b0d1d8b49a96bc94cb23e52a1`
 - T-1062: `done`, Master-Merge `d2b97494770ef59647ef62b407a937aba8e57bc5`
 - Doctor: 23/23; test-bridge: 9/9
