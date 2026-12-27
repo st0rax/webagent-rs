@@ -1,5 +1,11 @@
 > **Stand 2026-12-21 nach Ship:** T-1062 ist `done`: Master-Merge `d2b9749`, Release `v0.12.35` (`aae4434`), Deploy `DEPLOY_OK C9F1863F9143…` mit Doctor 23/23 und test-bridge 9/9. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; historische Abschnitte mit „T-1062 bleibt in_progress“ sind zum jeweiligen Zeitpunkt true.
 
+## Tool-Runner Second-Root (2026-12-27)
+
+- **Ursache:** `ToolRegistry::check_path_prefix` lehnte jeden Pfad ab, der mit `/` beginnt. Auf Linux ist der absolute Worktree-Pfad aus `second_root_is_writable_but_foreign_dir_is_not` so ein Pfad. Die Registry sah die erlaubten Roots nicht. `file_actions` erlaubt absolute Pfade innerhalb der Roots bereits; der Windows-Lauf kam bis zu dieser Pruefung, weil `C:\...` nicht mit `/` beginnt.
+- **Fix:** Die Registry des Runners kennt die Roots. Ein absoluter Pfad ist nur innerhalb eines Roots erlaubt. `..` bleibt verboten. Ohne Roots bleibt `/etc/passwd` verboten. Fremde Verzeichnisse bleiben verboten.
+- **Nicht dieser Branch:** PR 282 bleibt ratchet-only. Kein Merge, kein Release, kein Deploy.
+
 ## T-1062 Merge-Welle (2026-12-21)
 
 - **Integration:** `origin/master` `d719b367698363a9f64fb8ce3ef485b06bdc7bf1` (PR #278) per Merge-Commit in `feat/autoresearch-orchestrator-gates`. D-2/T-110x-Upstream und die T-1062-Härtungen bleiben beide erhalten. Konflikte in `agent_tools.rs`, `relay.rs`, `account_slots.rs`, `taskboard.rs`, `tool_runner.rs`, `browser/backend.rs`, `webview_runtime/runtime.rs`, `launcher.rs` und den Dokumenten semantisch aufgelöst; es sind keine Konfliktmarker mehr vorhanden.

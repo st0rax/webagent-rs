@@ -7,6 +7,7 @@
 //! umbenannt; `read` ist die einzige Ergaenzung als eigene Tool-Kennung.
 
 use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 
 use crate::protocol::ActionType;
 
@@ -70,8 +71,10 @@ impl std::fmt::Display for ToolError {
 
 impl std::error::Error for ToolError {}
 
-/// Zulassige Pfadzone: Datei-Tools (read/edit/write) duerfen nur relative,
-/// nicht-ausbrechende Pfade nutzen (kein absolut, kein `..`).
+/// Zulassige Pfadzone: relative Pfade ohne `..`. Absolute Pfade sind nur
+/// erlaubt, wenn die Registry Roots kennt und das Ziel in einem Root liegt.
+/// Ohne Roots bleibt jeder absolute Pfad verboten. Die Ausfuehrung prueft
+/// die Roots danach erneut ueber `file_actions`.
 pub const ALLOWED_PATH_PREFIXES: &[&str] = &["."]; // dokumentierend; Zone wird in check_path_prefix durchgesetzt
 /// Max. Bash-Timeout in Sekunden (Policy-Grenze).
 pub const MAX_BASH_TIMEOUT_SECS: f64 = 600.0;
@@ -98,11 +101,21 @@ pub struct ToolInvocation {
 #[derive(Debug, Default, Clone)]
 pub struct ToolRegistry {
     executed: HashSet<String>,
+    roots: Vec<PathBuf>,
 }
 
 impl ToolRegistry {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Registry mit den Datei-Roots des Runners. Absolute Pfade innerhalb
+    /// dieser Roots sind erlaubt; alles ausserhalb bleibt verboten.
+    pub fn with_roots(roots: Vec<PathBuf>) -> Self {
+        Self {
+            executed: HashSet::new(),
+            roots,
+        }
     }
 
     /// Hat eine Action-ID bereits eine Ausfuehrung gesehen?
@@ -185,20 +198,59 @@ impl ToolRegistry {
     }
 
     fn check_path_prefix(&self, path: &str) -> Result<(), ToolError> {
-        // Verboten: absolut (Wurzel/Escape) und Parent-Traversal (../).
-        if path.starts_with('/')
-            || path.starts_with("\\")
-            || path == ".."
+        // `..` bleibt verboten. Absolute Pfade sind ohne bekannte Roots
+        // ebenfalls verboten. Mit Roots darf ein absoluter Pfad nur dann
+        // durch, wenn das aufgeloeste Ziel in einem Root liegt.
+        let traversal = path == ".."
             || path.contains("..\\")
             || path.split('/').any(|seg| seg == "..")
-            || path.split('\\').any(|seg| seg == "..")
-        {
+            || path.split('\\').any(|seg| seg == "..");
+        let absolute =
+            Path::new(path).is_absolute() || path.starts_with('/') || path.starts_with('\\');
+        let outside_roots = absolute
+            && (self.roots.is_empty() || !absolute_inside_roots(&self.roots, Path::new(path)));
+        if traversal || outside_roots {
             return Err(ToolError::PolicyViolation(format!(
                 "Pfad '{path}' liegt ausserhalb erlaubter Zonen (absolut/traversal)"
             )));
         }
         Ok(())
     }
+}
+
+fn absolute_inside_roots(roots: &[PathBuf], path: &Path) -> bool {
+    let candidate = resolve_existing_prefix(path);
+    roots.iter().any(|root| {
+        let root = root.canonicalize().unwrap_or_else(|_| root.clone());
+        candidate == root || candidate.starts_with(&root)
+    })
+}
+
+fn resolve_existing_prefix(path: &Path) -> PathBuf {
+    if let Ok(canonical) = path.canonicalize() {
+        return canonical;
+    }
+    let mut missing = Vec::new();
+    let mut cursor = path;
+    while let Some(parent) = cursor.parent() {
+        if parent == cursor {
+            break;
+        }
+        if let Some(name) = cursor.file_name() {
+            missing.push(name.to_os_string());
+        }
+        if parent.exists() {
+            let mut resolved = parent
+                .canonicalize()
+                .unwrap_or_else(|_| parent.to_path_buf());
+            for name in missing.iter().rev() {
+                resolved.push(name);
+            }
+            return resolved;
+        }
+        cursor = parent;
+    }
+    path.to_path_buf()
 }
 
 #[cfg(test)]
@@ -324,6 +376,39 @@ mod tests {
             r.validate(&read("../outside.txt", "r4")),
             Err(ToolError::PolicyViolation(_))
         ));
+    }
+
+    #[test]
+    fn policy_erlaubt_absoluten_pfad_nur_innerhalb_bekannter_roots() {
+        let base = std::env::temp_dir().join(format!(
+            "webagent-zone-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos())
+                .unwrap_or(0)
+        ));
+        let root = base.join("root");
+        std::fs::create_dir_all(&root).unwrap();
+        let inside = root.join("ok.txt");
+        let outside = base.join("outside.txt");
+        let registry = ToolRegistry::with_roots(vec![root.clone()]);
+        assert!(
+            registry
+                .validate(&read(inside.to_str().unwrap(), "in"))
+                .is_ok(),
+            "absoluter Pfad im Root muss erlaubt sein"
+        );
+        assert!(matches!(
+            registry.validate(&read(outside.to_str().unwrap(), "out")),
+            Err(ToolError::PolicyViolation(_))
+        ));
+        let traversal = root.join("..").join("outside.txt");
+        assert!(matches!(
+            registry.validate(&read(traversal.to_str().unwrap(), "dotdot")),
+            Err(ToolError::PolicyViolation(_))
+        ));
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
