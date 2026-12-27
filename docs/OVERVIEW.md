@@ -1,6 +1,6 @@
 # Webagent: Systemüberblick
 
-**Stand:** 02.12.2026 (FINISH: Release `v0.12.0` / Commit `e95de46` ist lokal auf Spielewiese deployt; T-1028 via PR #126 in `1ee128c` gemergt, CI+Android grün). Diese Datei ist die Produkt- und Architekturübersicht; die operative Wahrheit liegt in `docs/CURRENT_WORK.md`, die maschinenlesbare in `docs/TASKBOARD.json`. Das Board steht bei 134 Tasks / 134 `done` / 0 `free` / 0 `claimed`. Aktive Spielewiese-EXE: `webagent 0.12.0 (e95de4670)`, SHA-256 `402C2DE9…530FB6F0`; Doctor + test-bridge 9/9. Rückweg: `Desktop\spielewiese\backups\deploy-20261202-022048\`. Fern-/Produktiv-Deployment bleibt offen.
+**Stand:** 21.12.2026 (T-1062 ist `done`, Master-Merge `d2b9749`; Release `v0.12.35` / Commit `aae4434` ist auf Spielewiese deployt, `DEPLOY_OK C9F1863F9143…`, Doctor 23/23, test-bridge 9/9). Diese Datei ist die Produkt- und Architekturübersicht; die operative Wahrheit liegt in `docs/CURRENT_WORK.md`, die maschinenlesbare in `docs/TASKBOARD.json`. Aktive Spielewiese-EXE: `webagent 0.12.35 (aae4434ef)`, SHA-256 `C9F1863F9143CB8F05601BB8813F68D143861FF2988554A06342BA2C748879D3`. Deploy-Backup: `backups\deploy-20261221-165102`. G-003 bleibt offen: Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt, und für die Pipeline wird kein `live_review_ok` behauptet. Fernbetrieb bleibt No-Go.
 
 **Wichtig:** Ein grüner lokaler Build-/Testlauf ist kein Live-Nachweis. G-002 wurde aufgrund zweier kausaler Live-Läufe abgenommen: Die semantische Werkzeugverweigerung wurde ausgelöst, der einmalige Frisch-Chat-Retry griff, und beide Läufe erreichten 5/5 Werkzeugturns (`docs/proofs/T-961/semantic-denial-retry/`). Die Abnahme gilt nur für diese Fehlerklasse; die Ursache des Modellverhaltens bleibt nicht isoliert, eine Kontozustandsprüfung wurde nicht nachgeliefert, und andere Fehlerklassen sind nicht adressiert. Die weiter unten stehende Abnahmetabelle ist historisch (Stand 23.08.2026) und kein aktueller Freigabestand.
 
@@ -212,14 +212,15 @@ als Daten behandelt und in Prompts markiert.
 
 ## Priorisierte Roadmap
 
-### Struktur-Bazaar (Phase 21, offen)
+### Struktur-Bazaar (Phase 21 und 22, erledigt)
 
-Phase 20 (Root-Crate Extraktion F1–F3) ist erledigt. Phase 21 setzt F4 aus
-T-1044 fort (`webagent-webui`, dann `webagent-tui`), ohne Laufzeitverhalten zu
-aendern. Anweisung und Claim-Queue:
-[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md), Tasks T-1050..T-1052 in
-`docs/TASKBOARD.json`. Naechste sichere Aktion: nach T-1050 einen `free`-Task
-claimen (bevorzugt T-1051; siehe `docs/CURRENT_WORK.md`).
+Phase 20 (Root-Crate Extraktion F1–F3), Phase 21 (UI-Crate Extraktion,
+T-1050..T-1052) und Phase 22 (Follow-ups, T-1053..T-1057) sind laut
+`GOALS.md` erledigt. Die historische Anweisung bleibt in
+[`arch/STRUCTURE_BAZAAR.md`](arch/STRUCTURE_BAZAAR.md); sie ist keine aktuelle
+Claim-Queue. Die offene Produktlinie ist G-003. Aktueller Arbeitsstand und
+Claims stehen in `docs/CURRENT_WORK.md` beziehungsweise
+`docs/TASKBOARD.json`.
 
 ### 0. Erledigter Meilenstein: lokale Provider-Bridge
 
