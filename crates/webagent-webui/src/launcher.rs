@@ -4095,7 +4095,20 @@ mod tests {
             ]
         });
         let envelope = format!("```text\n{TOOL_ENVELOPE}\n{calls}\n```");
-        let peers = vec!["rust_coder".to_string()];
+        let continue_calls = serde_json::json!({
+            "tool_calls": [
+                {"id":"call-review","name":"message_agent","arguments":{"agent":"reviewer","text":"SDLC-DOGF-01"}},
+                {"id":"call-github","name":"message_agent","arguments":{"agent":"github_pfleger","text":"SDLC-DOGF-01"}},
+                {"id":"call-docs","name":"message_agent","arguments":{"agent":"dokumentator","text":"SDLC-DOGF-01"}}
+            ]
+        });
+        let continue_envelope = format!("```text\n{TOOL_ENVELOPE}\n{continue_calls}\n```");
+        let peers = vec![
+            "rust_coder".to_string(),
+            "reviewer".to_string(),
+            "github_pfleger".to_string(),
+            "dokumentator".to_string(),
+        ];
         let mut budget = WorkerCallBudget::new(12, false);
         let mut attempts = Vec::new();
         let mut delegations = Vec::new();
@@ -4112,12 +4125,25 @@ mod tests {
                     delegations: &mut delegations,
                     orchestrator_name: "teamleiter",
                 },
-                |_from, _worker, _text| {
-                    Err(WorkerTurnFailure {
-                        error: "normaler Workerfehler".into(),
-                        phase: "worker_failed",
-                        transcript: WorkerTranscriptFlags::default(),
-                    })
+                |_from, worker, _text| {
+                    if worker.eq_ignore_ascii_case("rust_coder") {
+                        Err(WorkerTurnFailure {
+                            error: "normaler Workerfehler".into(),
+                            phase: "worker_failed",
+                            transcript: WorkerTranscriptFlags::default(),
+                        })
+                    } else if worker.eq_ignore_ascii_case("reviewer") {
+                        Ok(WorkerTurnResult {
+                            reply: "REVIEW_OK".into(),
+                            transcript: WorkerTranscriptFlags {
+                                worker_peer: true,
+                                worker_agent: true,
+                                sender_peer: true,
+                            },
+                        })
+                    } else {
+                        successful_worker(_from, worker, _text)
+                    }
                 },
             )
         };
@@ -4143,9 +4169,14 @@ mod tests {
                         text: envelope.clone(),
                         session_url: None,
                     })
+                } else if relay_calls == 2 {
+                    Ok(webagent_api::relay::AgentRelayOutcome {
+                        text: continue_envelope.clone(),
+                        session_url: None,
+                    })
                 } else {
                     Ok(webagent_api::relay::AgentRelayOutcome {
-                        text: "recovered".into(),
+                        text: "pipeline abgeschlossen".into(),
                         session_url: None,
                     })
                 }
@@ -4153,11 +4184,14 @@ mod tests {
         )
         .expect("Normalmodus muss den Workerfehler als Tool-Beobachtung weiterreichen");
 
-        assert_eq!(result.reply, "recovered");
-        assert_eq!(relay_calls, 2);
+        assert_eq!(result.reply, "pipeline abgeschlossen");
+        assert_eq!(relay_calls, 3);
         assert!(relay_prompts[1].contains("tool_error"));
-        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts.len(), 4);
         assert_eq!(attempts[0].outcome, "failed");
+        assert_eq!(attempts[1].outcome, "success");
+        assert_eq!(attempts[2].outcome, "success");
+        assert_eq!(attempts[3].outcome, "success");
     }
 
     #[test]
