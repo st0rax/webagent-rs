@@ -241,6 +241,274 @@ pub(crate) fn parse_http_response(raw: &[u8]) -> Result<HttpsResponse, String> {
     })
 }
 
+/// Obergrenze fuer Release-Downloads. Die Windows-EXE liegt ueber dem
+/// 8-MiB-Limit der JSON-Antworten, deshalb gilt diese Grenze nur fuer den
+/// Datei-Download und nicht fuer `https_get`.
+pub const MAX_DOWNLOAD_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_DOWNLOAD_REDIRECTS: usize = 5;
+const DOWNLOAD_READ_TIMEOUT: Duration = Duration::from_secs(120);
+const MAX_HEADER_BYTES: usize = 64 * 1024;
+
+enum DownloadStep {
+    Done(u64),
+    Redirect(String),
+}
+
+/// Laedt eine `https://`-URL in eine Datei. Folgt nur HTTPS-Redirects und
+/// begrenzt Anzahl und Groesse. Der JSON-Client bleibt bei 8 MiB.
+pub fn https_download_to_file(url: &str, dest: &Path, max_bytes: u64) -> Result<u64, String> {
+    if max_bytes == 0 || max_bytes > MAX_DOWNLOAD_BYTES {
+        return Err(format!(
+            "Download-Limit {max_bytes} liegt ausserhalb von 1..={MAX_DOWNLOAD_BYTES}"
+        ));
+    }
+    let mut current = url.to_string();
+    let mut hops = 0usize;
+    loop {
+        match download_once(&current, dest, max_bytes) {
+            Ok(DownloadStep::Done(n)) => return Ok(n),
+            Ok(DownloadStep::Redirect(next)) => {
+                hops += 1;
+                if hops > MAX_DOWNLOAD_REDIRECTS {
+                    let _ = std::fs::remove_file(dest);
+                    return Err(format!(
+                        "Zu viele HTTPS-Redirects (Limit {MAX_DOWNLOAD_REDIRECTS})"
+                    ));
+                }
+                current = next;
+            }
+            Err(err) => {
+                let _ = std::fs::remove_file(dest);
+                return Err(err);
+            }
+        }
+    }
+}
+
+fn resolve_download_redirect(current: &str, location: &str) -> Result<String, String> {
+    let location = location.trim();
+    let next = if location.starts_with("https://") {
+        location.to_string()
+    } else if location.starts_with('/') {
+        let (host, port, _) = split_https_url(current)?;
+        if port == 443 {
+            format!("https://{host}{location}")
+        } else {
+            format!("https://{host}:{port}{location}")
+        }
+    } else {
+        return Err(format!("Redirect ohne HTTPS-Ziel: {location}"));
+    };
+    if !next.starts_with("https://") {
+        return Err(format!("Redirect ohne HTTPS-Ziel: {next}"));
+    }
+    Ok(next)
+}
+
+fn download_once(url: &str, dest: &Path, max_bytes: u64) -> Result<DownloadStep, String> {
+    let (host, port, path) = split_https_url(url)?;
+    let server_name = rustls::pki_types::ServerName::try_from(host.clone())
+        .map_err(|e| format!("TLS-Servername: {e}"))?;
+    let config = client_config()?;
+    let connector = tokio_rustls::TlsConnector::from(config);
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| format!("tokio runtime: {e}"))?;
+    rt.block_on(async {
+        let stream = tokio::time::timeout(
+            CONNECT_TIMEOUT,
+            tokio::net::TcpStream::connect((host.as_str(), port)),
+        )
+        .await
+        .map_err(|_| format!("Connect-Timeout {host}:{port}"))?
+        .map_err(|e| format!("Connect {host}:{port}: {e}"))?;
+        let mut tls = connector
+            .connect(server_name, stream)
+            .await
+            .map_err(|e| format!("TLS-Handshake: {e}"))?;
+        let req = format!(
+            "GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: webagent/0.11\r\nConnection: close\r\nAccept: */*\r\n\r\n"
+        );
+        use tokio::io::{AsyncWriteExt, BufReader};
+        tls.write_all(req.as_bytes())
+            .await
+            .map_err(|e| format!("Request schreiben: {e}"))?;
+        tls.flush().await.map_err(|e| format!("Flush: {e}"))?;
+        let mut reader = BufReader::new(tls);
+        let (status, headers) = tokio::time::timeout(DOWNLOAD_READ_TIMEOUT, read_http_headers(&mut reader))
+            .await
+            .map_err(|_| "Lese-Timeout".to_string())??;
+        if matches!(status, 301 | 302 | 303 | 307 | 308) {
+            let location = headers
+                .iter()
+                .find(|(k, _)| k == "location")
+                .map(|(_, v)| v.as_str())
+                .ok_or_else(|| format!("Redirect {status} ohne Location"))?;
+            return Ok(DownloadStep::Redirect(resolve_download_redirect(url, location)?));
+        }
+        if status != 200 {
+            return Err(format!("HTTP {status} von {url}"));
+        }
+        let written = tokio::time::timeout(
+            DOWNLOAD_READ_TIMEOUT,
+            stream_body_to_file(&mut reader, &headers, dest, max_bytes),
+        )
+        .await
+        .map_err(|_| "Lese-Timeout".to_string())??;
+        Ok(DownloadStep::Done(written))
+    })
+}
+
+async fn read_http_headers<R: tokio::io::AsyncBufRead + Unpin>(
+    reader: &mut R,
+) -> Result<(u16, Vec<(String, String)>), String> {
+    use tokio::io::AsyncBufReadExt;
+    let mut raw = Vec::new();
+    loop {
+        let mut line = Vec::new();
+        let n = reader
+            .read_until(b'\n', &mut line)
+            .await
+            .map_err(|e| format!("Header lesen: {e}"))?;
+        if n == 0 {
+            return Err("HTTP-Kopf fehlt.".to_string());
+        }
+        raw.extend_from_slice(&line);
+        if raw.len() > MAX_HEADER_BYTES {
+            return Err("HTTP-Kopf zu gross.".to_string());
+        }
+        if raw.ends_with(b"\r\n\r\n") || raw.ends_with(b"\n\n") {
+            break;
+        }
+    }
+    let text = std::str::from_utf8(&raw).map_err(|_| "HTTP-Kopf ist nicht UTF-8.".to_string())?;
+    let mut lines = text.lines();
+    let status_line = lines.next().unwrap_or("");
+    let status = status_line
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u16>().ok())
+        .ok_or_else(|| format!("Statuszeile unlesbar: {status_line}"))?;
+    let mut headers = Vec::new();
+    for line in lines {
+        if let Some((k, v)) = line.split_once(':') {
+            headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+        }
+    }
+    Ok((status, headers))
+}
+
+async fn stream_body_to_file<R: tokio::io::AsyncBufRead + Unpin>(
+    reader: &mut R,
+    headers: &[(String, String)],
+    dest: &Path,
+    max_bytes: u64,
+) -> Result<u64, String> {
+    use std::io::Write;
+    use tokio::io::{AsyncBufReadExt, AsyncReadExt};
+    let chunked = headers
+        .iter()
+        .any(|(k, v)| k == "transfer-encoding" && v.to_ascii_lowercase().contains("chunked"));
+    let mut file = std::fs::File::create(dest).map_err(|e| format!("Download-Ziel: {e}"))?;
+    let mut written = 0u64;
+    if chunked {
+        loop {
+            let mut line = String::new();
+            reader
+                .read_line(&mut line)
+                .await
+                .map_err(|e| format!("Chunk lesen: {e}"))?;
+            let size_text = line.trim().split(';').next().unwrap_or("").trim();
+            let size = u64::from_str_radix(size_text, 16)
+                .map_err(|_| format!("Chunk-Groesse unlesbar: {size_text}"))?;
+            if size == 0 {
+                break;
+            }
+            written = written
+                .checked_add(size)
+                .ok_or_else(|| "Download-Groesse uebergelaufen".to_string())?;
+            if written > max_bytes {
+                return Err(format!(
+                    "Download zu gross: {written} Bytes (Limit {max_bytes})"
+                ));
+            }
+            let mut left = size;
+            while left > 0 {
+                let buf = reader
+                    .fill_buf()
+                    .await
+                    .map_err(|e| format!("Chunk lesen: {e}"))?;
+                if buf.is_empty() {
+                    return Err("Chunk unvollstaendig.".to_string());
+                }
+                let take = (left as usize).min(buf.len());
+                file.write_all(&buf[..take])
+                    .map_err(|e| format!("Download schreiben: {e}"))?;
+                reader.consume(take);
+                left -= take as u64;
+            }
+            let mut crlf = [0u8; 2];
+            reader
+                .read_exact(&mut crlf)
+                .await
+                .map_err(|e| format!("Chunk-Ende lesen: {e}"))?;
+            if crlf != *b"\r\n" {
+                return Err("Chunk-Ende fehlt.".to_string());
+            }
+        }
+    } else {
+        let limit = headers
+            .iter()
+            .find(|(k, _)| k == "content-length")
+            .and_then(|(_, v)| v.parse::<u64>().ok());
+        if let Some(len) = limit {
+            if len > max_bytes {
+                return Err(format!(
+                    "Download zu gross: {len} Bytes (Limit {max_bytes})"
+                ));
+            }
+        }
+        loop {
+            let buf = reader
+                .fill_buf()
+                .await
+                .map_err(|e| format!("Download lesen: {e}"))?;
+            if buf.is_empty() {
+                break;
+            }
+            let mut take = buf.len();
+            if let Some(len) = limit {
+                let remain = len.saturating_sub(written);
+                if remain == 0 {
+                    break;
+                }
+                take = take.min(remain as usize);
+            }
+            written = written
+                .checked_add(take as u64)
+                .ok_or_else(|| "Download-Groesse uebergelaufen".to_string())?;
+            if written > max_bytes {
+                return Err(format!(
+                    "Download zu gross: {written} Bytes (Limit {max_bytes})"
+                ));
+            }
+            file.write_all(&buf[..take])
+                .map_err(|e| format!("Download schreiben: {e}"))?;
+            reader.consume(take);
+        }
+        if let Some(len) = limit {
+            if written != len {
+                return Err(format!(
+                    "Download unvollstaendig: {written} von {len} Bytes"
+                ));
+            }
+        }
+    }
+    file.flush().map_err(|e| format!("Download flush: {e}"))?;
+    Ok(written)
+}
+
 /// Release-Artefakt muss unter 10 MB bleiben (Plan Phase 6).
 pub fn release_binary_within_budget(path: &Path) -> Result<u64, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Binary nicht lesbar: {e}"))?;
@@ -269,6 +537,21 @@ mod tests {
         assert!(!joined.contains("reqwest"));
         assert!(!joined.contains("native-tls"));
         assert!(!joined.contains("openssl-sys"));
+    }
+
+    #[test]
+    fn download_lehnt_http_und_fremde_redirects_ab() {
+        let dest = std::env::temp_dir().join(format!("wa-dl-{}", std::process::id()));
+        let err = https_download_to_file("http://example.com/a", &dest, 1024).unwrap_err();
+        assert!(err.contains("https"), "{err}");
+        let err = resolve_download_redirect("https://example.com/a", "http://evil.example/a")
+            .unwrap_err();
+        assert!(err.contains("HTTPS"), "{err}");
+        let next =
+            resolve_download_redirect("https://example.com/a", "https://cdn.example/b").unwrap();
+        assert_eq!(next, "https://cdn.example/b");
+        let next = resolve_download_redirect("https://example.com/a", "/pkg/app").unwrap();
+        assert_eq!(next, "https://example.com/pkg/app");
     }
 
     #[test]

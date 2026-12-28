@@ -364,7 +364,7 @@ pub(crate) fn navigate_url(
     // `chatgpt.com/` nach `chatgpt.com/c/<id>` stillschweigend verworfen
     // (Live-Hub: endlose Session-Drift / Pin verworfen).
     let already_on_target = current_url(webview).ok().is_some_and(|cur| {
-        webagent_core::session_log::same_conversation(&cur, url)
+        webagent_core::conversation_url::same_conversation(&cur, url)
             && eval_js_with_timeout(
                 webview,
                 "document.readyState",
