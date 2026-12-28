@@ -10,11 +10,13 @@ nicht ausgeführt und es wird kein `live_review_ok` behauptet.
 
 ## Belegter Ausgangszustand
 
-- `master`: `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b` (PR-#282-Merge; vorher PR #285, PR #283 und PR-#280-Merge `336c767811adffb12f4dddc54f4fe098c8eb562c`; ursprünglicher Branch-Base-Stand `a142648407927fea519838e36a5d782e21750827`)
+- `master` at the T-1109 content merge base: `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b` (PR-#282-Merge; vorher PR #285, PR #283 und PR-#280-Merge `336c767811adffb12f4dddc54f4fe098c8eb562c`; ursprünglicher Branch-Base-Stand `a142648407927fea519838e36a5d782e21750827`)
+- `master` after PR #281: `a02e1e11fc90ce0d90af7cfae6c62043a0478ffc`
 - Release: `v0.12.35`, Commit `aae4434effb2e34b0d1d8b49a96bc94cb23e52a1`
 - T-1062: `done`, Master-Merge `d2b97494770ef59647ef62b407a937aba8e57bc5`
 - Doctor: 23/23; test-bridge: 9/9
-- Taskboard: 186 Tasks, 185 `done`, T-1109 `in_progress`, keine `free`-Zelle
+- Taskboard at T-1109 start: 186 Tasks, 185 `done`, T-1109 `in_progress`, keine `free`-Zelle
+- Taskboard after PR #281 merge: 186 Tasks, 186 `done`, T-1109 `done`, keine `free`-Zelle
 - PR #280: Docs-Drift README/OVERVIEW, unabhängiges Review `REVIEW_OK`;
   per Eigentümerentscheidung trotz damals roter `build & test`-Jobs gemergt (`336c767`)
 - PR #282: T-1110 Architektur-Ratchet, gemergt als `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b`
@@ -90,3 +92,11 @@ T-1109 führt keinen Live-Provider-Lauf und keinen Attempt-6-Continuation-Lauf
 aus und erstellt keinen Tag, kein Release und kein Deployment. Der eigentliche
 G-003-Lauf sowie insbesondere Ship/Merge/Tag/Release/Deploy brauchen die
 ausdrückliche Freigabe des Eigentümers.
+
+## Merge
+
+PR #281 head `aedd8477ee5323488a20248e5868fc63da79f221` was merged as
+`a02e1e11fc90ce0d90af7cfae6c62043a0478ffc`. CI on that head was green for
+Linux build and test, Windows full features, Linux WebView, aarch64 and
+dependency audit. T-1109 is `done` after that merge. G-003 remains open.
+No live run and no `live_review_ok` are claimed.
