@@ -62,7 +62,7 @@ impl ManagedToolRunner {
             }
         }
         Self {
-            registry: ToolRegistry::new(),
+            registry: ToolRegistry::with_roots(roots.clone()),
             shell: PlatformShellExecutor::new_in(&roots[0]),
             roots,
         }
@@ -84,7 +84,7 @@ impl ManagedToolRunner {
 
     /// Exactly-once-Registry zurücksetzen (z. B. nach Ctrl+N / Fresh-Chat).
     pub fn reset_registry(&mut self) {
-        self.registry = ToolRegistry::new();
+        self.registry = ToolRegistry::with_roots(self.roots.clone());
     }
 
     /// Validieren, registrieren und ausführen.

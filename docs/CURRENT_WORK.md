@@ -1,5 +1,20 @@
 > **Stand 2026-12-21 nach Ship:** T-1062 ist `done`: Master-Merge `d2b9749`, Release `v0.12.35` (`aae4434`), Deploy `DEPLOY_OK C9F1863F9143…` mit Doctor 23/23 und test-bridge 9/9. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; historische Abschnitte mit „T-1062 bleibt in_progress“ sind zum jeweiligen Zeitpunkt true.
 
+## Launcher Worker-Fehler und Release-Download (2026-12-28)
+
+- **Stand:** PR 285 ist von storax gemerged. Master ist `15ad41e46d57ecdeddf4fa5a3a0ce45e541f57b0`. Der Master-CI-Lauf nach dem Merge stoppte am Architektur-Ratchet `webview_runtime` -> `session_log`; die Launcher-Tests liefen dort nicht. Das Ratchet bleibt Aufgabe von PR 282.
+- **Test:** `normal_mode_worker_error_remains_provider_observable` bleibt am T-1062-Gate. Nach dem sichtbaren `tool_error` folgen Reviewer mit `REVIEW_OK`, dann `github_pfleger` und `dokumentator`. Textabschluss erst danach. `max_rounds` bleibt 3. Das Gate selbst ist unverändert.
+- **Download:** `download_url_to_file` ruft kein PowerShell mehr auf. `https_download_to_file` folgt höchstens 5 HTTPS-Redirects, streamt in die Datei und begrenzt den Download auf 64 MiB. `https_get` bleibt bei 8 MiB und folgt weiter keinen Redirects.
+- **Lokal Windows GNU:** die beiden Launcher-Tests und `download_lehnt_http_und_fremde_redirects_ab` waren grün; `cargo clippy --locked --no-default-features --all-targets -- -D warnings` war grün. Linux-CI steht noch aus.
+- **Nicht dieser Branch:** `file_sha256_hex` nutzt weiter PowerShell. Kein Merge, kein Release, kein Deploy.
+
+## Tool-Runner Second-Root (2026-12-27)
+
+- **Status:** in_progress bis zum Merge. Branch `fix/tool-runner-second-root` ist auf Master `15ad41e` aktualisiert. Der Konflikt lag nur in dieser Datei.
+- **Ursache:** `ToolRegistry::check_path_prefix` lehnte jeden Pfad ab, der mit `/` beginnt. Auf Linux ist der absolute Worktree-Pfad aus `second_root_is_writable_but_foreign_dir_is_not` so ein Pfad. Die Registry sah die erlaubten Roots nicht. `file_actions` erlaubt absolute Pfade innerhalb der Roots bereits; der Windows-Lauf kam bis zu dieser Pruefung, weil `C:\...` nicht mit `/` beginnt.
+- **Fix:** Die Registry des Runners kennt die Roots. Ein absoluter Pfad ist nur innerhalb eines Roots erlaubt. `..` bleibt verboten. Ohne Roots bleibt `/etc/passwd` verboten. Fremde Verzeichnisse bleiben verboten.
+- **Nicht dieser Branch:** PR 282 bleibt ratchet-only. Kein Merge, kein Release, kein Deploy.
+
 ## T-1062 Merge-Welle (2026-12-21)
 
 - **Integration:** `origin/master` `d719b367698363a9f64fb8ce3ef485b06bdc7bf1` (PR #278) per Merge-Commit in `feat/autoresearch-orchestrator-gates`. D-2/T-110x-Upstream und die T-1062-Härtungen bleiben beide erhalten. Konflikte in `agent_tools.rs`, `relay.rs`, `account_slots.rs`, `taskboard.rs`, `tool_runner.rs`, `browser/backend.rs`, `webview_runtime/runtime.rs`, `launcher.rs` und den Dokumenten semantisch aufgelöst; es sind keine Konfliktmarker mehr vorhanden.
