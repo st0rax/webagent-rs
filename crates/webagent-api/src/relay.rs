@@ -811,6 +811,26 @@ fn max_relay_turns(continue_chat: bool, has_attachments: bool) -> usize {
 /// muss ihn erst auf eine Seite mit Composer bringen; nur eine bereits
 /// geoeffnete Konversationsseite (`/c/...`) beweist einen fortsetzbaren
 /// Provider-Chat.
+/// Gespeicherte Muse-Thread-URL lesen, ohne `provider_sessions` zu importieren.
+/// `session_log` darf dieses Modul nicht aufrufen: sonst entsteht der Zyklus
+/// bench_events, config, pool_state, provider_sessions, session_log.
+fn stored_muse_conversation_url(brain_id: &str) -> Option<String> {
+    if !brain_id.eq_ignore_ascii_case("muse") {
+        return None;
+    }
+    let path = webagent_core::config::data_dir()
+        .join("sessions")
+        .join("muse.json");
+    let raw = std::fs::read_to_string(path).ok()?;
+    let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    value
+        .get("url")
+        .and_then(|url| url.as_str())
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .map(str::to_string)
+}
+
 fn skip_provider_new_chat(continue_chat: bool, conversation_active: bool) -> bool {
     continue_chat && conversation_active
 }
@@ -1031,7 +1051,7 @@ fn run_turn_loop<B: RelayBackend + ?Sized>(
     let _implied_resume_clear = ImpliedResumeClear(implied_resume);
     if implied_resume {
         let env_thread = std::env::var(webagent_core::conversation_url::REQUIRED_THREAD_ENV).ok();
-        let last = webagent_core::session_log::last_provider_conversation_url(brain_id);
+        let last = stored_muse_conversation_url(brain_id);
         if let Some(url) = webagent_core::conversation_url::implied_muse_resume_url(
             brain_id,
             env_thread.as_deref(),
