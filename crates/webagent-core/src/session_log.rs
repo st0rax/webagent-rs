@@ -336,6 +336,12 @@ thread_local! {
 /// bestehenden `session_log::…`-Aufrufer unveraendert.
 pub use crate::conversation_url::{canonical_conversation_url, same_conversation};
 
+/// Zuletzt gespeicherte Provider-URL. Liegt hinter `session_log`, damit
+/// `relay` keine neue Aufwaertskante auf `provider_sessions` braucht.
+pub fn last_provider_conversation_url(brain_id: &str) -> Option<String> {
+    crate::provider_sessions::last_conversation_url(brain_id)
+}
+
 /// Pin setzen/loeschen (None = kein Pin). Nur durable URLs werden gepinnt.
 pub fn pin_agent_conversation(url: Option<&str>) {
     PINNED_AGENT_CONVERSATION.with(|c| {

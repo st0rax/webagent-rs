@@ -472,6 +472,18 @@ impl WebBrainBackend {
         head == wanted_head && tail == wanted_tail
     }
 
+    /// DOM-Fill ohne Tab und ohne Tastendruck. Setzt den Composer-Knoten direkt.
+    pub(super) fn fill_composer_dom_only(&self, composer_js: &str, text: &str) -> bool {
+        let t = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+        let set_body = format!(
+            "var el=Q(S[i]);if(!el)return false;el.focus();\
+            if(el.isContentEditable){{el.textContent={t};el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText',data:{t}}}));}}\
+            else if('value' in el){{el.value={t};el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));}}\
+            else return false;return true;"
+        );
+        self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"))
+    }
+
     /// Playwright-`fill()`-Äquivalent: DOM setzen + input/change-Events (Angular/React).
     pub(super) fn fill_composer_dom_set(&self, composer_js: &str, text: &str) -> bool {
         let coord_body = "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){var top=Math.max(r.top,0),bot=Math.min(r.bottom,window.innerHeight||r.bottom),left=Math.max(r.left,0),right=Math.min(r.right,window.innerWidth||r.right);var clamp=(bot-top<1||right-left<1);if(clamp){top=Math.min(Math.max((r.top+r.bottom)/2,2),(window.innerHeight||600)-2);left=Math.min(Math.max((r.left+r.right)/2,2),(window.innerWidth||800)-2);return {x:left,y:top,w:r.width,h:r.height,clamp:clamp,i:i};}return {x:(left+right)/2,y:(top+bot)/2,w:r.width,h:r.height,clamp:clamp,i:i};}}";

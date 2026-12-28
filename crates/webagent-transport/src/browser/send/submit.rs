@@ -42,6 +42,10 @@ impl WebBrainBackend {
         self.wake_renderer();
         // Agent-Resume: vor dem Fuellen auf gepinnten Thread bleiben.
         self.reanchor_pinned_conversation()?;
+        // Pflicht-Thread einmal festhalten. Ein spaeter verworfener Pin darf
+        // den Guard nicht abschalten.
+        let required_thread = self.active_required_thread_id();
+        self.enforce_thread_url_guard(required_thread.as_deref(), "before-fill")?;
         let baseline = self.prepare_send_baseline();
         let user_baseline = self.user_message_count();
         if self.sel("composer").is_empty() {
@@ -74,7 +78,14 @@ impl WebBrainBackend {
         webagent_core::brain_score::update_pending_turn(|obs| {
             obs.phase = webagent_core::brain_score::SendPhase::Focus;
         });
-        let filled = if self.strat_flag("composer_fill") {
+        let filled = if required_thread.is_some() {
+            // Pflicht-Thread: nur DOM-Fill im Composer-Knoten. Kein Tab, kein
+            // insert_text auf document.activeElement, keine globale Taste.
+            self.wait_fill_composer(&composer_js, text, |s, js, t| {
+                s.dismiss_consent();
+                s.fill_composer_dom_only(js, t) && s.composer_holds_text(js, t)
+            })
+        } else if self.strat_flag("composer_fill") {
             // kimi/Lexical: rich_multiline zuerst, dann Standard-Insert, dann
             // DOM-set (letzter Ausweg wenn Lexical execCommand verwirft).
             self.wait_fill_composer(&composer_js, text, |s, js, t| {
@@ -204,6 +215,9 @@ impl WebBrainBackend {
                 self.ensure_composer_full(text)?;
             }
         }
+        // Unmittelbar vor dem ersten Absenden erneut pruefen. Fill und Settle
+        // koennen die SPA inzwischen auf einen anderen Chat geschoben haben.
+        self.enforce_thread_url_guard(required_thread.as_deref(), "before-send")?;
         let url_before = self.get_conversation_ref();
         // zai (und a priori andere Svelte-Oberflaechen) rendern den Send-Button
         // mit `pointer-events:none` auf Button UND Parent: er sieht enabled aus,
@@ -269,13 +283,17 @@ impl WebBrainBackend {
                 holds = true;
             }
             if holds {
+                // Jeder weitere Klickversuch prueft den Thread erneut.
+                self.enforce_thread_url_guard(required_thread.as_deref(), "before-send")?;
                 // ChatGPT A/B-Dialog / Consent laesst den Send-Knopf grau —
                 // vorher dismissen, sonst endet der Turn als ABSENDEKNOPF_DEAKTIVIERT.
                 // Escape dazu: Inline-Panels ohne Skip-Button (Live 2026-12-12
                 // nach REVIEW_OK, ABSENDE ohne Dialog-Hint).
                 if self.send_button_disabled() == Some(true) {
                     self.dismiss_consent();
-                    let _ = self.press_key_escape();
+                    if required_thread.is_none() {
+                        let _ = self.press_key_escape();
+                    }
                     // Bis zu ~5s auf Re-Enable warten (Panel-Close / Stream-Ende).
                     for _ in 0..10 {
                         if self.send_button_disabled() != Some(true) {
@@ -283,10 +301,20 @@ impl WebBrainBackend {
                         }
                         std::thread::sleep(Duration::from_millis(500));
                         self.dismiss_consent();
-                        let _ = self.press_key_escape();
+                        if required_thread.is_none() {
+                            let _ = self.press_key_escape();
+                        }
                     }
                 }
-                if alternate {
+                if required_thread.is_some() {
+                    // Pflicht-Thread: nur der Send-Button im DOM. Kein Enter.
+                    if !self.click_first("send_button") {
+                        return Err(
+                            "thread_url_guard: before-send: send button DOM click failed; send aborted"
+                                .to_string(),
+                        );
+                    }
+                } else if alternate {
                     // gemini/qwen: abwechselnd trusted Klick und Enter (Anti-Automation /
                     // wechselnde Send-Affordance nach dem ersten Turn).
                     if attempt % 2 == 0 {
@@ -341,6 +369,45 @@ impl WebBrainBackend {
         // den tatsaechlichen Text melden, falls vorhanden, damit der naechste
         // Auftritt im Log/`/score` diagnostizierbar ist statt ein Ratespiel zu bleiben.
         Err(self.submit_failed_error(max_attempts))
+    }
+
+    fn active_required_thread_id(&self) -> Option<String> {
+        let env_thread = std::env::var(webagent_core::conversation_url::REQUIRED_THREAD_ENV).ok();
+        let pinned = webagent_core::session_log::pinned_agent_conversation();
+        webagent_core::conversation_url::required_thread_id(
+            &self.brain_id,
+            env_thread.as_deref(),
+            pinned.as_deref(),
+        )
+    }
+
+    /// Bricht vor Fill und vor Send ab, wenn die fokussierte URL nicht genau
+    /// den Pflicht-Thread traegt. Ohne Pflicht-Thread bleibt der Sendepfad unveraendert.
+    fn enforce_thread_url_guard(
+        &self,
+        required_thread: Option<&str>,
+        phase: &str,
+    ) -> Result<(), String> {
+        let Some(required) = required_thread else {
+            return Ok(());
+        };
+        let focused = self.get_conversation_ref();
+        let hash = webagent_core::conversation_url::focused_url_sha256(focused.as_deref());
+        let matched = focused.as_deref().is_some_and(|url| {
+            webagent_core::conversation_url::focused_url_matches_thread_id(url, required)
+        });
+        webagent_core::bench_events::eprint_line(&format!(
+            "[guard] {}: {phase} focused_url_sha256={hash} thread_match={matched}",
+            self.brain_id
+        ));
+        if let Some(reason) = webagent_core::conversation_url::thread_guard_mismatch(
+            phase,
+            focused.as_deref(),
+            required,
+        ) {
+            return Err(reason);
+        }
+        Ok(())
     }
 
     /// Ist der Absendeknopf fuer Pointer-Eingaben transparent (`pointer-events:
