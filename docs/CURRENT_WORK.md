@@ -174,11 +174,11 @@
 
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Stand:** 2026-12-28. `master` steht auf `163e536` (PR-#282-Merge). Davor: PR #285, PR #283 und PR #280. Release bleibt `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
-- **Board:** 186 Tasks, davon 185 `done` und T-1109 `in_progress`; keine `free`-Zelle. `docs/TASKBOARD.json` ist die Claim-Quelle der Wahrheit.
-- **PRs:** #282 (T-1110), #283 und #285 sind gemerged. #281 ist dieser T-1109-PR und auf Master `163e536` aktualisiert. #277 (Android-WebView-PoC) ist offen und nicht Teil von T-1109. #280 bleibt der frühere Docs-Merge `336c767`.
+- **Stand:** 2026-12-28. `master` steht auf `a02e1e1` (PR-#281-Merge). Davor: PR #282, PR #285, PR #283 und PR #280. Release bleibt `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
+- **Board:** 186 Tasks, davon 186 `done`; keine `free`-Zelle. T-1109 ist `done` nach dem Merge von PR #281. `docs/TASKBOARD.json` ist die Claim-Quelle der Wahrheit.
+- **PRs:** #281 (T-1109), #282 (T-1110), #283 und #285 sind gemerged. #277 (Android-WebView-PoC) ist offen und nicht Teil von T-1109. #280 bleibt der frühere Docs-Merge `336c767`.
 - **G-003:** weiterhin offen. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; es wird kein `live_review_ok` behauptet. Local-only erfüllt G-003 nicht.
-- **Nächste Aktion:** T-1109 reviewen und mergen. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
+- **Nächste Aktion:** Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
 - **Freigabegrenze:** Kein Live-Provider-Lauf, kein Attempt-6-Continuation-Lauf, kein Tag, Release oder Deploy in T-1109.
 
 ## Dogfooding - Versuch 6 (Continuation, 17.12.2026)

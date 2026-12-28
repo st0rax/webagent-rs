@@ -5325,7 +5325,7 @@
       "title": "Aktuellen Projektstand und G-003-Preflight-Manifest reconciliieren",
       "type": "docs",
       "phase": "25",
-      "status": "in_progress",
+      "status": "done",
       "owner": "muse",
       "branch": "docs/T-1109-current-state-g003-preflight",
       "claimed_at": "2026-12-27T06:52:00+01:00",
@@ -5350,7 +5350,13 @@
         "docs/proofs/T-1109/README.md"
       ],
       "proof_path": "docs/proofs/T-1109/README.md",
-      "verification": "Offen; JSON-Parse, Zählprüfung, Diff-Prüfung und unabhängiges Review werden vor PR-Abschluss eingetragen."
+      "verification": "PR #281 CI green on head aedd8477ee5323488a20248e5868fc63da79f221: Linux build and test, Windows full features, Linux WebView, aarch64, dependency audit. Merge commit a02e1e11fc90ce0d90af7cfae6c62043a0478ffc. G-003 remains open; no live run and no live_review_ok.",
+      "pr": 281,
+      "pr_url": "https://github.com/st0rax/webagent-rs/pull/281",
+      "commit_sha": "aedd8477ee5323488a20248e5868fc63da79f221",
+      "merge_commit": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc",
+      "done_at": "2026-12-28T00:58:00Z",
+      "merged": true
     }
   ]
 }
