@@ -27,7 +27,8 @@ use super::driver::WebViewPageDriver;
 use super::page_ops::browser_args;
 use super::types::{PageMessage, PageSlot, RuntimeMessage, SharedRuntime, ViewId, OFFSCREEN_POS};
 use super::window::{
-    disable_native_script_dialogs, focus_view, set_bounds, set_no_activate, wake_hwnd_compositor,
+    disable_native_script_dialogs, focus_view, foreground_hwnd, restore_foreground_if_taken,
+    set_bounds, set_no_activate, wake_hwnd_compositor,
 };
 
 /// Main-Threads (panic in event_loop.rs) — dieser Loop laeuft aber bewusst im
@@ -335,19 +336,28 @@ pub(crate) fn open_page(
     } else {
         format!("webagent · {} ({view_id})", title.trim())
     };
+    // Vor dem Show merken: tao zeigt ein fokussiertes Fenster mit SW_SHOW und
+    // aktiviert es dabei. `WS_EX_NOACTIVATE` kommt erst nach `build()` und
+    // nimmt einen schon gehaltenen Vordergrund nicht zurueck.
+    let previous_foreground = if headless { foreground_hwnd() } else { 0 };
     let mut builder = WindowBuilder::new()
         .with_title(window_title)
         .with_inner_size(LogicalSize::new(1280.0, 900.0))
         .with_visible(true);
     if headless {
-        builder = builder.with_position(tao::dpi::LogicalPosition::new(
-            OFFSCREEN_POS.0,
-            OFFSCREEN_POS.1,
-        ));
+        builder = builder
+            .with_position(tao::dpi::LogicalPosition::new(
+                OFFSCREEN_POS.0,
+                OFFSCREEN_POS.1,
+            ))
+            // tao 0.29: `focused(false)` setzt MARKER_DONT_FOCUS, und
+            // `set_visible(true)` zeigt dann mit SW_SHOWNOACTIVATE statt SW_SHOW.
+            .with_focused(false);
         // Off-Screen-Fenster nicht in der Taskleiste zeigen: dort ist es nur
         // ein toter Eintrag, den man weder sinnvoll fokussieren noch
-        // maximieren kann (Storax-Beschwerde 2026-07-20). Fokussierbar fuer
-        // den Enter-Absendeweg bleibt das Fenster trotzdem.
+        // maximieren kann (Storax-Beschwerde 2026-07-20). Sichtbar und
+        // gerendert bleibt das Fenster; den Betriebssystem-Fokus braucht der
+        // DOM-Absendeweg nicht.
         #[cfg(windows)]
         {
             use tao::platform::windows::WindowBuilderExtWindows;
@@ -365,6 +375,7 @@ pub(crate) fn open_page(
     // `login` — bleibt ein normales, aktivierbares Fenster.
     if headless {
         set_no_activate(&window, true);
+        restore_foreground_if_taken(previous_foreground, &window);
     }
 
     let mut web_context = rt
@@ -376,9 +387,14 @@ pub(crate) fn open_page(
 Object.defineProperty(navigator, 'webdriver', { get: function() { return undefined; } });
 "#;
 
-    let builder = WebViewBuilder::with_web_context(&mut web_context)
+    let mut builder = WebViewBuilder::with_web_context(&mut web_context)
         .with_visible(true)
         .with_initialization_script(init_script);
+    if headless {
+        // wry default `focused: true` ruft beim Erzeugen `MoveFocus` und kann
+        // das Host-Fenster aktivieren, auch wenn es off-screen liegt.
+        builder = builder.with_focused(false);
+    }
     // D-2 (Runde 2): eine **leere** URL oeffnet den Tab ohne Navigation
     // (about:blank). Das ist der Weg der Startpfade: mit `with_url` wuerde die
     // harte Navigation sofort beginnen und damit **vor** dem Liveness-Gate
@@ -423,6 +439,10 @@ Object.defineProperty(navigator, 'webdriver', { get: function() { return undefin
 
     // Frischer Tab: Compositor sofort anstossen (ohne menschliche Maus).
     wake_hwnd_compositor(&window);
+    if headless {
+        set_no_activate(&window, true);
+        restore_foreground_if_taken(previous_foreground, &window);
+    }
 
     let (page_tx, page_rx) = mpsc::channel();
     rt.pages.insert(
