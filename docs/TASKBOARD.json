@@ -6,9 +6,10 @@
     "manus",
     "local/opencode",
     "chief",
-    "spock"
+    "spock",
+    "muse"
   ],
-  "as_of": "2026-12-19",
+  "as_of": "2026-12-27",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -5318,6 +5319,38 @@
       "closed_via_pr": 273,
       "done_at": "2026-12-21T04:55:00Z",
       "merged": true
+    },
+    {
+      "id": "T-1109",
+      "title": "Aktuellen Projektstand und G-003-Preflight-Manifest reconciliieren",
+      "type": "docs",
+      "phase": "25",
+      "status": "in_progress",
+      "owner": "muse",
+      "branch": "docs/T-1109-current-state-g003-preflight",
+      "claimed_at": "2026-12-27T06:52:00+01:00",
+      "depends_on": [],
+      "objective": "Den operativen Jetzt-Zustand in CURRENT_WORK.md/.json, GOALS.md und Taskboard auf den belegten Stand master/v0.12.35/T-1062 done bringen und ein ausführbares, aber nicht ausgeführtes G-003-Preflight-Manifest mit Rollen, Hosts, Belegen, Stop-Bedingungen und Freigabegrenzen festhalten.",
+      "dod": "Aktuelle Abschnitte widersprechen sich nicht mehr; kein aktueller Abschnitt behauptet D-2/v0.12.33 als Jetzt, T-1091 als in_progress oder eine freie Taskzelle; beide JSON-Dateien parsen; Taskboard-Zählung 186 Tasks (185 done, T-1109 in_progress) ist dokumentiert; Preflight-Manifest nennt Arbeitsgegenstand, Rollen, Hosts, Proof-Pfade, Hash-/Log-Anforderungen, Stop-Bedingungen und Freigabegrenzen; unabhängiges Review REVIEW_OK oder Findings geschlossen; PR gegen master; done erst nach Merge; keine G-003-/live_review_ok-Behauptung.",
+      "non_goals": [
+        "Kein Produktcode",
+        "Kein Live-Provider-Lauf",
+        "Kein Attempt-6-Continuation-Lauf",
+        "Kein Release, Tag oder Deploy",
+        "Keine Löschung historischer D-2-/T-1062-Belege",
+        "Kein Anspruch auf G-003-Abschluss",
+        "Keine Änderung an Brain-Konfiguration, Zugangsdaten oder Hosts"
+      ],
+      "scope": [
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "GOALS.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1109/README.md"
+      ],
+      "proof_path": "docs/proofs/T-1109/README.md",
+      "verification": "Offen; JSON-Parse, Zählprüfung, Diff-Prüfung und unabhängiges Review werden vor PR-Abschluss eingetragen."
     }
   ]
 }
