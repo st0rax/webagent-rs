@@ -42,6 +42,43 @@ pub(crate) fn set_no_activate(window: &tao::window::Window, no_activate: bool) {
 #[cfg(not(windows))]
 pub(crate) fn set_no_activate(_window: &tao::window::Window, _no_activate: bool) {}
 
+/// Aktuelles Vordergrundfenster, oder 0 wenn keines gesetzt ist.
+#[cfg(windows)]
+pub(crate) fn foreground_hwnd() -> isize {
+    use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+    unsafe { GetForegroundWindow().0 as isize }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn foreground_hwnd() -> isize {
+    0
+}
+
+/// Gibt den Vordergrund zurueck, falls dieses Fenster ihn inzwischen haelt.
+///
+/// `WS_EX_NOACTIVATE` verhindert eine neue Aktivierung, nimmt einen bereits
+/// gehaltenen Vordergrund aber nicht von selbst zurueck. `previous == 0`
+/// oder ein fremdes Vordergrundfenster bleiben unangetastet.
+#[cfg(windows)]
+pub(crate) fn restore_foreground_if_taken(previous: isize, window: &tao::window::Window) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, SetForegroundWindow};
+    if previous == 0 {
+        return;
+    }
+    let ours = window.hwnd();
+    unsafe {
+        let current = GetForegroundWindow().0 as isize;
+        if current == ours && previous != ours {
+            let _ = SetForegroundWindow(HWND(previous as *mut core::ffi::c_void));
+        }
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn restore_foreground_if_taken(_previous: isize, _window: &tao::window::Window) {}
+
 /// Holt ein Fenster auf den Schirm, ohne ihm den Fokus zu geben.
 ///
 /// `Window::set_minimized(false)` genuegt hier nicht: gemessen am 07.08.2026

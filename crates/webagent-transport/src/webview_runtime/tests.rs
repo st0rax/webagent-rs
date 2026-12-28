@@ -78,6 +78,81 @@ fn parse_eval_result_unwraps_ok_value() {
     assert_eq!(v, serde_json::json!(2));
 }
 
+// Headless darf den Vordergrund nicht beim Erzeugen holen. tao zeigt ein
+// fokussiertes Fenster mit SW_SHOW; wry fokussiert die WebView per Default.
+// Beides muss der Open-Pfad fuer headless abschalten, bevor NOACTIVATE greift.
+#[test]
+fn headless_open_page_zeigt_ohne_aktivierung() {
+    let src = include_str!("lifecycle.rs");
+    let open = src
+        .split("pub(crate) fn open_page")
+        .nth(1)
+        .expect("open_page gefunden")
+        .split("pub(crate) fn close_page")
+        .next()
+        .expect("Ende von open_page gefunden");
+    assert!(
+        open.contains(".with_focused(false)"),
+        "headless muss tao und die WebView ohne Fokus erzeugen"
+    );
+    assert_eq!(
+        open.matches(".with_focused(false)").count(),
+        2,
+        "Fenster und WebView muessen beide with_focused(false) setzen: {open}"
+    );
+    assert!(
+        open.contains("restore_foreground_if_taken"),
+        "falls das Fenster den Vordergrund doch haelt, muss er zurueckgegeben werden"
+    );
+    assert!(
+        open.contains("builder = builder.with_focused(false);"),
+        "die WebView muss im headless-Zweig ohne Fokus erzeugt werden"
+    );
+}
+
+/// Ein sichtbares, nicht fokussiertes Fenster darf das bestehende
+/// Vordergrundfenster nicht verdraengen und muss `WS_EX_NOACTIVATE` tragen.
+#[cfg(windows)]
+#[test]
+fn headless_fenster_behaelt_fremden_vordergrund() {
+    use tao::event_loop::EventLoopBuilder;
+    use tao::platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows};
+    use tao::window::WindowBuilder;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetForegroundWindow, GetWindowLongPtrW, IsWindowVisible, GWL_EXSTYLE, WS_EX_NOACTIVATE,
+    };
+
+    let event_loop = EventLoopBuilder::<()>::new().with_any_thread(true).build();
+    let before = unsafe { GetForegroundWindow() };
+    let window = WindowBuilder::new()
+        .with_title("webagent-no-activate-test")
+        .with_inner_size(tao::dpi::LogicalSize::new(320.0, 240.0))
+        .with_position(tao::dpi::LogicalPosition::new(-32000.0, -32000.0))
+        .with_visible(true)
+        .with_focused(false)
+        .build(&event_loop)
+        .expect("Testfenster");
+    super::window::set_no_activate(&window, true);
+
+    let after = unsafe { GetForegroundWindow() };
+    assert_eq!(
+        before.0, after.0,
+        "with_focused(false) darf den Vordergrund nicht wechseln"
+    );
+    let hwnd = HWND(window.hwnd() as *mut core::ffi::c_void);
+    assert!(
+        unsafe { IsWindowVisible(hwnd) }.as_bool(),
+        "das Fenster muss sichtbar bleiben, sonst rendert die WebView nicht"
+    );
+    let ex_style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+    assert_ne!(
+        ex_style & (WS_EX_NOACTIVATE.0 as isize),
+        0,
+        "WS_EX_NOACTIVATE fehlt"
+    );
+}
+
 #[test]
 fn parse_eval_result_maps_js_exception_to_err() {
     let e = parse_eval_result(r#"{"ok":false,"error":"ReferenceError: x"}"#.to_string());
