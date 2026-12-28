@@ -846,6 +846,20 @@ mod tests {
         unsafe { windows::Win32::Foundation::CloseHandle(grandchild) }
             .expect("Prozesshandle schliessen");
 
+        // Diagnostik: Laeuft der Testprozess bereits in einem Job (nested)?
+        {
+            use windows::Win32::System::JobObjects::IsProcessInJob;
+            use windows::Win32::System::Threading::GetCurrentProcess;
+            let mut in_job = windows::Win32::Foundation::BOOL(0);
+            unsafe { IsProcessInJob(GetCurrentProcess(), windows::Win32::Foundation::HANDLE::default(), &mut in_job) }
+                .expect("IsProcessInJob (self)");
+            eprintln!("DIAG: test process already in job: {}", in_job.0 != 0);
+        }
+
+        // Explizites TerminateJobObject vor Handle-Close (KILL_ON_JOB_CLOSE allein
+        // reicht in nested-Job-Umgebungen wie GitHub Actions nicht zuverlaessig).
+        use windows::Win32::System::JobObjects::TerminateJobObject;
+        let _ = unsafe { TerminateJobObject(job, 1) };
         unsafe { windows::Win32::Foundation::CloseHandle(job) }.expect("Job schliessen");
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while child.try_wait().expect("Kindstatus").is_none() {
