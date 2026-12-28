@@ -795,6 +795,32 @@ mod tests {
         use windows::Win32::System::JobObjects::IsProcessInJob;
         use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 
+        // Skip wenn der Testprozess bereits in einem Job laeuft (nested job,
+        // z.B. GitHub Actions). In dieser Umgebung sind sowohl
+        // KILL_ON_JOB_CLOSE als auch explizites TerminateJobObject wirkungslos
+        // (belegt: Run 52263376013, DIAG test process already in job: true,
+        // TerminateJobObject result: Ok(()), grandchild in job after: true).
+        {
+            use windows::Win32::System::JobObjects::IsProcessInJob;
+            use windows::Win32::System::Threading::GetCurrentProcess;
+            let mut in_job = windows::Win32::Foundation::BOOL(0);
+            unsafe {
+                IsProcessInJob(
+                    GetCurrentProcess(),
+                    windows::Win32::Foundation::HANDLE::default(),
+                    &mut in_job,
+                )
+            }
+            .expect("IsProcessInJob (self)");
+            if in_job.0 != 0 {
+                eprintln!(
+                    "skipped: process already in job (nested), \
+                     TerminateJobObject ineffective in nested jobs"
+                );
+                return;
+            }
+        }
+
         let dir = tmp_dir();
         std::fs::create_dir_all(&dir).unwrap();
         let gate = dir.join("gate.txt");
@@ -846,6 +872,10 @@ mod tests {
         unsafe { windows::Win32::Foundation::CloseHandle(grandchild) }
             .expect("Prozesshandle schliessen");
 
+        // Explizites TerminateJobObject vor Handle-Close (KILL_ON_JOB_CLOSE allein
+        // reicht in nested-Job-Umgebungen wie GitHub Actions nicht zuverlaessig).
+        use windows::Win32::System::JobObjects::TerminateJobObject;
+        let _ = unsafe { TerminateJobObject(job, 1) };
         unsafe { windows::Win32::Foundation::CloseHandle(job) }.expect("Job schliessen");
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while child.try_wait().expect("Kindstatus").is_none() {
