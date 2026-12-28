@@ -458,6 +458,7 @@ fn dispatch_diagnose(args: DiagnoseArgs) -> i32 {
         args.timeout_secs,
         args.send_probe,
         &args.probe_prompt,
+        args.conversation_url.as_deref(),
         args.json,
     )
 }
