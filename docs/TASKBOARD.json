@@ -9,7 +9,7 @@
     "spock",
     "muse"
   ],
-  "as_of": "2026-12-27",
+  "as_of": "2026-12-28",
   "contract": "docs/WORK_CONTRACT.md",
   "mirror": "docs/TASKBOARD.md",
   "note": "Kante = Abhaengigkeit. Ein Task mit depends_on ist BLOCKED, bis alle Vorgaenger in depends_on done sind. Leeres depends_on = kann parallel laufen. Nie eine verkettete Aufgabe aus dem Block reissen.",
@@ -5357,6 +5357,36 @@
       "merge_commit": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc",
       "done_at": "2026-12-28T00:58:00Z",
       "merged": true
+    },
+    {
+      "id": "T-1111",
+      "title": "G-003 CURRENT_WORK auf den belegten Master- und Probe-Stand bringen",
+      "type": "docs",
+      "phase": "25",
+      "status": "in_progress",
+      "owner": "grok-agent",
+      "branch": "docs/T-1111-g003-current-work",
+      "claimed_at": "2026-12-28T03:21:39+01:00",
+      "depends_on": [],
+      "objective": "CURRENT_WORK.md/.json, GOALS.md und das Taskboard auf master 0048cd36, Release v0.12.35 und die gemessene eingeloggte Muse-Probe im Testchat bringen. Den G-003-Lauf g003-20261228-01 dokumentieren, ohne live_review_ok zu behaupten.",
+      "dod": "Aktuelle Abschnitte nennen master 0048cd36 und nicht mehr a02e1e1 als Jetzt; Taskboard zählt 187 Tasks mit T-1111 in_progress; beide JSON-Dateien parsen; Proofs nennen Probe-, Selektor- und Hash-Belege; Patch-Bump v0.12.36 ist im Manifest benannt und nicht ausgeführt; kein Tag, Release oder Deploy; G-003 bleibt offen und live_review_ok bleibt false; done erst nach Merge.",
+      "non_goals": [
+        "Kein Produktcode und keine Selektoränderung",
+        "Kein Tag, Release oder Deploy",
+        "Kein Retag von v0.12.35",
+        "Kein Anspruch auf G-003-Abschluss oder live_review_ok",
+        "Keine Credentials, Cookies oder Chat-Inhalte in Repo oder Drive"
+      ],
+      "scope": [
+        "docs/CURRENT_WORK.md",
+        "docs/CURRENT_WORK.json",
+        "GOALS.md",
+        "docs/TASKBOARD.json",
+        "docs/TASKBOARD.md",
+        "docs/proofs/T-1111/README.md",
+        "docs/proofs/G-003/g003-20261228-01/"
+      ],
+      "proof_path": "docs/proofs/T-1111/README.md"
     }
   ]
 }
