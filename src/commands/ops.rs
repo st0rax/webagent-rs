@@ -1718,7 +1718,9 @@ pub fn cmd_diagnose(
                                             &id,
                                         )
                                     }
-                                    None => true,
+                                    // Gepinnt aber keine session_url zurueckgeliefert:
+                                    // Drift nicht nachweisbar -> failed (fail-closed).
+                                    None => false,
                                 }
                             }).unwrap_or(true);
                             if drift_ok && text.contains("DIAGNOSE_OK") {
