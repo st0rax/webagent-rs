@@ -53,7 +53,7 @@ Plattform-Rauch am Release-Asset, nicht am PoC und nicht am Coder-Laptop:
 
 Nicht G-003: Alpine- oder proot-Compile, `cargo-ndk`, `crates/webagent-android-poc`, musl-Binary statt `webagent-linux-x86_64`, Fernbetrieb (weiter No-Go). Der Build-Host ist nicht vorgeschrieben; der Lauf ist es. Kreuzwege stehen in der Host-Matrix/Docs.
 
-Einstieg für einen neuen Contributor ohne Chat: die erste `free`-Zelle in `docs/TASKBOARD.json` ist der Auftrag. Ist keine frei, gilt die Standing-Regel in der README (nächste ID anlegen und sofort claimen), nicht eine Rückfrage an den Maintainer. Stand 2026-12-28: 186 Tasks, davon 186 `done`; T-1109 ist nach dem Merge von PR #281 `done`; keine `free`-Zelle. G-003 bleibt offen.
+Einstieg für einen neuen Contributor ohne Chat: die erste `free`-Zelle in `docs/TASKBOARD.json` ist der Auftrag. Ist keine frei, gilt die Standing-Regel in der README (nächste ID anlegen und sofort claimen), nicht eine Rückfrage an den Maintainer. Stand 2026-12-28: 187 Tasks, davon 186 `done` und T-1111 `in_progress`; keine `free`-Zelle. Master ist `0048cd36`. G-003 bleibt offen.
 
 ## Was wahr ist (Hygiene 2026-12-12)
 

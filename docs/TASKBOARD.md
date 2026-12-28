@@ -470,6 +470,7 @@ One free task per contributor. Footer-strip landed separately (PR for fix/shell-
 | T-1097 | done |
 | T-1102 | done |
 | T-1109 | done |
+| T-1111 | in_progress |
   - **T-1063/T-1064/T-1065:** `done_at` wird im T-1089-Kandidaten mitgeführt (`2026-12-19T10:05:00+01:00`, Quelle T-1090/Rekoniliation).
 <!-- TASKBOARD-MIRROR-END -->
 
