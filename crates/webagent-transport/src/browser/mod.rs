@@ -109,6 +109,12 @@ impl WebBrainBackend {
         &self.url
     }
 
+    /// Ueberschreibt die Start-URL fuer einen explizit gepinnten Diagnose-Lauf
+    /// (vor `start()`). Der Aufrufer muss die URL vorher validieren.
+    pub fn set_start_url(&mut self, url: &str) {
+        self.url = url.trim().to_string();
+    }
+
     /// Hängt einen Pool-Page-Driver an (kein eigener WebView-Runtime).
     pub fn attach_page_driver(&self, driver: Box<dyn PageDriver>) {
         *self.driver.borrow_mut() = Some(driver);

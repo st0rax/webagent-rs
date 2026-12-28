@@ -1465,11 +1465,12 @@ pub fn diagnose_json_value(
     url: &str,
     send_probe: &str,
     healthy: bool,
+    thread_match: Option<bool>,
 ) -> serde_json::Value {
-    serde_json::json!({
+    let mut payload = serde_json::json!({
         "schema_version": CHECK_JSON_SCHEMA_VERSION,
         "command": "diagnose",
-        "ok": healthy && send_probe != "failed",
+        "ok": healthy && send_probe != "failed" && thread_match != Some(false),
         "brain": brain,
         "healthy": healthy,
         "session_state": session_state,
@@ -1480,19 +1481,80 @@ pub fn diagnose_json_value(
         "cloudflare": cloudflare,
         "url": url,
         "send_probe": send_probe,
-    })
+    });
+    if let Some(matched) = thread_match {
+        if let Some(obj) = payload.as_object_mut() {
+            obj.insert("thread_match".into(), serde_json::json!(matched));
+            obj.insert(
+                "focused_url_sha256".into(),
+                serde_json::json!(webagent_core::conversation_url::focused_url_sha256(Some(
+                    url
+                ))),
+            );
+        }
+    }
+    payload
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn cmd_diagnose(
     brain: &str,
     headless: bool,
     timeout_secs: f64,
     send_probe: bool,
     probe_prompt: &str,
+    conversation_url: Option<&str>,
     json: bool,
 ) -> i32 {
     use webagent::browser::WebBrainBackend;
 
+    // --conversation-url ist bewusst nur im no-send Pfad erlaubt: der gepinnte
+    // Thread wird geoeffnet und geprueft, aber nie beschrieben.
+    let pinned_url = match conversation_url {
+        Some(raw) => {
+            if send_probe {
+                let msg = "--conversation-url ist nicht mit --send-probe kombinierbar";
+                if json {
+                    let payload = serde_json::json!({
+                        "schema_version": CHECK_JSON_SCHEMA_VERSION,
+                        "command": "diagnose",
+                        "ok": false,
+                        "brain": brain,
+                        "error": msg,
+                    });
+                    println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                } else {
+                    eprintln!("[diagnose] {msg}");
+                }
+                return 2;
+            }
+            match webagent_core::provider_sessions::validate_conversation_url(brain, raw) {
+                Ok(url) => Some(url),
+                Err(e) => {
+                    if json {
+                        let payload = serde_json::json!({
+                            "schema_version": CHECK_JSON_SCHEMA_VERSION,
+                            "command": "diagnose",
+                            "ok": false,
+                            "brain": brain,
+                            "error": e,
+                        });
+                        println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                    } else {
+                        eprintln!("[diagnose] {e}");
+                    }
+                    return 2;
+                }
+            }
+        }
+        None => None,
+    };
+
+    if pinned_url.is_some() {
+        // Eine wiederverwendete Tab-Instanz darf beim gepinnten Diagnose-Lauf
+        // nicht die Navigation ueberspringen und auf der Startseite landen.
+        std::env::set_var("WEBAGENT_CONTINUE_PROVIDER_CHAT", "0");
+    }
     if timeout_secs > 0.0 {
         std::env::set_var("WEBAGENT_PREFLIGHT_TIMEOUT_SECS", timeout_secs.to_string());
     }
@@ -1527,6 +1589,9 @@ pub fn cmd_diagnose(
             "[diagnose] {brain}: starte Browser (headless={headless}, preflight={preflight_secs}s, retries={retries})…"
         );
     }
+    if let Some(ref url) = pinned_url {
+        backend.set_start_url(url);
+    }
     for attempt in 0..=retries {
         match backend.live_diagnose(headless) {
             Ok(d) => {
@@ -1534,6 +1599,15 @@ pub fn cmd_diagnose(
                     && d.logged_in
                     && d.composer_found
                     && !d.cloudflare;
+                let thread_match = pinned_url.as_ref().map(|expected| {
+                    webagent_core::conversation_url::thread_id_from_url(expected).is_some_and(
+                        |id| {
+                            webagent_core::conversation_url::focused_url_matches_thread_id(
+                                &d.url, &id,
+                            )
+                        },
+                    )
+                });
 
                 // Best-effort: E-Mail/Label in Account-Registry des aktiven Slots.
                 if d.logged_in {
@@ -1578,6 +1652,7 @@ pub fn cmd_diagnose(
                                     &d.url,
                                     probe_status,
                                     healthy,
+                                    thread_match,
                                 );
                                 println!("{}", serde_json::to_string(&payload).unwrap_or_default());
                             } else {
@@ -1599,6 +1674,7 @@ pub fn cmd_diagnose(
                                     &d.url,
                                     probe_status,
                                     healthy,
+                                    thread_match,
                                 );
                                 payload.as_object_mut().map(|o| {
                                     o.insert("error".into(), serde_json::json!(e.to_string()))
@@ -1624,6 +1700,7 @@ pub fn cmd_diagnose(
                         &d.url,
                         probe_status,
                         healthy,
+                        thread_match,
                     );
                     if let Some(ref email) = d.email {
                         if let Some(obj) = payload.as_object_mut() {
@@ -1641,6 +1718,13 @@ pub fn cmd_diagnose(
                     println!("    assistant_msgs: {}", d.assistant_count);
                     println!("    cloudflare:     {}", d.cloudflare);
                     println!("    url:            {}", d.url);
+                    if let Some(matched) = thread_match {
+                        println!(
+                            "    thread_match:   {} (focused_url_sha256={})",
+                            ok(matched),
+                            webagent_core::conversation_url::focused_url_sha256(Some(&d.url))
+                        );
+                    }
                     if let Some(ref email) = d.email {
                         println!("    account:        {email}");
                     }
@@ -1655,7 +1739,7 @@ pub fn cmd_diagnose(
                     }
                 }
 
-                return if healthy && probe_status != "failed" {
+                return if healthy && thread_match != Some(false) && probe_status != "failed" {
                     0
                 } else {
                     1
@@ -2273,6 +2357,7 @@ mod tests {
             "https://claude.ai/new",
             "skipped",
             true,
+            None,
         );
         assert_eq!(v["schema_version"], CHECK_JSON_SCHEMA_VERSION);
         assert_eq!(v["command"], "diagnose");
@@ -2282,5 +2367,76 @@ mod tests {
         assert_eq!(v["send_probe"], "skipped");
         assert!(v.get("url").is_some());
         assert!(v.get("composer_found").is_some());
+    }
+
+    #[test]
+    fn diagnose_json_reports_thread_match_and_hash() {
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        let matched = diagnose_json_value(
+            "muse",
+            "Ready",
+            true,
+            false,
+            true,
+            2,
+            false,
+            url,
+            "skipped",
+            true,
+            Some(true),
+        );
+        assert_eq!(matched["ok"], true);
+        assert_eq!(matched["thread_match"], true);
+        assert_eq!(
+            matched["focused_url_sha256"],
+            webagent_core::conversation_url::focused_url_sha256(Some(url))
+        );
+
+        let mismatched = diagnose_json_value(
+            "muse",
+            "Ready",
+            true,
+            false,
+            true,
+            2,
+            false,
+            "https://muse.ai/",
+            "skipped",
+            true,
+            Some(false),
+        );
+        assert_eq!(mismatched["ok"], false);
+        assert_eq!(mismatched["thread_match"], false);
+        assert_eq!(
+            mismatched["focused_url_sha256"],
+            webagent_core::conversation_url::focused_url_sha256(Some("https://muse.ai/"))
+        );
+        assert!(!mismatched
+            .to_string()
+            .contains("focused_url_sha256\": \"https://"));
+    }
+
+    #[test]
+    fn pinned_muse_thread_url_validates_and_matches_only_exact_thread() {
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        assert_eq!(
+            webagent_core::provider_sessions::validate_conversation_url("muse", url).as_deref(),
+            Ok(url)
+        );
+        let id = webagent_core::conversation_url::thread_id_from_url(url)
+            .expect("pinned Muse thread id");
+        assert_eq!(id, "68132a24-52af-4733-90dc-4967300632c2");
+        assert!(webagent_core::conversation_url::focused_url_matches_thread_id(url, &id));
+        assert!(
+            !webagent_core::conversation_url::focused_url_matches_thread_id(
+                "https://muse.ai/",
+                &id
+            )
+        );
+        assert!(webagent_core::provider_sessions::validate_conversation_url(
+            "muse",
+            "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2?x=1"
+        )
+        .is_err());
     }
 }

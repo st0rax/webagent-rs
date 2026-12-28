@@ -974,6 +974,10 @@ pub struct DiagnoseArgs {
     /// Headless statt sichtbar (Standard: sichtbar)
     #[arg(long)]
     pub headless: bool,
+    /// Optional: genau diese Conversation-/Thread-URL im no-send Diagnose oeffnen
+    /// (muss zum konfigurierten Provider passen). Nur ohne `--send-probe`.
+    #[arg(long)]
+    pub conversation_url: Option<String>,
     /// Maschinenlesbares JSON (gemeinsames Check-Envelope, T-1033)
     #[arg(long)]
     pub json: bool,
