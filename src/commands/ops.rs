@@ -1508,26 +1508,11 @@ pub fn cmd_diagnose(
 ) -> i32 {
     use webagent::browser::WebBrainBackend;
 
-    // --conversation-url ist bewusst nur im no-send Pfad erlaubt: der gepinnte
-    // Thread wird geoeffnet und geprueft, aber nie beschrieben.
+    // --conversation-url kann auch mit --send-probe kombiniert werden: der
+    // gepinnte Thread wird geoeffnet und geprueft, und beim Send-Pfad davor
+    // geschuetzt, dass auf der falschen Seite gesendet wird.
     let pinned_url = match conversation_url {
         Some(raw) => {
-            if send_probe {
-                let msg = "--conversation-url ist nicht mit --send-probe kombinierbar";
-                if json {
-                    let payload = serde_json::json!({
-                        "schema_version": CHECK_JSON_SCHEMA_VERSION,
-                        "command": "diagnose",
-                        "ok": false,
-                        "brain": brain,
-                        "error": msg,
-                    });
-                    println!("{}", serde_json::to_string(&payload).unwrap_or_default());
-                } else {
-                    eprintln!("[diagnose] {msg}");
-                }
-                return 2;
-            }
             match webagent_core::provider_sessions::validate_conversation_url(brain, raw) {
                 Ok(url) => Some(url),
                 Err(e) => {
@@ -1619,6 +1604,31 @@ pub fn cmd_diagnose(
                             Some(email.as_str()),
                         );
                     }
+                }
+
+                // Thread-Match vor dem Send pruefen: bei Mismatch abbrechen,
+                // damit nie auf der falschen Seite gesendet wird.
+                if send_probe && thread_match == Some(false) {
+                    let msg = "send_probe abgebrochen: thread_match=false (URL passt nicht zum gepinnten Thread)";
+                    if json {
+                        let payload = diagnose_json_value(
+                            &d.brain_id,
+                            &format!("{:?}", d.session_state),
+                            d.logged_in,
+                            d.login_button_visible,
+                            d.composer_found,
+                            d.assistant_count,
+                            d.cloudflare,
+                            &d.url,
+                            "failed",
+                            healthy,
+                            thread_match,
+                        );
+                        println!("{}", serde_json::to_string(&payload).unwrap_or_default());
+                    } else {
+                        eprintln!("[diagnose] {msg}");
+                    }
+                    return 1;
                 }
 
                 let mut probe_status = if send_probe { "pending" } else { "skipped" };
