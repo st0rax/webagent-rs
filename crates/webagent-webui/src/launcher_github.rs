@@ -393,36 +393,14 @@ fn assert_downloaded_sha(path: &Path) -> Result<String, String> {
 }
 
 fn download_url_to_file(url: &str, dest: &Path, min_bytes: u64) -> Result<(), String> {
-    // PowerShell: Redirects + große Binaries (EXE ~12 MB > HTTPS-Client-Limit).
-    let dest_s = dest.to_string_lossy().replace('\'', "''");
-    let url_s = url.replace('\'', "''");
-    let script = format!(
-        "$ProgressPreference='SilentlyContinue'; \
-         Invoke-WebRequest -Uri '{url_s}' -OutFile '{dest_s}' -UseBasicParsing -MaximumRedirection 8"
-    );
-    let out = Command::new("powershell")
-        .args([
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            &script,
-        ])
-        .output()
-        .map_err(|e| format!("powershell download: {e}"))?;
-    if !out.status.success() {
-        return Err(format!(
-            "Download fehlgeschlagen: {}",
-            String::from_utf8_lossy(&out.stderr)
-                .chars()
-                .take(240)
-                .collect::<String>()
-        ));
+    // HTTPS mit begrenzten Redirects. Die EXE liegt ueber dem 8-MiB-Limit des
+    // JSON-Clients, deshalb streamt der Download in die Datei statt in den Speicher.
+    let result = https_client::https_download_to_file(url, dest, https_client::MAX_DOWNLOAD_BYTES)
+        .and_then(|_| assert_download_size(dest, min_bytes));
+    if result.is_err() {
+        let _ = fs::remove_file(dest);
     }
-    if !dest.is_file() {
-        return Err(format!("Download-Ziel fehlt: {}", dest.display()));
-    }
-    assert_download_size(dest, min_bytes)
+    result
 }
 
 fn file_sha256_hex(path: &Path) -> Result<String, String> {
