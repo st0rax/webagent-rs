@@ -20,6 +20,7 @@ pub mod circuit_breaker;
 pub mod code_score;
 pub mod config;
 pub mod contract;
+pub mod conversation_url;
 pub mod doctor;
 pub mod executor;
 pub mod file_actions;

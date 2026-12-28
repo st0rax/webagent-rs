@@ -9,6 +9,7 @@ modules = [
   "circuit_breaker",
   "code_score",
   "config",
+  "conversation_url",
   "counting",
   "executor",
   "file_actions",
