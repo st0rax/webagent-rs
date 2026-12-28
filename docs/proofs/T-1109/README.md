@@ -10,13 +10,14 @@ nicht ausgeführt und es wird kein `live_review_ok` behauptet.
 
 ## Belegter Ausgangszustand
 
-- `master`: `336c767811adffb12f4dddc54f4fe098c8eb562c` (PR-#280-Merge; ursprünglicher Branch-Base-Stand `a142648407927fea519838e36a5d782e21750827`)
+- `master`: `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b` (PR-#282-Merge; vorher PR #285, PR #283 und PR-#280-Merge `336c767811adffb12f4dddc54f4fe098c8eb562c`; ursprünglicher Branch-Base-Stand `a142648407927fea519838e36a5d782e21750827`)
 - Release: `v0.12.35`, Commit `aae4434effb2e34b0d1d8b49a96bc94cb23e52a1`
 - T-1062: `done`, Master-Merge `d2b97494770ef59647ef62b407a937aba8e57bc5`
 - Doctor: 23/23; test-bridge: 9/9
 - Taskboard: 186 Tasks, 185 `done`, T-1109 `in_progress`, keine `free`-Zelle
 - PR #280: Docs-Drift README/OVERVIEW, unabhängiges Review `REVIEW_OK`;
-  per Eigentümerentscheidung trotz roter `build & test`-Jobs gemergt (`336c767`)
+  per Eigentümerentscheidung trotz damals roter `build & test`-Jobs gemergt (`336c767`)
+- PR #282: T-1110 Architektur-Ratchet, gemergt als `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b`
 - PR #277: Android-WebView-PoC, nicht Teil dieses Preflights
 
 ## Arbeitsgegenstand des späteren Laufs

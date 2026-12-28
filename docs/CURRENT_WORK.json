@@ -1,11 +1,11 @@
 {
-  "updated": "2026-12-27",
+  "updated": "2026-12-28",
   "branch": "docs/T-1109-current-state-g003-preflight",
-  "sha": "336c767811adffb12f4dddc54f4fe098c8eb562c",
-  "base_sha": "336c767811adffb12f4dddc54f4fe098c8eb562c",
+  "sha": "163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b",
+  "base_sha": "163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b",
   "branch_base_sha": "a142648407927fea519838e36a5d782e21750827",
-  "status": "master 336c767 (PR #280 merge), release v0.12.35/aae4434, T-1062 done, doctor 23/23, test-bridge 9/9. T-1109 reconciles the current state and records a G-003 preflight manifest; G-003 remains open, the full live Autoresearch-to-Ship pipeline has not been executed, and no live_review_ok is claimed.",
-  "next_action": "Review and merge T-1109. Then investigate the red build & test jobs on master; PR #280 was merged by owner decision as documentation-only (merge 336c767). Start the actual G-003 run only after explicit owner approval using docs/proofs/T-1109/README.md.",
+  "status": "master 163e536 (PR #282 merge) after PR #285 and PR #283, release v0.12.35/aae4434, T-1062 done, doctor 23/23, test-bridge 9/9. T-1109 reconciles the current state and records a G-003 preflight manifest; G-003 remains open, the full live Autoresearch-to-Ship pipeline has not been executed, and no live_review_ok is claimed.",
+  "next_action": "Review and merge T-1109. PR #282 merged the architecture ratchet onto master 163e536. Start the actual G-003 run only after explicit owner approval using docs/proofs/T-1109/README.md.",
   "taskboard": "186 tasks: 185 done, T-1109 in_progress, no free cell. docs/TASKBOARD.json is authoritative.",
   "gates": {
     "diff_check": "passed",

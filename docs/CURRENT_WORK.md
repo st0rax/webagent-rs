@@ -2,12 +2,12 @@
 
 ## T-1110 Architektur-Ratchet (2026-12-28)
 
-- **Status:** in_progress bis zum Merge. Branch `fix/T-1110-webview-runtime-session-log-edge` ist auf Master `54243297e4a474380b34d4c28d510ae3fb7bbee3` aktualisiert. Der Merge war konfliktfrei.
-- **Fix:** Die Conversation-URL-Helfer liegen im rank-0-Modul `conversation_url`. Die Aufwaertskante `webview_runtime` -> `session_log` soll damit entfallen. Kein Merge, kein Release, kein Deploy durch diesen Branch.
+- **Status:** gemerged. PR 282, Merge-Commit `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b`. Head vor dem Merge war `76b8d44221c0939439a556cf8ab1c33118f50283`.
+- **Fix:** Die Conversation-URL-Helfer liegen im rank-0-Modul `conversation_url`. Die Aufwaertskante `webview_runtime` -> `session_log` ist damit auf Master behoben. Kein Release, kein Deploy durch T-1109.
 
 ## Launcher Worker-Fehler und Release-Download (2026-12-28)
 
-- **Stand:** PR 285 ist von storax gemerged. PR 283 ist ebenfalls gemerged. Master ist `54243297e4a474380b34d4c28d510ae3fb7bbee3`. Das Architektur-Ratchet `webview_runtime` -> `session_log` bleibt Aufgabe von PR 282, bis dieser Branch gemerged ist.
+- **Stand:** PR 285 und PR 283 sind gemerged. PR 282 ist gemerged. Master ist `163e5362d8afbac4f9fa5a1a44d2ec406f42bd4b`.
 - **Test:** `normal_mode_worker_error_remains_provider_observable` bleibt am T-1062-Gate. Nach dem sichtbaren `tool_error` folgen Reviewer mit `REVIEW_OK`, dann `github_pfleger` und `dokumentator`. Textabschluss erst danach. `max_rounds` bleibt 3. Das Gate selbst ist unverändert.
 - **Download:** `download_url_to_file` ruft kein PowerShell mehr auf. `https_download_to_file` folgt höchstens 5 HTTPS-Redirects, streamt in die Datei und begrenzt den Download auf 64 MiB. `https_get` bleibt bei 8 MiB und folgt weiter keinen Redirects.
 - **Lokal Windows GNU:** die beiden Launcher-Tests und `download_lehnt_http_und_fremde_redirects_ab` waren grün; `cargo clippy --locked --no-default-features --all-targets -- -D warnings` war grün. Linux-CI steht noch aus.
@@ -18,7 +18,7 @@
 - **Status:** gemerged. PR 283, Merge-Commit `54243297e4a474380b34d4c28d510ae3fb7bbee3`.
 - **Ursache:** `ToolRegistry::check_path_prefix` lehnte jeden Pfad ab, der mit `/` beginnt. Auf Linux ist der absolute Worktree-Pfad aus `second_root_is_writable_but_foreign_dir_is_not` so ein Pfad. Die Registry sah die erlaubten Roots nicht. `file_actions` erlaubt absolute Pfade innerhalb der Roots bereits; der Windows-Lauf kam bis zu dieser Pruefung, weil `C:\...` nicht mit `/` beginnt.
 - **Fix:** Die Registry des Runners kennt die Roots. Ein absoluter Pfad ist nur innerhalb eines Roots erlaubt. `..` bleibt verboten. Ohne Roots bleibt `/etc/passwd` verboten. Fremde Verzeichnisse bleiben verboten.
-- **Nicht dieser Branch:** PR 282 bleibt ratchet-only. Kein Merge, kein Release, kein Deploy.
+- **Nicht dieser Branch:** PR 282 war der Ratchet-Fix und ist gemerged. Kein Release, kein Deploy durch T-1109.
 
 ## T-1062 Merge-Welle (2026-12-21)
 
@@ -174,11 +174,11 @@
 
 ## Jetzt (Kurzfassung — Maschine: docs/CURRENT_WORK.json)
 
-- **Stand:** 2026-12-27. `master` steht auf `336c767` (PR-#280-Merge; vorher `a142648`) mit Release `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
+- **Stand:** 2026-12-28. `master` steht auf `163e536` (PR-#282-Merge). Davor: PR #285, PR #283 und PR #280. Release bleibt `v0.12.35` (`aae4434`); T-1062 ist `done` (Master-Merge `d2b9749`), Doctor 23/23 und test-bridge 9/9 sind belegt. Die historischen D-2- und T-1062-Abschnitte unten bleiben Historie und sind nicht der aktuelle Arbeitsstand.
 - **Board:** 186 Tasks, davon 185 `done` und T-1109 `in_progress`; keine `free`-Zelle. `docs/TASKBOARD.json` ist die Claim-Quelle der Wahrheit.
-- **PRs:** #280 (Docs-Drift README/OVERVIEW) ist per Eigentümerentscheidung trotz roter `build & test`-Jobs gemergt (`336c767`); #281 ist dieser T-1109-PR; #277 (Android-WebView-PoC) ist offen und nicht Teil von T-1109.
+- **PRs:** #282 (T-1110), #283 und #285 sind gemerged. #281 ist dieser T-1109-PR und auf Master `163e536` aktualisiert. #277 (Android-WebView-PoC) ist offen und nicht Teil von T-1109. #280 bleibt der frühere Docs-Merge `336c767`.
 - **G-003:** weiterhin offen. Der volle Live-Autoresearch→Ship-Pipeline-Lauf wurde nicht ausgeführt; es wird kein `live_review_ok` behauptet. Local-only erfüllt G-003 nicht.
-- **Nächste Aktion:** T-1109 reviewen und mergen; danach die Ursache der roten `build & test`-Jobs auf `master` klären. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
+- **Nächste Aktion:** T-1109 reviewen und mergen. Der eigentliche G-003-Lauf startet erst nach ausdrücklicher Eigentümer-Freigabe mit dem Preflight-Manifest in `docs/proofs/T-1109/README.md`.
 - **Freigabegrenze:** Kein Live-Provider-Lauf, kein Attempt-6-Continuation-Lauf, kein Tag, Release oder Deploy in T-1109.
 
 ## Dogfooding - Versuch 6 (Continuation, 17.12.2026)
