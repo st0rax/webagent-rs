@@ -1083,7 +1083,7 @@
       const brain = (spec && spec.brain) || 'auto';
       const role = (spec && spec.role) === 'orchestrator' ? 'orchestrator' : 'worker';
       const primary = !!(spec && spec.primary);
-      const brains = ['auto','chatgpt','claude','deepseek','gemini','kimi','mistral','perplexity','qwen','venice','zai'];
+      const brains = ['auto','chatgpt','claude','deepseek','gemini','kimi','mistral','muse','perplexity','qwen','venice','zai'];
       let opts = '';
       for (const b of brains) {
         opts += '<option value="' + b + '"' + (b === brain ? ' selected' : '') + '>' + b + '</option>';

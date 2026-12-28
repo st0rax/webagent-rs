@@ -205,6 +205,7 @@ fn conversation_path_prefixes(brain: &str) -> Option<&'static [&'static str]> {
         "gemini" => Some(&["/app/"]),
         "claude" => Some(&["/chat/"]),
         "mistral" => Some(&["/chat/"]),
+        "muse" => Some(&["/thread/"]),
         _ => None,
     }
 }
@@ -228,6 +229,7 @@ mod tests {
             ("gemini", "https://gemini.google.com/app"),
             ("claude", "https://claude.ai/new"),
             ("deepseek", "https://chat.deepseek.com/"),
+            ("muse", "https://muse.ai/"),
         ] {
             let mut entry = HashMap::new();
             entry.insert("url".to_string(), url.to_string());
@@ -253,6 +255,7 @@ mod tests {
                 "deepseek",
                 "https://chat.deepseek.com/a/chat/s/abcdef12-3456-7890",
             ),
+            ("muse", "https://muse.ai/thread/abcdef12-3456"),
         ] {
             assert_eq!(
                 validate_conversation_url_with(brain, url, &brains).as_deref(),
@@ -299,6 +302,13 @@ mod tests {
                 "unknownbrain",
                 "https://chatgpt.com/c/abcdef12-3456-7890",
                 "unbekannt",
+            ),
+            ("muse", "https://muse.ai/", "Hauptchat ohne Thread-Pfad"),
+            ("muse", "https://muse.ai/thread/new", "Entwurf ohne ID"),
+            (
+                "muse",
+                "https://muse.ai/library/artifacts/abcdef12",
+                "kein Thread-Pfad",
             ),
         ] {
             assert!(

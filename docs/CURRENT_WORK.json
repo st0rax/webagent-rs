@@ -1,8 +1,8 @@
 {
   "updated": "2026-12-28",
-  "branch": "docs/T-1109-mark-done",
-  "sha": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc",
-  "base_sha": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc",
+  "branch": "feat/muse-brain",
+  "sha": "d2ca10124d610fe54947576f3c5164403cc4894d",
+  "base_sha": "d2ca10124d610fe54947576f3c5164403cc4894d",
   "branch_base_sha": "a142648407927fea519838e36a5d782e21750827",
   "status": "master a02e1e1 (PR #281 merge) after PR #282, PR #285 and PR #283, release v0.12.35/aae4434, T-1062 done, doctor 23/23, test-bridge 9/9. T-1109 is done after merge and the G-003 preflight manifest is on master; G-003 remains open, the full live Autoresearch-to-Ship pipeline has not been executed, and no live_review_ok is claimed.",
   "next_action": "Start the actual G-003 run only after explicit owner approval using docs/proofs/T-1109/README.md.",

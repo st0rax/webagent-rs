@@ -18,6 +18,7 @@ pub(crate) const EMBEDDED_SELECTORS: &[(&str, &str)] = &[
     ("mistral", include_str!("../../selectors/mistral.json")),
     ("zai", include_str!("../../selectors/zai.json")),
     ("venice", include_str!("../../selectors/venice.json")),
+    ("muse", include_str!("../../selectors/muse.json")),
 ];
 
 /// Eingebettete Selektor-JSON eines Brains (falls vorhanden).

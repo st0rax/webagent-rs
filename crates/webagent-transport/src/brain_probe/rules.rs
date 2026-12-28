@@ -51,7 +51,16 @@ pub(crate) const RULES: &[Rule] = &[
             "send prompt",
             "send message",
         ],
-        &["sprach", "voice", "audio"],
+        &[
+            "sprach",
+            "voice",
+            "audio",
+            // Muse-Rate-Limit-Banner enthalten „send“/„senden“, sind aber
+            // kein Senden-Knopf. Ohne diese Ausschluesse verdrahtet die
+            // Gegenprobe den Bannertext als send_button.
+            "can't send",
+            "keine nachrichten senden",
+        ],
     ),
     rule!(
         "stop_generation",
@@ -79,6 +88,10 @@ pub(crate) const RULES: &[Rule] = &[
             "new conversation",
             "neues gespraech",
             "neues gespräch",
+            // Muse beschriftet den Nebenchat so; „new chat“ steckt nicht
+            // als Teilstring in „new side chat“.
+            "new side chat",
+            "neuer nebenchat",
         ],
         &["temporary", "temporaer", "temporär"],
     ),

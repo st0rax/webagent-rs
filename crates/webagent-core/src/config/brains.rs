@@ -246,6 +246,9 @@ pub const BRAIN_TABLE: &[(&str, &str)] = &[
     // Live 2026-12-12: SPA unter /chat/*; Classic-Chat hat name=prompt-textarea
     // + Submit chat. Gast zeigt „Venice Guest“ (Login-Signal).
     ("venice", "https://venice.ai/chat/classic"),
+    // Meta Muse. Ausgeloggt Landing mit Anmelden; eingeloggt ist `/` der Chat,
+    // Unterhaltungen liegen unter `/thread/<id>`. Gemessen 2026-12-27.
+    ("muse", "https://muse.ai/"),
 ];
 
 /// Brain-Definitionen: ID -> {url, selectors, profile_dir}.
