@@ -851,8 +851,14 @@ mod tests {
             use windows::Win32::System::JobObjects::IsProcessInJob;
             use windows::Win32::System::Threading::GetCurrentProcess;
             let mut in_job = windows::Win32::Foundation::BOOL(0);
-            unsafe { IsProcessInJob(GetCurrentProcess(), windows::Win32::Foundation::HANDLE::default(), &mut in_job) }
-                .expect("IsProcessInJob (self)");
+            unsafe {
+                IsProcessInJob(
+                    GetCurrentProcess(),
+                    windows::Win32::Foundation::HANDLE::default(),
+                    &mut in_job,
+                )
+            }
+            .expect("IsProcessInJob (self)");
             eprintln!("DIAG: test process already in job: {}", in_job.0 != 0);
         }
 
