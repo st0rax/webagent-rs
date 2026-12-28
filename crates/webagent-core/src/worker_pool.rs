@@ -862,10 +862,30 @@ mod tests {
             eprintln!("DIAG: test process already in job: {}", in_job.0 != 0);
         }
 
-        // Explizites TerminateJobObject vor Handle-Close (KILL_ON_JOB_CLOSE allein
-        // reicht in nested-Job-Umgebungen wie GitHub Actions nicht zuverlaessig).
+        // Diagnostik: TerminateJobObject-Ergebnis
         use windows::Win32::System::JobObjects::TerminateJobObject;
-        let _ = unsafe { TerminateJobObject(job, 1) };
+        let term_result = unsafe { TerminateJobObject(job, 1) };
+        eprintln!("DIAG: TerminateJobObject result: {:?}", term_result);
+
+        // Diagnostik: Grandchild noch im Job nach TerminateJobObject?
+        {
+            use windows::Win32::System::JobObjects::IsProcessInJob;
+            use windows::Win32::System::Threading::OpenProcess;
+            if let Ok(gc) =
+                unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, grandchild_pid) }
+            {
+                let mut in_job = windows::Win32::Foundation::BOOL(0);
+                let _ = unsafe { IsProcessInJob(gc, job, &mut in_job) };
+                eprintln!(
+                    "DIAG: grandchild in job after TerminateJobObject: {}",
+                    in_job.0 != 0
+                );
+                let _ = unsafe { windows::Win32::Foundation::CloseHandle(gc) };
+            } else {
+                eprintln!("DIAG: grandchild already dead after TerminateJobObject");
+            }
+        }
+
         unsafe { windows::Win32::Foundation::CloseHandle(job) }.expect("Job schliessen");
         let deadline = std::time::Instant::now() + Duration::from_secs(10);
         while child.try_wait().expect("Kindstatus").is_none() {
