@@ -1497,6 +1497,42 @@ pub fn diagnose_json_value(
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Entscheidung fuer den Send-Pfad: welcher Relay-Modus wird benutzt, oder
+/// wird der Send abgebrochen?
+#[derive(Debug)]
+enum ProbeSendMode {
+    /// Striktes Resume mit der gepinnten URL (kein stiller Chat-Wechsel).
+    RequiredConversation(String),
+    /// Neuer Chat je Relay (ohne gepinntes Ziel).
+    SingleTurn,
+}
+
+/// Guard + Relay-Auswahl fuer den Send-Probe-Pfad.
+///
+/// Bei `send_probe=true` MUSS thread_match==true sein (None zählt als Mismatch)
+/// UND gepinnt sein; dann wird strikt mit der gepinnten URL gesendet.
+/// Ohne send_probe: SingleTurn (kein Send). Bei Mismatch/None: Fehler statt Send.
+fn decide_probe_send(
+    send_probe: bool,
+    pinned_url: Option<&str>,
+    thread_match: Option<bool>,
+) -> Result<ProbeSendMode, String> {
+    if !send_probe {
+        return Ok(ProbeSendMode::SingleTurn);
+    }
+    if thread_match != Some(true) {
+        return Err(String::from(
+            "send_probe abgebrochen: thread_match nicht true (kein --conversation-url oder URL passt nicht zum gepinnten Thread)",
+        ));
+    }
+    match pinned_url {
+        Some(url) => Ok(ProbeSendMode::RequiredConversation(url.to_string())),
+        None => Err(String::from(
+            "send_probe abgebrochen: thread_match true ohne gepinnte URL",
+        )),
+    }
+}
+
 pub fn cmd_diagnose(
     brain: &str,
     headless: bool,
@@ -1606,52 +1642,14 @@ pub fn cmd_diagnose(
                     }
                 }
 
-                // Thread-Match vor dem Send pruefen: bei Mismatch oder None
-                // abbrechen, damit nie auf der falschen Seite gesendet wird.
-                if send_probe && thread_match != Some(true) {
-                    let msg = "send_probe abgebrochen: thread_match nicht true (kein --conversation-url oder URL passt nicht zum gepinnten Thread)";
-                    if json {
-                        let payload = diagnose_json_value(
-                            &d.brain_id,
-                            &format!("{:?}", d.session_state),
-                            d.logged_in,
-                            d.login_button_visible,
-                            d.composer_found,
-                            d.assistant_count,
-                            d.cloudflare,
-                            &d.url,
-                            "failed",
-                            healthy,
-                            thread_match,
-                        );
-                        println!("{}", serde_json::to_string(&payload).unwrap_or_default());
-                    } else {
-                        eprintln!("[diagnose] {msg}");
-                    }
-                    return 1;
-                }
-
-                let mut probe_status = if send_probe { "pending" } else { "skipped" };
-                if send_probe {
-                    let timeout = if timeout_secs > 0.0 {
-                        Some(timeout_secs)
-                    } else {
-                        None
-                    };
-                    match webagent_api::relay::relay_single_turn(
-                        brain,
-                        probe_prompt,
-                        headless,
-                        timeout,
-                        None,
-                    ) {
-                        Ok(answer) if answer.contains("DIAGNOSE_OK") => {
-                            probe_status = "ok";
-                        }
-                        Ok(_) => {
-                            probe_status = "failed";
+                // Guard + Relay-Auswahl: bei send_probe muss thread_match==true
+                // UND gepinnt sein; sonst Abbruch ohne Fill/Send.
+                let probe_mode =
+                    match decide_probe_send(send_probe, pinned_url.as_deref(), thread_match) {
+                        Ok(mode) => mode,
+                        Err(msg) => {
                             if json {
-                                let payload = diagnose_json_value(
+                                let mut payload = diagnose_json_value(
                                     &d.brain_id,
                                     &format!("{:?}", d.session_state),
                                     d.logged_in,
@@ -1660,15 +1658,123 @@ pub fn cmd_diagnose(
                                     d.assistant_count,
                                     d.cloudflare,
                                     &d.url,
-                                    probe_status,
+                                    "failed",
                                     healthy,
                                     thread_match,
                                 );
+                                payload
+                                    .as_object_mut()
+                                    .map(|o| o.insert("error".into(), serde_json::json!(msg)));
                                 println!("{}", serde_json::to_string(&payload).unwrap_or_default());
                             } else {
-                                println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                                eprintln!("[diagnose] {msg}");
                             }
                             return 1;
+                        }
+                    };
+
+                let mut probe_status = if send_probe { "pending" } else { "skipped" };
+                if send_probe {
+                    let timeout = if timeout_secs > 0.0 {
+                        Some(timeout_secs)
+                    } else {
+                        None
+                    };
+                    // Send ueber die entschiedene Relay-Variante: bei gepinnter
+                    // URL strikt Resume (kein stiller Chat-Wechsel), sonst
+                    // SingleTurn. Nach dem Senden Drift-Bremse: tatsaechliche
+                    // session_url muss zum gepinnten Thread passen, sonst Abbruch.
+                    let outcome: Result<(String, Option<String>), _> = match &probe_mode {
+                        ProbeSendMode::RequiredConversation(url) => {
+                            webagent::relay::relay_agent_turn_required_conversation(
+                                brain,
+                                probe_prompt,
+                                headless,
+                                timeout,
+                                None,
+                                url,
+                            )
+                            .map(|o| (o.text, o.session_url))
+                        }
+                        ProbeSendMode::SingleTurn => webagent::relay::relay_single_turn(
+                            brain,
+                            probe_prompt,
+                            headless,
+                            timeout,
+                            None,
+                        )
+                        .map(|t| (t, None)),
+                    };
+                    match outcome {
+                        Ok((text, session_url)) => {
+                            let drift_ok = pinned_url.as_deref().map(|expected| {
+                                let id =
+                                    webagent_core::conversation_url::thread_id_from_url(expected)
+                                        .unwrap_or_default();
+                                match session_url.as_deref() {
+                                    Some(actual) => {
+                                        webagent_core::conversation_url::focused_url_matches_thread_id(
+                                            actual,
+                                            &id,
+                                        )
+                                    }
+                                    None => true,
+                                }
+                            }).unwrap_or(true);
+                            if drift_ok && text.contains("DIAGNOSE_OK") {
+                                probe_status = "ok";
+                            } else if drift_ok {
+                                probe_status = "failed";
+                                if json {
+                                    let payload = diagnose_json_value(
+                                        &d.brain_id,
+                                        &format!("{:?}", d.session_state),
+                                        d.logged_in,
+                                        d.login_button_visible,
+                                        d.composer_found,
+                                        d.assistant_count,
+                                        d.cloudflare,
+                                        &d.url,
+                                        probe_status,
+                                        healthy,
+                                        thread_match,
+                                    );
+                                    println!(
+                                        "{}",
+                                        serde_json::to_string(&payload).unwrap_or_default()
+                                    );
+                                } else {
+                                    println!("    send_probe:     FEHLT (Antwort ohne Marker)");
+                                }
+                                return 1;
+                            } else {
+                                let msg = "send_probe abgebrochen: Drift nach Send, tatsaechliche Konversation passt nicht zum gepinnten Thread";
+                                if json {
+                                    let mut payload = diagnose_json_value(
+                                        &d.brain_id,
+                                        &format!("{:?}", d.session_state),
+                                        d.logged_in,
+                                        d.login_button_visible,
+                                        d.composer_found,
+                                        d.assistant_count,
+                                        d.cloudflare,
+                                        &d.url,
+                                        "failed",
+                                        healthy,
+                                        thread_match,
+                                    );
+                                    payload
+                                        .as_object_mut()
+                                        .map(|o| o.insert("error".into(), serde_json::json!(msg)));
+                                    println!(
+                                        "{}",
+                                        serde_json::to_string(&payload).unwrap_or_default()
+                                    );
+                                } else {
+                                    eprintln!("[diagnose] {msg}");
+                                }
+                                return 1;
+                            }
                         }
                         Err(e) => {
                             probe_status = "failed";
@@ -2485,5 +2591,44 @@ mod tests {
             "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2?x=1"
         )
         .is_err());
+    }
+
+    #[test]
+    fn decide_probe_send_requires_conversation_when_pinned() {
+        // Kombination --conversation-url + --send-probe: strikte Relay-Session
+        // mit der gepinnten URL (kein stiller Chat-Wechsel).
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        match decide_probe_send(true, Some(url), Some(true)) {
+            Ok(ProbeSendMode::RequiredConversation(u)) => assert_eq!(u, url),
+            Ok(_) => panic!("Expected RequiredConversation"),
+            Err(e) => panic!("Unexpected error: {e}"),
+        }
+    }
+
+    #[test]
+    fn decide_probe_send_aborts_on_mismatch_before_send() {
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        assert!(decide_probe_send(true, Some(url), Some(false)).is_err());
+    }
+
+    #[test]
+    fn decide_probe_send_aborts_on_none_before_send() {
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        assert!(decide_probe_send(true, Some(url), None).is_err());
+        assert!(decide_probe_send(true, None, Some(true)).is_err());
+        assert!(decide_probe_send(true, None, None).is_err());
+    }
+
+    #[test]
+    fn decide_probe_send_no_probe_uses_single_turn() {
+        // Ohne send_probe kein Send, also SingleTurn.
+        match decide_probe_send(false, None, None) {
+            Ok(ProbeSendMode::SingleTurn) => {}
+            _ => panic!("Expected SingleTurn"),
+        }
+        match decide_probe_send(false, Some("https://muse.ai/"), Some(true)) {
+            Ok(ProbeSendMode::SingleTurn) => {}
+            _ => panic!("Expected SingleTurn"),
+        }
     }
 }
