@@ -1606,10 +1606,10 @@ pub fn cmd_diagnose(
                     }
                 }
 
-                // Thread-Match vor dem Send pruefen: bei Mismatch abbrechen,
-                // damit nie auf der falschen Seite gesendet wird.
-                if send_probe && thread_match == Some(false) {
-                    let msg = "send_probe abgebrochen: thread_match=false (URL passt nicht zum gepinnten Thread)";
+                // Thread-Match vor dem Send pruefen: bei Mismatch oder None
+                // abbrechen, damit nie auf der falschen Seite gesendet wird.
+                if send_probe && thread_match != Some(true) {
+                    let msg = "send_probe abgebrochen: thread_match nicht true (kein --conversation-url oder URL passt nicht zum gepinnten Thread)";
                     if json {
                         let payload = diagnose_json_value(
                             &d.brain_id,
@@ -2424,6 +2424,43 @@ mod tests {
         assert!(!mismatched
             .to_string()
             .contains("focused_url_sha256\": \"https://"));
+    }
+
+    #[test]
+    fn diagnose_json_none_thread_match_is_mismatch() {
+        // None (kein --conversation-url) zaehlt als Mismatch: ok muss false sein,
+        // damit send_probe vor dem Fill/Send abgebrochen wird.
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        let none_match = diagnose_json_value(
+            "muse", "Ready", true, false, true, 2, false, url, "failed", true, None,
+        );
+        assert_eq!(none_match["ok"], false);
+        assert_eq!(none_match["thread_match"], serde_json::Value::Null);
+        // Bei None ist focused_url_sha256 nicht im Payload (nur bei Some gesetzt).
+        assert_eq!(none_match.get("focused_url_sha256"), None);
+    }
+
+    #[test]
+    fn diagnose_combination_conversation_url_and_send_probe_allowed() {
+        // --conversation-url und --send-probe sind kombinierbar; thread_match=true
+        // ergibt ok=true, keinerlei Abbruch vor dem Send.
+        let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
+        let combo = diagnose_json_value(
+            "muse",
+            "Ready",
+            true,
+            false,
+            true,
+            2,
+            false,
+            url,
+            "ok",
+            true,
+            Some(true),
+        );
+        assert_eq!(combo["ok"], true);
+        assert_eq!(combo["thread_match"], true);
+        assert_eq!(combo["send_probe"], "ok");
     }
 
     #[test]
