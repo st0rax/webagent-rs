@@ -451,7 +451,7 @@ fn composer_matches_text_expr(sel: &Selectors, text: &str) -> String {
     js::js_scan(
             &sel.js("composer", &[]),
             &format!(
-                "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');return v.replace(/\\s+/g,' ').trim()==={expected};}}"
+                "var el=Q(S[i]);if(el){{var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');if(v.replace(/\\s+/g,' ').trim()==={expected})return true;}}}}"
             ),
             "false",
         )
@@ -464,7 +464,7 @@ fn composer_matches_text_expr(sel: &Selectors, text: &str) -> String {
 fn composer_char_count_expr(sel: &Selectors) -> String {
     js::js_scan(
         &sel.js("composer", &[]),
-        "var el=Q(S[i]);if(el){return (el.value!==undefined?el.value:(el.innerText||'')).length;}",
+        "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){if(el.isContentEditable||'value' in el){var n=(el.value!==undefined?el.value:(el.innerText||'')).length;if(n>0)return n;}}}",
         "0",
     )
 }

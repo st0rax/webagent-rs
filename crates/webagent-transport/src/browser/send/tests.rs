@@ -105,7 +105,7 @@ fn char_count_expr(backend: &WebBrainBackend) -> String {
     let list = WebBrainBackend::js_selectors(&backend.sel("composer"));
     WebBrainBackend::js_scan(
         &list,
-        "var el=Q(S[i]);if(el){return (el.value!==undefined?el.value:(el.innerText||'')).length;}",
+        "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){if(el.isContentEditable||'value' in el){var n=(el.value!==undefined?el.value:(el.innerText||'')).length;if(n>0)return n;}}}",
         "0",
     )
 }

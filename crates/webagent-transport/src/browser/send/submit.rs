@@ -459,9 +459,12 @@ impl WebBrainBackend {
     /// zu unterscheiden — und genau diese Unterscheidung fehlte.
     pub(crate) fn composer_char_count(&self) -> usize {
         let list = Self::js_selectors(&self.sel("composer"));
+        // Gleiche Sichtbarkeitsregel wie `any_visible`/`composer_holds_text`:
+        // unsichtbare Prehydration-Inputs duerfen die Zaehlung nicht mit 0
+        // ueberschreiben, solange der sichtbare Editor Text traegt.
         let js = Self::js_scan(
             &list,
-            "var el=Q(S[i]);if(el){return (el.value!==undefined?el.value:(el.innerText||'')).length;}",
+            "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){if(el.isContentEditable||'value' in el){var n=(el.value!==undefined?el.value:(el.innerText||'')).length;if(n>0)return n;}}}",
             "0",
         );
         self.eval(&js).ok().and_then(|v| v.as_u64()).unwrap_or(0) as usize

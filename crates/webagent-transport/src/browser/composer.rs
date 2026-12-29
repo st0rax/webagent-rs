@@ -386,9 +386,15 @@ impl WebBrainBackend {
     fn composer_exact_expr(composer_js: &str, text: &str) -> String {
         let expected = text.split_whitespace().collect::<Vec<_>>().join(" ");
         let expected = serde_json::to_string(&expected).unwrap_or_else(|_| "\"\"".into());
+        // Sichtbarkeitsregel wie im Diagnose-Pfad (`any_visible`): nur Treffer
+        // mit echter Flaeche zaehlen; unsichtbare Prehydration-Inputs werden
+        // uebersprungen, die uebrige Selektorliste bleibt Fallback-Kette.
+        // Nur ein Treffer beendet den Scan: ein sichtbarer, aber (noch) nicht
+        // passender Kandidat darf spaetere Selektoren nicht abschneiden.
         let body = format!(
-            "var el=Q(S[i]);if(el){{var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
-             return v.replace(/\\s+/g,' ').trim()==={expected};}}"
+            "var el=Q(S[i]);if(el){{var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){{\
+             var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');\
+             if(v.replace(/\\s+/g,' ').trim()==={expected})return true;}}}}"
         );
         Self::js_scan(composer_js, &body, "false")
     }
@@ -416,7 +422,7 @@ impl WebBrainBackend {
         }
         let expr = Self::js_scan(
             composer_js,
-            "var el=Q(S[i]);if(el){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');var n=v.replace(/\\s+/g,' ').trim();var a=Array.from(n);return {len:a.length,head:a.slice(0,256).join(''),tail:a.slice(-256).join('')};}return null;",
+            "var el=Q(S[i]);if(el){var r=el.getBoundingClientRect();if(r.width>0&&r.height>0){var v=('value' in el)?(el.value||''):(el.innerText||el.textContent||'');var n=v.replace(/\\s+/g,' ').trim();var a=Array.from(n);if(a.length>0)return {len:a.length,head:a.slice(0,256).join(''),tail:a.slice(-256).join('')};}}",
             "null",
         );
         let Ok(value) = self.eval(&expr) else {
@@ -472,15 +478,39 @@ impl WebBrainBackend {
         head == wanted_head && tail == wanted_tail
     }
 
+    /// DOM-Fill-Rumpf fuer den Pflicht-Thread-Pfad (`--conversation-url`):
+    /// kein Tab, kein CDP-`insert_text`. Drei Regeln:
+    /// 1. Ein nicht passender Selektor darf den Scan NICHT abbrechen: das alte
+    ///    `if(!el)return false;` verliess das ganze IIFE beim ersten
+    ///    Nichttreffer, sodass spaetere Composer-Selektoren (Muse: Lexical/
+    ///    contenteditable) nie versucht wurden — genau das ergab
+    ///    `send_phase=insert`, `pasted_chars=0`, keine Elementmasse, obwohl die
+    ///    Diagnose (`any_visible`) den Composer fand (Muse 2026-12-29).
+    /// 2. Nur Treffer mit echter Flaeche (`width>0 && height>0`) — unsichtbare
+    ///    Prehydration-/Schatten-Inputs werden uebersprungen; die uebrige
+    ///    Selektorliste bleibt als Fallback-Kette erhalten.
+    /// 3. Bei `textarea`/`input` wird `value` ueber den nativen Prototyp-Setter
+    ///    gesetzt statt ueber die (React-)Instanz, damit der React-Value-Tracker
+    ///    den Wechsel bemerkt und `onChange` feuert.
+    fn composer_dom_fill_body(text: &str) -> String {
+        let t = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+        format!(
+            "var el=Q(S[i]);if(el){{var r=el.getBoundingClientRect();\
+             if(r.width>0&&r.height>0){{el.focus();\
+             if(el.isContentEditable){{el.textContent={t};\
+             el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText',data:{t}}}));return true;}}\
+             if('value' in el){{\
+             var proto=el.tagName==='TEXTAREA'?window.HTMLTextAreaElement.prototype:window.HTMLInputElement.prototype;\
+             var desc=Object.getOwnPropertyDescriptor(proto,'value');\
+             if(desc&&desc.set){{desc.set.call(el,{t});}}else{{el.value={t};}}\
+             el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText',data:{t}}}));\
+             el.dispatchEvent(new Event('change',{{bubbles:true}}));return true;}}}}}}"
+        )
+    }
+
     /// DOM-Fill ohne Tab und ohne Tastendruck. Setzt den Composer-Knoten direkt.
     pub(super) fn fill_composer_dom_only(&self, composer_js: &str, text: &str) -> bool {
-        let t = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-        let set_body = format!(
-            "var el=Q(S[i]);if(!el)return false;el.focus();\
-            if(el.isContentEditable){{el.textContent={t};el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText',data:{t}}}));}}\
-            else if('value' in el){{el.value={t};el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));}}\
-            else return false;return true;"
-        );
+        let set_body = Self::composer_dom_fill_body(text);
         self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"))
     }
 
@@ -501,13 +531,7 @@ impl WebBrainBackend {
         if out.method == FocusMethod::None {
             return false;
         }
-        let t = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-        let set_body = format!(
-            "var el=Q(S[i]);if(!el)return false;el.focus();\
-            if(el.isContentEditable){{el.textContent={t};el.dispatchEvent(new InputEvent('input',{{bubbles:true,inputType:'insertText',data:{t}}}));}}\
-            else if('value' in el){{el.value={t};el.dispatchEvent(new Event('input',{{bubbles:true}}));el.dispatchEvent(new Event('change',{{bubbles:true}}));}}\
-            else return false;return true;"
-        );
+        let set_body = Self::composer_dom_fill_body(text);
         self.eval_bool(&Self::js_scan(composer_js, &set_body, "false"))
     }
 
@@ -1053,5 +1077,32 @@ mod tests {
         );
         let backend = backend_for("qwen", state);
         assert!(backend.composer_holds_text(&composer_js, text));
+    }
+
+    /// Muse 2026-12-29: Der Pflicht-Thread-Fill verliess mit `if(!el)return false;`
+    /// das ganze js_scan-IIFE beim ersten Nichttreffer, sodass spaetere
+    /// Composer-Selektoren (Lexical/contenteditable) nie versucht wurden.
+    /// Der Fill-Rumpf darf bei einem fehlenden/unsichtbaren Kandidaten nur
+    /// weiterlaufen und erst bei einem sichtbaren, editierbaren Treffer `true`
+    /// liefern; die Sichtbarkeitsregel entspricht `any_visible` im Diagnose-Pfad.
+    #[test]
+    fn dom_fill_rumpf_bricht_scan_bei_nichttreffer_nicht_ab() {
+        let body = WebBrainBackend::composer_dom_fill_body("Hallo");
+        assert!(!body.contains("return false"), "body={body}");
+        assert!(body.contains("r.width>0&&r.height>0"), "body={body}");
+        assert!(body.contains("isContentEditable"), "body={body}");
+        assert!(
+            body.contains("HTMLTextAreaElement.prototype"),
+            "body={body}"
+        );
+        assert!(body.contains("if(el.isContentEditable)"));
+        // Auch die Halte-/Vergleichspruefung muss dieselbe Sichtbarkeitsregel
+        // tragen und erst bei einem passenden sichtbaren Kandidaten true liefern.
+        let sel = backend_for("muse", MockPageState::new()).selectors.clone();
+        let composer_js = sel.js("composer", &[]);
+        let exact = WebBrainBackend::composer_exact_expr(&composer_js, "Hallo");
+        assert!(exact.contains("r.width>0&&r.height>0"), "exact={exact}");
+        assert!(exact.contains("if(v.replace("), "exact={exact}");
+        assert!(exact.contains("return true;"), "exact={exact}");
     }
 }
