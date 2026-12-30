@@ -2576,7 +2576,8 @@ mod tests {
         // damit send_probe vor dem Fill/Send abgebrochen wird.
         let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
         let none_match = diagnose_json_value(
-            "muse", "Ready", true, false, true, false, false, false, 2, false, url, "failed", true, None,
+            "muse", "Ready", true, false, true, false, false, false, 2, false, url, "failed", true,
+            None,
         );
         assert_eq!(none_match["ok"], false);
         assert_eq!(none_match["thread_match"], serde_json::Value::Null);
