@@ -114,6 +114,37 @@ pub fn assistant_count(driver: &mut dyn PageDriver, sel: &Selectors) -> i32 {
         .unwrap_or(0) as i32
 }
 
+/// Ist mindestens ein Send-Button aus der Selektorliste sichtbar?
+/// Prueft nur Sichtbarkeit (BoundingBox > 0), nicht disabled-Status.
+pub fn send_button_visible(driver: &mut dyn PageDriver, sel: &Selectors) -> bool {
+    let sels = sel.list("send_button");
+    if sels.is_empty() {
+        return false;
+    }
+    let expr = js::js_scan(&js::js_selectors(&sels), VISIBLE_BODY, "false");
+    driver
+        .evaluate(&expr)
+        .ok()
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+/// Ist der Send-Button deaktiviert? Prueft `disabled`, `aria-disabled`
+/// und `pointer-events: none` am ersten sichtbaren Treffer.
+/// Gibt `None` zurueck, wenn kein Send-Button konfiguriert oder gefunden wurde.
+pub fn send_button_disabled(driver: &mut dyn PageDriver, sel: &Selectors) -> Option<bool> {
+    let sels = sel.list("send_button");
+    if sels.is_empty() {
+        return None;
+    }
+    let expr = js::js_scan(
+        &js::js_selectors(&sels),
+        "var els=QA(S[i]);for(var k=0;k<els.length;k++){var el=els[k];var b=el.closest('button')||el;var r=b.getBoundingClientRect();if(r.width<=0||r.height<=0)continue;var st=window.getComputedStyle(b);if(st.display==='none'||st.visibility==='hidden')continue;return (b.disabled===true)||b.getAttribute('aria-disabled')==='true'||st.pointerEvents==='none';}",
+        "null",
+    );
+    driver.evaluate(&expr).ok().and_then(|v| v.as_bool())
+}
+
 /// Cloudflare-Challenge-Erkennung: `__cf_chl` in der URL, oder ein
 /// „Just a moment"-Titel (DE+EN). Geteilt zwischen Implementierung und Test —
 /// der Mock-Driver matcht auf die EXAKTE Zeichenkette.
@@ -166,6 +197,8 @@ pub(crate) fn live_diagnose_with_shot(
     session_state: SessionState,
     with_shot: bool,
 ) -> Result<(LiveDiagnosis, Option<Vec<u8>>), String> {
+    let sb_visible = send_button_visible(driver, sel);
+    let sb_disabled = send_button_disabled(driver, sel).unwrap_or(false);
     let diag = LiveDiagnosis {
         brain_id: brain_id.to_string(),
         url: get_conversation_ref(driver).unwrap_or_default(),
@@ -173,6 +206,9 @@ pub(crate) fn live_diagnose_with_shot(
         logged_in: is_logged_in(driver, sel),
         login_button_visible: any_visible(driver, sel, "login_button"),
         composer_found: any_visible(driver, sel, "composer"),
+        send_button_visible: sb_visible,
+        send_button_disabled: sb_disabled,
+        send_button_clickable: sb_visible && !sb_disabled,
         assistant_count: assistant_count(driver, sel),
         session_state,
         email: None,

@@ -1460,6 +1460,9 @@ pub fn diagnose_json_value(
     logged_in: bool,
     login_button_visible: bool,
     composer_found: bool,
+    send_button_visible: bool,
+    send_button_disabled: bool,
+    send_button_clickable: bool,
     assistant_count: i32,
     cloudflare: bool,
     url: &str,
@@ -1477,6 +1480,9 @@ pub fn diagnose_json_value(
         "logged_in": logged_in,
         "login_button_visible": login_button_visible,
         "composer_found": composer_found,
+        "send_button_visible": send_button_visible,
+        "send_button_disabled": send_button_disabled,
+        "send_button_clickable": send_button_clickable,
         "assistant_count": assistant_count,
         "cloudflare": cloudflare,
         "url": url,
@@ -1655,6 +1661,9 @@ pub fn cmd_diagnose(
                                     d.logged_in,
                                     d.login_button_visible,
                                     d.composer_found,
+                                    d.send_button_visible,
+                                    d.send_button_disabled,
+                                    d.send_button_clickable,
                                     d.assistant_count,
                                     d.cloudflare,
                                     &d.url,
@@ -1734,6 +1743,9 @@ pub fn cmd_diagnose(
                                         d.logged_in,
                                         d.login_button_visible,
                                         d.composer_found,
+                                        d.send_button_visible,
+                                        d.send_button_disabled,
+                                        d.send_button_clickable,
                                         d.assistant_count,
                                         d.cloudflare,
                                         &d.url,
@@ -1758,6 +1770,9 @@ pub fn cmd_diagnose(
                                         d.logged_in,
                                         d.login_button_visible,
                                         d.composer_found,
+                                        d.send_button_visible,
+                                        d.send_button_disabled,
+                                        d.send_button_clickable,
                                         d.assistant_count,
                                         d.cloudflare,
                                         &d.url,
@@ -1787,6 +1802,9 @@ pub fn cmd_diagnose(
                                     d.logged_in,
                                     d.login_button_visible,
                                     d.composer_found,
+                                    d.send_button_visible,
+                                    d.send_button_disabled,
+                                    d.send_button_clickable,
                                     d.assistant_count,
                                     d.cloudflare,
                                     &d.url,
@@ -1813,6 +1831,9 @@ pub fn cmd_diagnose(
                         d.logged_in,
                         d.login_button_visible,
                         d.composer_found,
+                        d.send_button_visible,
+                        d.send_button_disabled,
+                        d.send_button_clickable,
                         d.assistant_count,
                         d.cloudflare,
                         &d.url,
@@ -2470,6 +2491,9 @@ mod tests {
             true,
             false,
             true,
+            false,
+            false,
+            false,
             2,
             false,
             "https://claude.ai/new",
@@ -2485,6 +2509,9 @@ mod tests {
         assert_eq!(v["send_probe"], "skipped");
         assert!(v.get("url").is_some());
         assert!(v.get("composer_found").is_some());
+        assert_eq!(v["send_button_visible"], false);
+        assert_eq!(v["send_button_disabled"], false);
+        assert_eq!(v["send_button_clickable"], false);
     }
 
     #[test]
@@ -2496,6 +2523,9 @@ mod tests {
             true,
             false,
             true,
+            false,
+            false,
+            false,
             2,
             false,
             url,
@@ -2509,6 +2539,9 @@ mod tests {
             matched["focused_url_sha256"],
             webagent_core::conversation_url::focused_url_sha256(Some(url))
         );
+        assert_eq!(matched["send_button_visible"], false);
+        assert_eq!(matched["send_button_disabled"], false);
+        assert_eq!(matched["send_button_clickable"], false);
 
         let mismatched = diagnose_json_value(
             "muse",
@@ -2516,6 +2549,9 @@ mod tests {
             true,
             false,
             true,
+            false,
+            false,
+            false,
             2,
             false,
             "https://muse.ai/",
@@ -2525,6 +2561,9 @@ mod tests {
         );
         assert_eq!(mismatched["ok"], false);
         assert_eq!(mismatched["thread_match"], false);
+        assert_eq!(mismatched["send_button_visible"], false);
+        assert_eq!(mismatched["send_button_disabled"], false);
+        assert_eq!(mismatched["send_button_clickable"], false);
         assert_eq!(
             mismatched["focused_url_sha256"],
             webagent_core::conversation_url::focused_url_sha256(Some("https://muse.ai/"))
@@ -2540,7 +2579,8 @@ mod tests {
         // damit send_probe vor dem Fill/Send abgebrochen wird.
         let url = "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2";
         let none_match = diagnose_json_value(
-            "muse", "Ready", true, false, true, 2, false, url, "failed", true, None,
+            "muse", "Ready", true, false, true, false, false, false, 2, false, url, "failed", true,
+            None,
         );
         assert_eq!(none_match["ok"], false);
         assert_eq!(none_match["thread_match"], serde_json::Value::Null);
@@ -2559,6 +2599,9 @@ mod tests {
             true,
             false,
             true,
+            false,
+            false,
+            false,
             2,
             false,
             url,
