@@ -1,4 +1,4 @@
-# Failsafe Windows release build for webagent-rs (GNU toolchain).
+﻿# Failsafe Windows release build for webagent-rs (GNU toolchain).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 [-Features webview]
 # - Auto-detects WinLibs (WinGet install) and sets PATH/RUSTUP_TOOLCHAIN.
 # - Does NOT rely on RUSTFLAGS lib paths; uses the toolchain's own import libs + gcc on PATH.
@@ -49,7 +49,7 @@ Write-Host "profile:   $Profile"
 Write-Host "cwd:       $(Get-Location)"
 
 # 4) Verify toolchain.
-$tcList = & rustup toolchain list 2>&1
+$tcList = (& rustup toolchain list 2>&1 | Out-String)
 if ($LASTEXITCODE -ne 0) { Fail "rustup toolchain list failed: $tcList" }
 if ($tcList -notmatch [regex]::Escape($Toolchain)) { Fail "Required toolchain '$Toolchain' not installed. Installed: $tcList" }
 
