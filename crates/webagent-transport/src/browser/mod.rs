@@ -56,6 +56,15 @@ pub struct LiveDiagnosis {
     /// ist (gemini: der Composer der Startseite).
     pub login_button_visible: bool,
     pub composer_found: bool,
+    /// Ist ein sichtbarer, nicht-deaktivierter Send-Button im DOM konfiguriert?
+    /// Prueft die volle Selektor-Kette (Composer + Send-Button) statt nur
+    /// Composer, damit Selektor-Drift bereits in der No-Send-Diagnose belegt
+    /// wird.
+    pub send_button_visible: bool,
+    /// Ist der Send-Button deaktiviert (disabled / aria-disabled / pointer-events:none)?
+    pub send_button_disabled: bool,
+    /// Ist der Send-Button klickbar (sichtbar und nicht deaktiviert)?
+    pub send_button_clickable: bool,
     pub assistant_count: i32,
     pub session_state: SessionState,
     /// Best-effort E-Mail/Anzeigename aus dem DOM (nur wenn eingeloggt).
