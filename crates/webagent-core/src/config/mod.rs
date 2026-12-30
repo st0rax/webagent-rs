@@ -444,6 +444,37 @@ mod tests {
         }
     }
 
+    /// Muse-Pflicht-Thread: ein Klick auf einen zu breiten `send_button`-
+    /// Selektor wuerde eine beliebige Schaltflaete im Chat treffen. Darum
+    /// darf jeder Muse-Send-Selektor nur ueber ein explizites Attribut
+    /// (`data-pel-click`, `data-testid`, `data-hatch-composer-root` oder
+    /// `aria-label`) treffen.
+    #[test]
+    fn muse_send_button_selectors_sind_spezifisch() {
+        let (_, json_text) = EMBEDDED_SELECTORS
+            .iter()
+            .find(|(brain, _)| *brain == "muse")
+            .expect("muse selectors embedded");
+        let v: serde_json::Value = serde_json::from_str(json_text).unwrap();
+        let list = v["send_button"].as_array().expect("send_button list");
+        assert!(list.len() >= 5, "muse send_button Selektorliste fehlt");
+        for sel in list {
+            let sel = sel.as_str().unwrap_or_default();
+            assert!(
+                sel.contains("data-pel-click")
+                    || sel.contains("data-testid")
+                    || sel.contains("data-hatch-composer-root")
+                    || sel.contains("aria-label"),
+                "muse send_button Selektor `{sel}` ist zu unspezifisch für den Pflicht-Thread"
+            );
+        }
+        assert!(
+            list.iter()
+                .any(|s| s.as_str() == Some("[data-pel-click='chat_send_message']")),
+            "Analytics-Attribut des Muse-Composers muss erhalten bleiben"
+        );
+    }
+
     #[test]
     fn test_root_dir_exists() {
         let root = root_dir();

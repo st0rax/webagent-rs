@@ -308,7 +308,13 @@ impl WebBrainBackend {
                 }
                 if required_thread.is_some() {
                     // Pflicht-Thread: nur der Send-Button im DOM. Kein Enter.
-                    if !self.click_first("send_button") {
+                    // Echter Klick zuerst (respektiert Pointer-Events), synthetischer
+                    // Klick als Fallback (React-Handler bei pointer-events:none).
+                    // Beide Wege treffen ausschliesslich den konfigurierten Button.
+                    let clicked =
+                        self.click_visible_real("send_button") || self.click_first("send_button");
+                    if !clicked {
+                        self.capture_required_thread_send_failure_trace();
                         return Err(
                             "thread_url_guard: before-send: send button DOM click failed; send aborted"
                                 .to_string(),
