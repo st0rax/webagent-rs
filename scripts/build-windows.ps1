@@ -1,7 +1,7 @@
 ﻿# Failsafe Windows release build for webagent-rs (GNU toolchain).
 # Usage: powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 [-Features webview]
 # - Auto-detects WinLibs (WinGet install) and sets PATH/RUSTUP_TOOLCHAIN.
-# - Does NOT rely on RUSTFLAGS lib paths; uses the toolchain's own import libs + gcc on PATH.
+# - Adds the WinLibs x86_64-w64-mingw32 lib dir for -lws2_32/-lntdll/etc when present.
 # - Prints exact errors and exits non-zero on failure.
 param(
   [string]$Features = "webview",
@@ -14,6 +14,7 @@ function Fail($msg) { Write-Error $msg; exit 1 }
 
 # 1) Locate WinLibs (gcc) deterministically.
 $gcc = $null
+$pkg = $null
 $pkgBase = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"
 if (Test-Path $pkgBase) {
   $pkg = Get-ChildItem $pkgBase -Directory -Filter "BrechtSanders.WinLibs.POSIX.UCRT_*" -ErrorAction SilentlyContinue |
@@ -31,13 +32,21 @@ if (-not $gcc) {
 if (-not $gcc) { Fail "WinLibs gcc.exe not found. Install BrechtSanders.WinLibs.POSIX.UCRT via WinGet or ensure gcc is on PATH." }
 
 $mingwBin = Split-Path $gcc -Parent
+$mingwRoot = Split-Path $mingwBin -Parent
 # 2) Set environment for this process only.
 $env:Path = "$mingwBin;$env:Path"
 $env:RUSTUP_TOOLCHAIN = $Toolchain
-# Clear RUSTFLAGS that might point at wrong lib dirs (common past failure mode).
-if ($env:RUSTFLAGS -match "-L\s*native=") {
-  Write-Host "NOTE: clearing RUSTFLAGS (was: $env:RUSTFLAGS) to avoid wrong lib path"
-  Remove-Item Env:\RUSTFLAGS -ErrorAction SilentlyContinue
+# Ensure native import libs are discoverable (this env needs the mingw64 target lib dir).
+$mingwLib = Join-Path $mingwRoot "x86_64-w64-mingw32\lib"
+if (Test-Path (Join-Path $mingwLib "libws2_32.a")) {
+  $env:RUSTFLAGS = "-L native=$mingwLib"
+  Write-Host "native-lib: $mingwLib"
+} else {
+  # clear potentially wrong RUSTFLAGS
+  if ($env:RUSTFLAGS -match "-L\s*native=") {
+    Write-Host "NOTE: clearing RUSTFLAGS (was: $env:RUSTFLAGS) to avoid wrong lib path"
+    Remove-Item Env:\RUSTFLAGS -ErrorAction SilentlyContinue
+  }
 }
 
 # 3) Show config.
