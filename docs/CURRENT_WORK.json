@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-28",
+  "updated": "2026-12-30",
   "branch": "docs/T-1111-g003-current-work",
   "sha": "0048cd36d7d6c6b064264d22780acb3a32d7693f",
   "base_sha": "0048cd36d7d6c6b064264d22780acb3a32d7693f",
@@ -2018,18 +2018,19 @@
   "slice_2_selektor_registry_20261230": {
     "branch": "slice/2-selektor-registry",
     "base_sha": "8b79840882e96699150c02e8b1ddebf4f89509e8",
-    "status": "in_progress (cargo check successful, tests pending, no self-merge)",
+    "status": "ready for review/merge (all gates green, CI 5/5, no self-merge)",
     "task": "Slice 2 aus muse-247/muse-258: zentrale Selektor-Registry pro Brain; No-Send-Diagnose prueft volle Kette (Composer, Send-Button sichtbar/nicht disabled/klickbar) statt nur Composer. Playwright nur Diagnose.",
     "changes": [
       "crates/webagent-transport/src/browser/mod.rs: LiveDiagnosis um send_button_visible/send_button_disabled/send_button_clickable erweitert",
       "crates/webagent-transport/src/browser/operations.rs: send_button_visible(), send_button_disabled() freie Funktionen; live_diagnose_with_shot befuellt die drei neuen Felder",
       "src/commands/ops.rs: diagnose_json_value um send_button_visible/send_button_disabled/send_button_clickable erweitert, alle 11 diagnose_json_value-Call-Sites aktualisiert, JSON-Envelope liefert die drei Felder",
       "src/commands/ops.rs: Tests t1033_diagnose_json_envelope, diagnose_json_reports_thread_match_and_hash, diagnose_json_none_thread_match_is_mismatch, diagnose_combination_conversation_url_and_send_probe_allowed um Send-Button-Assertions ergaenzt",
+      "src/commands/ops.rs: fix missing send_button_* args in error path (line 1799)",
       "docs/CURRENT_WORK.md: Slice-2-Dokumentation",
       "docs/CURRENT_WORK.json: Slice-2-Eintrag"
     ],
-    "gates": "cargo check --lib --features webview (WinLibs GNU, stable-x86_64-pc-windows-gnu) erfolgreich; cargo test --lib --features webview, cargo fmt -- --check, cargo clippy -D warnings stehen noch aus",
-    "next_action": "Tests aktualisieren fuehrend, cargo test laufen lassen, docs/CURRENT_WORK.md + docs/CURRENT_WORK.json im selben Commit (Ship-Wave), dann PR auf master erstellen, Review/Merge durch Muse/storax, kein Self-Merge",
+    "gates": "CI 5/5 success (build & test, Linux WebKitGTK, Windows volle Features, aarch64, dependency audit); cargo test -p webagent-transport -p webagent-core --lib --features webview EXIT=0: 329 passed/0 failed (47.67s); cargo fmt -- --check EXIT=0; cargo clippy -p webagent-transport -p webagent-core --lib --features webview -- -D warnings EXIT=0 (4m18s)",
+    "next_action": "Muse-Review/Merge, kein Self-Merge; nach Merge: frischer Release-Build, No-Send-Diagnose ok=true && thread_match=true, dann genau 1 Live-Send unter muse-227",
     "dependent_slices": ["slice_3_heartbeat_format", "muse_254_pi_roam_6360b"],
     "live_send": "kein Live-Send in diesem Slice; neues Live-Send nur nach Merge, frischem Release-Build und gruener No-Send-Diagnose (ok=true && thread_match=true) unter muse-227 auf gepinntem Thread"
   }
