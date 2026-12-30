@@ -202,4 +202,58 @@ impl WebBrainBackend {
             }
         }
     }
+
+    /// Read-only DOM-Trace, wenn im Pflicht-Thread kein konfigurierter
+    /// Send-Button getroffen wurde. Liefert Attribute/BoundingBox der
+    /// interaktiven Elemente im Composer-Bereich, damit Selektor-Drift belegt
+    /// statt geraten wird. Kein Textinhalt, kein Klick, kein Fill.
+    pub(crate) fn capture_required_thread_send_failure_trace(&self) {
+        let send_selectors = Self::js_selectors(&self.sel("send_button"));
+        let composer_selectors = Self::js_selectors(&self.sel("composer"));
+        let expression = format!(
+            r#"(function(){{{prelude}
+                function attrs(e){{
+                    var d={{}};
+                    for(var i=0;i<e.attributes.length;i++){{
+                        var a=e.attributes[i];
+                        if(/^(data-|aria-|type$|disabled$)/.test(a.name)) d[a.name]=a.value;
+                    }}
+                    return d;
+                }}
+                function info(e){{
+                    var r=e.getBoundingClientRect(),s=getComputedStyle(e);
+                    return {{tag:e.tagName.toLowerCase(),
+                        visible:r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden',
+                        disabled:e.disabled===true||e.getAttribute('aria-disabled')==='true',
+                        pe:s.pointerEvents,
+                        rect:[Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)],
+                        attrs:attrs(e)}};
+                }}
+                var c=null;
+                for(var i=0;i<{composer}.length&&!c;i++)try{{c=Q({composer}[i]);}}catch(e){{}}
+                var host=c?(c.closest('[data-hatch-composer-root]')||(c.parentElement&&c.parentElement.parentElement)||document.body):document.body;
+                var all=document.querySelectorAll('button,[role=button],[data-pel-click],[data-testid],textarea');
+                var out=[];
+                for(var j=0;j<all.length;j++){{
+                    var e=all[j];
+                    if(e===c||(host.contains(e)&&(/send|senden|submit|chat_send_message/i.test(JSON.stringify(attrs(e)))||e.tagName==='BUTTON'))){{
+                        if(out.length<40) out.push(info(e));
+                    }}
+                }}
+                var matched=[];
+                for(var k=0;k<{send}.length;k++)try{{
+                    var m=QA({send}[k]);
+                    for(var q=0;q<m.length;q++) matched.push(info(m[q]));
+                }}catch(e){{}}
+                return {{composerHost:(host&&host.getAttribute('data-testid'))||null,
+                    sendSelectorMatches:matched,composerButtons:out}};
+            }})()"#,
+            prelude = Self::JS_SEL_PRELUDE,
+            send = send_selectors,
+            composer = composer_selectors,
+        );
+        if let Ok(details) = self.eval(&expression) {
+            eprintln!("[send] required-thread send-button failure DOM: {details}");
+        }
+    }
 }

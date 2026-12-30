@@ -12,10 +12,17 @@
   ],
   "send_button": [
     "[data-pel-click='chat_send_message']",
+    "[data-testid='hatch-composer-send-button']",
+    "[data-testid='hatch-send-button']",
+    "[data-testid^='hatch-composer-send']",
     "button[aria-label^='Send message to']",
     "button[aria-label^='Nachricht an']",
+    "button[aria-label='Nachricht senden']",
+    "button[aria-label='Send message']",
     "button[aria-label='Send']",
-    "button[aria-label='Senden']"
+    "button[aria-label='Senden']",
+    "button[aria-label='Nachricht'][type='submit']",
+    "[data-hatch-composer-root] button[type='submit']"
   ],
   "stop_button": [
     "[data-pel-click='chat_stop_response']",

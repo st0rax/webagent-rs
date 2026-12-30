@@ -1999,5 +1999,20 @@
     "head": "aedd8477ee5323488a20248e5868fc63da79f221",
     "merge_commit": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc",
     "master_sha": "a02e1e11fc90ce0d90af7cfae6c62043a0478ffc"
+  },
+  "muse_send_button_drift_20261230": {
+    "branch": "fix/muse-send-button-drift",
+    "base_sha": "db131b9",
+    "status": "in_progress (tests running, PR pending, no self-merge)",
+    "evidence": "webagent brain probe --brain muse --headless --dump EXIT=0: 57 visible candidates, 0 of 5 send_button selectors hit in rest state; --open composer adds Nachricht diktieren / Aufgabe beenden / hatch-chat-compose, still no send button; prior single live send probe under muse-227 failed with thread_url_guard: before-send: send button DOM click failed; send aborted",
+    "changes": [
+      "crates/webagent-core/selectors/muse.json: Hatch/Analytics send_button candidates",
+      "crates/webagent-transport/src/browser/send/submit.rs: required-thread click_visible_real || click_first + read-only failure trace",
+      "crates/webagent-transport/src/browser/send/diagnostics.rs: capture_required_thread_send_failure_trace",
+      "crates/webagent-core/src/config/mod.rs: specificity invariant test for muse send_button selectors",
+      "docs/CURRENT_WORK.md: wave documentation"
+    ],
+    "gates": "cargo test -p webagent-transport -p webagent-core --lib --features webview (WinLibs GNU) EXIT=0: webagent_core 770 passed/0 failed (20.82s), webagent_transport 329 passed/0 failed (48.57s); cargo fmt -- --check EXIT=0",
+    "live_send": "none in this branch; new probe only after merge, fresh release build and green no-send diagnose (ok=true && thread_match=true) under muse-227 on pinned thread 68132a24-52af-4733-90dc-4967300632c2"
   }
 }
