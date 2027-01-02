@@ -2031,7 +2031,7 @@
     ],
     "gates": "CI 5/5 success (build & test, Linux WebKitGTK, Windows volle Features, aarch64, dependency audit); cargo test -p webagent-transport -p webagent-core --lib --features webview EXIT=0: 329 passed/0 failed (47.67s); cargo fmt -- --check EXIT=0; cargo clippy -p webagent-transport -p webagent-core --lib --features webview -- -D warnings EXIT=0 (4m18s)",
     "next_action": "Muse-Review/Merge, kein Self-Merge; nach Merge: frischer Release-Build, No-Send-Diagnose ok=true && thread_match=true, dann genau 1 Live-Send unter muse-227",
-    "dependent_slices": ["slice_3_heartbeat_format", "muse_254_pi_roam_6360b"],
+    "dependent_slices": ["slice_3_heartbeat_format", "muse_254_pi_roam_6360b"]
   },
   "slice_3_heartbeat_format_20270102": {
     "branch": "slice/3-heartbeat-format",
