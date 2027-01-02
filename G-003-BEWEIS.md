@@ -1,5 +1,7 @@
 # G-003 BEWEISNOTIZ — Konsolidierte Evidenz
 
+**Referenz** — Beweis-Dokument für G-003 (Master 36a4f7afd), nicht für Produktion.
+
 ## MASTER-SHA
 `36a4f7afd` (Merge PR #300, 2026-12-30T19:14:22Z)
 
