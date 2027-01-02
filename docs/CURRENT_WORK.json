@@ -2049,6 +2049,3 @@
     "live_send": "kein Live-Send in diesem Slice"
   }
 }
-    "live_send": "kein Live-Send in diesem Slice; neues Live-Send nur nach Merge, frischem Release-Build und gruener No-Send-Diagnose (ok=true && thread_match=true) unter muse-227 auf gepinntem Thread"
-  }
-}
