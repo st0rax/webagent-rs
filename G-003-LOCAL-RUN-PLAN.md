@@ -1,5 +1,7 @@
 # G-003 LOCAL RUN PLAN — Muse als Brain lokal arbeiten
 
+**Referenz** — Plan-Dokument für G-003-Lokallauf (Master 637e50e), nicht für Produktion.
+
 ## Voraussetzungen (aus muse-287, muse-290)
 
 G-003 ist **erst bewiesen**, wenn Muse als Brain lokal arbeiten kann:
