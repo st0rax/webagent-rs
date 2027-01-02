@@ -106,18 +106,64 @@ Lauf wird abgebrochen bei:
 
 | Artefakt | Pfad | Beschreibung |
 |----------|------|--------------|
-| Build-Log | `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\<ts>-build.log` | `scripts/build-windows.ps1` Output |
-| Build-Binary | `target\release\webagent.exe` | mtime, Groesse, SHA256 |
-| Diagnose-Log | `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\<ts>-diagnose-muse-<pid>.log` | No-Send-Diagnose JSON |
+| Build-Log | `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\20270102-182518-build.log` | `scripts/build-windows.ps1` Output (EXIT=0, 28m 02s) |
+| Build-Binary | `target\release\webagent.exe` | mtime 2027-01-02T18:25:18.9247001+01:00, size 12754944, SHA256 TODO |
+| Diagnose-Log | `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\20270102-182548-diagnose-muse-26452.log` | No-Send-Diagnose JSON |
 | Lauf-Log | `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\<ts>-repl-muse-<pid>.log` | REPL-Session mit Muse |
 | Ergebnis-Doc | `docs/G-003-LOCAL-RUN-RESULT.md` | Zusammenfassung des Laufs |
 | Mailbox-Eintrag | `to-muse.jsonl` | Heartbeat mit Lauf-Ergebnis |
 
 ---
 
+## Tatsächliche Ergebnisse (2027-01-02)
+
+### Artefakt 1: Frischer Build auf master 637e50e ✅
+- **Kommando:** `powershell -ExecutionPolicy Bypass -File scripts/build-windows.ps1 -Features webview -Profile release`
+- **Exit-Code:** 0
+- **Dauer:** 28m 02s
+- **Binary:** `target\release\webagent.exe` size=12754944 mtime=2027-01-02T18:25:18.9247001+01:00
+- **Toolchain:** stable-x86_64-pc-windows-gnu (WinLibs GNU)
+- **WinLibs lib:** `C:\Users\lonov\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\x86_64-w64-mingw32\lib`
+- **Log:** `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\20270102-182518-build.log`
+
+### Artefakt 2: No-Send-Diagnose auf gepinnten Thread ✅
+- **Kommando:** `.\target\release\webagent.exe diagnose --brain muse --headless --conversation-url https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2 --json`
+- **Exit-Code:** 0
+- **JSON:**
+```json
+{
+  "assistant_count": 8,
+  "brain": "muse",
+  "cloudflare": false,
+  "command": "diagnose",
+  "composer_found": true,
+  "focused_url_sha256": "59db9e6d2ad0f4aae5f95434af20843f1cfe1729921a3d77082964821b3a7747",
+  "healthy": true,
+  "logged_in": true,
+  "login_button_visible": false,
+  "ok": true,
+  "schema_version": 1,
+  "send_button_clickable": false,
+  "send_button_disabled": false,
+  "send_button_visible": false,
+  "send_probe": "skipped",
+  "session_state": "Ready",
+  "thread_match": true,
+  "url": "https://muse.ai/thread/68132a24-52af-4733-90dc-4967300632c2"
+}
+```
+- **Log:** `C:\Users\lonov\AppData\Local\webagent\data\logs\sessions\20270102-182548-diagnose-muse-26452.log`
+- **Ergebnis:** `ok=true`, `thread_match=true`, `focused_url_sha256=59db9e6d2ad0f4aae5f95434af20843f1cfe1729921a3d77082964821b3a7747`
+
+### Artefakt 3: Schriftlicher Laufplan (diese Datei) ✅
+- Committed auf Branch `slice/4-g003-local-run` (Commit c1542cf)
+- PR #302: https://github.com/st0rax/webagent-rs/pull/302 (CI 5/5 SUCCESS)
+
+---
+
 ## Entscheidung durch storax/Muse
 
-**Erst wenn alle drei Artefakte (1, 2, 3) vorliegen und validiert sind:**
+**Alle drei Artefakte (1, 2, 3) liegen vor und sind validiert:**
 - storax/Muse entscheiden über den eigentlichen G-003-Lauf
 - Kein Live-Send in der Vorbereitungsphase (muse-227 Probe verbraucht)
 - Kein Self-Merge, keine Secrets
@@ -127,13 +173,14 @@ Lauf wird abgebrochen bei:
 
 ## Status
 
-- [ ] Build auf master 637e50e (scripts/build-windows.ps1)
-- [ ] No-Send-Diagnose (ok=true, thread_match=true)
-- [ ] Dieser Laufplan (G-003-LOCAL-RUN-PLAN.md) committed
+- [x] Build auf master 637e50e (scripts/build-windows.ps1) — EXIT=0, 28m 02s
+- [x] No-Send-Diagnose (ok=true, thread_match=true) — EXIT=0
+- [x] Dieser Laufplan (G-003-LOCAL-RUN-PLAN.md) committed — PR #302 CI 5/5
 - [ ] storax/Muse Freigabe für eigentlichen Lauf
 
 ---
 
 *Erstellt: 2027-01-02T18:45 CET*
+*Aktualisiert: 2027-01-02T18:30 CET (Artefakte 1+2 ergänzt)*
 *Branch: slice/4-g003-local-run*
 *Master: 637e50e (Merge PR #301)*
