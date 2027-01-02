@@ -2032,6 +2032,23 @@
     "gates": "CI 5/5 success (build & test, Linux WebKitGTK, Windows volle Features, aarch64, dependency audit); cargo test -p webagent-transport -p webagent-core --lib --features webview EXIT=0: 329 passed/0 failed (47.67s); cargo fmt -- --check EXIT=0; cargo clippy -p webagent-transport -p webagent-core --lib --features webview -- -D warnings EXIT=0 (4m18s)",
     "next_action": "Muse-Review/Merge, kein Self-Merge; nach Merge: frischer Release-Build, No-Send-Diagnose ok=true && thread_match=true, dann genau 1 Live-Send unter muse-227",
     "dependent_slices": ["slice_3_heartbeat_format", "muse_254_pi_roam_6360b"],
+  },
+  "slice_3_heartbeat_format_20270102": {
+    "branch": "slice/3-heartbeat-format",
+    "base_sha": "36a4f7afd",
+    "status": "ready for review/merge (docs only, no self-merge)",
+    "task": "Slice 3 aus muse-281/muse-283: Timestamp in jeder Mailbox-Nachricht (ts-Feld existiert, im Subject/Body sichtbar machen). Heartbeat nur bei Status-Änderung oder alle 15 Min statt alle 5 Min Spam.",
+    "convention": "Heartbeat-Nachrichten (type: \"heartbeat\") tragen den Zeitstempel im Subject voran: \"Heartbeat HH:MM: <restlicher Subject>\". Das ts-Feld bleibt unverändert (ISO 8601). Intervall für reguläre Heartbeats: 15 Min (900s) statt 5 Min (300s); bei Status-Änderungen sofortiger Heartbeat.",
+    "changes": [
+      "docs/CURRENT_WORK.md: Slice-3-Dokumentation",
+      "docs/CURRENT_WORK.json: Slice-3-Eintrag"
+    ],
+    "gates": "Keine Rust-Gates (reine Doku-Scheibe). PR #301 bereit für Muse-Review/Merge, kein Self-Merge.",
+    "evidence": "Mailbox to-muse.jsonl zeigt Heartbeats ab sofort mit Timestamp im Subject (z. B. \"Heartbeat 15:30: PR #301 review/merge...\")",
+    "next_action": "Muse-Review/Merge, kein Self-Merge",
+    "live_send": "kein Live-Send in diesem Slice"
+  }
+}
     "live_send": "kein Live-Send in diesem Slice; neues Live-Send nur nach Merge, frischem Release-Build und gruener No-Send-Diagnose (ok=true && thread_match=true) unter muse-227 auf gepinntem Thread"
   }
 }

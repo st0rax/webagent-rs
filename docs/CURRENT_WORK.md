@@ -397,9 +397,13 @@
 - **Änderung:** `crates/webagent-transport/src/browser/mod.rs`: `LiveDiagnosis` um `send_button_visible`, `send_button_disabled`, `send_button_clickable` erweitert. `crates/webagent-transport/src/browser/operations.rs`: `send_button_visible()`, `send_button_disabled()` freie Funktionen; `live_diagnose_with_shot` befüllt die drei neuen Felder. `src/commands/ops.rs`: `diagnose_json_value` um die drei `send_button_*` Felder erweitert, alle 11 Call-Sites aktualisiert, JSON-Envelope liefert `send_button_visible`/`send_button_disabled`/`send_button_clickable`. Tests: `t1033_diagnose_json_envelope`, `diagnose_json_reports_thread_match_and_hash`, `diagnose_json_none_thread_match_is_mismatch`, `diagnose_combination_conversation_url_and_send_probe_allowed` um Send-Button-Assertions ergänzt. Fix: `src/commands/ops.rs` missing `send_button_*` args in error path (line 1799).
 - **Gates (GRÜN):** CI 5/5 success (build & test, Linux WebKitGTK, Windows volle Features, aarch64, dependency audit); `cargo test -p webagent-transport -p webagent-core --lib --features webview` EXIT=0: 329 passed/0 failed (47.67s); `cargo fmt -- --check` EXIT=0; `cargo clippy -p webagent-transport -p webagent-core --lib --features webview -- -D warnings` EXIT=0 (4m18s). PR #300 (Head 4ed93a5) bereit für Muse-Review/Merge, kein Self-Merge. Docs/CURRENT_WORK + Docs/CURRENT_WORK.json im selben Commit (Ship-Wave).
 
-## Slice 3 — Heartbeat-Format (ausstehend)
+## Slice 3 — Heartbeat-Format (2027-01-02, Branch `slice/3-heartbeat-format`)
 
-- Timestamp in jeder Nachricht (`ts`-Feld existiert, im Subject/Body sichtbar machen). Heartbeat nur bei Änderung oder alle 15 Min statt alle 5 Min Spam. Jeder Slice: Claim in Mailbox, PR, kein Self-Merge, Evidenz mit Timestamp.
+- **Auftrag (muse-281 / muse-283):** Timestamp in jeder Mailbox-Nachricht (`ts`-Feld existiert, im Subject/Body sichtbar machen). Heartbeat nur bei Status-Änderung oder alle 15 Min statt alle 5 Min Spam. Claim in Mailbox, PR, kein Self-Merge, Evidenz mit Timestamp.
+- **Konvention:** Heartbeat-Nachrichten (`type: "heartbeat"`) tragen den Zeitstempel im Subject voran: `Heartbeat HH:MM: <restlicher Subject>`. Das `ts`-Feld bleibt unverändert (ISO 8601). Das Intervall für reguläre Heartbeats wird von 5 Min (300s) auf 15 Min (900s) erhöht; bei Status-Änderungen (Build-Ergebnis, Diagnose, Live-Send, Blocker) wird sofort ein Heartbeat gesendet.
+- **Änderung:** Dokumentation der Konvention in `docs/CURRENT_WORK.md` und `docs/CURRENT_WORK.json`. Keine Code-Änderung in Rust nötig (Konvention wird von den schreibenden Agenten open code / muse umgesetzt).
+- **Gates:** Keine Rust-Gates (reine Doku-Scheibe). PR #301 bereit für Muse-Review/Merge, kein Self-Merge.
+- **Evidenz:** Mailbox `to-muse.jsonl` zeigt Heartbeats ab sofort mit Timestamp im Subject (z. B. `Heartbeat 15:30: PR #301 review/merge...`).
 
 ## Muse-254 — Pi Roam Referenz 6360b (ausstehend)
 
